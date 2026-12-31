@@ -401,7 +401,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         if(aged){
           const past=lived({...marks,pixel,rendered:select(brick.or(wood).or(office),.25,select(homes.and(era.greaterThanEqual(2)),.5,1))}),told=share.mul(select(brick,.75,1)).toVar()
           // Many old houses have a darker coat on the street floor, which hides what the street throws at it.
-          const dado=select(ground.and(brick.or(wood).or(newbuild).not()).and(hash(vec2(seed,37)).lessThan(.5)),1,0)
+          const dado=select(wp.y.lessThan(course).and(brick.or(wood).or(newbuild).not()).and(hash(vec2(seed,37)).lessThan(.5)),1,0)
           wall.mulAssign(mix(vec3(1),vec3(.7,.66,.62),dado.mul(share)))
           wall.assign(mix(wall,vec3(luminance(wall)).mul(1.1),past.faded.mul(told)).mul(mix(vec3(1),past.paint,told)))
           rough.addAssign(past.rough.mul(told))
@@ -511,7 +511,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     else if(deep)coat();else print()
     if(aged)If(unskinned(house.z.greaterThanEqual(0).and(style.lessThan(13)).and(wood.or(metal).not())),()=>{
       // This lives on after the grain has gone, or a front is one flat colour from across the street. A new coat keeps a calm face.
-      const p=metres.add(seed.mul(3.7)),pixel=max(metre.x,metre.y),much=smoothstep(.04,.3,worn).mul(.65).add(.35).mul(hash(vec2(seed,41)).mul(.6).add(.7)).toVar()
+      const p=metres.add(seed.mul(3.7)),pixel=max(metre.x,metre.y),much=smoothstep(.04,.3,worn).mul(.6).add(.4).mul(hash(vec2(seed,41)).mul(.6).add(.8)).toVar()
       If(brick,()=>{wall.mulAssign(livelyBrick(grit,hash,p,{seed,row:floor(metres.y.div(.087)),pixel,much}))}).Else(()=>{
         const front=livelyPlaster(grit,hash,p,{head:headRoom.mul(3.2),n,seed,pixel,much:much.mul(select(homes.and(era.greaterThanEqual(2)).or(office),.5,1))})
         wall.mulAssign(front.paint)
