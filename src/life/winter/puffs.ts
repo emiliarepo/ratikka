@@ -28,7 +28,9 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     own.assign(born.xz.mul(3).add(born.w))
     kind.assign(look.z)
     at.assign(corner.xy.mul(2))
-    alpha.assign(look.w.mul(select(lies,one.sub(smoothstep(.7,1,f)),smoothstep(0,.08,f).mul(one.sub(f)).mul(one.sub(f.mul(.4))))))
+    // A lump stays whole until it bursts.
+    const fades=select(lies,one.sub(smoothstep(.7,1,f)),smoothstep(0,.08,f).mul(one.sub(f)).mul(one.sub(f.mul(.4))))
+    alpha.assign(look.w.mul(cleared?select(look.z.equal(8),one.sub(smoothstep(.94,1,f)),fades):fades))
     If(age.greaterThanEqual(0).and(age.lessThan(life)),()=>{
       // Air stops a puff within half a metre. Sand and snow just fall.
       const p=born.xyz.add(motion.xyz.mul(select(drifts?falls.or(drifts):falls,age,one.sub(exp(age.mul(-2.2))).div(2.2)))).toVar()
@@ -52,7 +54,7 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     return mix(mix(hash(i),hash(i.add(vec2(1,0))),f.x),mix(hash(i.add(vec2(0,1))),hash(i.add(vec2(1,1))),f.x),f.y)
   }) as unknown as (p:Node<'vec2'>)=>Node<'float'>
   material.fragmentNode=Fn(()=>{
-    const r=dot(at,at).toVar(),look=vec4(0).toVar()
+    const r=dot(at,at).toVar(),round=cleared?one.sub(r).max(0).toVar():one,look=vec4(0).toVar()
     // Torn edges keep a puff from reading as a ball.
     const steams=cleared?kind.greaterThan(5.5).and(kind.lessThan(6.5)):kind.greaterThan(5.5)
     If(steams.or(kind.lessThan(.5)).or(kind.greaterThan(2.5).and(kind.lessThan(4.5))),()=>{
@@ -65,8 +67,10 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     })
     r.greaterThan(1).discard()
     const flies=(rest:()=>void)=>cleared?If(kind.greaterThan(6.5),()=>{
-      const soft=one.sub(max(r,0)),white=vec3(...SNOW).mul(at.y.mul(.12).add(.94)).mul(mix(1,.3,u.night))
-      look.assign(vec4(white,alpha.mul(select(kind.greaterThan(7.5),1,soft.mul(soft)))))
+      // Fine grains drift in it, and it thins out before the edge of its square. A lump is dark below.
+      const lump=kind.greaterThan(7.5),grains=wisp(at.mul(7).add(own.mul(5))).mul(wisp(at.mul(2.6).sub(own.yx))).mul(2.2).add(.12)
+      const white=vec3(...SNOW).mul(select(lump,at.y.mul(.3).add(.72),at.y.mul(.12).add(.94))).mul(mix(1,.3,u.night))
+      look.assign(vec4(white,alpha.mul(select(lump,smoothstep(0,.12,round),round.mul(round).mul(grains)))))
     }).Else(rest):rest()
     flies(()=>{If(kind.greaterThan(5.5),()=>{
       const soft=one.sub(max(r,0))

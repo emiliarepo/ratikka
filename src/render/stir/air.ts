@@ -14,8 +14,8 @@ import {initialLevel} from '../levels.js'
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type V4=Node<'vec4'>
-/** Cells to a side, and metres to a cell. The cells keep their places in the city, and those that the eye leaves behind come back on the other side. */
-const SIDE=128,CELL=.5
+/** Cells to a side, and metres to a cell. Ultra looks twice as far, as snow lies there that must not end within sight. The cells keep their places in the city, and those that the eye leaves behind come back on the other side. */
+const SIDE=initialLevel.passes===3?256:128,CELL=.5
 export const SPAN=SIDE*CELL
 export const BEAT=1/60
 /** Bodies that stir the air at once, and the most steps to a picture. */

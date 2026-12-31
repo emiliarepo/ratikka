@@ -3,6 +3,8 @@ import {test} from 'node:test'
 import {PerspectiveCamera} from 'three'
 import {createPassage,ways,type Passage} from '../web/life/passages/index.js'
 import {asematunneli} from '../web/life/passages/asematunneli.js'
+import {centralBankAxis,centralBankFoot,centralBankLocal,centralBankRun,centralBankWorld} from '../web/stations/metro/central/bank-frame.js'
+import {createEscalator,escalatorHeight} from '../web/stations/parts/escalator/index.js'
 import {arrivals} from '../web/life/passages/arrivals.js'
 import {asemaPlanLocal,asemaPlanWorld,onAsemaFloor} from '../web/stations/metro/central/asematunneli-east.js'
 import {discColumns} from '../web/stations/metro/central/asematunneli-plan.js'
@@ -101,4 +103,25 @@ test('guests sit in the cafés and somebody serves in the shops, all behind the 
   const noon=sitting(12.5),night=sitting(23.9)
   assert.ok(noon>=4&&noon<seated.length/2,'at noon '+noon)
   assert.equal(night,0)
+})
+test('people stand on the moving steps of Rautatientori, up on one side and down on the other',()=>{
+  const rise=17.8,bank=createEscalator({run:centralBankRun,rise,width:7.2,quality:'light',lanes:4}),[tx,tz]=centralBankAxis
+  bank.group.position.set(...centralBankFoot)
+  bank.group.rotation.y=Math.atan2(-tz,tx)
+  const [x,y,z]=centralBankWorld([centralBankRun/2,rise/2+1.6,0]),before=new Map<number,number[]>()
+  let up=0,down=0
+  watch(asematunneli,8,120,people=>{
+    for(const p of people){
+      const [s,h,d]=centralBankLocal([p.x,p.y,p.z]),old=before.get(p.id)
+      if(old)assert.ok(Math.hypot(s-old[0],h-old[1],d-old[2])<.35,'a jump at '+[s,h,d])
+      before.set(p.id,[s,h,d])
+      if(s<.5||s>centralBankRun-.5||h>rise+.5)continue
+      assert.ok(Math.abs(h-escalatorHeight(s,centralBankRun,rise))<.02,'off the steps at '+[s,h])
+      assert.ok(Math.abs(Math.abs(d)-.9)<.35,'between two lanes at '+[s,d])
+      if(old&&s>old[0]){up++;assert.ok(d>0)}
+      if(old&&s<old[0]){down++;assert.ok(d<0)}
+    }
+  },undefined,{x,y,z})
+  assert.ok(up>50&&down>50,up+' up and '+down+' down')
+  bank.dispose()
 })

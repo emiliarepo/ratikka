@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {diffuseColor,materialEmissive,positionGeometry,varying} from 'three/tsl'
 import {cloth,contactShade,dress} from '../../render/dress.js'
 import {onPhone} from './aboard.js'
+import {holdsThin,Slim,slimmed} from '../../render/slim.js'
 import {initialLevel} from '../../render/levels.js'
 import {both,carGlass,carPaint} from '../../render/rainlight/lacquer.js'
 import type {Glide} from './glide.js'
@@ -106,8 +107,9 @@ type Color=THREE.ColorRepresentation|undefined
 type Pose=[x?:number,y?:number,z?:number,rx?:number,ry?:number,rz?:number]
 type Solid=(c:Color,x:number,y:number,z:number,w:number,h:number,d:number,...rot:[rx?:number,ry?:number,rz?:number])=>THREE.BufferGeometry
 type Add=(g:THREE.BufferGeometry,c?:Color,...pose:Pose)=>THREE.BufferGeometry
-export function shape(build:Builder) {
-  const parts:THREE.BufferGeometry[]=[]
+/** With `slim`, rods hold a line that a picture can show, such as the spokes of a wheel. */
+export function shape(build:Builder,slim?:Slim) {
+  const parts:THREE.BufferGeometry[]=[],rods:{part:number;a:THREE.Vector3;b:THREE.Vector3}[]=[]
   // Without a colour, a coloured geometry keeps its own.
   function add(g:THREE.BufferGeometry,c?:Color,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
     if(!g.index) throw new Error('Expected indexed geometry')
@@ -125,6 +127,7 @@ export function shape(build:Builder) {
   const ball:Solid=(c,x,y,z,w,h,d,...rot)=>add(new THREE.SphereGeometry(1,8,5).scale(w,h,d),c,x,y,z,...rot)
   const rod=(c:Color,a:THREE.Vector3,b:THREE.Vector3,r:number,r2=r,n=8)=>{
     const dir=new V().subVectors(b,a), m=a.clone().lerp(b,.5)
+    if(slim)rods.push({part:parts.length,a:a.clone(),b:b.clone()})
     add(new THREE.CylinderGeometry(r2,r,dir.length(),n).applyQuaternion(q.setFromUnitVectors(up,dir.normalize())),c,m.x,m.y,m.z)
   }
   const tube=(c:Color,x:number,y:number,z:number,r:number,t:number,n=24,arc=2*pi,offset=0)=>add(new THREE.TorusGeometry(r,t,5,n,arc),c,x,y,z,offset,pi/2)
@@ -145,7 +148,11 @@ export function shape(build:Builder) {
     merged.setAttribute(name,new THREE.BufferAttribute(values,3))
   }
   merged.setIndex(indices)
-  return merged
+  if(!slim)return merged
+  const starts=[0]
+  for(const g of parts)starts.push(starts.at(-1)!+g.attributes.position.count)
+  for(const {part,a,b} of rods)slim.note(merged.attributes.position.array,starts[part],starts[part+1],a.toArray(),b.toArray())
+  return slimmed(merged,slim.corners(starts.at(-1)!))
 }
 
 export type Part=ReturnType<typeof batches>['part']
@@ -178,7 +185,7 @@ export function batches(group:THREE.Group,glide?:Glide,light:Shape|undefined=ini
     lamp:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   }
   function part(count:number,build:Builder,material:keyof typeof materials='cloth') {
-    const geo=shape(build)
+    const geo=shape(build,holdsThin()?new Slim():undefined)
     // Keep floor effects separate from the cast and props used for poses and clearance.
     const parent=material==='shade'?new THREE.Group():group
     if(parent!==group){

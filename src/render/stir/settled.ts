@@ -14,8 +14,8 @@ export const DEEPEST=.05
 export const lies=number()
 /** Seconds between two looks at the field. It fills slowly. */
 const LOOK=.2
-/** The field forgets what is far away, so it ends softly before that. */
-const near=(p:V2)=>smoothstep(SPAN/2-8,SPAN/2-2,length(p.sub(cameraPosition.xz))).oneMinus()
+/** The field forgets what is far away. The powder thins out long before that, over 24 m, or its end would show as a ring around the eye. */
+const near=(p:V2)=>smoothstep(SPAN/2-28,SPAN/2-4,length(p.sub(cameraPosition.xz))).oneMinus()
 
 /** For the ground, which has no room for another picture: from the spare corner of the sheet of mirrors. In summer tyres use that corner. */
 export const settledAt=(mirrors:TextureNode,p:V2)=>{

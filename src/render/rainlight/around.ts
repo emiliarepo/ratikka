@@ -92,6 +92,8 @@ const curvedAt=(map:TextureNode,q:V3,texels:F):V3=>{
 /** The light at a place `q` that a reflection from `p` meets, spread over `wide` metres for each metre of it. The further `off` the street
  * lies there, the softer it is: behind the edge of a thing nobody knows what the mirror sees, and its outline would come in loose dots. */
 export const lightAround=(map:TextureNode,q:V3,p:V3,off:F,wide:F)=>lightAt(map,q,spread(q,p,wide).max(off.sub(.03).mul(260)))
+/** The same with smooth edges, for what is close to the eye. */
+export const softAround=(map:TextureNode,q:V3,p:V3,off:F,wide:F)=>curvedAt(map,q,spread(q,p,wide).max(off.sub(.03).mul(260)).max(1.4))
 /** The street along `r` as paint shows it: found as well as in glass, but never sharp, as a coat is not that flat. */
 export const coatAround=(map:TextureNode)=>{
   const looked=lookAround(map)
