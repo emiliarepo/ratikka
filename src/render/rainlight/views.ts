@@ -7,6 +7,7 @@ import {GLIMPSED} from '../shadows.js'
 import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
 import {skyIn,street} from './shaders.js'
 import {last} from './trace.js'
+import {PLOT} from '../water/seen.js'
 import {createStreaks} from './streaks.js'
 
 type Uniforms={showMirror:{value:number}}
@@ -112,7 +113,8 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       showing.value=last.live.value=0
       view.setSize(HIGH/STRIPS,HIGH)
       left.setSize(HIGH-HIGH/STRIPS,HIGH)
-      sheet.setSize(WIDE,LAST+h)
+      // Beside the last picture lie the waves of the street.
+      sheet.setSize(WIDE,LAST+Math.max(h,PLOT))
       texel.value.set(1/sheet.width,1/sheet.height)
       display.initRenderTarget(sheet)
       around.value=street.image.value=sheet.texture
