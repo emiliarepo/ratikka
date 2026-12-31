@@ -9,6 +9,7 @@ import {exitBoard,stationName,signSymbol} from '../../parts/platforms/wayfinding
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
 import {Mesh,type Group} from 'three'
+import {Fn} from 'three/tsl'
 import {ITAKESKUS,banks,lifts,liftWidth,liftOpening,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,tallinnanaukioCover,westPlatformEdge,wellStart} from './layout.js'
 import {paving,toilets,stoneFinish,stoneUV} from './halls.js'
 
@@ -495,7 +496,7 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
     }
     if(deck!==b){
       finish.push(yield* deck.finishing(group))
-      const floor=ultra&&dressLast(group,trodden(painted.mul(.93),8).add(carriageLight()))
+      const floor=ultra&&dressLast(group,Fn(()=>trodden(painted.mul(.93),8).add(carriageLight()))() as ReturnType<typeof trodden>)
       if(floor instanceof Mesh)decks.push(floor)
     }
   }

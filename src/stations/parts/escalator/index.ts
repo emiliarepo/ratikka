@@ -343,7 +343,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
     depthWrite: false, shininess: 54, specular: 0xbadade, forceSinglePass: true,
   })
   if (!solid) group.add(new Mesh(glass, material))
-  const leave = standing({ group, run, rise, half: width / 2 })
+  const leave = standing({ group, run, rise, half: width / 2, lanes: laneCentres, height: x => escalatorHeight(x, run, rise) })
   return { group, update: belt.update, dispose() {
     leave()
     group.removeFromParent()

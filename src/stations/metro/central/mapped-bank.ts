@@ -449,7 +449,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   geometry.quad([apron,y,-side],[.02,y,-side],[.02,y,side],[apron,y,side],enclosed?0x8f9190:0xa7a4a0,enclosed?[.95,.62,.62,.95]:undefined)
   if(enclosed)for(let i=0;i<24;i++){
     const a=apron+i*.066
-    geometry.quad([a,y+.003,-side],[a+.013,y+.003,-side],[a+.013,y+.003,side],[a,y+.003,side],0x666465)
+    geometry.quad([a,y+.003,-side],[a+.026,y+.003,-side],[a+.026,y+.003,side],[a,y+.003,side],0x4f4f50)
   }
   const apronEnd=enclosed?end+.005:end+5
   geometry.quad([end-.02,rise,-side],[apronEnd,rise,-side],[apronEnd,rise,side],[end-.02,rise,side],0xa7a4a0)
@@ -467,7 +467,6 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     // Photographs show panels of a blue black lacquer and bare steel between the lanes.
     const lacquer=mirrors?new SteelSheets(shaftMaterial(shaftOf(clear),'wall')):undefined,decks=mirrors?new SteelSheets(shaftMaterial(shaftOf(clear),'steel')):undefined
     const navy=new Color(0x14171c)
-    decks?.sheet([[apron,.013,-side],[.02,.013,-side],[.02,.013,side],[apron,.013,side]],apron,.02,.013,.013,[.42,.42])
     for(let i=0;i<n;i++){
       const a=i*end/n,b=(i+1)*end/n
       const u=escalatorHeight(a,end,rise),v=escalatorHeight(b,end,rise)

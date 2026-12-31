@@ -2,3 +2,4 @@ On Ultra, the platforms of Itäkeskus and Rautatientori look worn and real: burn
 The hall at the foot of the long escalators of Rautatientori is as bright as the platform beside it, and people on Metro escalators stand in the light of the lamps above them.
 The steps of the escalators at Rautatientori have no yellow edges, as in the real station.
 Hedges and weeds no longer grow through the platforms of Itäkeskus.
+People on the long escalators of Rautatientori stand on the steps instead of in the air, going up on one side and down on the other.

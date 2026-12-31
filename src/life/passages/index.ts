@@ -4,6 +4,7 @@ import type {Bodies} from '../metro-crowd/bodies.js'
 import {demand} from '../central-passengers/flow.js'
 import {curve,towards,yieldTo,type Curve,type Spot} from '../central-passengers/paths.js'
 import {arrivals} from './arrivals.js'
+import {stepsUnder} from '../../stations/parts/escalator/banks.js'
 import {cleared} from '../people/clear.js'
 import {seed} from '../people/kit.js'
 
@@ -16,7 +17,8 @@ export interface Passage {
   centre:Point
   reach:number
   nodes:Readonly<Record<string,Node>>
-  links:readonly (readonly [string,string])[]
+  /** A third word lets people walk from the first place to the second only. */
+  links:readonly (readonly [string,string,'one way'?])[]
   /** Where people come in and leave, with their share of everybody. Best out of sight of the passage, as at the top of stairs. */
   ends:Readonly<Record<string,number>>
   /** An end that others look after while somebody watches from the floor above. */
@@ -49,7 +51,7 @@ const random=(id:number)=>seed(id)/4294967296
 /** The shortest way between any two places of a passage. */
 export function ways({nodes,links}:Pick<Passage,'nodes'|'links'>){
   const near=new Map<string,string[]>()
-  for(const [a,b] of links)for(const [from,to] of [[a,b],[b,a]])near.set(from,[...near.get(from)??[],to])
+  for(const [a,b,only] of links)for(const [from,to] of only?[[a,b]]:[[a,b],[b,a]])near.set(from,[...near.get(from)??[],to])
   const gap=(a:string,b:string)=>Math.hypot(nodes[a][0]-nodes[b][0],nodes[a][1]-nodes[b][1],nodes[a][2]-nodes[b][2])
   return (from:string,to:string):string[]=>{
     const cost=new Map([[from,0]]),before=new Map<string,string>(),open=new Set([from])
@@ -164,7 +166,9 @@ export function createPassage(passage:Passage,share=1){
   }
   function place(p:Person){
     const leg=p.legs[p.leg],at=leg.path.at(p.along),cos=Math.cos(at.yaw),sin=Math.sin(at.yaw)
-    return {x:at.u+cos*p.aside,y:heightOn(leg,p.along),z:at.v-sin*p.aside}
+    const x=at.u+cos*p.aside,y=heightOn(leg,p.along),z=at.v-sin*p.aside
+    // Moving steps are level at both ends and steeper between them than a straight line.
+    return {x,y:stepsUnder(x,y,z)??y,z}
   }
   /** Nobody sees this place: it is far off, behind the camera, behind the shops, or on another floor. */
   function hidden({x,y,z}:{x:number;y:number;z:number},{eye,camera}:Moment,indoors=false){
