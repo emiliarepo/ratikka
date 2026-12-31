@@ -48,7 +48,7 @@ export class Steps{
     const plain=contacts[floors[floor]],make=makes[soles[sole]??'leather'],{noise}=this
     const c={...plain,heel:plain.heel*make.heel,knock:plain.knock*make.knock,ring:plain.ring*make.ring,sole:plain.sole*make.rub,grains:plain.grains*make.crush}
     if(deep>.2)this.wade(deep,force)
-    const f=force*(1+.8*run)*noise.between(.8,1.15),roll=.105*(1-.65*run)*noise.between(.85,1.15)
+    const f=force*(1+.8*run)*noise.between(.66,1.24),roll=.105*(1-.65*run)*noise.between(.85,1.15)
     this.heel.set([[88+noise.next()*9,3,1],[166+noise.next()*18,3.4,.6]])
     // One shoe is more worn than the other, and nobody walks like a clock.
     const ring=c.ring*noise.between(.9,1.12)*(1+.07*(this.side=-this.side)),late=noise.share()*.022
@@ -66,7 +66,9 @@ export class Steps{
       this.slaps.add(late+roll+.004,wet*wet*f*noise.between(.9,1.3),.0014)
       this.peel(late+roll+.13*(1-.5*run),wet*f*make.rub)
     }
-    this.scuff(roll+.17*(1-.6*run),.05,.35*c.sole*f*(1+wet))
+    // Now and then the sole drags as it leaves. On a smooth floor that is what tells one step from the next.
+    const drags=noise.share()<.14
+    this.scuff(roll+.17*(1-.6*run),drags?.13:.05,(drags?1.1:.35)*c.sole*f*(1+wet))
     const count=Math.round(c.grains*(1+.4*run)*noise.between(.8,1.2)*(1-.3*wet)),packs=plain.grains>30,dry=packs?cold:0
     if(dry>.02)this.creak(roll,f*dry)
     for(let i=0;i<count&&this.n<this.most;i++){

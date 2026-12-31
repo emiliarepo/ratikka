@@ -5,7 +5,8 @@ import {float,vec3,vec4} from 'three/tsl'
 import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {FROM_STREET,saloonLight} from '../web/scene/saloon-light.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
-import {boxShade,share,type Post} from '../web/render/optics/lamp-shade.js'
+import {boxShade} from '../web/render/gpu/box-shade.js'
+import {share,type Post} from '../web/render/optics/lamp-shade.js'
 import {valueOf} from './tsl-value.mjs'
 
 type Three=readonly [number,number,number]
