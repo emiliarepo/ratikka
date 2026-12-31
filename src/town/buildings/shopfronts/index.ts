@@ -285,20 +285,22 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         const tape=(at:number,h:number,{uv,w,h:tall}:Note,wide=w)=>
           panel(at,y+h,.106,wide,tall*wide/w,0xffffff,uv,print,shuts,{...noRoom,code:TAPED})
         const pick=(address*7+seed*13+i*29+section*17)%60,{posters,hours,sale,cards,line}=atlas.notes,room=bay-.2
-        if(i===(seed%2?count-1:0)){
+        // The hours hang beside the door, and the door itself has room for one note.
+        const entrance=i===real?.entry,edge=seed%2?count-1:0,hoursAt=edge===real?.entry?edge+(seed%2?-1:1):edge
+        if(i===hoursAt){
           const side=seed%2?1:-1
           tape(u+side*(room/2-.16),1.62,hours)
           tape(u+side*(room/2-.16),1.4,cards)
         }
-        if(room>.8&&pick%5<1&&!food){
+        if(room>.8&&pick%5<1&&!food&&!entrance){
           const side=pick%2?1:-1,at=u+side*(room/2-.3),first=posters[pick%posters.length]
-          if(i===(seed%2?count-1:0))tape(u,1.5,first)
+          if(i===hoursAt)tape(u,1.5,first)
           else{
             tape(at,1.35+pick%4*.08,first)
             if(room>1.5&&pick%3===0)tape(at-side*.47,1.35+pick%4*.08+pick%7*.006,posters[(pick+2)%posters.length])
           }
         }
-        if(goods==='clothes'&&pick%4===1&&room>1)tape(u,1.95,sale)
+        if(goods==='clothes'&&pick%4===1&&room>1&&!entrance)tape(u,1.95,sale)
         if(i===Math.floor((count-1)/2)&&room>1&&address%3)tape(u,food?1.02:2.06,line(kind),Math.min(1.7,room-.12))
         if(real)continue
         box(u,y+2.28+rise,.157,bay,.057,.06,frame)

@@ -798,8 +798,8 @@ export function createGround(u:GroundUniforms){
         look.lean.assign(lean.mul(one.sub(snow)))
       }).Else(()=>{
         const {colour,lean}=compost(seen)
-        // In winter nothing blooms, and a bed is soil as far as one can see.
-        const bare=smoothstep(initialLevel.deep?55:34,initialLevel.deep?78:49,reach).mul(u.snow.lessThan(.01).select(one,0))
+        // The plants stand thinner from here on, and the ground takes over their colour. In winter nothing blooms, and a bed stays soil.
+        const bare=smoothstep(initialLevel.deep?24:15,initialLevel.deep?78:49,reach).mul(u.snow.lessThan(.01).select(one,0))
         albedo.assign(mix(mix(colour.mul(one.sub(water.mul(.4))),bedAfar(p,(at,scale)=>grown(at,scale),one),bare),albedo,snow))
         look.lean.assign(lean.mul(one.sub(snow)))
       })

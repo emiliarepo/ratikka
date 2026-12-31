@@ -91,7 +91,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
   const groups=Math.max(1,Math.round(rest/2.5)),span=rest/groups,festive=groups>1?seed%groups:-1,dice=(k:number)=>(seed*7+k*13)%11/10-.5
   const low=trade===TRADES.indexOf('clothes')&&kind!=='shoes'
   for(let i=0;i<groups;i++){
-    const u=from+(i+.5)*span+dice(i)*Math.max(0,span-1.7)*.5,goods=cloths[(seed*3+i*5)%cloths.length],size={wide:Math.min(1,span/1.9),deep:Math.min(deep,span/1.9)}
+    const u=from+(i+.5)*span+dice(i)*Math.max(0,span-1.9)*.5,dye=(seed*3+i*5)%cloths.length,goods=cloths[dye],size={wide:Math.min(1,span/1.9),deep:Math.min(deep,span/1.9)}
     if(i===festive){
       for(const [season,parts] of Object.entries(seasonal(kind,seed)))for(const part of parts)put(part,u,part==='stars'?HEAD:floor,[1,1],{trim:goods,season:season as Season,...size})
       continue
@@ -99,8 +99,9 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
     const ware=low?'bust':own[(seed+i)%own.length]
     put(ware,u,floor,[1,1],{trim:goods,...size})
     if(low){
-      if(span>1.6)put('bust',u-.5,floor,[1,1],{trim:cloths[(seed+i*3+2)%cloths.length],wide:.94,deep:deep*.8})
-      put('block',u+.5,floor,[1,1],{trim:cloths[(seed+i+4)%cloths.length],...size})
+      const other=(seed+i*3+2)%cloths.length
+      if(span>1.8)put('bust',u-.62,floor,[1,1],{trim:cloths[other===dye?(other+1)%cloths.length:other],wide:.94,deep:deep*.8})
+      put('block',u+.56,floor,[1,1],{trim:cloths[(seed+i+4)%cloths.length],...size})
     }
     if(ware==='table')put('pendant',u+.1,HEAD,[1,1])
     else put('card',u+(low?.2:dice(i+3)*.5),floor,[1,1],{deep:1})
