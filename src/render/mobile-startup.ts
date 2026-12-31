@@ -11,12 +11,15 @@ export function queueMobileStartup(mobile:boolean,paint:()=>Promise<unknown>){
   }
 }
 
+/** Milliseconds of work between two pauses. Hundreds of steps take less than one, and the pause after each could take fifty. */
+const WORK=8
+
 /** One shared build. While the planner owns the screen, leave a quiet interval
  * after each gesture or transition and give input a frame between factories.
  * Ride releases the wait, including when a finger is still down. */
 export function plannerSteps(launch:Promise<void>,visible:()=>boolean){
   const events=new AbortController()
-  let last=performance.now(),released=false
+  let last=performance.now(),rested=-Infinity,released=false
   const fingers=new Set<number>()
   const activity=(event:Event)=>{
     last=performance.now()
@@ -34,6 +37,7 @@ export function plannerSteps(launch:Promise<void>,visible:()=>boolean){
     wake?.()
   })
   return async()=>{
+    if(performance.now()-rested<WORK&&last<rested&&visible()&&!document.hidden&&!fingers.size)return
     while(!released){
       await new Promise<void>(resolve=>{
         const resume=()=>{wake=undefined;resolve()}
@@ -51,7 +55,10 @@ export function plannerSteps(launch:Promise<void>,visible:()=>boolean){
         last=performance.now()
         continue
       }
-      if(performance.now()-last>=400)return
+      if(performance.now()-last>=400){
+        rested=performance.now()
+        return
+      }
     }
   }
 }
