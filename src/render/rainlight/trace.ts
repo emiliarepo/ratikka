@@ -8,7 +8,7 @@ import {mirroring} from '../gpu/marks.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
 import {streetMet} from './met.js'
-import {LAST,around,coatAround,glassAround,lightAround,lookAround,softAround,sheet,showing,smooth} from './around.js'
+import {LAST,around,coatAround,glassAround,hiddenIn,lightAround,lookAround,softAround,sheet,showing,smooth} from './around.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -51,6 +51,15 @@ export function createLast(space:Space,camera:PerspectiveCamera){
 /** What a ray meets on its way back to the eye turns its far side to the mirror. No picture of the eye holds that. `along` is the part of the
  * ray that leads away from the eye. */
 const trusted=(along:F)=>smoothstep(-.3,.02,along).mul(last.live).mul(step(distance(last.viewer,cameraPosition),.01))
+/** 1 for a place that was hidden in the last picture. A GeForce works out a pane before it knows that the next house covers it. With a search through the
+ * whole city for each of them one picture took seconds, and Windows gave the card up. */
+const hidden=(map:TextureNode)=>Fn(([p]:[V3])=>{
+  const c=last.clip.mul(vec4(p,1)).toVar(),uv=c.xy.div(max(c.w,.05)).mul(.5).add(.5).toVar(),edge=min(uv,uv.oneMinus()).toVar(),out=float(0).toVar()
+  If(last.live.greaterThan(.5).and(distance(last.viewer,cameraPosition).lessThan(.01)).and(c.w.greaterThan(1)).and(min(edge.x,edge.y).greaterThan(0)),()=>{
+    out.assign(hiddenIn(shift=>smooth(map,inSheet(uv.add(shift.div(last.size)))).a,c.w).select(1,0))
+  })
+  return out
+})
 /** The same place in the last picture, where that holds it: where it lies there, the metres to it, and how far it is to be believed. */
 const inLast=(map:TextureNode)=>Fn(([p,r,far]:[V3,V3,F])=>{
   const t=far.toVar(),a=last.clip.mul(vec4(p,1)).toVar(),way=last.clip.mul(vec4(r,0)).toVar()
@@ -105,6 +114,7 @@ export const nearMirrors=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
 })
 /** Metres to the eye within which a pane also shows what stands close before it. */
 const NEAR=26
+const behind=hidden(around)
 // This module and that of the sky need each other, so ask for the triangles only as a shader is built.
 const glass=glassAround(around,initialLevel.passes===3?(p,r,wide)=>streetMet(p,r,wide):undefined)
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
@@ -129,7 +139,7 @@ export const lacquerMirror=(p:V3,r:V3,wide:F):V3=>{
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{
   if(initialLevel.compact)return plain().toVar()
   const image=vec3(0).toVar()
-  If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{image.assign(plain())})
+  If(showing.greaterThan(0).and(near).and(behind(p).lessThan(.5)),()=>{image.assign(glassMirror(p,r))}).Else(()=>{image.assign(plain())})
   image.mulAssign(mirroring)
   return image
 }

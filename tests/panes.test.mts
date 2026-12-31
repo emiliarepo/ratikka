@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
-import {float,vec2,vec3} from 'three/tsl'
+import {float,select,vec2,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {away,behind,facesWindow,lampWay,left,seen,thrown,turned} from '../web/render/gpu/panes.js'
 import {MOVING,WINDOW} from '../web/render/gpu/lamplight.js'
+import {hiddenIn} from '../web/render/rainlight/around.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {saloonLight} from '../web/scene/saloon-light.js'
 import {interior} from '../web/vehicles/stock.js'
@@ -123,4 +124,14 @@ test('a tram lights both sides, and the patch before an open door grows',()=>{
     assert.ok(Math.abs(z)+wide/2<half-1.8)
     for(const [i,centre] of centres.entries())if(i)assert.ok(Math.abs(z-(centre-lengths[i]/2))>=wide/2+.25)
   }
+})
+
+test('a pane behind a house is hidden, and one beside its edge is not',()=>{
+  // One over the metres that the last picture shows there: a wall 20 m away, left of `edge` texels, and a house 80 m away beside it.
+  const hidden=(away:number,edge:number)=>valueOf(hiddenIn(shift=>select(shift.x.lessThan(edge),1/20,1/80),float(away)))[0]===1
+  assert.equal(hidden(80,10),true,'the wall covers it and all around it')
+  assert.equal(hidden(80,1),false,'its house already shows close by')
+  assert.equal(hidden(20,10),false,'a pane in the wall itself')
+  assert.equal(hidden(20.9,10),false,'a pane a little deeper than the wall, as the depth is not exact')
+  assert.equal(hidden(80,-10),false,'nothing stands before it')
 })

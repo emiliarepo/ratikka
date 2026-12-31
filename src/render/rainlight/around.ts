@@ -180,6 +180,12 @@ const besideGap=(map:TextureNode,q:V3,p:V3)=>{
   // How near that thing is cancels out, so the fade runs evenly.
   return smoothstep(0,.9,close.div(wide.max(1e-3))).mul(smoothstep(15,60,wide.div(far.max(.3)).mul(length(p.sub(aroundEye))).mul(FINE/4)))
 }
+/** Whether something nearer stood all around a place that is `away` metres off in the last picture. `seen` is one over the metres there. Beside an edge it is not hidden,
+ * as the edge moves on. */
+export const hiddenIn=(seen:(shift:Node<'vec2'>)=>F,away:F)=>{
+  const farthest=[[0,0],[2,0],[-2,0],[0,2],[0,-2]].map(([x,y])=>seen(vec2(x,y))).reduce((a,b)=>min(a,b))
+  return farthest.mul(away.mul(.97).sub(.5)).greaterThan(1)
+}
 /** The street along `r` as a pane shows it, spread over `wide` metres for each metre on the way. Where the ray ends off the street, or by an
  * outline, nobody knows what the mirror sees, and it fades into the street to either side. Pixels that lie together share that doubt: when
  * each judged for itself, panes fell apart into dots. `close` is how much of what stands near before the pane is wanted. */
