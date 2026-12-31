@@ -177,7 +177,8 @@ export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 const other=blankAir(),TOWN=new Color().setRGB(.128,.093,.034)
 /** The air with the sun at `degrees`. `grey` is how far cloud covers the sky. */
 export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air){
-  out.town.setRGB(.052,.034,.021).multiplyScalar(1-MathUtils.smoothstep(degrees,-9,-1))
+  // What the city throws up at its clouds. Any warmer or brighter, a rainy night has a mauve sky, and wet streets look into it.
+  out.town.setRGB(.002,.006,.018).multiplyScalar(1-MathUtils.smoothstep(degrees,-9,-1))
   read(CLEAR,degrees,out)
   if(degrees<2)toward(out,read(WHITE,degrees,other),whiteNight(midnight))
   // The lamps of the city stand in the low air on a clear night.
