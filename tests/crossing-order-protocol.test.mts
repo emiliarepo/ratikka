@@ -938,3 +938,106 @@ test('a driver leaves a bicycle room to cross behind the rider ahead',()=>{
     assert.ok(flow.visible(at+29,0,0)[0].x>rider.x)
   }
 })
+
+// A tram winds round a terminal loop at walking pace. A driver who takes it for a fast
+// one waits a minute for it, with another tram behind them.
+test('a driver crosses ahead of a tram that its track keeps slow, but not of a fast one',()=>{
+  const cross=(limit:number,gap:number)=>{
+    const flow=new Flow(net,flat,undefined,0),x=-21,pace=limit/3.6
+    const route=new Route('1-0',{length:600,first:0,last:600,points:Array.from({length:301},(_,i):[number,number,number]=>[x,10,i*2-300]),speed:Array.from({length:301},()=>limit),stops:[]})
+    const streets=new Streets(flow,{'1-0':route}),tram={uid:'one',key:'1-0',s:300-gap,speed:pace,stock:'x54' as const}
+    const {spec}=trainBody(route,tram.s,tram.stock),half=spec.lengths.reduce((sum,h)=>sum+h)/2
+    streets.advance(0,[tram],focus,at)
+    assert.ok(flow.accept(0,2,'car',860,0))
+    for(let i=1;i<=100;i++){
+      tram.s+=pace/10
+      streets.advance(.1,[tram],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      assert.ok(!overlaps(covers(car)[0],{x,y:10,z:tram.s-300,tx:0,tz:1,h:half,w:spec.width/2}),JSON.stringify({limit,gap,i}))
+      if(car.x>x+5)return tram.s+half<300
+    }
+    return false
+  }
+  assert.ok(cross(12,55),'the slow tram is still far away')
+  assert.ok(!cross(50,55),'a fast tram would be there')
+  assert.ok(!cross(12,30),'a slow tram that is close comes first')
+})
+
+// The way out of a junction can cross another track far down the street. Only its bends are slow.
+test('a driver who turns into a long street does not count on the speed of the bend all the way',()=>{
+  const start=way([-900,0,0,0],3),straight=[start,way([0,0,0,900],3)]
+  const winding=[start,way([0,0,0,96],3),way([0,96,900,96],3)]
+  const cross=(roads:typeof straight,away:number)=>{
+    const flow=new Flow(build(roads,[-1000,-1000,1000,1000]),flat,undefined,0)
+    const track=(key:string,points:[number,number,number][])=>new Route(key,{length:800,first:0,last:800,points,speed:[50,50],stops:[]})
+    const near=track('1-0',[[-1.675,10,-400],[-1.675,10,88],[-60,10,160],[-60,10,400]]),far=track('2-0',[[-400,10,90],[400,10,90]])
+    const streets=new Streets(flow,{'1-0':near,'2-0':far}),pace=50/3.6
+    const tram={uid:'one',key:'2-0',s:400-away*pace,speed:pace,stock:'x54' as const}
+    const half=trainBody(far,tram.s,tram.stock).spec.lengths.reduce((sum,h)=>sum+h)/2
+    streets.advance(0,[tram],focus,at)
+    assert.ok(flow.accept(0,2,'car',870,0))
+    let left=Infinity
+    for(let i=1;i<=400;i++){
+      tram.s+=pace/10
+      streets.advance(.1,[tram],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      if(!car)break
+      if(car.z>8)left=Math.min(left,i/10)
+      if(Math.abs(car.z-90)<4)assert.ok(tram.s-half>404||tram.s+half<396,JSON.stringify({away,i}))
+    }
+    return left
+  }
+  for(const roads of [straight,winding]){
+    for(const away of [26,30,34])assert.ok(cross(roads,away)<10,'the tram is still '+away+' s away')
+    for(const away of [10,14,18])assert.ok(cross(roads,away)>away,'a tram '+away+' s away comes first')
+  }
+})
+
+// The first driver in front of a tram holds it back while others cross further on. They used to
+// stay until the last of those was off the tracks, and somebody else had taken their turn by then.
+test('a driver in front of a tram leaves as soon as the tram can no longer reach those who cross ahead',()=>{
+  const roads=[way([-900,0,0,0,60,0,900,0],4),way([0,-900,0,0,0,900],3),way([60,-900,60,0,60,900],3)]
+  let early=0,last=10
+  for(const from of [24,30,36])for(const speed of [5,8]){
+    const flow=new Flow(build(roads,[-1000,-1000,1000,1000]),flat,undefined,0),z=1.675
+    const route=new Route('1-0',{length:800,first:0,last:800,points:[[-400,10,z],[400,10,z]],speed:[50,50],stops:[]})
+    const streets=new Streets(flow,{'1-0':route}),tram={uid:'one',key:'1-0',s:366,speed:0,stock:'x54' as const}
+    const {spec}=trainBody(route,tram.s,tram.stock),half=spec.lengths.reduce((sum,h)=>sum+h)/2
+    streets.advance(0,[tram],focus,at)
+    const lane=flow['lanes'].get(0)!,end=flow.links.length[lane]-flow['ends'](lane,2.25)-3
+    // The first number whose driver goes straight on, along the track.
+    let id=0
+    for(;!id;){
+      const next=++last
+      assert.ok(flow.accept(0,next,'car',end,0))
+      const i=flow['id'].indexOf(next),turn=flow['goalOf'](i),l=flow.links,p=l.first[flow['goal'][turn]]
+      if(l.x[p+1]>l.x[p]+.5)id=next
+      else flow['remove'](i)
+    }
+    // Somebody on foot stands in the junction until the other car is on the tracks further on.
+    const person={id:90,x:0,z,y:10,h:.3,w:.3,speed:0,tx:0,tz:1}
+    let crossing=false,left=0,clear=0
+    for(let i=1;i<=400&&!clear;i++){
+      if(i===30){
+        const key=[...flow['lanes']].find(([key,k])=>{const l=flow.links,p=l.first[k],q=p+l.count[k];return key>=0&&Math.abs(l.x[p]-60)<4&&l.z[p]>100&&l.z[q]<30&&l.z[q]>0})!
+        assert.ok(flow.accept(key[0]*2,2,'car',flow.links.length[key[1]]-from,speed))
+      }
+      const cars=flow.visible(at+(i-1)/10,0,0),other=cars.find(a=>a.id===2),first=cars.find(a=>a.id===id)
+      crossing||=!!other&&other.z<z+14
+      streets.others=crossing?[]:[person]
+      // The other driver counts on the first one to stay in front of the tram.
+      if(!crossing)flow['plans'].get(flow['id'].indexOf(2))?.behind.add(flow['id'].indexOf(id))
+      // The tram follows as fast as it can.
+      tram.speed=Math.min(14,tram.speed+.13,Math.sqrt(2*Math.max(0,streets.room(tram)-.5)))
+      tram.s+=tram.speed/10
+      streets.advance(.1,[tram],focus,at+i/10)
+      for(const car of flow.visible(at+i/10,0,0))
+        assert.ok(!overlaps(covers(car)[0],{x:tram.s-400,y:10,z,tx:1,tz:0,h:half,w:spec.width/2}),JSON.stringify({from,speed,i,id:car.id}))
+      if(!left&&first&&first.speed>1)left=i
+      if(other&&other.z<z-5)clear=i
+    }
+    assert.ok(clear,JSON.stringify({from,speed}))
+    if(left)early++
+  }
+  assert.ok(early>=4,early+' of 6 left before the other car was off the tracks')
+})

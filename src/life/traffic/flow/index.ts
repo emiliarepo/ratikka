@@ -52,12 +52,15 @@ function lay(row:Float32Array,at:number,values:readonly number[]){
 const LANE=0,TURN=1
 const short=48        // metres of road too short to hold a queue
 const margin=2         // seconds between the rear of a car and a tram
+const notice=20       // seconds before a tram comes, in which the queue on its track gets to go first
 export const beyond=80         // metres past the last car in sight that trams are known
 const canStopBeforeTurn=(rest:number,speed:number)=>rest>speed*speed/3.4
 const setback=.6      // distance from the junction to the stop line
 const walkingPace=2 // m/s
 const spare=standing+setback      // the driver leaves the standing gap before that line
 const wide=2.7        // two paths closer than this cannot be driven side by side
+/** Where the front of a car enters a bend and has its rear round it, and how fast it goes there. */
+interface Bend {from:number;to:number;top:number}
 interface Exit {f:number;back:boolean;angle:number;weight:number}
 
 export class Flow{
@@ -1030,11 +1033,37 @@ export class Flow{
     return true
   }
   // Seconds until a car has driven this far, at no more than this speed.
-  private takes(i:number,d:number,top:number){
+  // The seconds until a driver has gone so far. A bend holds them back from its start until their rear is round it,
+  // but not on the street before or after, which can be long.
+  private takes(i:number,d:number,cruise:number,bends:readonly Bend[]=[]){
     // When renewing a crossing, the rear can already be past the first rail.
     if(d<=0)return 0
-    const v=Math.min(this.cars.v[i],top),a=.8*this.cars.pull[i],run=(top*top-v*v)/2/a
-    return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
+    const gain=.8*this.cars.pull[i],brake=2
+    let x=0,v=Math.min(this.cars.v[i],cruise),time=0
+    // As fast as allowed over a stretch, and slow enough at its end.
+    const drive=(to:number,top:number,end=top)=>{
+      const length=to-x
+      if(length<=0)return
+      v=Math.min(v,top)
+      end=Math.min(top,Math.max(end,Math.sqrt(Math.max(0,v*v-2*brake*length))))
+      const peak=Math.min(top,Math.sqrt((2*gain*brake*length+brake*v*v+gain*end*end)/(gain+brake)))
+      const last=Math.min(peak,end),up=Math.max(0,peak*peak-v*v)/2/gain,down=(peak*peak-last*last)/2/brake
+      time+=Math.max(0,peak-v)/gain+(peak-last)/brake+Math.max(0,length-up-down)/peak
+      x=to;v=last
+    }
+    for(const {from,to,top} of bends){
+      const at=Math.min(d,from)
+      drive(at,cruise,Math.sqrt(top*top+2*brake*Math.max(0,from-at)))
+      drive(Math.min(d,to),Math.min(top,cruise))
+    }
+    drive(d,cruise)
+    return time
+  }
+  private bendSpeed(turn:number){
+    const l=this.links
+    let top=7
+    for(let q=l.first[turn];q<=l.first[turn]+l.count[turn];q++)top=Math.min(top,Math.max(2,l.v[q]))
+    return top
   }
   private queueBehind(i:number,id:number){
     if(this.id[i]===id)return true
@@ -1084,8 +1113,8 @@ export class Flow{
     let arcs=had?.start===t?had.round:round
     const went=arcs
     const c=this.cars,l=this.links,a=this.kind[c.link[i]]===LANE?c.link[i]:this.goal[c.link[i]],h=c.half[i]
-    const row:{zone:Zone;to:number}[]=[],joins:typeof row=[],turns:number[]=[]
-    let blockedLane=-1,begin=-at,end=-Infinity,along=-Infinity,top=7,b=a      // where the shared stretch ends
+    const row:{zone:Zone;to:number}[]=[],joins:typeof row=[],turns:number[]=[],bends:Bend[]=[]
+    let blockedLane=-1,begin=-at,end=-Infinity,along=-Infinity,cruise=7,b=a      // where the shared stretch ends
     // Whoever drives on the track already needs no more than the way to the next junction at once.
     const lane=t<0,mine=this.shares(i),over=(k:number)=>this.under(i,k),seen=new Set<Zone>()
     // On the approach take the first crossing once, then only those so close
@@ -1162,8 +1191,9 @@ export class Flow{
         if(h>3)for(const zone of this.swings[u]){
           row.push({zone,to:begin+zone.to});end=Math.max(end,begin+zone.to)
         }
-        for(let q=l.first[u];q<=l.first[u]+l.count[u];q++)top=Math.min(top,Math.max(2,l.v[q]))
+        bends.push({from:rest+begin,to:rest+begin+l.length[u]+2*h,top:this.bendSpeed(u)})
         begin+=l.length[u];b=this.goal[u]
+        cruise=Math.min(cruise,l.v[l.first[b]]*c.top[i])
         arcs=this.circle(b)?arcs+1:0
         pass(b,false)
       }
@@ -1234,7 +1264,7 @@ export class Flow{
     const free=({zone,hit,in:enter,out}:typeof all[number])=>{
       const until=covered.get(hit.key)
       if(until!==undefined&&hit.same&&enter<until+2.5){covered.set(hit.key,Math.max(until,out));return true}
-      const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,top)+2*margin:this.takes(i,rest+out+2*h,top)+margin
+      const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,cruise,bends)+2*margin:this.takes(i,rest+out+2*h,cruise,bends)+margin
       const follow=zone.along&&hit.same
       if(clears(hit,this.trams,seconds,follow,stays))return true
       // The tail of a bus may have swung across a merging track even
@@ -1283,10 +1313,30 @@ export class Flow{
   // Whether somebody still needs a car to stay in front of a tram.
   private keeps(i:number){
     for(const [j,plan] of this.plans)if(plan.behind.has(i)){
-      if(!this.over(j,plan))return true
+      if(!this.over(j,plan)&&!this.ahead(j,plan))return true
       plan.behind.clear()
     }
     return false
+  }
+  // Whether a car will be off its tracks before any tram can come, even if nobody holds the trams back any more.
+  private ahead(j:number,plan:{zones:Set<number>;turns:readonly number[]}){
+    const c=this.cars,l=this.links,trams=this.trams.map(t=>t.stop?{...t,stop:undefined}:t),half=c.half[j]
+    if(c.v[j]<1)return false
+    const bends:Bend[]=[]
+    let k=c.link[j],at=-c.s[j],cruise=7
+    for(let n=0;n<8&&k>=0;n++){
+      const turn=this.kind[k]===TURN
+      if(turn)bends.push({from:at-half,to:at+l.length[k]+half,top:this.bendSpeed(k)})
+      else cruise=Math.min(cruise,l.v[l.first[k]]*c.top[j])
+      for(const z of this.under(j,k))if(plan.zones.has(z.id))for(const h of z.hits){
+        const rear=at+h.out+half
+        if(rear>0&&!clears(h,trams,this.takes(j,rear,cruise,bends)+margin,z.along&&h.same))return false
+      }
+      at+=l.length[k]
+      const from=k
+      k=turn?this.goal[k]:plan.turns.find(t=>this.source[t]===from)??(this.held[j]>=0&&this.source[this.held[j]]===from?this.held[j]:-1)
+    }
+    return true
   }
   /** How far the trams on a track may drive while somebody in front of them drives round a junction. */
   limit(key:string,from:number){
@@ -1338,9 +1388,14 @@ export class Flow{
       if(left>20||this.held[i]>=0)continue
       for(const zone of this.under(i,k))if(zone.along)for(const h of zone.hits)if(h.same&&c.s[i]+c.half[i]>h.in+2.25&&c.s[i]-c.half[i]<h.out+.75){
         const rear=h.from+c.s[i]-c.half[i]-h.in
-        if(this.trams.some(t=>t.key===h.key&&t.s<rear&&reaches(t,rear)<12))this.pressed.add(i)
+        if(this.trams.some(t=>t.key===h.key&&t.s<rear&&reaches(t,rear)<notice))this.pressed.add(i)
         if(this.wait[i]>=1&&left<3)at.push([h.key,rear,i])
       }
+    }
+    // The queue in front of a tram can only leave once the cars that fill its way out have left. They go first too.
+    for(const i of this.pressed){
+      const t=c.v[i]<.05&&this.kind[c.link[i]]===LANE?this.goalOf(i):-1,b=t<0?-1:this.goal[t],first=b<0?-1:this.head[b]
+      if(first>=0&&c.v[first]<.05&&this.full(i,b))this.pressed.add(first)
     }
     this.trams=this.trams.map(t=>{
       let stop:readonly [number,number]|undefined

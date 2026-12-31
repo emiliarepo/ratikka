@@ -154,7 +154,7 @@ const upperBound=(arr: ArrayLike<number>,t: number)=>{
 const here={} as Pose
 /** The speed that a bend allows, in m/s. Railway curves are long and canted, and a kink between two
  *  surveyed points is not one of them, so trains are held only by the way the line turns over 100 m. */
-function bend(route: Route,s: number,curvature: number){
+export function bend(route: Route,s: number,curvature: number){
   if(route.vehicle!=='sm5')return Math.sqrt(1.02/Math.max(.0005,Math.abs(curvature)))
   const a=Math.max(0,s-50),b=Math.min(route.length,s+50),turn=route.run(b,here).bearing-route.run(a,here).bearing
   return Math.sqrt(1.3/Math.max(.0005,Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))/(b-a)))
