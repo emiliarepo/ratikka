@@ -8,7 +8,7 @@ import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple,unevenness} from './nodes.js'
 import {lightOf} from './lit.js'
 import {SHADES,away as gapTo,behind,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
-import {EVEN,HEAD,POWER,over,road,roadLight,softPool,streetPool} from './street-pool.js'
+import {EVEN,HEAD,POWER,glossOf,lanternLight,over,road,softPool,streetPool} from './street-pool.js'
 import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
@@ -35,7 +35,7 @@ export const BODIES=24
 /** Lamps that mirror in wet ground lie along the line of sight, however far off. They
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
-const STREAK=.36,OPEN=.8
+const STREAK=.36,OPEN=.5
 /** The same on Ultra, and how many times as strong a dipped beam is there as a lamp that shines all around. In photographs headlights draw the brightest lines of all. */
 const LINES=.5,DIPPED=.5
 /** The brightest that a streak gets where the ground also mirrors the lamp itself. */
@@ -176,7 +176,7 @@ export class Lamplight {
   readonly car=four()
   readonly way=four()
   /** The street lamps beyond those. */
-  readonly far=initialLevel.passes===3?new FarLamps(road,4,reach=>softPool(reach*streetPool.reach,1)[0],FAR_ROADS,lines=>mix(.45,.8,lines)):new FarLamps(over(POWER,HEAD,EVEN))
+  readonly far=initialLevel.passes===3?new FarLamps(road,4,reach=>softPool(reach*streetPool.reach,1)[0],FAR_ROADS,lines=>mix(.45,.8,lines),[-.5,-6.5]):new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
   private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?SOLID+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
@@ -215,14 +215,14 @@ export class Lamplight {
     this.count=this.standing=0
   }
   /** `mirrored` is the share that wet ground may show, and `ahead` is the direction of a beam, as an angle around the vertical, plus `WINDOW` for
-   * a window. A lamp without one shines down, and that of a `street` far along the road as well. */
-  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number,pane?:Pane,street=false){
+   * a window. A lamp without one shines down. `street` is below zero for the lantern of a street, and says which way that runs, see `wayOf`. */
+  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number,pane?:Pane,street=0){
     if(this.count===ALL)return
     const {data}=this,id=this.count++,o=(FIRST*WIDE+id*2)*4
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
     // Street lamps burn warm, against the blue of the sky.
     const green=ahead===undefined?WARM[1]:1,blue=ahead===undefined?WARM[2]:1
-    data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?street?-1:0:ahead+4
+    data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?street:ahead+4
     const power=watt*Math.max(r,g,b)
     if(initialLevel.passes===3&&ahead!==undefined&&ahead>4){
       const p=pane??PLAIN,wide=p[0],tall=p[1],face=p[2],parts=p[3],shades=p[4],from=this.standing
@@ -452,10 +452,13 @@ export class Lamplight {
               })
               const gloss=initialLevel.passes===3?float(1).toVar():null
               if(gloss)If(light.w.lessThan(0),()=>{
-                const {wall,all}=roadLight({up:l.y,left,d,reach,flat:smoothstep(.3,.9,dot(normalView,up))}),given=all.toVar()
-                shape.mulAssign(given)
-                // Light that comes in this low would make dry asphalt shine like a wet one.
-                gloss.assign(wall.div(max(given,.0001)))
+                // Leaves pass on what reaches them from all sides, so a crown is lit above its lamp too.
+                if(seesThrough)shape.mulAssign(CROWN)
+                else{
+                  // Whatever the lines below multiply by for other lamps goes out here.
+                  shape.assign(lanternLight(l,d,left,light.w).mul(d.add(near)).div(left.mul(left).mul(POWER).max(.0001)))
+                  gloss.assign(glossOf(l.y,d,left,reach))
+                }
               })
               const oldShine=shine.toVar(),oldSum=initialLevel.compact?null:sum.toVar()
               lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
@@ -569,6 +572,8 @@ export class Lamplight {
 const SOFT=[.55,1.35] as const
 /** How much less wet stone spreads a lamp to the sides than towards the eye. */
 const NARROW=4
+/** How many times as much light of a street lamp a crown gets as of any other. */
+const CROWN=1.4
 /** Metres up a car after which its own mirror takes a third as much of the lamps. */
 const BODY=1.1
 /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle

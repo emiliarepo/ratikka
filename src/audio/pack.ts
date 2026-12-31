@@ -52,8 +52,8 @@ const spread=(sound:Placed)=>{const size=sizeOf(sound),r=Math.max(.3,Math.hypot(
 const ENDLESS=1e3
 /** Metres from a wall that is too far to throw the wheels back at a car. */
 const FREE=26
-/** Clicks of the lever from its middle to either end. */
-const NOTCHES=5
+/** Clicks of the lever from its middle to either end. The lever of a tram has no steps: one feels its middle and its two ends. */
+const NOTCHES=5,trams:readonly unknown[]=['x54','x34','valmet','sparakoff']
 
 /** Puts one step of the game into a row of numbers, and gives every sound a place among the few that there are. */
 export class Packer{
@@ -114,8 +114,9 @@ export class Packer{
     if(!own||!step)return
     this.lever+=((own.brake?-own.brake:own.power??0)-this.lever)*(1-Math.exp(-step/.11))
     // Whoever rests between two notches stays in the one before.
-    if(Math.abs(this.lever*NOTCHES-this.notch)<.7)return
-    this.notch=Math.round(this.lever*NOTCHES)
+    const notches=trams.includes(own.type)?1:NOTCHES
+    if(Math.abs(this.lever*notches-this.notch)<(notches===1?.95:.7))return
+    this.notch=Math.round(this.lever*notches)
     this.event(NOTCH,this.notch)
   }
   /** How much of a wall there is beside the car, and how near. */
@@ -226,6 +227,7 @@ export class Packer{
       packet[o+S.setts]=sound.setts??0
       packet[o+S.sand]=unit(sound.sand??sound.deep??0)
       packet[o+S.slip]=unit(sound.slip??0)
+      packet[o+S.spin]=sound.spin??Math.abs(sound.speed??0)
       packet[o+S.rough]=sound.rough??0
       packet[o+S.ground]=sound.ground??0
       packet[o+S.wavy]=sound.wavy??0

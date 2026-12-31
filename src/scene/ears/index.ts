@@ -1,5 +1,5 @@
 import type {Matrix4} from 'three'
-import type {Route} from '../../core/route.js'
+import {clamp,type Route} from '../../core/route.js'
 import type {Session} from '../../travel/session.js'
 import type {CityView} from '../city.js'
 import type {Fleet} from '../fleet.js'
@@ -10,7 +10,7 @@ import type {WorkSound} from '../../vehicles/workcars/index.js'
 import type {Bed} from '../../audio/axles.js'
 import type {Call,Floor,Placed,Sole,SoundFrame} from '../../audio/index.js'
 import {initialLevel} from '../../render/levels.js'
-import {SANDING} from '../../travel/drive.js'
+import {Cab} from '../../travel/drive.js'
 import {kinds} from '../../audio/engine/packet.js'
 import {shellOf} from '../../audio/pack.js'
 import {clearsSnow} from '../../life/winter/plough.js'
@@ -70,7 +70,7 @@ export interface Hearing {
   water?:Spot
   /** How much ground is above the ears, from 0 to 1. */
   below:number
-  hall:boolean
+  hall:boolean|'passage'
   work?:WorkSound
   train?:PassingSound
   /** Only in a night of rockets: its plan, and seconds after midnight. */
@@ -111,8 +111,6 @@ const FLOOR={gain:.35,cut:4200}
 const BRAKE=26,CASES=30,ROLLING=3.2e8
 /** Half the length and half the width of a vehicle, and how much air it pushes. */
 const HULLS:Partial<Record<string,readonly [half:number,wide:number,big:number]>>={car:[2.2,.9,.12],van:[2.6,1,.35],lorry:[4.6,1.25,.8],bus:[5.9,1.27,.85],artic:[8.6,1.27,.9]}
-/** Seconds for which the sander blows, and what still runs out of its pipe after that. */
-const POURS=2.4,DRIPS=.12
 /** Metres from one foot to the next. */
 const STRIDE=.72
 /** Seconds for which two are side by side before they are heard to talk. */
@@ -190,7 +188,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     sound.x=dx*right.x+dy*right.y+dz*right.z
     sound.y=dx*up.x+dy*up.y+dz*up.z
     sound.z=dx*ahead.x+dy*ahead.y+dz*ahead.z
-    sound.type=sound.machine=sound.part=sound.speed=sound.power=sound.brake=sound.bend=sound.doors=sound.setts=sound.amount=sound.knocks=sound.foot=sound.sole=sound.deep=sound.long=sound.pace=sound.sand=sound.slip=sound.rough=sound.ground=sound.wavy=sound.filled=sound.keen=sound.rattle=undefined
+    sound.type=sound.machine=sound.part=sound.speed=sound.power=sound.brake=sound.bend=sound.doors=sound.setts=sound.amount=sound.knocks=sound.foot=sound.sole=sound.deep=sound.long=sound.pace=sound.sand=sound.slip=sound.spin=sound.rough=sound.ground=sound.wavy=sound.filled=sound.keen=sound.rattle=undefined
     sound.indoor=sound.other=sound.ring=false
     sound.seed=0
     return sound
@@ -428,12 +426,14 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
   /** Who has been beside whom, and since when. */
   const company=new Map<number,{from:number;last:number}>()
   /** A driver rings for whoever walks in the way. */
-  function warned(own:string|undefined){
+  function warned(own:string|undefined,game:Session){
+    const {rang}=game
+    game.rang=undefined
     for(const [uid,at] of rung)if(at<time-PATIENT)rung.delete(uid)
     for(const {uid,stock,route,s,speed,far} of cast){
       const at=rung.get(uid)
-      if(uid===own||far>BELLS||at===undefined&&Math.abs(speed)<2.5)continue
-      const rings=at===undefined&&(life.people??[]).some(({x,z,speed:walks,aboard})=>{
+      if(uid===own||far>BELLS||at===undefined&&Math.abs(speed)<2.5&&uid!==rang)continue
+      const rings=uid===rang||at===undefined&&(life.people??[]).some(({x,z,speed:walks,aboard})=>{
         if(aboard||walks<.3)return false
         const p=route.pose(s),along=(x-p.x)*p.tx+(z-p.z)*p.tz
         if(along<AHEAD[0]||along>AHEAD[1])return false
@@ -563,7 +563,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(moved>12||outside&&gathered!==outlines?.count||time-looked>LOOK&&(moved>MOVED||time-looked>3)){
         looked=time
         Object.assign(from,eye)
-        if(deep||hall)survey.enclose(deep?'tunnel':'hall')
+        if(deep||hall)survey.enclose(deep?'tunnel':hall==='passage'?hall:'hall')
         else survey.look(eye,city.ground.tiles.get(Math.floor(eye.x/192)+'_'+Math.floor(eye.z/192)),leafy)
         const at=game.walker??eye,{kind}=city.ground.surface(at.x,at.z,at.y)
         floor=hall||deep?'hall':floorOf(kind)
@@ -602,8 +602,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(!game.walking){
         const {car,controlled,route,stock}=game,t=game.train
         cast.push({uid:controlled??'own',stock,wheels:fleet.player.springs.car.spec,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:awayFrom(eye,view,route,car.s),
-          traction:'traction' in t?t.traction:undefined,brake:'brake' in t?t.brake:undefined,
-          sand:'sand' in t&&t.sand>0&&Math.abs(car.speed)>.2?t.sand>SANDING-POURS?1:DRIPS:0,slip:'slip' in t?t.slip:0,rattle:inside&&dt>0?fleet.player.springs.rattled():0})
+          traction:t instanceof Cab?Math.max(0,t.wheels.heard):undefined,brake:t instanceof Cab?clamp(-t.wheels.heard,0,1):undefined,
+          running:t instanceof Cab?t:undefined,rattle:inside&&dt>0?fleet.player.springs.rattled():0})
         if(inside){
           const {tx,tz}=route.pose(car.s),way=car.flip?-1:1
           rush.step(eye,tx*way,tz*way,hulls(controlled??'own'),dt)
@@ -627,7 +627,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         crowds(dt)
         cases()
         if(!inside||doors>.3)nature(now)
-        if(!inside&&!initialLevel.compact&&!now.night)warned(game.walking?undefined:game.controlled??'own')
+        if(!inside&&!now.night&&(!initialLevel.compact||game.rang||rung.size))warned(game.walking?undefined:game.controlled??'own',game)
         if(!inside){
           takeOffs()
           crossings(now)

@@ -91,6 +91,26 @@ A body leans up to 2° within the speed limits. The driver's head moves by one o
 
 Check a change with `tests/springs.test.mts`.
 
+## How a car pulls and brakes
+
+Only the tram or train that somebody drives has motors and wheels of its own. Computer trams follow their timetable. `src/travel/traction.ts` gives each bogie its load, its grip and a slip control, `src/travel/drives.ts` has the numbers of each stock, and `src/travel/railhead.ts` says what lies on the rail. The sum of the bogies is `Cab.acceleration`, and everything that sways, spills or nods reads that one number.
+
+- **Grip.** Dry .36, wet .17, first drops .12, frost .12, snow .11, wet leaves .09, with waves of 10 to 30 m. Leaves lie where a tree that sheds them stands within ten metres. Sand doubles that, and gives no more than .24.
+- **A slip.** The wheels run up or drag, the control lets go after about half a second and takes hold again, and sand falls before that bogie for four seconds. With sand under it the control soon tries for full force again. A bogie that slips tells the others. Each slip lasts one or two seconds. A new tram with half a lever never slips.
+- **The brake.** Motors down to walking speed, then discs. The quick brake adds magnets, which need no grip.
+- **The lever.** No desk here has steps. The hand feels the middle and the two ends. On the Valmet the quick brake lies past a detent, as in its manual. Nothing is published about the levers of the Artic and the X34, so they have no more than that.
+- **Room.** `Cab.stopping()` looks at the rail and the slope ahead, and `drive()` in `src/travel/separation.ts` brakes early enough for the tram ahead. If the service brake cannot hold on a slope, it takes the magnets too.
+
+| From 45 km/h, full brake | Measured | In the game |
+| --- | --- | --- |
+| Valmet, dry | 45 m | 44 m |
+| Valmet, dry, quick brake | 29 m | 28 m |
+| Valmet, oil (measured) or wet leaves (game) | 88 to 107 m | 79 m |
+
+The measurements are of car 70 in [accident report B2/2008R](https://www.era.europa.eu/system/files/2023-07/B2_08R_Report-130608.pdf). No figures of the X54 and the X34 were found. Theirs are estimates from cars like them, and their quick brake is the one that the game had before.
+
+Check a change with `tests/lever.test.mts`.
+
 ## Cars on the street
 
 [`coachwork.ts`](../src/vehicles/cars/coachwork.ts) presses seven bodies of our own. None copies a make, and none may.
@@ -114,6 +134,9 @@ Check a change with `tests/springs.test.mts`.
 - The file holds one side of a body as `N-half`, and the game mirrors it.
 - [`sculpted.ts`](../src/vehicles/cars/sculpted.ts) makes the shapes ready: the finest within 15 m, a lighter one along the street, and the pressed body until both can be drawn. A moving car is a body, its glass, its wheels and a head. A parked one has its wheels in the body, and a blanket of snow in winter.
 - [`enamel.ts`](../src/vehicles/cars/enamel.ts) paints them. Each point knows its material and how open it lies, so one lacquer serves all of a car. A new material needs a line in `sculpted.ts`.
+- What makes a body a car and not a toy is in the skin: straight sides between the axles and corners that sweep back beyond them (`ends` in `Plan`), a nose that leans back and is rounder than the doors (`snout`, `stern`), a barrel side with a sill that tucks in (`barrel`, `tuck`), and a rolled lip round each wheel (`roll`). Tyres stand a finger inside their arch. Judge a body in clay first: `--look DIR clay-front clay-side clay-back clay-face`, then the same with `paint-`.
+- The bonnet and the tailgate end `RIM` inside the edge of the shoulder. A corner that is tighter than that folds the sheet, and a fold shows as a dark chip. Every sheet looks outwards, because its shade is measured on that side: a roof that looked down once had the light of the cabin.
+- A parked tyre sinks `SUNK` into its own rubber and bulges beside the road. A driven one stays round, because it turns.
 - All rows of points in a side run along its two creases. A row that crosses one shows as a dark smudge on a black car.
 - The side of a van is one sheet: a soft bow below a sharp crease and a nearly flat wall above it (`bow`, `soft` and `lip` in its style). Hollows and ledges like those of the other bodies bend the street on such a large panel. `tests/sculpted-cars.test.mts` measures how much the normal sways along the doors of all eight.
 - Paint that looks up mirrors a clean sheet of sky and the sides a darker street. `bodyPaint` in [`lacquer.ts`](../src/render/rainlight/lacquer.ts) does so wherever a shape knows how `open` it is. The dark road under every vehicle is in `optics/bodies.ts`.
@@ -134,6 +157,8 @@ In a tunnel the screens, the passing lamps and a small reading light over the dr
 The light in a cab comes from `light.ts`. The sun falls on the desk only where the street lets it through, so houses and trees shade the desk as the car passes them. `sunReaches` asks the sun's own map at a place 2 m outside, since the roof of the car throws a shadow too. At night the nearest street lamp counts most and its light sweeps over the desk, and the red of tail lights ahead comes in low. `pane.ts` is the inner face of the windscreen. It mirrors the top of the desk and the glow of the screens, and shows dust and the scratches of the wiper around a low sun or a lamp. It adds light and never hides the street. Phones do without it.
 
 On Ultra `shade.ts` draws two maps of what stands in the driver's cab: a fine one from the sun or the nearest street lamp, and a coarse one from the middle of the windscreen for the soft shade under a hand and between switches. `trim.ts` presses a grain into plastic, lays dust in the corners and gives back the lights in each finish. `film.ts` is the glass over the screens: it mirrors the ceiling, the driver and the side windows and shows a pale patch where the sun would be mirrored. The speed, the limit and the doors must stay easy to read through that patch, so look at a low sun when you change it. By day the plastic is a middle grey that `lying` in `trim.ts` takes from the light of the sky, and the screens are dimmer than the street. Name switches with `tape()`, only where the driver can read it. The small keys in rows are `small()` with a `pictogram`, and the articulated trams have about 60 switches there (`denseSwitches` in `artic/console.ts`). Those that the driver uses keep their places. `cabFrit` in `pane.ts` prints the black edge on the windscreen with dots that turn into an even shade before they could flicker.
+
+On Ultra daylight comes into a cab only through its glass. `openings.ts` sends rays from a grid of places, 10 cm apart, past everything solid in the cab, and keeps how much each place sees through the upper and the lower part of the windscreen and through the windows on the left and on the right. That takes half a second for a cab, so `Daylight` does 3 ms of it in each picture once somebody sits there, and then the light fades in over a second. Never do it before the first picture. The colour of the light is asked in every picture: `waiting` in `light.ts` reads what the city knows about the light outside in those four ways, so the desk gets dark under a bridge and warm beside a wall in the sun. Four numbers a corner carry it, and the arms hand on 15 of the 16 values that a card allows, so pack two into one before you add another. In the foot of the windscreen the top of the desk is mirrored in the same light, with the sleeves of the driver and the sheet of paper that `leftPaper` lays before the hood. Dust, finger marks and the trace of a sleeve show on the glass only against the light. They must never hide a signal or a person on the street.
 
 One driver sits in the cab that the player looks out of: `lookThrough` says which one, and nobody sits in any other. Both arms are one mesh and one draw. `arm.ts` has their shape and 19 bones each, `reach.ts` bends the shoulder, elbow, wrist and fingers to a goal, and `driver.ts` decides where the hands go. Give the lever of a new desk a `grip`, the middle of its handle, and a `girth`, half its thickness there. `around()` in `reach.ts` then lays the palm on the handle and bends every finger over the far side until it touches, and `tests/grip.test.mts` checks that no joint bends backwards. Draw `kit.rest` where the other hand lies: flat on the desk, around a rail, or on a wheel. Without one it lies in the lap.
 

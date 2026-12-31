@@ -22,8 +22,11 @@ const PLATE=[.234,.054] as const
 interface Piece {shape:Shape;at?:Matrix4;wheel?:true}
 /** Corners round the finest wheel. Every second one carries a 1, and `enamel` cuts the blocks of the tread from that. */
 const ROUND=30
+/** How far a tyre sinks under the weight of its car, and how far its walls give way, in metres. */
+const SUNK=.011,BULGE=.009
+const smooth=(t:number)=>{const k=Math.min(1,Math.max(0,t));return k*k*(3-2*k)}
 /** One shape for the graphics card out of several. `ink` holds the colour and how open a point is, `finish` its kind, roughness, metal and wear. */
-function joined(pieces:readonly Piece[],names:readonly string[]){
+export function joined(pieces:readonly Piece[],names:readonly string[]){
   const points=pieces.reduce((n,{shape})=>n+shape.open.length,0),corners=pieces.reduce((n,{shape})=>n+shape.index.length,0)
   const place=new Float32Array(3*points),way=new Float32Array(3*points),ink=new Uint16Array(4*points),finish=new Uint8Array(4*points),index=new Uint32Array(corners)
   const p=new Vector3(),n=new Vector3(),colour=new Color()
@@ -64,6 +67,11 @@ function joined(pieces:readonly Piece[],names:readonly string[]){
         b=(p.y-panes[pane].low)/panes[pane].rise/1.2
       }
       if(at){p.applyMatrix4(at);n.transformDirection(at)}
+      // The road presses the foot of a standing tyre flat, and its walls bulge out beside it.
+      if(at&&own===KIND.tyre){
+        p.x+=Math.sign(p.x)*BULGE*Math.exp(-((p.y/.055)**2))*smooth((Math.abs(p.x)-at.elements[12]*Math.sign(p.x)+.16)/.12)
+        p.y=Math.max(0,p.y)
+      }
       p.toArray(place,3*o);n.toArray(way,3*o)
       ink.set([...(own===KIND.tyre?[Math.round(65535*Math.min(1,Math.max(0,(Math.hypot(position[3*i+1],position[3*i+2])/size-.7)/.3))),0,0]:inks[material[i]]),Math.round(Math.min(1,Math.max(0,a))*65535)],4*o)
       finish.set([own,Math.round(rough*255),Math.round(metal*255),Math.round(Math.min(1,Math.max(0,b))*255)],4*o)
@@ -91,9 +99,9 @@ export interface Sculpted {
 }
 
 /** The wheels where a body has them, with their outsides out. */
-function standing(shape:Shape,{axles,w,r}:Coachwork):Piece[]{
+export function standing(shape:Shape,{axles,w,r}:Coachwork):Piece[]{
   return axles.flatMap((z,k)=>[-1,1].map(side=>({shape,wheel:true,at:new Matrix4().makeRotationY(side<0?Math.PI:0)
-    .multiply(new Matrix4().makeRotationX(k*2.1+side*.8)).setPosition(side*(w-.012),r,z)})))
+    .multiply(new Matrix4().makeRotationX(k*2.1+side*.8)).setPosition(side*(w-.012),r-SUNK,z)})))
 }
 
 function sculpt({materials:names,parts}:Model,i:number):Sculpted|undefined{

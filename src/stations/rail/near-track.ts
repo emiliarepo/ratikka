@@ -10,12 +10,12 @@ import {lampLit} from '../../render/lamplight.js'
 import {streetWet} from '../../render/soak.js'
 import {xyz,type LinePose} from '../../render/mesh.js'
 import {pair,triple} from '../../render/gpu/nodes.js'
-import {exposed,SNOW,snowOnTrack,type Depth} from './exposure.js'
-import {clipShape,fresh,HEAPED,levelled} from './bed.js'
+import {exposed,SNOW,snowOnTrack,unwashed,type Depth} from './exposure.js'
+import {clipShape,FILLED,fresh,HEAPED,levelled} from './bed.js'
 import {sleeperAt,type Track} from './turnouts.js'
 
 /** A length of track, and the metres to its first sleeper. */
-export interface Length {a:LinePose;b:LinePose;n:number;track:Track;s:number;next:number}
+export interface Length {a:LinePose;b:LinePose;n:number;track:Track;s:number;next:number;yard?:boolean}
 type Eye={x:number;y?:number;z:number}
 
 /** Real stones lie up to this far from the eye, in metres. Beyond, the picture of them looks the same. */
@@ -38,9 +38,10 @@ const LIFT=.014
 const FAST=3.5
 
 /** Height of the stones on a bed `u` metres from the middle of the track. */
-function high(u:number){
-  for(let i=1;i<HEAPED.length;i++){
-    const [a,h]=HEAPED[i-1],[b,g]=HEAPED[i]
+function high(u:number,yard?:boolean){
+  const shape=yard?FILLED:HEAPED
+  for(let i=1;i<shape.length;i++){
+    const [a,h]=shape[i-1],[b,g]=shape[i]
     if(u<=b)return h+(g-h)*(u-a)/(b-a)
   }
   return -Infinity
@@ -65,7 +66,7 @@ function stonePaint(plane:Node<'vec3'>,way:Node<'vec2'>){
   const mat=lampLit({vertexColors:false}),own=varying(attribute<'vec4'>('stone','vec4')) as unknown as Node<'vec4'>
   // Between the stones hardly any sky gets in.
   const open=smoothstep(-.03,.022,positionWorld.y.sub(own.z)).mul(.72).add(.28)
-  const sky=exposed(plane.x.mul(positionLocal.x).add(plane.y.mul(positionLocal.z)).add(plane.z)),wet=streetWet.mul(sky.rain),face=normalWorldGeometry.y
+  const deep=plane.x.mul(positionLocal.x).add(plane.y.mul(positionLocal.z)).add(plane.z).toVar(),sky=exposed(deep),wet=streetWet.mul(sky.rain),face=normalWorldGeometry.y
   const snow=snowOnTrack(abs(own.x),sky.snow,smoothstep(-.02,.05,positionWorld.y.sub(own.z))).mul(smoothstep(.1,.7,face)).toVar()
   // Crystals of a millimetre or two, and paler and darker veins through the whole stone. It is a metre across before it is made small.
   const inside=positionGeometry.add(own.y.mul(53)).toVar(),point=length(fwidth(positionGeometry)).toVar(),near=smoothstep(.02,.07,point).oneMinus().toVar()
@@ -74,7 +75,7 @@ function stonePaint(plane:Node<'vec3'>,way:Node<'vec2'>){
   // The side that looks at the rail has caught its dust, on some stones thickly.
   const u=abs(own.x),towards=way.mul(sign(own.x)).mul(sign(u.sub(.762)).negate()),luck=own.y.mul(91).fract().toVar()
   const caught=smoothstep(-.1,.75,dot(normalWorldGeometry.xz,towards).add(crystal.mul(.5)).add(vein.mul(.5))).mul(smoothstep(.3,.75,luck)).mul(wheelDust(u.sub(.762).mul(.45).add(.762))).toVar()
-  const stone=granite(positionWorld.xz,u,own.y.mul(.5).add(.5).mul(open).mul(tone),{fresh:own.w.max(0),stop:own.w.negate().max(0),wet})
+  const stone=granite(positionWorld.xz,u,own.y.mul(.5).add(.5).mul(open).mul(tone),{fresh:own.w.max(0),stop:own.w.negate().max(0),wet,dust:unwashed(deep)})
   mat.colorNode=mix(mix(stone,mix(vec3(.17,.085,.045),vec3(.035,.03,.026),step(.8,luck)).mul(tone).mul(open),caught.mul(.62)),SNOW,snow)
   mat.roughnessNode=wet.mul(-.5).add(.93)
   return mat
@@ -194,14 +195,14 @@ export class NearTrack {
         if(flat>REACH*REACH)continue
         const r=spots[n+2]*.42,share=spots[n+3]
         for(let l=0;l<beside.length;l++){
-          const {a,n:long,b,track,next}=beside[l],along=(x-a.x)*a.tx+(z-a.z)*a.tz
+          const {a,n:long,b,track,next,yard}=beside[l],along=(x-a.x)*a.tx+(z-a.z)*a.tz
           if(along<0||along>=long)continue
           const across=(z-a.z)*a.tx-(x-a.x)*a.tz,u=Math.abs(across)
-          if(u>2.2)continue
+          if(u>(yard?2.42:2.2))continue
           // The gang has swept the sleepers and the foot of the rail.
           const row=((along-next)%.65+.65)%.65,tie=Math.min(row,.65-row)
           if(u<1.3+r*.6&&tie<.125+r||Math.abs(u-.762)<.09+r)continue
-          const bed=a.y+(b.y-a.y)*along/long+high(u)-track.layer*.004,d=Math.sqrt(flat+(y-bed)**2)
+          const bed=a.y+(b.y-a.y)*along/long+high(u,yard)-track.layer*.004,d=Math.sqrt(flat+(y-bed)**2)
           // One that shows only a corner is as good in the picture, and farther off so is one that shows half.
           if(d>REACH||share<.14+.08*d||many===LISTED)break
           const o=many++*8
@@ -220,7 +221,7 @@ export class NearTrack {
       const o=i*8,d=found[o+6]
       if(d>reach)continue
       const n=found[o],l=found[o+1],x=found[o+2],z=found[o+3],across=found[o+4],bed=found[o+5],along=found[o+7]
-      const [,oy,,size,,,,kind,tone]=laid[n],{a,track,s}=beside[l]
+      const [,oy,,size,,,,kind,tone]=laid[n],{a,track,s,yard}=beside[l]
       if(counts[kind]===MOST)continue
       const grown=Math.min(1,(reach-d)/FADE),k=counts[kind]++,t=n*9,to=stones[kind].instanceMatrix.array,q=k*16,mark=own[kind].array
       for(let row=0;row<3;row++)for(let c=0;c<3;c++)to[q+c*4+row]=turns[t+row*3+c]
@@ -230,7 +231,7 @@ export class NearTrack {
       mark[k*4]=across*(a.tx*tx+a.tz*tz<0?-1:1)
       mark[k*4+1]=tone
       mark[k*4+2]=bed
-      mark[k*4+3]=fresh(track,s+along)-stained
+      mark[k*4+3]=(yard?0:fresh(track,s+along))-stained
     }
     const deep=this.depth(at)
     this.plane.value.set(this.depth({x:at.x+1,y:at.y,z:at.z})-deep,this.depth({x:at.x,y:at.y,z:at.z+1})-deep,deep)

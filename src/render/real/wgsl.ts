@@ -1,5 +1,6 @@
 /* The way of the light, in the words of the graphics card. A ray leaves from what the game itself has drawn, and goes on among the triangles
  * of the city, from wall to street to sky. */
+import {ACROSS,ALONG,LEVEL,NEAR,POWER,THROWN,TURNS,WIDEST} from '../gpu/street-pool.js'
 
 /** What all steps know. The numbers stand in this order in `Uniforms` of index.ts. */
 export const HEAD=`
@@ -93,6 +94,13 @@ fn dimmed(place:vec4f,light:vec4f,p:vec3f)->vec3f{
   let to=place.xyz-p;let d=dot(to,to);let reach=floor(place.w)/16.;let left=1.-d/(reach*reach);
   if(left<=0.){return vec3f(0);}
   let l=to/sqrt(max(d,1e-4));var shape=(smoothstep(-.2,.52,l.y)*.9+.1);var near=1.;var power=PLAIN;
+  if(light.w<0.){
+    // The lantern of a street, as in gpu/street-pool.ts.
+    let own=-light.w-1.;let turn=floor(own)*PI/${TURNS}.;let side=(l.x*sin(turn)+l.z*cos(turn))/sqrt(max(1.-l.y*l.y,1e-4));
+    let short=smoothstep(${ACROSS},l.y);let long=smoothstep(${ALONG},l.y)*(1.+${THROWN-1}*smoothstep(${WIDEST},l.y));
+    let fade=left*(2.-left);
+    return light.rgb*(mix(short,long,mix(.5,side*side,fract(own)/.9))*fade*fade*${POWER*LEVEL}/(d+${NEAR}));
+  }
   if(light.w>0.){
     let pane=light.w>8.;let turn=light.w-select(4.,12.,pane);let ahead=-(l.x*sin(turn)+l.z*cos(turn));
     if(pane){return vec3f(0);}

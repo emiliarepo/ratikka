@@ -1,4 +1,4 @@
-import {lobbies,lobby} from '../../town/landmarks/asema/hall-plan.js'
+import {lobbies,lobby,westWays} from '../../town/landmarks/asema/hall-plan.js'
 
 /** Metres in the frame of the station, `u` across the tracks and `v` along them. Trains leave towards smaller `v`. */
 export interface Spot {u:number;v:number}
@@ -61,7 +61,7 @@ export function yieldTo(p:{aside:number;way:number},at:Spot&{yaw:number},walker:
   return stop
 }
 
-/** Where people enter and leave the picture: down the stairs to the Metro, and round the corner of the shopping passage. */
+/** Where people enter and leave the picture: down the stairs to the Metro, and in the hallway of the west wing, by the toilets. */
 export type Entry='metro'|'passage'
 /** The place before the stairs where people turn, and the end of the way under the ground. */
 export const STAIRS={head:-13.5,foot:-4.52,end:-4.3} as const
@@ -71,8 +71,9 @@ const doorOf=(gate:number,out:boolean,wide:(half:number)=>number)=>lobbies[gate]
 /** From an entry to a place in the long hall. The kiosks and benches stand beside these ways. */
 export function wayIn(entry:Entry,out:boolean,wide:(half:number)=>number):Spot[]{
   if(entry==='passage'){
-    const u=-89.2+(out?.9:-.9)+wide(.5),v=out?-48+wide(.9):-49.4+wide(.6)
-    return [{u:-94.2,v:-57+wide(.8)},{u,v:-57+wide(.8)},{u,v}]
+    // Out through the northern doorway of the long hall, where people keep to the right as well.
+    const u=-92.68+(out?.7:-.7)+wide(.2),v=westWays[0]+(out?.55:-.5)+wide(.35),room=-112.1+(out?.5:-.5)+wide(.25)
+    return [{u:-98.4+wide(.5),v:-106.6},{u:-98.4,v:room},{u,v:room},{u,v},{u:-79.4+wide(.8),v}]
   }
   const stair=-47.5+(out?.85:-.85)+wide(.45),u=-47.5+(out?1.9:-1.9)+wide(1.7)
   return [{u:stair,v:STAIRS.end},{u:stair,v:STAIRS.head-1.6},{u,v:-19},{u,v:-46.4+wide(1.5)}]

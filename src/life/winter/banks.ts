@@ -9,7 +9,7 @@ import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {CLEAN,ROOT,SKIRT,crustMaterial,heaped as broken,type Winter} from './crust.js'
-import {KERB,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
+import {CUT_OFF,KERB,crestAt,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
 import {cleared,laidBy} from '../../render/winter-day.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
@@ -293,13 +293,20 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
   // The ridge follows its neighbours and runs out into the ground at its ends.
   const heaps:Heap[]=[],set=new Map<Heap,Heap>(),tall=stature()
   const atEdge=(h:Heap)=>Math.min(h.x-tile.x,h.z-tile.z,tile.x+SIZE-h.x,tile.z+SIZE-h.z)<1.3
+  /** Whether somebody cut the bank open there, for a door, a stop or a crossing. Elsewhere it runs out in a low tongue. */
+  const sheer=(h:Heap)=>[...entries.around(h.x,h.z)].some(d=>{
+    const out=(h.x-d.x)*d.nx+(h.z-d.z)*d.nz
+    return out>-.5&&out<8&&Math.abs((h.x-d.x)*d.nz-(h.z-d.z)*d.nx)<2.6
+  })||dropped(h.x,h.z)>.2||!!raised&&ways.some(([u,v])=>raised(h.x+u*1.8,h.z+v*1.8,h.y))
   /** From 0 at the end of a run to 1 a few heaps into it. */
   function taper(h:Heap){
     let least=RUN
     for(const step of [(o:Heap)=>o.next,(o:Heap)=>behind.get(o)]){
-      let n=0,o:Heap|undefined=h
-      while(n<least&&(o=step(o)))n++
-      least=Math.min(least,n)
+      let n=0,o:Heap|undefined=h,last=h
+      while(n<least&&(o=step(last))){last=o;n++}
+      if(cleared&&!o&&sheer(last))continue
+      // On a cleared street the next tile carries the bank on.
+      if(n<least&&!(cleared&&o===undefined&&atEdge(last)))least=n
     }
     const t=least/RUN
     return t*t*(3-2*t)
@@ -314,11 +321,11 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     // The blade sheds a load every few metres. Sink the lightest
     // stretches into the ground, keeping the links across the gaps.
     // High draws them long and low, and lets them run out softly.
-    const long=!cleared&&!initialLevel.compact,often=long?.12:.39,thin=long&&!edge?taper(h):1
+    const long=!cleared&&!initialLevel.compact,often=long?.12:.39,thin=(long||cleared)&&!edge?taper(h):1,open=cleared&&end&&sheer(h)
     const [least,most]=cleared?[.02,.62]:[.21,.57],uneven=long?.35*drift(h.x*.55+3,h.z*.55+5)-.175:0,load=Math.min(1,Math.max(0,(drift(h.x*often+11,h.z*often-7)+uneven-least)/most))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,...cleared?
       // The ledge of a cleared street runs on in one piece, now higher and now lower.
-      {high:end?0:Math.min(TALLEST,h.wide*.9,h.high*(.72+.6*load)*tall),wide:h.wide*(end?.74:.86+.22*load)}:
+      {high:open?CUT_OFF:end?0:Math.min(TALLEST,h.wide*.9,h.high*(.55+.85*load)*tall)*(.12+.88*thin),wide:h.wide*(open?.95:end?.74:.86+.22*load)}:
       long?{y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.35+.85*load)*tall*thin,wide:h.wide*(end?.6:.6+(.12+.32*load)*thin)}:
       {y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}}
     set.set(h,out)
@@ -384,7 +391,7 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
       if(across>right)continue
       const [left,low]=shape[n-1],h=low+(rise-low)*(across-left)/(right-left)
       const start=from[i+3],end=to[i+3]
-      const crest=start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
+      const crest=cleared?crestAt(start,end,t):start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
       top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?upon(crest,across)-.02:(crest+root)*h-root-skirt*(1-h)**2))
       break
     }
@@ -518,7 +525,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
     const along=(d:number)=>Math.min(PARTS-1,Math.max(0,Math.floor(d/size)))
     for(const from of heaps){
       const {next}=from
-      if(next&&(from.high||next.high))parts[along(from.x-x)+PARTS*along(from.z-z)].steps.push([from,next])
+      if(next&&(from.high>0||next.high>0))parts[along(from.x-x)+PARTS*along(from.z-z)].steps.push([from,next])
     }
     const steps=parts.flatMap(part=>part.steps)
     bed.count=steps.length

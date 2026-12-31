@@ -1,12 +1,18 @@
 import {approach,clamp,type Pose,type Route} from '../../core/route.js'
 import {Axles,partAt,type Bed,type Wheels} from '../../audio/axles.js'
 import {floorOf} from '../../audio/pack.js'
+import {SANDING,type Cab} from '../../travel/drive.js'
 import type {Placed,SoundFrame,TramVoice} from '../../audio/index.js'
 import type {Put} from './index.js'
 import type {Spot} from './survey.js'
 
+type Running=Pick<Cab,'wheels'|'direction'|'speed'|'sand'>
+/** Metres that a wheel rolls in one turn. */
+const ROUND=1.86
+/** The sander pours for a moment. After that only what is left in the pipe comes down. */
+const POURS=2.4,DRIPS=.12
 /** A tram as the ears take it: where it is on its route and what its driver does. */
-export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** Sand that falls and wheels that slip, from 0 to 1. */sand?:number;slip?:number;/** A blow of its doors in this picture. */rattle?:number;far:number}
+export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** The cab of whoever drives it, which knows what each bogie does. */running?:Running;/** A blow of its doors in this picture. */rattle?:number;far:number}
 /** One of the few trams that have a sound of their own. */
 class Machine{
   uid=''
@@ -16,11 +22,52 @@ class Machine{
   used=false
   readonly axles=new Axles()
   private speed=NaN
+  /** How much faster than the car its slipping wheels run, how far each bogie has turned, and the brakes that have been handed over. */
+  private off=0
+  private readonly turned:number[]=[]
+  private handed=NaN
   begin(uid:string,run:number){
     this.uid=uid
     this.run=run
     this.speed=NaN
-    this.power=this.brake=0
+    this.power=this.brake=this.off=0
+    this.handed=NaN
+  }
+  /** The part of the car that a bogie of its driver belongs to. Whoever drives backwards has the first one at the end. */
+  private part({wheels:{bogies},direction}:Running,i:number,facing:number){
+    const at=bogies[i].at*direction*facing,near=bogies[0].at/2
+    return at>near?0:at<-near?2:1
+  }
+  /** What the slip control does under this part of the car. */
+  slips(sound:Placed,part:number,{running,flip}:Heard,dt:number){
+    if(!running)return
+    const {wheels:{bogies},sand}=running,v=Math.abs(running.speed),facing=flip?-1:1
+    let slip=0,pours=0,most=0
+    for(const [i,b] of bogies.entries()){
+      const off=b.off(v)
+      if(b.driven&&Math.abs(off)>Math.abs(most))most=off
+      if(this.part(running,i,facing)!==part)continue
+      slip=Math.max(slip,clamp(Math.abs(off)/2,0,1))
+      if(v>.2&&b.sand>0)pours=sand>0&&sand<=SANDING-POURS?DRIPS:1
+    }
+    if(!part)this.off+=(most-this.off)*-Math.expm1(-dt/.04)
+    sound.slip=slip
+    sound.sand=pours
+    sound.spin=Math.max(0,v+this.off)
+  }
+  /** Adds the knock of the discs that take over, and of wheels that have slid themselves flat, to those of the rail. */
+  beats(knocks:number[],part:number,{running,flip}:Heard,dt:number){
+    if(!running||!(dt>0))return knocks
+    const {wheels}=running,v=Math.abs(running.speed),turns=v*dt/ROUND
+    for(const [i,{flat}] of wheels.bogies.entries())if(this.part(running,i,flip?-1:1)===part){
+      const was=this.turned[i]??i*.37,now=was+turns
+      this.turned[i]=now%1
+      if(flat>.02&&now>=1&&turns<4)for(let n=1;n<=now;n++)knocks.push(.15*flat*Math.min(1,v/4),(n-was)*ROUND/v)
+    }
+    // The callipers of all bogies close at once.
+    if(wheels.handed>this.handed)knocks.push(.03+.05*wheels.blow,.004*part)
+    if(part===2||!(wheels.handed>=this.handed))this.handed=wheels.handed
+    return knocks
   }
   /** Whoever keeps to a timetable has no levers, but the speed shows what the car does. */
   drive({speed,traction,brake}:Heard,dt:number){
@@ -122,12 +169,11 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put,under:(x:n
         sound.speed=speed*facing
         sound.power=m.power
         sound.brake=m.brake
-        sound.sand=tram.sand
-        sound.slip=tram.slip
+        m.slips(sound,part,tram,dt)
         sound.bend=p.curvature
         sound.doors=doors
         sound.setts=route.bridgeAt(s+facing*at)?1:0
-        sound.knocks=part<3?knocks[part]:undefined
+        sound.knocks=part<3?m.beats(knocks[part],part,tram,dt):undefined
         const wear=part<3&&(inside||!other)?bed?.(route.key).wear?.(s+facing*at):undefined
         if(wear){
           sound.wavy=clamp(wear.wavy+waved(p.curvature),0,1)
