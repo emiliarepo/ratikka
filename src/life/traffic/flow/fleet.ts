@@ -30,7 +30,7 @@ import {CLOSE,blinker,rolling,type Rolling} from './rolling.js'
 import type {Underfoot} from './underfoot.js'
 
 /** How strong both dipped lamps of a car are together on High and Ultra, and how many metres from the eye the last of their light lies. */
-const DIPPED=76,SEEN=130
+const DIPPED=100,SEEN=130
 // Windows of the light shapes look as the see-through ones do from far away, so that nobody sees one change into the other.
 const glass=0x5d717c
 function van(near:boolean){

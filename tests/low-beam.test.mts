@@ -15,7 +15,7 @@ const HIGH=.62
 function light([x,y,z]:readonly [number,number,number],normal:readonly [number,number,number]=[0,1,0],tip=0,soft=false){
   const to=[-x,HIGH-y,-z],d=to.reduce((sum,v)=>sum+v*v,0),l=to.map(v=>v/Math.sqrt(d)) as [number,number,number]
   const left=Math.max(0,1-d/DIPS**2),facing=Math.max(0,l.reduce((sum,v,i)=>sum+v*normal[i],0))
-  return 76*left*left*valueOf(beamOf(vec3(...l),float(packed(0,tip)),float(DIPS),float(HIGH-y),soft))[0]*POWER/(d+8)*facing
+  return 100*left*left*valueOf(beamOf(vec3(...l),float(packed(0,tip)),float(DIPS),float(HIGH-y),soft))[0]*POWER/(d+8)*facing
 }
 
 test('a dipped beam is brightest 10 to 20 m ahead, already lies at five and ends near forty',()=>{
@@ -31,6 +31,8 @@ test('a dipped beam is brightest 10 to 20 m ahead, already lies at five and ends
 test('its upper edge keeps out of the eyes that come the other way and climbs at the kerb',()=>{
   const at=(x:number,y:number)=>light([x,y,15],[0,0,-1])
   assert.ok(at(0,1.5)<at(0,.2)/20)
+  // Lit house fronts above the cars looked as if a street lamp stood there.
+  for(const y of [1.5,3,6])assert.ok(light([-4,y,10],[0,0,-1])<.6,`${light([-4,y,10],[0,0,-1])} on a wall ${y} m up`)
   assert.ok(at(4,.8)<at(-4,.8)/5,'a person at the kerb is seen, a driver on the other side is not blinded')
 })
 

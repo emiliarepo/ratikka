@@ -2,7 +2,7 @@ import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type 
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,fwidth,length,max,min,mix,mod,
   metalness,normalView,normalWorld,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
-import {BEAM,BESIDE,beamOf,beamSide,packed} from './beam.js'
+import {BEAM,BESIDE,FILMED,GLINT,beamOf,beamSide,ofCar,packed} from './beam.js'
 import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
@@ -37,7 +37,7 @@ export const BODIES=24
 const STREAK=.36,OPEN=.5
 const LINES=.5
 /** How much of a beam a wet road sends on, beside a lamp that shines all around. In photographs headlights draw the brightest lines of all. */
-const DIPPED=.03
+const DIPPED=.036
 /** The brightest that a streak gets where the ground also mirrors the lamp itself. */
 const CALM=1.2
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
@@ -432,7 +432,7 @@ export class Lamplight {
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
                 shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),beamOf(l,light.w,reach,delta.y)))
                 // Much of the light that grazes a wet street stays on the water and runs on.
-                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.6).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
+                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(select(ofCar(reach),FILMED[1],FILMED[0])).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
               })
               const gloss=initialLevel.passes===3?float(1).toVar():null
@@ -452,7 +452,7 @@ export class Lamplight {
               // Dipped beams meet wet stone at grazing incidence. A point
               // source would leave an unbounded white patch on polished slabs.
               If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
-                const glint=shine.sub(oldShine).toVar()
+                const glint=shine.sub(oldShine).mul(select(ofCar(reach),GLINT,1)).toVar()
                 shine.assign(oldShine.add(glint.div(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))))
               })
             })

@@ -30,19 +30,25 @@ const CLIMB=.27,CLIMBED=.03
 const STEPS=1024
 export const packed=(ahead:number,tip=0)=>(Math.floor((ahead+4)*STEPS)+.5+Math.min(.24,Math.max(-.24,tip))*2)/STEPS
 
+/** The part of the grazing light of a beam that a film of water keeps from the stone. The lamps of a car spread their light, and some of it gets through. */
+export const FILMED=[.6,.25] as const
+/** Wet stone and kerbs show the lamps of a car as lines already. This much of the glint of single grains is left beside them, or a kerb far ahead is a white bar. */
+export const GLINT=.1
+/** Whether a beam comes from the lamps of a car. */
+export const ofCar=(reach:F)=>initialLevel.passes>1?reach.greaterThan(DIPS-1).and(reach.lessThanEqual(FULL)):bool(false)
 /** How strong a beam is from its lamp towards a place, beside a lamp that shines all around. `l` is the way from the place to the lamp, `down` the metres from the
  * lamp down to it, and `way` the number that `packed` made. `soft` is for wet stone, which mixes what comes from many heights. */
 export function beamOf(l:V3,way:F,reach:F,down:F,soft=false):F{
   const turn=way.sub(4),tip=fract(way.mul(STEPS)).sub(.5).div(2),flat=inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01))
   const ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate(),aside=ahead.mul(flat)
   // On a hill the road rises or falls with the beam.
-  const low=l.y.add(tip.mul(aside)),own=initialLevel.passes>1?reach.greaterThan(DIPS-1).and(reach.lessThanEqual(FULL)):bool(false)
+  const low=l.y.add(tip.mul(aside)),own=ofCar(reach)
   // A dipped beam is brightest a few degrees below its lamp and faint before the nose. Little of it goes straight ahead, or a platform
   // edge would be white along its whole length. It does not reach a station below.
   const steep=max(low.sub(.03),0).div(.055),tram=smoothstep(0,.08,low).mul(.97).add(.03).div(steep.mul(steep).add(1))
   // To the right of the way ahead.
   const right=l.x.mul(cos(turn)).sub(l.z.mul(sin(turn))).mul(flat),cut=low.add(min(max(right,0).mul(CLIMB),CLIMBED))
-  const under=max(low.sub(AIM),0).div(FALLS),car=smoothstep(-.004,.02,cut).mul(.985).add(.015).div(pow(under,2.3).add(1))
+  const under=max(low.sub(AIM),0).div(FALLS),car=smoothstep(-.004,.02,cut).mul(.9985).add(.0015).div(pow(under,2.3).add(1))
   // A full beam goes straight ahead and a little above, so masts and trunks catch it far away and the track before the nose hardly.
   const tilt=low.sub(.015),across=tilt.div(select(tilt.greaterThan(0),.03,.07)),high=across.mul(across).add(1)
   const dipped=select(own,car,tram),level=select(reach.greaterThan(FULL),float(1).div(high.mul(high)),soft?sqrt(dipped):dipped).mul(smoothstep(6,3,down))
