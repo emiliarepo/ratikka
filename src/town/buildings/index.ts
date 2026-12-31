@@ -2,7 +2,7 @@ import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,type 
 import {shopsInFrontOf,BOARD,frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
 import {shopsOf} from './shopfronts/model.js'
 import {SIZE,type Tile} from '../ground/spatial.js'
-import {films,plotNumber,slotOf} from '../years/cut.js'
+import {ages,plotNumber,slotOf} from '../years/cut.js'
 import {sashFlag} from './stone/survey.js'
 import {AGES,ageOf} from './residential/sashes.js'
 import {coursed} from './residential/districts.js'
@@ -25,6 +25,10 @@ import type {PitchedRoof} from './solid/pitched.js'
 import {createFacade,FacadeMaterial} from './facade.js'
 import type {Sky,SkyUniforms} from '../../render/weather.js'
 import {window,type ShopLight} from '../../render/optics/lamps.js'
+import {WINDOW as FACES} from '../../render/gpu/lamplight.js'
+import {NIGHTLONG} from '../../render/shop-hours.js'
+import {initialLevel} from '../../render/levels.js'
+import {elevation} from '../ground/spatial.js'
 
 interface Building extends BuildingFinish,Finish {
   rings?:unknown
@@ -261,12 +265,24 @@ export function plasterPaint(rows:readonly Front[]){
   return chosen
 }
 const clay=[0x966353,0xbca38d,0xd1bca2,0xb08468,0x8f6557,0xd9c4a0]
+// The tones above were chosen for a photograph of red clay that is laid over them. Ultra draws each brick itself and needs the colour of the
+// brick: half of the houses red to brown, as in the streets of the city, and half buff.
+const burnt=[0x8c5340,0xbf9f7f,0xd1bca2,0x96604a,0x774b3d,0xd9c4a0]
+/** Fired clay as it looks from the pavement. From the air even red brick is a pale pink beige, and a grey one is greenish. The redder the
+ * sample, the nearer it comes to a real red-brown brick. The rest stays buff or the warm grey of sand-lime brick. */
+export function firedClay(c:T.Color,own:number){
+  c.setRGB(c.r+1e-3,c.g+1e-3,c.b+1e-3)
+  const grey=.2126*c.r+.7152*c.g+.0722*c.b,red=T.MathUtils.smoothstep(c.r/c.g,1.12,1.5)
+  const g=1/Math.max(c.r/c.g,1.03+.03*own,Math.min((c.r/c.g)**(1+2*red),2.3+.5*own)),b=g/Math.max(c.g/c.b,1.12+.48*Math.sqrt(red))
+  return c.setRGB(1,g,b).multiplyScalar(T.MathUtils.lerp(grey,Math.min(grey,.105+.05*own),red)/(.2126+.7152*g+.0722*b))
+}
 const cutStone=[0xbab9af,0xe3d7c6,0x9ca5a6,0xb49588]
 /** The coat of a wall as it looks after years in the street. A picture from the air is pale and greenish, and beside a photograph from the
  * pavement every house would be the same grey. So Ultra gives a wall back the warmth of its lime, a bit more or less of it from house to house.
  * Soot shows on a pale wall and hardly on a dark one. */
 function lived(b:BuildingFinish,hex:number){
-  const own=(n:number)=>hash(b.seed*31+n)/2**32,c=color.setHex(hex),measured=b.colour?.[0]!=null&&!bareBrick(b)
+  const own=(n:number)=>hash(b.seed*31+n)/2**32,c=color.setHex(hex),sampled=b.colour?.[0]!=null,measured=sampled&&!bareBrick(b)
+  if(sampled&&!measured)firedClay(c,own(1))
   if(measured)c.setRGB(c.r*(1.06+.05*own(1)),c.g*(.97-.04*own(2)),c.b*(.93-.07*own(3)))
   const grey=.2126*c.r+.7152*c.g+.0722*c.b,more=measured?1+.5*own(4):1,value=(.84+.17*own(5))*(1-Math.min(.2,.6*grey)),part=(v:number)=>Math.max(0,grey+(v-grey)*more)*value
   return c.setRGB(part(c.r),part(c.g),part(c.b)).getHex()
@@ -287,7 +303,7 @@ function mapped(b:BuildingFinish & Finish & {landmark?:string|null},plaster?:num
   if(finish==='modern')return gradeSwatch(b,0xeeede7)
   const k=finish??b.kind
   if(!finish&&!b.landmark&&ordinary(b)&&b.colour?.[0]==null){
-    const tones=bareBrick(b)?clay:b.facade==='stone'?cutStone:
+    const tones=bareBrick(b)?modelled()?burnt:clay:b.facade==='stone'?cutStone:
       k==='jugend'||k==='classic'||k==='functional'?paints:null
     if(tones===paints)return plaster??paint(b.seed)
     if(tones)return tones[hash(b.seed)%tones.length]
@@ -597,12 +613,12 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   // Only houses close by have the ground of their tile, and nobody sees into a passage from afar.
   const lanes=h?gateways(b.renderTri??a,base):[]
   // Estimate the occupied envelope from the dominant lengths of vertical faces.
-  let highest=base+estimated,longest=0
+  let highest=base+estimated,longest=0,main:Plane|undefined
   for(const p of planes){
     const width=p.hi-p.lo
     p.finish=b.mesh?roofFinish(p,base,height,stories):0
     if(p.finish<0)continue
-    if(p.finish!==setback&&(width>longest||width===longest&&p.top>highest)&&p.top>base+estimated*.63){longest=width;highest=p.top}
+    if(p.finish!==setback&&(width>longest||width===longest&&p.top>highest)&&p.top>base+estimated*.63){longest=width;highest=p.top;main=p}
     p.spans=width<1.36?0:Math.max(1,Math.round(width/bay))
     p.lane=p.finish===0?lanes.find(l=>Math.abs(p.top-l.ceiling)<.02&&p.bottom<l.ceiling-1.5):undefined
     if(p.lane)p.spans=0
@@ -665,8 +681,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const size=(metres:number)=>{const v=Math.round(clamp(metres/16,0,1)*65535);return [v>>8,v&255]}
     atlas.push(...size(pitch),...size(step))
     p.offset=atlas.length/4
-    const closed=blankGable(b,p.hi-p.lo,longest)
-    if(p.finish===0&&modelled()&&ordinary(b)&&(b.mesh?blindEnd(b,p.hi-p.lo,longest):closed&&slabHouse(b)))p.gable=true
+    // A front that steps back and forth is in pieces as short as an end. Only a real end stands across the longest wall.
+    const across=!main||Math.abs(p.dx*main.dx+p.dz*main.dz)<.5
+    const closed=across&&blankGable(b,p.hi-p.lo,longest)
+    if(p.finish===0&&across&&modelled()&&ordinary(b)&&(b.mesh?blindEnd(b,p.hi-p.lo,longest):closed&&slabHouse(b)))p.gable=true
     if(closed||p.gable){
       for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,p.gable&&tiled(b.seed)?CLAD:0)
       describe(p)
@@ -1044,8 +1062,9 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,belt=deep&&modelled()&&!roof&&!b.landmark&&levels>1&&b.top-base>=6?coursed(b):undefined
   // The ledge above the street floor is a model on some houses. The half step after the age says so, and then the wall does not paint one too.
   // The quarter step says that every floor has a band, whose shade the wall paints, and an eighth that shops
-  // leave no room for the lowest one.
+  // leave no room for the lowest one. The last step is for walls of sheet metal.
   const look=typ+(age?AGES.indexOf(age)+1:0)/8+(belt?.course?1/16:0)+(belt?.bands?1/32+(shops?.some(r=>r.shops.length)?1/64:0):0)
+    +(deep&&modelled()&&b.facade==='sheet metal'&&!brick&&b.kind!=='timber'?1/128:0)
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const lane=plane?plane.lane:ny<-.999?lanes.find(l=>Math.abs(a[q+1]*.01-l.ceiling)<.005):undefined
@@ -1086,8 +1105,8 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         // Preserve the signed narrow and fitted flags in the low two bits.
         dst.type[it+3]=(p.offset*4+sash)*(width/(p.spans||1)<2.06?-1:1)
       }else if(lane){
-        // Metres from the first end and below the ceiling, and how long the passage is.
-        dst.field[it]=lane.along(x,z);dst.field[it+1]=lane.ceiling-y;dst.field[it+2]=lane.length
+        // Metres from the first end and below the ceiling, how long the passage is, and metres from its middle.
+        dst.field[it]=lane.along(x,z);dst.field[it+1]=lane.ceiling-y;dst.field[it+2]=lane.length;dst.field[it+3]=lane.across(x,z)
       }else{
         dst.field[it]=(x*acrossX+z*acrossZ)*1.83
         dst.field[it+1]=plane?y-plane.bottom:0
@@ -1193,6 +1212,19 @@ const chanceOf=(grains:T.Texture|undefined)=>{
   return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
 }
 
+/** The light of the lamps in a passage: on its own floor, and out of each end over the pavement, as far as the walls let it. The walls and
+ * the ceiling have it from their shader, on every level. */
+function passageLights(lanes:readonly Gateway[],cx:number,cz:number,h:Int16Array,out:ShopLight[]){
+  const ground=(x:number,z:number)=>elevation(h,clamp(x+96,0,192),clamp(z+96,0,192))
+  for(const {ceiling,mouths,lamps} of lanes){
+    for(const [x,z] of lamps)out.push([[cx+x,ceiling-.35,cz+z,5.5+Math.max(0,ceiling-ground(x,z)-4),80,1,.8,.52],NIGHTLONG])
+    for(const {x,z,dx,dz,width} of mouths){
+      const foot=ground(x-dz*.6,z+dx*.6),tall=(ceiling-foot)/2
+      if(tall<.9||tall>4)continue
+      out.push([[cx+x,foot+tall,cz+z,6,width*4,1,.8,.52,Math.atan2(-dz,dx)+FACES,[width/2,tall,1.8/width,1]],NIGHTLONG])
+    }
+  }
+}
 // A tile from the city has the ground that shops need. A test may bring only houses.
 const furnished=(tile:object):tile is Tile=>'ground' in tile&&'blocked' in tile&&'h' in tile
 
@@ -1210,7 +1242,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     for(const {b,roof,plant} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0)+(plant?.length??0))/3
     if(!count)return null
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
-      field:new Float32Array(count*4),type:new Float32Array(count*4)},plot=films?new Float32Array(count):undefined
+      field:new Float32Array(count*4),type:new Float32Array(count*4)},plot=ages()?new Float32Array(count):undefined
     const atlas=[0,0,0,0]
     recent.clear()
     let i=0
@@ -1224,6 +1256,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
       const storey=recent.get(b)?.shape.storey??3,house=1+numbers.get(b.id)!
       if(plot)for(let v=from;v<i;v++)plot[v]=plotNumber(house,Math.abs(dst.norm[v*3+1])>.6?0:dst.type[v*4]>=0?storey:1)
       const known=recent.get(b)
+      if(known&&tile.h&&initialLevel.passes===3)passageLights(known.shape.lanes,tile.x+96,tile.z+96,tile.h,shops)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
       yield
     }

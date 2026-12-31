@@ -9,6 +9,7 @@ import {occupied} from '../../web/town/buildings/walls.js'
 import {trackFinder} from '../../web/town/streets/signals/tracks.js'
 import {validData as validSignals} from '../../web/travel/signals.js'
 import {readBarriers} from '../../web/town/streets/roads/record.js'
+import {PORTAL,readEnclosures} from '../../web/town/streets/fences/record.js'
 import {fitBridges,section} from '../../web/town/bridges/index.js'
 import {createPasilansilta} from '../../web/town/bridges/pasila/index.js'
 import {replacedWays,createRedi} from '../../web/town/landmarks/redi/index.js'
@@ -30,7 +31,7 @@ import {routesFrom,type Route} from '../../web/core/route.js'
 
 export type Point=[x:number,y:number,z:number]
 /** An upright face in plan: its two ends, and from which height to which it stands at each. */
-export interface Fence {kind:'wall'|'railing'|'road barrier'|'quay railing';id:string;a:[number,number];b:[number,number];low:[number,number];high:[number,number]}
+export interface Fence {kind:'wall'|'railing'|'road barrier'|'quay railing'|'fence';id:string;a:[number,number];b:[number,number];low:[number,number];high:[number,number]}
 
 export const tileOf=(x:number,z:number)=>cellKey(x,z)
 const cell=8,bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
@@ -85,6 +86,10 @@ function fences(tile:Tile):Fences{
     const at=(p:readonly [number,number,number?]):[number,number,number]=>[tile.x+p[0],p[2]??localSurface(tile,tile.x+p[0],tile.z+p[1]).y,tile.z+p[1]]
     const a=at(row.points[i-1]),b=at(row.points[i])
     out.add({kind:'road barrier',id:`${key}/b${n}`,a:[a[0],a[2]],b:[b[0],b[2]],low:[a[1],b[1]],high:[a[1]+row.height,b[1]+row.height]})
+  }
+  for(const [n,row] of readEnclosures(tile).entries())if(row.kind&&row.kind!==PORTAL)for(let i=1;i<row.points.length;i++){
+    const [a,b]=[row.points[i-1],row.points[i]],low:[number,number]=[localSurface(tile,...a).y,localSurface(tile,...b).y]
+    out.add({kind:'fence',id:`${key}/f${n}`,a,b,low,high:[low[0]+row.height,low[1]+row.height]})
   }
   return out
 }

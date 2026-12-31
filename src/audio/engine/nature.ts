@@ -110,7 +110,11 @@ class Bubbles{
   }
 }
 
-/** Water: waves against a quay, or a gutter in the rain. */
+/** Where the water of a street falls: out of a rain pipe, or through a grate into the well below it. */
+export const falls=['pipe','drain'] as const
+export type Fall=typeof falls[number]
+
+/** Water: waves against a quay, or a pipe that brings the rain down from a roof. */
 export class Water{
   readonly out=new Float32Array(BLOCK)
   private readonly bubbles:Bubbles
@@ -119,7 +123,10 @@ export class Water{
   private readonly swell:Drift
   private readonly small:Drift
   private last=0
+  private readonly falls:Hits
+  private due=.4
   constructor(private readonly rate:number,private readonly noise:Noise){
+    this.falls=new Hits(rate,noise,16)
     this.bubbles=new Bubbles(rate,noise)
     this.wash=new Band(rate,700,.6)
     this.slap=new Band(rate,240,1)
@@ -139,18 +146,52 @@ export class Water{
     this.bubbles.run(out)
     return out
   }
-  gutter(rain:number,seed:number){
-    const {out,noise,rate}=this,dt=BLOCK/rate,k=1+.3*this.small.step(dt),loud=db(72)*Math.sqrt(rain)*k
-    this.wash.to(2100+seed%5*260,.7)
-    this.slap.to(520+seed%7*40,2.5)
-    for(let i=0;i<BLOCK;i++){const x=noise.next();out[i]=loud*(.8*this.wash.run(x)+.6*this.slap.run(noise.next()))}
-    for(let i=0;i<3;i++)if(noise.chance(dt*36*rain))this.bubbles.add(620,3400,loud*noise.between(.2,.9))
+  /** A drain: a deep gurgle in a well of stone, and after the rain a drop that falls a long way. */
+  drain(flow:number,seed:number){
+    const {out,noise,rate}=this,dt=BLOCK/rate,f=.85+seed%7*.06
+    out.fill(0)
+    if(flow>.1){
+      const k=Math.max(.2,1+.6*this.small.step(dt)+.3*this.swell.step(dt)),loud=db(80)*Math.sqrt(flow)*k
+      this.slap.to(215*f,3)
+      this.wash.to(620*f,1.3)
+      for(let i=0;i<BLOCK;i++)out[i]=loud*(1.3*this.slap.run(noise.next())+.5*this.wash.run(noise.next()))
+      if(noise.chance(dt*26*flow*k))this.bubbles.add(170*f,820,loud*noise.between(.5,1.5))
+      if(noise.chance(dt*16*flow))this.falls.add({hz:noise.between(1500,3400),q:1.3,level:loud*noise.between(.3,.8),seconds:.03,attack:.003})
+    }else if((this.due-=dt)<0){
+      this.due=noise.between(1.2,5)
+      const loud=db(82)*noise.between(.4,1),hz=noise.between(620,980)*f
+      for(const [delay,share] of [[0,1],[.045,.4],[.1,.22],[.17,.1]] as const)this.falls.add({hz,end:hz*1.35,level:share*loud,seconds:.07,delay,attack:.005})
+    }
+    this.falls.run(out)
+    this.bubbles.run(out)
+    return out
+  }
+  /** A rain pipe: water that tumbles down inside the tin, and breaks on the stone below its mouth. When the rain is over it drips, ever more seldom. */
+  pipe(flow:number,seed:number){
+    const {out,noise,rate}=this,dt=BLOCK/rate,f=.8+seed%9*.05
+    out.fill(0)
+    if(flow>.1){
+      const k=1+.35*this.small.step(dt)+.2*this.swell.step(dt),loud=db(75)*Math.sqrt(flow)*k
+      this.slap.to(340*f,3.4)
+      this.wash.to(1050*f,1.6)
+      for(let i=0;i<BLOCK;i++)out[i]=loud*(1.1*this.slap.run(noise.next())+.35*this.wash.run(noise.next()))
+      for(let i=0;i<2;i++)if(noise.chance(dt*34*flow))this.bubbles.add(420*f,1900,loud*noise.between(.2,.8))
+      if(noise.chance(dt*70*flow))this.falls.add({hz:noise.between(2300,6400),q:1.2,level:loud*noise.between(.25,.8),seconds:noise.between(.008,.022),attack:.002})
+    }else if((this.due-=dt)<0){
+      this.due=noise.between(.35,.9)*(1+seed%5*.45)*(.12/Math.max(.02,flow))**.6
+      const loud=db(87)*noise.between(.5,1)
+      this.falls.add({hz:noise.between(3000,5200),q:1.1,level:.7*loud,seconds:.014,attack:.002})
+      this.falls.add({hz:noise.between(880,1500)*f,end:1900*f,level:.5*loud,seconds:.045,delay:.007,attack:.004})
+      // It rings in the shoe of the pipe.
+      this.falls.add({hz:410*f,level:.3*loud,seconds:.09,delay:.003,attack:.004})
+    }
+    this.falls.run(out)
     this.bubbles.run(out)
     return out
   }
 }
 
-/** What happens once and somewhere else: a siren, a tower, a door. */
+/** What happens once and somewhere else: a siren or a tower. */
 export class Event{
   readonly out=new Float32Array(BLOCK)
   private readonly hits:Hits
@@ -184,21 +225,6 @@ export class Event{
       const loud=db(119)*noise.between(.88,1)
       for(const [ratio,level,seconds] of [[.5,.5,9],[1,.75,6.5],[1.2,.8,5],[1.503,.4,3.4],[2,1,4],[2.52,.3,1.8],[3.01,.36,1.6],[4.16,.24,1]])
         hits.add({hz:pitch*ratio*(1+noise.next()*.0004),level:loud*level,seconds,attack:.004})
-    }
-    hits.run(out)
-    return out
-  }
-  /** A heavy front door falls shut, once in a while. */
-  door(){
-    const {out,hits,noise}=this
-    out.fill(0)
-    if(this.left<0){
-      this.left=0
-      const f=noise.between(.85,1.2),creak=noise.chance(.5)
-      if(creak)for(let i=0;i<7;i++)hits.add({hz:noise.between(620,760)*f,level:db(74),seconds:.05,delay:i*.075+noise.share()*.02,attack:.004})
-      hits.add({hz:92*f,end:58*f,level:db(100),seconds:.24,delay:.9,attack:.003})
-      hits.add({hz:410*f,q:1.4,level:db(98),seconds:.12,delay:.9,attack:.001})
-      hits.add({hz:1900*f,q:3,level:db(88),seconds:.05,delay:.96,attack:.001})
     }
     hits.run(out)
     return out

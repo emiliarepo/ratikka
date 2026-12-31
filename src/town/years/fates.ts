@@ -1,5 +1,5 @@
 import type {Mesh,Object3D} from 'three'
-import {films} from './cut.js'
+import {ages} from './cut.js'
 
 /** What stands in a street, and the year in which its kind came to be usual there. These years are a rule of the film and no survey: nobody has written down
  * when each lamp and sign was put up. The first match counts. */
@@ -31,7 +31,7 @@ export function fates(){
   return {
     /** `houses` go with their plots alone, and `things` with their kind too. True if there was something new. */
     mark(houses:readonly (Object3D|undefined)[],things:readonly (Object3D|undefined)[],now=performance.now()){
-      if(!films||now<next)return false
+      if(!ages()||now<next)return false
       next=now+400
       const before=known.size
       const take=(roots:readonly (Object3D|undefined)[],kind:(o:Object3D)=>number)=>{

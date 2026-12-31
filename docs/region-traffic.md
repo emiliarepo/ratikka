@@ -195,6 +195,47 @@ and a road blocker once a second. The first count covers the ridden tram up to a
 all trams within 330 m, including the ridden tram and the time after arrival. A nearby blocker can still
 be some distance ahead. These counts alone do not show what caused a delay.
 
+## An order for drivers and cyclists
+
+Before granting a crossing, check that everyone can still leave in
+some order. Include a cyclist who is returning to view, a driver who
+is turning, and anyone waiting for either of them. A stopped car can
+still block the way out with its nose. A rider can still reach a second
+bend while the driver brakes at the first one.
+
+1. Compare both paths through the first place beyond the conflict where
+   the whole vehicle can stop. Count the ground already occupied and the
+   distance each will travel before it can stop. A rider who has stopped
+   still needs a way past the front of the car. A driver already on the
+   rails needs the exit until the rear is clear.
+2. Before either advances, try the new stopping place. Follow each
+   dependency, including a rider waiting for another rider and a driver
+   waiting for room in the next lane. Remove everyone with a clear way
+   out, then everyone who waited only for them. The tram goes first up
+   to the first vehicle already on its track. Use the same test
+   (`stranded`) when a rider joins the street. Follow the connected
+   queue to a clear exit or a repeated vehicle, with no limit on its
+   length. A missing exit at the edge counts as blocked until loaded.
+   Traffic behind the group cannot take a place it already occupies.
+3. If the move would leave a circle, wait before it takes away the last
+   way out. Give up any unused turns that would block whoever can still
+   leave. Keep protection under a vehicle until it clears. A change of
+   turn cancels the old request and its unused reservations together.
+   The new route has to pass the same checks.
+
+A tram never asks permission. A vehicle already on the track gets the
+way out first. Every other refusal must name the body, reservation or
+missing exit that keeps the move unsafe. Recheck as those change.
+Among eligible conflicting requests keep the oldest first. With a clear
+downstream exit and a finite group, someone can always move and each
+completion shortens the queue. This does not promise a time bound for a
+closed exit or an uninterrupted stream of trams.
+
+On 31 December 2026 this was compared on 140 rides: 14 tram lines both
+ways at 07:30, 08:00, 12:00, 16:30 and 17:15. Every ride arrived, no road
+user touched a tram and none arrived later. Circles of 20 s or more went from six to
+none, and the longest hold of a nearby tram from 105 s to 30 s.
+
 ## Cyclists
 
 Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even when fewer than
@@ -215,7 +256,44 @@ beside the lane. A tram rings and brakes as it does for a pedestrian.
 A rider waiting behind someone cannot set off through them. A tram waiting on
 a queue lets the cyclist in front of it clear the crossing, even if the driver
 who needs that space has reserved a conflicting turn.
+A stopped tram also lets a cyclist pass if the queue in front of it waits for them, through any number of
+cyclists and drivers in between. The tram could not move before that cyclist does. Other cyclists still wait for the tram.
 At angled crossings, cyclists leave room for an approaching driver to brake.
+
+A stopped bicycle shortens the space beyond the tracks. Count everyone
+already granted entry before admitting one more car, including when
+the crossing and the queue are on the same lane. Check every point of
+the turn against the bicycle. The rear can sweep over a wheel between
+two points where there was still clearance.
+
+A cycle path can cross a lane twice between junctions. If a car already
+blocks the second crossing or cannot brake before it, the rider waits
+before the first one. Check the next 36 m along the paths. When the car
+has already entered a longer turn, an approaching rider needs to see the
+rest of that turn too. Follow a grant across short connecting lanes to
+its last turn. For a single turn, the rider sees the grant as soon as
+the driver can no longer stop before the line and give it back.
+
+A driver stopped behind bicycles cannot claim priority over the riders
+who must move first. Follow the queue to its head. Those riders still
+check the car and its braking distance, including where their path
+crosses the lane again. A driver turning alongside the bicycle can still
+cross its path before both are going the same way. Once the rider is in
+the lane, the driver has to wait for the bicycle to leave. Both still
+check for the other vehicle and its braking distance. Leave room for the
+front wheel even after coming to a stop. Time spent waiting never changes
+the space needed by either body.
+
+Follow the drivers yielding to one another as well as the queue of
+bicycles. A driver cannot ask another to yield if the first driver
+needs the second to move. The second driver still checks occupied
+turns, the receiving lane, trams and people in the way.
+
+Follow a stopped line of bicycles to its front. If the first rider needs
+space under the car waiting for the last rider, the driver gives up the
+unused turn and requests another legal exit. Changing course still
+requires a clear receiving lane and permission to cross the tracks.
+
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
 those two groups and from any crossing already reserved.

@@ -1,9 +1,9 @@
+import {seasonOfMonth} from '../core/calendar.js'
 import type {Season,Weather} from './weather.js'
 
 /** The season outside in Helsinki, by calendar month. */
 export function seasonNow(date=new Date()):Season{
-  const month=Number(new Intl.DateTimeFormat('en',{timeZone:'Europe/Helsinki',month:'numeric'}).format(date))
-  return month<3||month===12?'winter':month<6?'spring':month<9?'summer':'autumn'
+  return seasonOfMonth(Number(new Intl.DateTimeFormat('en',{timeZone:'Europe/Helsinki',month:'numeric'}).format(date)))
 }
 /** The sky to draw when nobody can tell us the real one. */
 export const usualSky:Readonly<Record<Season,Weather>>={spring:'clouds',summer:'clouds',autumn:'overcast',winter:'overcast'}

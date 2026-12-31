@@ -1,3 +1,5 @@
+import {lightsUp,type Day} from '../../../core/calendar.js'
+import {ROLL,furled} from '../shopfronts/cloth.js'
 import {GREY,RED,SAWN} from '../../ground/stones.js'
 import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
 import type {Node} from 'three/webgpu'
@@ -5,6 +7,7 @@ import {abs,attribute,length,positionGeometry,select,varying} from 'three/tsl'
 import {model,readied,type Model,type Shape} from '../../../render/models.js'
 import {number,triple} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
+import {createHours} from '../../../render/shop-hours.js'
 import type {Season,SkyUniforms} from '../../../render/weather.js'
 import {CLOTHS,clothOf} from '../glass.js'
 import type {Opening,PaintedWall} from '../index.js'
@@ -56,7 +59,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
   pipe:{wide:1,high:3.1,edge:.5},
   'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},porch:{...pane,wide:1.15,edge:.1},slim:{wide:2.4,high:.41},lintel:{wide:2.4,high:.62},sheet:{wide:2.4,high:.58,edge:.1},
-  'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
+  grille:{...pane,edge:.1},'bay-low':{...pane},'ground-boards':{...pane,edge:0},'ground-tiles':{...pane,edge:0},bistro:{wide:1.2,high:1.3,edge:0},ledge:{wide:1.2,high:1.2,edge:.09},'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
   'room-boards':{...pane,edge:0},'room-tiles':{...pane,edge:0},station:{wide:.96,high:2.05},counter:{wide:1.26,high:1.34,edge:.1},case:{wide:1.24,high:1.27,edge:.05},setting:{wide:1.45,high:.95,edge:.4},
   stool:{wide:.4,high:.77,edge:.2},foldtable:{wide:1.2,high:.95,edge:.1},booktable:{wide:1.2,high:1,edge:.1},gondola:{wide:1.2,high:1.5,edge:.05},menu:{wide:1.2,high:2.42,edge:.06},picture:{wide:1.2,high:2.4,edge:.6},
   bench:{wide:1.2,high:1.19},tree:{wide:.7,high:1.7},cooler:{wide:1.2,high:2.2,edge:.09},'wall-rail':{wide:1.2,high:2,edge:.05},
@@ -82,7 +85,7 @@ const BLIND=.45
 const dyes=CLOTHS.map(rgb=>new Color(...rgb)),slate=new Color(.4,.41,.42),raise=new Matrix4()
 
 /** The dice of the wall's shader: the red of the grain picture at whole numbers. */
-const dice=(x:number,y:number)=>{
+export const dice=(x:number,y:number)=>{
   const {data,width,height}=grit.image as {data:Uint8Array;width:number;height:number}
   const at=(v:number,n:number)=>((Math.floor(v)%n)+n)%n
   return data[4*(at(y,height)*width+at(x,width))]/255
@@ -199,7 +202,7 @@ export function createUnits(u:SkyUniforms){
    * stands for them goes by the same number, so a house never lacks both. */
   const ready={windows:number(),fronts:number(),shops:number()},shows=(family:Family)=>family==='shops'?ready.shops.min(ready.fronts):ready[family]
   /** Where the camera stood when the parts were chosen. All that hides or shows for them goes by this place. */
-  const eye=triple(0,-1e4,0),shut=number(),last=new Vector3(Infinity)
+  const eye=triple(0,-1e4,0),hours=createHours(),last=new Vector3(Infinity)
   const paints:Partial<Record<Family,ReturnType<typeof joinery>>>={},tried=new Set<Family>()
   let stale=false,left=false,when:Season='summer'
   group.name='Windows'
@@ -216,7 +219,7 @@ export function createUnits(u:SkyUniforms){
     piles.set(name,{mesh,count:0,drawn,room})
   }
   async function build(family:Family,found:Model){
-    const paint=joinery(u,grit,eye,found.materials,shows(family),family==='shops'?shut:undefined),{solid,pane,sheet,room,plug}=paint,own=new Group()
+    const paint=joinery(u,grit,eye,found.materials,shows(family),family==='shops'?hours:undefined),{solid,pane,sheet,room,plug}=paint,own=new Group()
     own.visible=false
     group.add(own)
     for(const [name,levels] of found.parts){
@@ -266,10 +269,12 @@ export function createUnits(u:SkyUniforms){
     if(thing<(office?3:6))put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
   }
 
+  let lit=true,rolls=false
   /** Choose the parts around the camera. Nothing happens while it stands still. `lacking` says that the last picture left out what waits for
    * its shader, and `unseen` that nobody sees the next. */
-  function step(at:Vector3,{lacking=false,unseen=false,season=when}:{lacking?:boolean;unseen?:boolean;season?:Season}={}){
-    if(season!==when){when=season;stale=true}
+  function step(at:Vector3,{lacking=false,unseen=false,season=when,day}:{lacking?:boolean;unseen?:boolean;season?:Season;day?:Day}={}){
+    const lights=!day||lightsUp(day),rolled=furled.value>.5
+    if(season!==when||lights!==lit||rolled!==rolls){when=season;lit=lights;rolls=rolled;stale=true}
     for(const family of FAMILIES)if(paints[family])ready[family].value=comesIn(ready[family].value,{tried:tried.has(family),lacking,unseen})
     if(!made.size||!stale&&last.distanceToSquared(at)<.25)return
     last.copy(at)
@@ -279,9 +284,9 @@ export function createUnits(u:SkyUniforms){
     for(const own of piles.values())own.count=0
     for(const units of tiles.values())for(const unit of units){
       const far=unit.middle.distanceTo(at),of=made.get(unit.part)
-      if(!of||far>=unit.reach||unit.season&&unit.season!==when||behind(unit,at))continue
+      if(!of||far>=unit.reach||unit.season&&unit.season!==when||!lit&&festive.has(unit.part)||behind(unit,at))continue
       const level=Math.min(of.levels-1,far<FINE?0:1)
-      put(`${unit.part} ${level}`,unit)
+      put(`${unit.part} ${level}`,rolls&&unit.part==='awning'?rolledUp(unit):unit)
       if(of.glass)put(`${unit.part}-glass ${level}`,unit)
       if(!unit.opening)continue
       const window=unit.part.startsWith('window')
@@ -305,8 +310,10 @@ export function createUnits(u:SkyUniforms){
     }
   }
   return {group,ready,eye,step,built,
-    /** The share of shops that are closed. */
-    shut,
+    /** All parts of the tiles around, also those too far off for a model. */
+    *all():Generator<Unit>{for(const units of tiles.values())yield* units},
+    /** What burns in the shops at this hour. */
+    hours,
     /** The parts of a tile, until `drop`. */
     offer(key:string,units:readonly Unit[]){tiles.set(key,units);stale=true},
     drop(key:string,units:readonly Unit[]){if(tiles.get(key)===units){tiles.delete(key);stale=true}},
@@ -315,6 +322,16 @@ export function createUnits(u:SkyUniforms){
       for(const {mesh} of piles.values()){mesh.geometry.dispose();mesh.dispose()}
       for(const paint of Object.values(paints))for(const material of Object.values(paint))material.dispose()
     }}
+}
+
+/** What hangs in a shop window from Advent until the day of Nuutti. */
+const festive:ReadonlySet<string>=new Set(['stars','arch'])
+const packs=new WeakMap<Unit,Unit>(),pressed=new Matrix4()
+/** An awning against its wall. The model has the wall at .27 and the top at 0. */
+function rolledUp(unit:Unit){
+  let own=packs.get(unit)
+  if(!own)packs.set(unit,own={...unit,matrix:unit.matrix.clone().multiply(pressed.makeScale(1,ROLL.high,ROLL.deep).setPosition(0,0,.27*(1-ROLL.deep)))})
+  return own
 }
 
 /** `made`: how far each point moves for a metre of growth, two numbers that `madeOf` takes apart. Bars, rails and mouldings move as a whole. */

@@ -16,11 +16,16 @@ const goods=[0x7d2f2a,0x2d4a63,0x6f8257,0xc79a3c,0x53607a,0xb8846a,0x6d2c48,0xcf
 const floors=[0x6d4a2c,0x8a7a66,0x4a3424,0x9b8768].map(c=>new Color(c)),tiles=[0x8d8a82,0x55575a,0xa79c86].map(c=>new Color(c))
 const TALL=2.72,UNIT=1.2
 
+/** The floor of a shop, the same behind its door, at its window and in its room. */
+export function floorOf(trade:number,kind:string,seed:number){
+  const sells=kind==='shoes'?kind:TRADES[trade],tiled=sells==='food'||sells==='pharmacy'||sells==='salon'||sells==='flowers'||sells==='cafe'&&seed%2===0
+  return {tiled,coat:tiled?tiles[seed%tiles.length]:floors[seed%floors.length]}
+}
 /** Shelves, counters, tables and lamps of a shop, by its trade. Two shops of one trade get other shelves, another floor and another order. */
 export function furnishRoom(stand:Stand,{trade,kind:shop,seed,chance,width,from,to,door}:Interior){
   const kind=shop==='shoes'?'shoes':TRADES[trade]??'clothes',deep=to-from,wide=width-.08,pick=<V>(list:readonly V[],k=0):V=>list[(seed+k)%list.length]
-  const tiled=kind==='food'||kind==='pharmacy'||kind==='salon'||kind==='flowers'||kind==='cafe'&&seed%2===0,wood=kind==='pub'?pick(woods.slice(0,2)):kind==='pharmacy'?woods[4]:pick(woods),trim=pick(goods,2)
-  stand(tiled?'room-tiles':'room-boards',0,from,[wide,TALL],'out',{deep,coat:tiled?pick(tiles):pick(floors),trim:wallOf(trade,chance)})
+  const {tiled,coat}=floorOf(trade,shop,seed),wood=kind==='pub'?pick(woods.slice(0,2)):kind==='pharmacy'?woods[4]:pick(woods),trim=pick(goods,2)
+  stand(tiled?'room-tiles':'room-boards',0,from,[wide,TALL],'out',{deep,coat,trim:wallOf(trade,chance)})
   let count=0
   const more=(k:number,part='')=>({coat:wood,trim:pick(goods,k*3),hue:part==='bench'||part==='stool'?[0,3,1,3][seed%4]:(seed+k)%4})
   /** Parts side by side along a wall, each a little wider or narrower than drawn so that they fill it. */

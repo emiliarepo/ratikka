@@ -24,8 +24,8 @@ export function vuosaariWalks(stations:MetroData['stations']){
   const obstacles:Obstacle[]=[]
   for(const l of layouts)for(const item of l.furniture){
     for(const u of item.seat?[-.82,0,.82]:[0]){
-      const [x,,z]=l.world([item.x+u,0,0])
-      obstacles.push({x,z,radius:item.seat?.52:.36,stationId:l.station.id})
+      const [x,,z]=l.world([item.x+u,0,item.z??0])
+      obstacles.push({x,z,radius:item.seat?.52:item.kind==='map'?.57:item.kind?.2:.36,stationId:l.station.id})
     }
   }
   return {layouts,mapped,obstacles}

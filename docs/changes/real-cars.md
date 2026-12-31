@@ -1,3 +1,2 @@
-On Ultra, the cars in the street are cars of today: eight bodies on large wheels, with thin lamps, dark glass and lines that catch the sky.
-Their paint mirrors the sky and the street, and shows the dust of summer, drops of rain and the salt of winter. Parked cars lie under snow.
-In frost, exhaust steams behind waiting cars.
+On Ultra the cars have true curves: noses that lean back, sills that tuck in, wheels inside their arches, lamps with lenses behind the glass and tyres that rest on the road.
+Roofs and bonnets now catch the light of the sky.

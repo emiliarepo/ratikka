@@ -388,6 +388,7 @@ export function createStock(){
             if(!open[s]){
               open[s]=new T.Mesh(saved(key+'/open'+x,()=>opened(plain,x)),mesh.material)
               open[s].rotation.y=mesh.rotation.y
+              open[s].receiveShadow=true
               group.add(open[s])
             }
             open[s].visible=want

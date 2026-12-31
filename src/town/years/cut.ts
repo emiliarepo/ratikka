@@ -8,8 +8,8 @@ type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
-/** Phones and the steps without films never look anything up. */
-export const films=initialLevel.passes>1&&!initialLevel.compact
+/** Whether houses can go back through their years. Phones and the lighter steps never look anything up. The step is known only after all files are read. */
+export const ages=()=>initialLevel.passes>1&&!initialLevel.compact
 /** Tiles to each side of the table and of the map of plots before both begin anew, and metres to a tile. */
 export const TILES=16,AROUND=8,SIZE=192,SIDE=AROUND*SIZE
 /** Where a tile has its houses in the table. */
@@ -68,9 +68,9 @@ const grows=(m:unknown)=>!!(m as {grows?:boolean}|undefined)?.grows
 /** Puts whatever stands higher than its house does now onto the cut. The walls end there, the roof comes down to be a floor, and shadows, mirrors and
  * traced light follow, since they all draw these corners. */
 const {setupPosition}=NodeMaterial.prototype
-if(films)NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder:NodeBuilder){
+NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder:NodeBuilder){
   const place=setupPosition.call(this,builder),{geometry,camera,object}=builder as unknown as {geometry:BufferGeometry;camera?:unknown;object:InstancedMesh}
-  if(!camera||!geometry.hasAttribute('position'))return place
+  if(!ages()||!camera||!geometry.hasAttribute('position'))return place
   // Three gives a corner its place where a shader first reads it. Inside a branch it would do so again after it, and undo the cut.
   const local=positionLocal.toVar()
   if(grows(this)||grows(object.material)){

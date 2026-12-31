@@ -3,12 +3,12 @@ import {BLOCK,Band,Drift,Hits,Low,Modes,Noise,db,ease,ramp,wave} from './dsp.js'
 export const wheels=['car','van','lorry','artic','bus','cycle','harja','sf50','ananas','kauko','plough','pram','chair','case'] as const
 export type Wheels=typeof wheels[number]
 /** What a road user does now. The seed decides what drives it. */
-export interface Trip {type:number;speed:number;power:number;brake:number;wet:number;snow:number;setts:number;seed:number;/** Steel in the tyres, from 0 to 1. */studs:number}
+export interface Trip {type:number;speed:number;power:number;brake:number;wet:number;snow:number;setts:number;seed:number;/** Steel in the tyres, from 0 to 1. */studs:number;/** How deep the water is that the wheels run through, from 0 to 1. */pool:number;/** Whoever cycles rests their legs now and then. */rests:boolean}
 
 /** Tyres on the road, an engine or an electric motor, and air brakes. */
 export class Road{
   readonly out=new Float32Array(BLOCK)
-  readonly trip:Trip={type:0,speed:0,power:0,brake:0,wet:0,snow:0,setts:0,seed:0,studs:0}
+  readonly trip:Trip={type:0,speed:0,power:0,brake:0,wet:0,snow:0,setts:0,seed:0,studs:0,pool:0,rests:false}
   private readonly tread:Band
   private readonly belly:Band
   private readonly spray:Band
@@ -16,6 +16,14 @@ export class Road{
   private readonly rubber:Low
   /** Most of what a tyre throws up is below 5 kHz. */
   private readonly mist:Low
+  /** Fine drops that hiss off the tread, and the sheet of water from a puddle. */
+  private readonly fine:Band
+  private readonly sheet:Band
+  private pool=0
+  /** The pawls in the hub of a bicycle, and seconds until its rider pedals or rests again. */
+  private readonly pawls:Modes
+  private turns=2
+  private pedals=true
   private readonly cobbles:Modes
   private readonly pipe:Modes
   private readonly clatter:Band
@@ -41,6 +49,10 @@ export class Road{
     this.belly=new Band(rate,130,.8)
     this.spray=new Band(rate,2700,.45)
     this.mist=new Low(rate,3300)
+    this.fine=new Band(rate,5200,.7)
+    this.sheet=new Band(rate,1700,.45)
+    this.pawls=new Modes(rate,3)
+    this.pawls.set([[2750,9,.9],[4350,11,1],[6900,9,.4]])
     this.rubber=new Low(rate,1500)
     this.clatter=new Band(rate,1900,.7)
     this.crunch=new Band(rate,620,.7)
@@ -54,7 +66,7 @@ export class Road{
     this.drift=new Drift(noise,.7)
   }
   reset(){
-    this.roll=0
+    this.roll=this.pool=0
     this.wasFast=false
     this.hits.clear()
     const big=this.big
@@ -96,13 +108,20 @@ export class Road{
     const heavy=this.big?1.9:1,goal=v<.15?0:db(99)*heavy*(v/11.1)**1.6*(1-.45*t.snow)*(1+.12*slow),step=(goal-this.roll)/BLOCK
     this.tread.to((this.big?640:860)*(1-.4*t.snow)*(.85+.15*Math.min(1.5,v/11)),.75)
     const wet=t.wet*(1-t.snow)*1.5*(1+.35*this.flutter.step(BLOCK/rate)),tone=(v/(this.big?.052:.031))/rate
-    let level=this.roll
+    // A puddle lasts for as long as the wheels are in it. Its water flies up at once and falls slowly.
+    const deep=t.pool*(1-.6*t.snow)*Math.min(1.4,v/8)*3.2,sink=(deep-this.pool)*ease(BLOCK/rate,deep>this.pool?.018:.16)/BLOCK,fine=.55*wet*Math.min(1.2,v/9)
+    let level=this.roll,pool=this.pool
     this.roll=goal
+    this.pool+=sink*BLOCK
     for(let i=0;i<BLOCK;i++){
       const x=noise.next()
       level+=step
       this.lug+=tone
       out[i]+=level*(2*this.rubber.run(this.tread.run(x))*(1+.25*wave(this.lug))+.9*this.belly.run(noise.next())+(.1+1.3*wet)*this.mist.run(this.spray.run(noise.next())))
+      if(wet>.02){
+        const y=noise.next()
+        out[i]+=level*fine*this.fine.run(y)+(pool+=sink)*level*this.sheet.run(y)
+      }
     }
     this.lug%=1
     this.winter(v,t,heavy)
@@ -168,16 +187,27 @@ export class Road{
   private cycle(v:number,t:Trip){
     const {out,noise,rate}=this
     if(v<.2)return
-    const level=db(71)*Math.sqrt(v/5)*(1+.9*t.wet+t.setts),rides=t.seed%3===0?0:1
+    const level=db(71)*Math.sqrt(v/5)*(1+.9*t.wet+t.setts),rides=this.pedalled(t)?1:0
     this.tread.to(1500*(1-.5*t.snow),.6)
-    // A chain purrs. Whoever rolls lets the freewheel tick.
-    const step=(rides?v*48/5.2:v*21/2.1)/rate,chain=db(rides?65:72)*3
+    // A chain purrs. Whoever rolls lets the freewheel tick, the faster the faster it goes, and no pawl falls just like the last.
+    const step=(rides?v*48/5.2:v*21/2.1)/rate,chain=db(65)*3,{push}=this
+    push.fill(0)
     for(let i=0;i<BLOCK;i++){
       this.stone+=step
-      if(this.stone>=1){this.stone-=1;this.click=noise.between(.6,1)}
-      this.click*=rides?.982:.965
-      out[i]+=level*1.6*this.tread.run(noise.next())+chain*this.click*this.clatter.run(noise.next())
+      if(this.stone>=1){this.stone-=noise.between(.86,1.14);this.click=noise.between(.6,1)}
+      this.click*=rides?.982:.93
+      if(rides)out[i]+=chain*this.click*this.clatter.run(noise.next())
+      else push[i]=this.click*noise.next()
+      out[i]+=level*1.6*this.tread.run(noise.next())
     }
+    this.pawls.run(push,out,rides?0:db(80)*(.7+.06*v))
+  }
+  /** Whether the rider pedals. Your own legs say so themselves. */
+  private pedalled({seed,rests}:Trip){
+    if(!rests)return seed%3!==0
+    this.turns-=BLOCK/this.rate
+    if(this.turns<0){this.pedals=!this.pedals;this.turns=this.pedals?this.noise.between(3,9):this.noise.between(1.4,4)}
+    return this.pedals
   }
   /** A long train: wheels, a wall of air and an edge of steel. */
   private express(v:number,slow:number){
@@ -255,10 +285,10 @@ export class Blow{
   vent(seed:number){
     const {out,rate,noise}=this,slow=this.drift.step(BLOCK/rate),blade=(92+seed%7*13)*(1+.002*slow)/rate,hum=100/rate
     this.band.to(420+seed%5*95,.8)
-    const loud=db(75+seed%4*1.6)*(1+.1*slow)
+    const loud=db(66+seed%4*1.6)*(1+.1*slow)
     for(let i=0;i<BLOCK;i++){
       const p=this.blade+=blade,h=this.hum+=hum
-      out[i]=loud*(1.5*this.band.run(noise.next())+1.1*this.low.run(noise.next())+.12*(1+.3*wave(p/5))*(wave(p)+.5*wave(2*p))+.04*wave(h))
+      out[i]=loud*(1.5*this.band.run(noise.next())+1.1*this.low.run(noise.next())+.05*(1+.3*wave(p/5))*(wave(p)+.5*wave(2*p))+.02*wave(h))
     }
     this.blade%=5
     this.hum%=1

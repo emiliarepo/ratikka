@@ -6,6 +6,8 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {masonryLight} from '../facade.js'
 import {carved} from '../masonry.js'
 import {initialLevel} from '../../../render/levels.js'
+import {SOAKS} from '../../../render/soak.js'
+import {packCopies} from '../../../render/packed.js'
 import {modelled} from '../../../render/models.js'
 import {buildingKit} from '../index.js'
 import {coursed} from '../residential/districts.js'
@@ -65,6 +67,7 @@ function batch(cube:T.BoxGeometry,material:T.Material){
       mesh.setMatrixAt(i,m.fromArray(data,i*19))
       mesh.setColorAt(i,c.fromArray(data,i*19+16))
     }
+    if(initialLevel.compact)packCopies(mesh)
     mesh.receiveShadow=true
     return mesh
   }
@@ -305,7 +308,7 @@ export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:R
   const fronts=record(data)?data:undefined
   const cache=new WeakMap<Tile,SurveyTile>()
   const cube=new T.BoxGeometry()
-  const material=sky?steady(Object.assign(new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)),{dry:true},carved(sky.grains.value)),sky.grains.value):new T.MeshLambertMaterial()
+  const material=sky?steady(Object.assign(new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)),{dry:true},carved(sky.grains.value,SOAKS.concrete)),sky.grains.value):new T.MeshLambertMaterial()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
     let measured=cache.get(tile)

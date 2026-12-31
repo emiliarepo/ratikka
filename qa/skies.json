@@ -1,0 +1,14 @@
+[
+{"name":"01-april-high","time":{"season":"spring","weather":"clear","hour":13},"air":{"pressure":1036,"damp":[0.3,0.2,0.15],"wind":[3,6,14],"front":60},"look":60},
+{"name":"02-milky-veil","time":{"season":"spring","weather":"clouds","hour":14.5},"air":{"pressure":1009,"damp":[0.4,0.45,0.95],"wind":[4,9,26],"front":-2.5},"seconds":5200,"look":200},
+{"name":"03-torn-after-front","time":{"season":"autumn","weather":"clouds","hour":12.5,"wet":0.8},"air":{"pressure":1006,"damp":[0.66,0.35,0.2],"wind":[13,18,30],"front":1},"seconds":6100,"look":300},
+{"name":"04-rows-at-sunset","time":{"season":"autumn","weather":"clouds","hour":18.75},"air":{"pressure":1013,"damp":[0.4,0.84,0.35],"wind":[4,9,22],"front":30},"seconds":2600,"look":250},
+{"name":"05-hooks-and-trails","time":{"season":"spring","weather":"clear","hour":16},"air":{"pressure":1020,"damp":[0.3,0.3,0.68],"wind":[4,14,46],"front":40},"seconds":3300,"look":60},
+{"name":"06-bank-over-the-sea","time":{"season":"summer","weather":"clouds","hour":20.7},"air":{"pressure":1016,"damp":[0.72,0.3,0.25],"wind":[2,6,14],"front":40},"seconds":4300,"look":170},
+{"name":"07-november-lid","time":{"season":"autumn","weather":"overcast","hour":12},"air":{"pressure":1012,"damp":[0.9,0.5,0.3],"wind":[7,16,24],"front":30},"seconds":900,"look":200},
+{"name":"08-heaps-inland","time":{"season":"summer","weather":"clouds","hour":14.5},"air":{"pressure":1015,"damp":[0.66,0.35,0.2],"wind":[2.5,6,12],"front":40},"seconds":7000,"look":350},
+{"name":"09-rows-by-day","time":{"season":"summer","weather":"clouds","hour":11},"air":{"pressure":1014,"damp":[0.35,0.78,0.3],"wind":[5,11,20],"front":30},"seconds":8800,"look":60},
+{"name":"10-front-in-sight","time":{"season":"summer","weather":"clouds","hour":16,"front":11000},"air":{"pressure":1008,"damp":[0.5,0.5,0.7],"wind":[7,14,28],"front":-6},"seconds":1500,"look":235},
+{"name":"11-windy-heaps","time":{"season":"summer","weather":"clouds","hour":13},"air":{"pressure":1011,"damp":[0.62,0.35,0.25],"wind":[8,13,20],"front":26},"seconds":9900,"look":300},
+{"name":"12-january-clear","time":{"season":"winter","weather":"clear","hour":13},"air":{"pressure":1028,"damp":[0.5,0.3,0.42],"wind":[5,9,24],"front":36},"seconds":700,"look":60}
+]

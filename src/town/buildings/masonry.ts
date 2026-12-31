@@ -3,6 +3,8 @@ import type {Texture} from 'three'
 import {Fn,If,abs,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,mix,normalWorldGeometry,normalize,positionWorld,select,sign,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {modelled} from '../../render/models.js'
 import {gathered} from './soot.js'
+import {initialLevel} from '../../render/levels.js'
+import {SOAKS,dulled,rainedOn,streetWet} from '../../render/soak.js'
 import {onLedges} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 
@@ -94,7 +96,7 @@ export function ashlar(p:V2,size:V2,half:number,pixel:V2){
 /** A groove between two blocks, `deep` metres into the wall and `half` metres to each side of its middle, which lies `d` metres below or left of a
  * place. `ray` is how far the light of the sun moves that way for each metre into the wall. Returns how much of a pixel is groove, how much of it
  * lies in the shade of the block beside it, and how its flanks lean. A pixel keeps the mean of all of it, however wide it is. */
-export function groove(d:F,half:number,deep:number,ray:F,pixel:F){
+export function groove(d:F,half:number,deep:number|F,ray:F,pixel:F){
   const {shade:open,lean}=cut(d,half,pixel),w=pixel.mul(.6).add(.0004),dark=clamp(abs(ray).mul(deep),0,half*2).toVar()
   // The shade starts at the edge that the sun comes over.
   const far=d.mul(sign(ray)).toVar(),low=float(half).sub(dark),within=clamp(far.add(w),low,half).sub(clamp(far.sub(w),low,half)).div(w.mul(2)).max(0)
@@ -147,7 +149,7 @@ export const evening=(night:F,above:F)=>mix(vec3(1),mix(vec3(1.3,1.13,.92),vec3(
 export const skywards=(lean:V2)=>lean.y.mul(.5).add(1).sub(dot(lean,lean).mul(.12)).max(.3)
 
 /** Sills, cornices and piers that have a shape of their own. Dust lies on what looks up, and what looks down sees only the street. */
-export function carved(noise:Texture){
+export function carved(noise:Texture,soaks:number=SOAKS.plaster){
   const map=texture(noise),grains:Grains=p=>map.sample(p.div(256)) as unknown as V4
   const n=normalWorldGeometry,flat=abs(n.y).greaterThan(.7)
   const p=select(flat,positionWorld.xz,vec2(dot(positionWorld.xz,vec2(n.z.negate(),n.x)),positionWorld.y)).toVar(),size=fwidth(p)
@@ -155,6 +157,7 @@ export function carved(noise:Texture){
   const soot=smoothstep(.5,.85,run.x.mul(.7).add(run.y.mul(.3))).mul(select(flat,.1,.24)),shade=smoothstep(-.9,-.3,n.y).mul(.3).add(.7)
   const tilt=select(flat,vec3(face.lean.x,0,face.lean.y),vec3(n.z.negate().mul(face.lean.x),face.lean.y,n.x.mul(face.lean.x)))
   const snow=onLedges(positionWorld,n.y)
-  return {colorNode:cleared?mix(face.paint.mul(gathered(grains,p,max(size.x,size.y),n.y)),snow.rgb,snow.a):modelled()?face.paint.mul(gathered(grains,p,max(size.x,size.y),n.y)):face.paint.mul(one.sub(soot)).mul(shade).mul(one.sub(smoothstep(.5,.9,n.y).mul(.14))),
+  const wet=(coat:V3)=>initialLevel.compact?coat:coat.mul(dulled(streetWet.mul(rainedOn(n)).mul(soaks))) as unknown as V3
+  return {colorNode:wet(cleared?mix(face.paint.mul(gathered(grains,p,max(size.x,size.y),n.y)),snow.rgb,snow.a):modelled()?face.paint.mul(gathered(grains,p,max(size.x,size.y),n.y)):face.paint.mul(one.sub(soot)).mul(shade).mul(one.sub(smoothstep(.5,.9,n.y).mul(.14)))),
     normalNode:normalize(cameraViewMatrix.transformDirection(n.add(tilt))) as V3}
 }

@@ -305,7 +305,7 @@ test('soft smoke rises from the flue of the sauna raft, wherever the raft has dr
 
 test('the snow crew reserves the roof edge, pauses for a shortcut and leaves walking lines open',()=>{
   const shell={id:'flat',base:0,top:11,mesh:false,rings:[],tri:new Int16Array()}
-  const tile={plants:[],props:[],buildings:[shell]}
+  const tile={x:0,z:0,plants:[],props:[],buildings:[shell]}
   const ground={surface:(x:number,z:number)=>({x,z,y:0,kind:'pavement',blocked:false,tile:'0_0'}),
     tiles:new Map([['0_0',tile]])}
   const fronts={flat:[{wall:[10,10,24,10],doors:[],shops:[]}]}
@@ -341,7 +341,7 @@ test('the shore path overlooks level inland ice, away from open sea and bridge d
   assert.equal(fishingBay(water(0),shore,0,0),null)
   assert.equal(fishingBay(water(23,true),shore,0,0),null)
   assert.equal(fishingBay(water(23),()=>[],0,0),null)
-  const tile={plants:[],props:[],ground:new Uint8Array([255])}
+  const tile={x:0,z:0,plants:[],props:[],ground:new Uint8Array([255])}
   const ground={...water(23),tiles:new Map([['0_0',tile]])}
   const h=createHetki({paths:{platforms:[]},routes:{},ground,ways:shore,pieces:[]})
   const at=(time:number,season='winter')=>{

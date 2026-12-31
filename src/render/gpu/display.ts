@@ -18,7 +18,7 @@ import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChan
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
-import {drawnKey,outputMode} from './marks.js'
+import {drawnKey,keepMarks,outputMode} from './marks.js'
 import {also,editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'
@@ -677,6 +677,7 @@ export class Display extends WebGPURenderer {
       return false
     }
     if(backend.gl)keepWhileLinking(backend)
+    else keepMarks(backend as unknown as Parameters<typeof keepMarks>[0])
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
       const {object}=drawn as {pipeline:object}&Drawn

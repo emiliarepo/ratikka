@@ -1,7 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {DataTexture,Scene,Texture,Vector3,type Material} from 'three'
+import {flag,number} from '../web/render/gpu/nodes.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {createSky} from '../web/render/weather.js'
+import {createFacade} from '../web/town/buildings/facade.js'
+import {createGround} from '../web/town/ground/shader.js'
+import {uniformsOf} from './fixtures/shader-uniforms.mjs'
 import {FILM,FIRST,TODAY,goneIn,takesAt,yearAt} from '../web/scene/ages/pace.js'
-import {plotNumber,slotOf,TILES} from '../web/town/years/cut.js'
+import {houses,plotNumber,plots,slotOf,TILES} from '../web/town/years/cut.js'
 import {Plots,cutOf} from '../web/town/years/plots.js'
 import {USUAL,yearOf,yearsFor} from '../web/town/years/when.js'
 import {treeAt} from '../web/town/years/wood.js'
@@ -86,4 +93,27 @@ test('trees grow where they would, and none in the sea',()=>{
   assert.equal(treeAt(20,.4,.9,.1),'pine')
   const kinds=new Set<string|undefined>(Array.from({length:50},(_,i)=>treeAt(8,.02,.7,i/50)))
   for(const kind of ['pine','spruce','birch'])assert.ok(kinds.has(kind))
+})
+
+const {u}=createSky(new Scene(),{toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},getRenderTarget:()=>null,setRenderTarget(){},render(){}})
+/** The pictures that the ground and a wall read at a step, at their corners and in their pixels. */
+function pictures(step:number){
+  const before=levels.indexOf(initialLevel)
+  startGraphics(step)
+  try{
+    const ground=createGround({...u,autumn:number(0),late:number(0),rcHigh:flag(),rcRockTier:number(1)}).near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)
+    const read=(kind:Material,part:'vertex'|'fragment',extra?:string[])=>new Set(uniformsOf(kind,part,extra).flatMap(node=>node&&'value' in node&&node.value instanceof Texture?[node.value]:[]))
+    const wall=createFacade(u,u.grains.value,true,true)(new Texture())
+    return {ground:{corner:read(ground,'vertex'),pixel:read(ground,'fragment')},wall:{corner:read(wall,'vertex',['plot']),pixel:read(wall,'fragment',['plot'])}}
+  }finally{startGraphics(before)}
+}
+// A card that is asked for more than 16 pictures in a pixel draws nothing at all, and the sun map and the light of the street need some of them.
+test('the years look up houses at the corners of the ground and of walls, never in a pixel',()=>{
+  const {ground,wall}=pictures(5)
+  assert.ok(ground.corner.has(plots.value)&&ground.corner.has(houses.value))
+  assert.ok(wall.corner.has(houses.value))
+  for(const {pixel} of [ground,wall])assert.ok(!pixel.has(plots.value)&&!pixel.has(houses.value))
+})
+test('a step without the film has none of it in its shaders',()=>{
+  for(const {corner,pixel} of Object.values(pictures(levels.findLastIndex(level=>level.passes<2))))for(const read of [corner,pixel])assert.ok(!read.has(plots.value)&&!read.has(houses.value))
 })

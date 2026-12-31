@@ -1,7 +1,9 @@
 import {complete} from '../../../core/works.js'
-import {centralWells,centralOpening} from '../../../stations/rail/central-passage.js'
+import {centralWells,centralOpening,centralBelow} from '../../../stations/rail/central-passage.js'
 import {lobbies,lobby} from '../asema/hall-plan.js'
 import * as T from 'three'
+import {initialLevel} from '../../../render/levels.js'
+import {packCopies} from '../../../render/packed.js'
 import {batch} from '../laiturikatos/frame.js'
 import type {YardData} from './data.js'
 type Finish = 'deck'|'bed'|'studs'
@@ -68,9 +70,10 @@ function buffer(g: Batch,x: number,z: number){
   box(x,5.25,z+.05,.45,.1,.025,0xfff7df)
 }
 
-export function createYard(data:YardData,ring=false){return complete(yardSteps(data,ring))}
+export function createYard(data:YardData,ring=false,laid=false){return complete(yardSteps(data,ring,laid))}
 
-export function* yardSteps(data:YardData,ring=false){
+/** `laid` says that the railway draws the tracks here too, over the gravel that shows from far away. */
+export function* yardSteps(data:YardData,ring=false,laid=false){
   const group=new T.Group()
   group.name='Helsinki Central • Raiteet 1–19'
   group.position.set(-200,0,-100)
@@ -110,7 +113,7 @@ export function* yardSteps(data:YardData,ring=false){
     for(let i=1;i<tr.points.length;i++){
       const [x,a]=tr.points[i-1],[u,b]=tr.points[i]
       const line=(lo: number,hi: number,y: number,color: number,target=g)=>strip(target,a,b,x+lo,u+lo,x+hi,u+hi,y,color)
-      for(const d of [-.762,.762]){
+      if(!laid)for(const d of [-.762,.762]){
         line(d-.092,d+.092,footTop,steel)
         for(const [width,low,high] of [[.092,sleeperTop,footTop],[.028,footTop,headBase],[.038,headBase,headTop]]){
           for(const e of [d-width,d+width])
@@ -119,7 +122,7 @@ export function* yardSteps(data:YardData,ring=false){
         line(d-.038,d+.038,headTop,0xd1cdc4)
       }
       if(!tr.track)continue
-      for(;next<a-b;next+=.61)
+      if(!laid)for(;next<a-b;next+=.61)
         sleepers.push([x+(u-x)*next/(a-b),a-next,Math.atan2(x-u,a-b)])
       next-=a-b
       if(a<=tr.end)continue
@@ -161,6 +164,7 @@ export function* yardSteps(data:YardData,ring=false){
     yield
     const ties=new T.InstancedMesh(tie,wood,row.length)
     for(const [i,[x,z,yaw]] of row.entries())ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,sleeperTop-.075,z))
+    if(initialLevel.compact)packCopies(ties)
     ties.name='sleepers'
     ties.receiveShadow=true
     ties.userData.still=true
@@ -174,7 +178,7 @@ export function* yardSteps(data:YardData,ring=false){
 
   function surface(x: number,z: number,y?: number){
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
-    if(ring&&((y!==undefined&&y<1&&u> -104&&u< -3&&v> -265&&v< -181)||centralOpening(u,v)))return null
+    if(ring&&(y!==undefined&&centralBelow(x,z,y)||centralOpening(u,v)))return null
     if(u< -147||u>8.6||v< -500||v> -53.3)return null
     // The halls of the station own the floor of the lobbies. Shops stand between those.
     if(ring&&v>lobby.front-.06&&lobbies.some(p=>Math.abs(u-p)<=lobby.half))return null

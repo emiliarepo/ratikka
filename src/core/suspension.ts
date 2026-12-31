@@ -38,6 +38,17 @@ export interface CarSpec {
   felt:number
   /** Share of a knock that goes through the springs and shakes the frame of the body. */
   hard:number
+  /** How often a body swings in a second: up and down, from side to side, and leaning over. */
+  heave:number
+  sway:number
+  roll:number
+  /** The most that the tilt of the track leans a body into a bend, in radians. Streets have none. */
+  cant:number
+  /** Share of a sway that the head of the driver does not go along with, so that the desk moves in the picture. */
+  aloof:number
+  /** How much the floor trembles, in m/s² for each m/s, and the metres between the lumps in the rail that it answers. */
+  tremble:number
+  lumps:number
 }
 export interface Travel {
   /** Place of the middle of the car on the route and which way its first cab looks. */
@@ -50,12 +61,12 @@ export interface Travel {
 }
 /** The path under the bodies. A route is one. */
 export interface Path {run(s:number):{curvature:number;grade:number}}
-/** Somebody or something that stands on a floor, and feels how it is pushed: m/s² forward, right and up. */
-export interface Load {body:number;along:number;high:number;push(dt:number,forward:number,right:number,up:number):void}
+/** Somebody or something that stands on a floor, and feels how it is pushed: m/s² forward, right and up, and rad/s² to the left. */
+export interface Load {body:number;along:number;high:number;push(dt:number,forward:number,right:number,up:number,tilt:number):void}
 
 const STEP=1/120,TAU=2*Math.PI,GRAVITY=9.81
 /** Natural speeds in rad/s and damping of what the springs carry. */
-const HEAVE=TAU*1.25,SWAY=TAU*1.15,YAW=TAU*1.15,ROLL=TAU*.8,WHEEL=TAU*7.5,LINK=TAU*6
+const WHEEL=TAU*7.5,LINK=TAU*6
 const soft=.2,firm=.36,loose=.26
 /** Height above the rails that a body leans about, in metres. */
 export const PIVOT=.45
@@ -63,15 +74,19 @@ export const PIVOT=.45
 const SPAN=1
 /** A timetable jumps from one push to the next. A driver takes this many m/s² each second. */
 const EASY=1.7
+/** Curvature from which rails lie level, for trains hardly run there. */
+const SHARP=1/300
 
 class Body{
   up=0;right=0;pitch=0;yaw=0;roll=0;hop=0;rock=0
   vUp=0;vRight=0;vPitch=0;vYaw=0;vRoll=0
   // Forces for each unit of mass, and what the last ones came to.
   aUp=0;aRight=0;aPitch=0;aYaw=0;aRoll=0
-  curve=0;curve0=0;slope=0;slope0=0;crest=0;sharpen=0;jump=0
+  /** How far the track has tilted it by now, against the lean of its springs. */
+  tilted=0
+  curve=0;curve0=0;slope=0;slope0=0;crest=0;sharpen=0;jump=0;twist=0
   constructor(readonly length:number,readonly at:number){}
-  rest(){this.up=this.right=this.pitch=this.yaw=this.roll=this.hop=this.rock=this.vUp=this.vRight=this.vPitch=this.vYaw=this.vRoll=0}
+  rest(){this.up=this.right=this.pitch=this.yaw=this.roll=this.hop=this.rock=this.vUp=this.vRight=this.vPitch=this.vYaw=this.vRoll=this.tilted=0}
 }
 class Bogie{
   /** What each wheel does over its rail. */
@@ -101,7 +116,14 @@ export class Suspension{
   private facing=1
   private wanted=0
   private bed?:Trackbed
+  /** Natural speeds in rad/s. */
+  private readonly heave:number
+  private readonly sway:number
+  private readonly roll:number
   constructor(readonly spec:CarSpec){
+    this.heave=TAU*spec.heave
+    this.sway=TAU*spec.sway
+    this.roll=TAU*spec.roll
     this.bodies=spec.bodies.map(b=>new Body(b.length,b.at))
     this.bogies=spec.bogies.map(at=>{
       const near=this.bodies.map(body=>({body,arm:at-body.at})).filter(({body,arm})=>Math.abs(arm)<body.length/2+.6)
@@ -166,18 +188,21 @@ export class Suspension{
     }
   }
   private move(h:number,t:number,from:number,to:number,v:number,calm:number,after:number){
-    const {spec,facing,bodies}=this,v2=v*v,rolling=v2/(v2+.6)*calm
+    const {spec,facing,bodies,heave:HEAVE,sway:SWAY,roll:ROLL}=this,YAW=SWAY,v2=v*v,rolling=v2/(v2+.6)*calm
     for(const b of bodies){
       const curve=mix(b.curve0,b.curve,t),aside=v2*curve*spec.felt
       b.aUp=-v2*b.crest
-      b.hop=b.rock=b.jump=0
+      b.hop=b.rock=b.jump=b.twist=0
       b.aRight=-aside
       b.aYaw=v2*b.sharpen+this.forward*curve
       b.aPitch=this.forward*spec.weight*12/(b.length*b.length)
-      b.aRoll=ROLL*ROLL*spec.lean*aside
+      // The rails tilt for the speed of the line, so most of the push goes down into the floor. In the sharp bends of points they lie level.
+      const cant=clamp((1-spec.felt)*v2*curve/GRAVITY,-spec.cant,spec.cant)*clamp((SHARP-Math.abs(curve))/SHARP*4,0,1)
+      b.tilted+=(cant-b.tilted)*-Math.expm1(-h*ROLL)
+      b.aRoll=ROLL*ROLL*(spec.lean*aside-cant)
     }
     this.bogies.forEach((g,index)=>{
-      const {under,bounce,speed}=g,{up:u0,right:r0,tilt:t0}=under,rising=speed[0]+speed[1]
+      const {under,bounce,speed}=g,{up:u0,right:r0,tilt:t0}=under,rising=speed[0]+speed[1],tipping=speed[1]-speed[0]
       this.wheels(g,index,h,from,to,v,calm,after)
       this.bed!.shape(to+facing*g.at,under)
       under.up=under.up*rolling
@@ -199,6 +224,7 @@ export class Suspension{
         b.hop+=spec.hard*share*(bounce[0]+bounce[1])/2
         b.rock+=spec.hard*share*(bounce[1]-bounce[0])
         b.jump+=spec.hard*share*(speed[0]+speed[1]-rising)/2/h
+        b.twist+=spec.hard*share*(speed[1]-speed[0]-tipping)/h
       }
     })
     this.join()
@@ -208,11 +234,16 @@ export class Suspension{
       b.vUp+=b.aUp*h;b.vRight+=b.aRight*h;b.vPitch+=b.aPitch*h;b.vYaw+=b.aYaw*h;b.vRoll+=b.aRoll*h
       b.up+=b.vUp*h;b.right+=b.vRight*h;b.pitch+=b.vPitch*h;b.yaw+=b.vYaw*h;b.roll+=b.vRoll*h
     }
+    if(this.loads.size)for(const b of bodies){
+      const s=to+facing*b.at,much=spec.tremble*Math.abs(v)*calm
+      b.jump+=much*this.bed!.grain(s,spec.lumps,0)
+      b.twist+=much*this.bed!.grain(s,spec.lumps,1)
+    }
     for(const load of this.loads){
       const b=bodies[load.body]
       if(!b)continue
       const over=load.high-PIVOT,aside=v2*mix(b.curve0,b.curve,t)*spec.felt
-      load.push(h,this.forward-b.aPitch*over+GRAVITY*b.pitch,aside+b.aRight-b.aRoll*over-b.aYaw*load.along+GRAVITY*b.roll,b.aUp+v2*b.crest+b.jump+b.aPitch*load.along)
+      load.push(h,this.forward-b.aPitch*over+GRAVITY*b.pitch,aside+b.aRight-b.aRoll*over-b.aYaw*load.along+GRAVITY*(b.roll+b.tilted),b.aUp+v2*b.crest+b.jump+b.aPitch*load.along,b.twist)
     }
   }
   private get stiffness(){return this.bodies.reduce((sum,b)=>sum+b.length,0)/this.bogies.length}
@@ -235,6 +266,7 @@ export class Suspension{
   }
   /** The ends of two bodies meet in one joint, and it lets each lean a little on its own. */
   private join(){
+    const ROLL=this.roll
     for(let i=1;i<this.bodies.length;i++){
       const a=this.bodies[i-1],b=this.bodies[i],p=-a.length/2,q=b.length/2,m=Math.min(a.length,b.length)/8
       const gap=(x:number,v:number)=>m*(LINK*LINK*x+LINK*v)

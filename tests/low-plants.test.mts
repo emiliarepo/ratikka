@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,Vector3,type BufferGeometry} from 'three'
 import {complete} from '../web/core/works.js'
-import {thicketSteps} from '../web/town/flora/thicket.js'
+import {KEPT,LONG,herbs,thicketSteps} from '../web/town/flora/thicket.js'
 import {createLow} from '../web/town/flora/low.js'
 import {floraUniforms} from '../web/town/flora/shader.js'
 import {vertexOf} from './fixtures/shader-uniforms.mjs'
@@ -28,6 +28,37 @@ test('a narrow bed holds a clipped hedge that stays on it, and the same one ever
     assert.ok(z>28.8&&z<30.6,`a shoot at ${z}`)
   }
   assert.deepEqual(grow(street).shoots.root,shoots.root)
+})
+
+test('a clipped hedge has long new shoots, and each of their pieces stands on the one below',()=>{
+  const {shoots}=grow(tile((x,z)=>z>29&&z<30.4?3:6)),long:number[]=[]
+  for(let i=0;i<shoots.n;i++){
+    assert.ok(shoots.sort[i]>=KEPT,'all of it is kept')
+    if(shoots.sort[i]>=LONG)long.push(i)
+  }
+  assert.ok(long.length>5&&long.length<shoots.n*.05,`${long.length} of ${shoots.n}`)
+  const place=(i:number)=>new Vector3().fromArray(shoots.root,i*4)
+  const lowest=long.filter(i=>!long.some(k=>k!==i&&place(k).y<place(i).y&&place(k).distanceTo(place(i))<.25))
+  // Those start on the hedge itself.
+  for(const i of lowest)assert.ok(Array.from({length:shoots.n},(_,k)=>k).some(k=>shoots.sort[k]<LONG&&place(k).distanceTo(place(i))<.01),'a shoot in the air')
+})
+
+test('single leaves come with the eye and go with it',()=>{
+  const u=floraUniforms(),low=createLow(u),bed=complete(low.plant(tile((x,z)=>z>29&&z<30.4?3:6),2,2,[],()=>false))
+  assert.ok(bed)
+  const far=bed.group.children.length
+  bed.update({x:30,z:90})
+  assert.equal(bed.group.children.length,far)
+  low.show(true)
+  bed.update({x:30,z:31})
+  const near=bed.group.children.length
+  assert.ok(near>far&&near<far+12,`${near-far} more to draw`)
+  bed.update({x:30,z:90})
+  assert.equal(bed.group.children.length,far)
+  bed.update({x:30,z:31})
+  bed.dispose()
+  assert.equal(bed.group.children.length,0)
+  low.dispose()
 })
 
 test('nothing grows on a track, or where a station has taken the ground',()=>{
@@ -72,8 +103,9 @@ test('a bed that is left behind keeps its hands off the leaves of the others',()
     gone++
     assert.ok(!Object.values(g.attributes).some(row=>needed.has(row)))
   })
+  const drawn=left.group.children.length
   left.dispose()
-  assert.equal(gone,left.group.children.length)
+  assert.equal(gone,drawn)
 })
 
 test('every leaf of a hedge and a weed can be seen',()=>{
@@ -104,4 +136,20 @@ test('a leaf hands the sun map a normal that the shader gives it',()=>{
   })
   assert.ok(seen>1)
   low.dispose()
+})
+
+// Seen on line 4: heads of cow parsley over the rails.
+test('cow parsley keeps farther from a track than a low weed',()=>{
+  const near:Record<string,number>={}
+  let tall=0
+  for(let x=0;x<192*40;x+=192){
+    const track=[x+20,30,x+40,30,NaN],lawn={...tile(()=>1),x,h:Int16Array.from({length:193*193},(_,n)=>n%193*60)}
+    complete(thicketSteps(lawn,2+x/12,2,track,()=>false)).weeds.forEach(({n,root},j)=>{
+      if(herbs[j]==='parsley')tall+=n
+      for(let i=0;i<n;i++)near[herbs[j]]=Math.min(near[herbs[j]]??9,Math.abs(root[i*4+2]-30))
+    })
+  }
+  assert.ok(tall>50,`${tall} plants`)
+  assert.ok(near.parsley>=3.3,`${near.parsley} m`)
+  assert.ok(near.daisy<2.3,`${near.daisy} m`)
 })

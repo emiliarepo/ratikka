@@ -1,11 +1,16 @@
 import * as T from 'three'
 import type {UniformNode} from 'three/webgpu'
-import {Fn,abs,attribute,float,floor,fract,fwidth,length,max,min,mix,mod,positionLocal,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {Fn,abs,attribute,float,floor,fract,fwidth,length,max,min,mix,mod,positionLocal,positionWorld,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {rime} from '../../../render/frost.js'
+import {initialLevel} from '../../../render/levels.js'
+import {steeped,waterline} from '../../../render/waterline.js'
+import {plainPiece} from '../../../render/packed.js'
 import {Batch,group,paint,xyz,type Point,type LinePose,type Ink} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
+import {backfill,type Ground} from './backfill.js'
 
 type Sample=[x:number,y:number,z:number,nx:number,nz:number,distance:number]
 type Fixture=[id:string,kind:string,along:number]
@@ -36,7 +41,7 @@ function masonry(snow:UniformNode<'float',number>){
   mat.side=T.DoubleSide
   mat.colorNode=Fn(()=>{
     const one=float(1),wall=varying(attribute<'vec3'>('quay','vec3')),p=wall.xy
-    const footprint=max(.0001,length(fwidth(p))).toVar(),stone=step(.5,wall.z).toVar(),cap=step(1.5,wall.z).toVar()
+    const footprint=max(.0001,length(fwidth(p))).toVar(),stone=step(.5,wall.z).toVar(),cap=step(1.5,wall.z).toVar(),earth=step(2.5,wall.z)
     const span=mix(mix(vec2(3.6,2.4),vec2(1.21,.43),stone),vec2(1.75,9),cap).toVar(),cell=p.div(span).toVar()
     cell.x.addAssign(mod(floor(cell.y),2).mul(.5).mul(stone))
     const edge=float(.5).sub(abs(fract(cell).sub(.5))).mul(span).toVar()
@@ -69,9 +74,14 @@ function masonry(snow:UniformNode<'float',number>){
     const mark=p.y.add(stain.sub(.5).mul(.21)).add(pits.mul(.087)).sub(rim.mul(.06)).toVar()
     const moss=one.sub(smoothstep(.20,.39,mark))
     const salt=one.sub(smoothstep(.013,.087,abs(mark.sub(.46))))
-    const quay=masonry.mul(mix(vec3(.34,.63,.24),vec3(1),one.sub(moss))).add(salt.mul(.039))
-    const face=mix(quay,base.mul(vec3(.94,.99,1.04)).mul(max(.21,one.sub(shade))),cast)
-    return mix(face,vec3(.72,.76,.81),cap.mul(snow).mul(.66))
+    const stoneAt=masonry.add(salt.mul(.039)).toVar(),mossy=masonry.mul(mix(vec3(.34,.63,.24),vec3(1),one.sub(moss))).add(salt.mul(.039))
+    // On Ultra the waves wet the wall, and what grows there is the same as on every stone in the sea.
+    const soaked=initialLevel.deep?mix(steeped(stoneAt,waterline(positionWorld)),mossy,rime.mul(.8)):mossy
+    const face=mix(soaked,base.mul(vec3(.94,.99,1.04)).mul(max(.21,one.sub(shade))),cast)
+    // Earth has no joints, only clods and stones.
+    const clods=grain(p.mul(1.9)).sub(.5).mul(.5).add(grain(positionLocal.xz.mul(7.3)).sub(.5).mul(.6)).add(chips.mul(.7).mul(fine)).add(.95)
+    const filled=mix(face,attribute<'vec3'>('color','vec3').mul(clods),earth)
+    return mix(filled,vec3(.72,.76,.81),cap.mul(snow).mul(.66))
   })()
   return steady(mat)
 }
@@ -200,11 +210,15 @@ function fixture(batch:Batch,p:LinePose,kind:string){
   }
 }
 
+function hasGround(tile:Record<string,unknown>):tile is Record<string,unknown>&Ground{
+  return tile.h instanceof Int16Array&&tile.ground instanceof Uint8Array&&tile.blocked instanceof Uint8Array&&finite(tile.x)&&finite(tile.z)&&finite(tile.dim)&&finite(tile.factor)
+}
+
 export function createQuays(){
   const snow=number(),wall=masonry(snow),metal=paint()
   function makeTile(tile:unknown,level:number){
     if(!record(tile))return null
-    const {quays=[],retaining:held=[]}=tile
+    const {quays=[],retaining:held=[]}=tile,ground=hasGround(tile)?tile:null
     if(!list(quays)||!list(held))throw new Error('Bad RC quays list')
     if(!quays.length&&!held.length)return null
     const root=group('Quays'),body=new Batch(),details=new Batch(),uv:number[]=[]
@@ -212,6 +226,7 @@ export function createQuays(){
       if(!quay(row))throw new Error('Bad RC quay segment')
       const [,kind,a,b,rail,items]=row
       finish(body,uv,a,b,kind,level)
+      if(ground)backfill(body,uv,a,b,ground)
       if(level===2)continue
       if(rail){
         for(const y of [.48,1.04])details.beam(at(a,-.2,y),at(b,-.2,y),.052,.052,0x3e4748)
@@ -238,7 +253,7 @@ export function createQuays(){
     const mesh=body.add(root,wall,'Waterfront masonry')
     if(!mesh)throw new Error('Missing waterfront masonry')
     mesh.geometry.setAttribute('quay',new T.Float32BufferAttribute(uv,3))
-    details.add(root,metal,'Quay fittings',level===0)
+    plainPiece(details.add(root,metal,'Quay fittings',level===0))
     return root
   }
   return {makeTile,update({season}:{season?:string}){snow.value=season==='winter'?1:0},

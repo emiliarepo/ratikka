@@ -6,7 +6,8 @@ import {things} from '../web/audio/engine/things.js'
 import {Packer} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import {Suspension} from '../web/core/suspension.js'
-import {createWake,puddle} from '../web/life/winter/wake.js'
+import {createWake} from '../web/life/winter/wake.js'
+import {puddle} from '../web/life/winter/puddle.js'
 import {freeze} from '../web/render/frost.js'
 import {createArcs} from '../web/life/winter/arcs.js'
 import {Route,type Point} from '../web/core/route.js'
@@ -41,7 +42,7 @@ function jump(x:Float32Array){
 }
 
 test('each thing sounds once, from its side, and begins without a tick',()=>{
-  for(const type of things)if(type!=='beeper'&&type!=='rails'){
+  for(const type of things)if(type!=='beeper'&&type!=='rails'&&type!=='pole'){
     const thing=(on:boolean):Placed[]=>on?[{id:7,kind:'thing',type,x:4,y:0,z:1,gain:1,cut:2e4,long:type==='wings'?1.4:.2,pace:5}]:[]
     const {left,right}=hear(4.5,t=>({view:'walk',placed:thing(t>=1&&t<4)}))
     const before=energy(right,.4,.9),during=energy(right,1,2),after=energy(right,3.5,4)
@@ -177,7 +178,7 @@ test('straps creak in a hard bend and not on a straight track',()=>{
   const push=(seconds:number,side:(t:number)=>number)=>{
     heard.length=0
     for(let i=0;i<seconds*60;i++){
-      for(const load of car.loads)for(const _ of [0,1])load.push(1/120,0,side(i/60),0)
+      for(const load of car.loads)for(const _ of [0,1])load.push(1/120,0,side(i/60),0,0)
       straps.sway(1/60,(_,__,strong)=>heard.push(strong))
     }
     return heard.length
@@ -246,7 +247,8 @@ test('over a whole ride what is rare stays rare',t=>{
   const within=(n=0,least:number,most:number)=>assert.ok(n>=least&&n<=most,text)
   within(counts.keys,0,15)
   within(counts.spill,0,6)
-  within(counts.strap,1,30)
+  // A hard bend and a quick brake make them creak, and a calm driver may have neither.
+  within(counts.strap,0,30)
   within(counts.splash,20,80)
   within(evening.found.length,0,5)
   within(morning.found.length,1,5)

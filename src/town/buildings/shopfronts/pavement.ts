@@ -1,7 +1,7 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {localSurface,SIZE,type Tile} from '../../ground/spatial.js'
 import {occupied} from '../walls.js'
-import {closedShops} from '../../../render/weather.js'
+import {planOf,trades} from '../../../render/shop-hours.js'
 import {frontLights,shopDoor,shopsOf,type StreetRow} from './model.js'
 import type {Solid} from '../../ground/solids.js'
 
@@ -11,6 +11,7 @@ export const sizes={
   pot:[.31,.58],bike:[.92,.52],grit:[.53,.61],bin:[.29,.53],
   grate:[.51,.38],cover:[.32,.64],scuff:[.65,.91],joint:[1.5,1.28],
   cabinet:[.44,.38],cage:[.42,.7],sacks:[.52,.54],scooter:[.6,.5],fallen:[.6,1.24],
+  pole:[.05,.1],sledge:[.3,.24],
   notes:[.15,.3],gum:[.72,1.2],stain:[.6,.6],scraps:[.3,.46],
 } as const
 export type Piece=keyof typeof sizes
@@ -19,8 +20,8 @@ export type Piece=keyof typeof sizes
 export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number;turn?:number;rise?:number;fall?:number
   /** What the shop behind it sells. */
   shop?:string
-  /** The share of shops that are shut when this one shuts, as its window has it. */
-  shuts?:number}
+  /** The plan by which that shuts. */
+  plan?:number}
 export interface FrontWalk {wall:StreetRow['wall'];entries:number[]}
 /** The snow map needs the same door positions as the pavement furniture. */
 export const frontWalks=new WeakMap<Tile,FrontWalk[]>()
@@ -31,15 +32,16 @@ const street:Piece[]=['bike','grit','bin','cabinet','bike','scooter','cabinet']
 /** What a shop sells before its door. It takes that in when it rains, through the winter unless it is clothes on a dry day, and before it closes. */
 const goods:ReadonlySet<Piece>=new Set<Piece>(['rail','crate','flowers'])
 /** Whether a shop has this out at this hour. Everything else stands there day and night. */
-export function putOut({kind,shuts=.4}:Pick<Site,'kind'|'shuts'>,hour:number,rain:boolean,snowing:boolean,winter:boolean){
+const usual=planOf('clothes',0)
+export function putOut({kind,plan=usual}:Pick<Site,'kind'|'plan'>,hour:number,rain:boolean,snowing:boolean,winter:boolean){
   if(!goods.has(kind))return true
   if(rain||snowing||winter&&kind!=='rail'||hour<7.5||hour>21)return false
-  return Math.max(closedShops(hour-.4),closedShops(hour+.4))<shuts
+  return trades(plan,hour-.4)&&trades(plan,hour+.4)
 }
 /** Nobody walks into these. */
 export const flat:ReadonlySet<Piece>=new Set<Piece>(['grate','cover','scuff','joint','notes','gum','stain','scraps'])
 /** How far a piece may stand off the line of the wall, in radians each way. */
-const loose:Partial<Record<Piece,number>>={board:.2,flowers:.05,crate:.05,rail:.07,table:.16,pot:3,bike:.07,grit:.05,bin:.3,cage:.16,sacks:.2,scooter:.3}
+const loose:Partial<Record<Piece,number>>={board:.2,flowers:.05,crate:.05,rail:.07,table:.16,pot:3,bike:.07,grit:.05,bin:.3,cage:.16,pole:.3,sledge:.12,sacks:.2,scooter:.3}
 const turned=(kind:Piece,seed:number)=>((seed%211)/105-1)*(loose[kind]??0)
 export function footprintOf({kind,x,y,z,tx,tz,turn=0}:Site,scale=1):Solid|undefined{
   if(flat.has(kind))return
@@ -109,7 +111,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       else if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
     }
     walks.push({wall,entries})
-    function place(kind:Piece,u:number,back:number,shop?:string,shuts?:number){
+    function place(kind:Piece,u:number,back:number,shop?:string,plan?:number){
       const [w,d]=sizes[kind],low=flat.has(kind),mid=back+d/2
       const X=x+tx*u-tz*mid,Z=z+tz*u+tx*mid
       if(u<w||u>len-w||X<tile.x+1.3||Z<tile.z+1.3||X>tile.x+SIZE-1.3||Z>tile.z+SIZE-1.3)return false
@@ -149,7 +151,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
         if(tile.walls?occupied(tile,px,pz):p.blocked)return false
       }
       const own=(seed+Math.round(u*23))>>>0
-      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own),shop,shuts})
+      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own),shop,plan})
       return true
     }
     for(const shop of shops){

@@ -1,0 +1,1 @@
+Suburbs look lived in: yards have bin sheds, bicycle racks, swings and carpet racks, small houses have trampolines, woodpiles and hedges, cars stand in marked bays, and washing, kick sleds and skis come out in their season.

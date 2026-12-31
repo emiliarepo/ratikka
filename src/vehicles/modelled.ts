@@ -6,7 +6,7 @@ import {PANEL,PANELS} from './artic/polish.js'
 
 /** What a material of a model is in the game. `surface` is the code that the paint of a tram knows, and `worn` the colour where hands and brushes
  * have rubbed an edge. */
-export interface Coat {finish:Exclude<Finish,'windscreen'|'chart'>;color:number;surface?:number;worn?:number;/** Hollows are dark although it is a lamp. */shaded?:boolean}
+export interface Coat {finish:Exclude<Finish,'windscreen'|'chart'>;color:number;surface?:number;worn?:number;/** Hollows are dark although it is a lamp. */shaded?:boolean;/** Above 1 its hollows are darker than the light of the sky alone makes them, as dirt lies in them. */deep?:number}
 export type Coats=Readonly<Record<string,Coat>>
 /** A part of a model and where it goes. */
 export interface Placed {part:string;level?:number;at?:Matrix4}
@@ -73,7 +73,7 @@ export function* coatedSteps({materials,parts}:Model,placed:readonly Placed[],co
       spot.fromArray(position,3*i).applyMatrix4(at).toArray(to.p,o)
       spot.fromArray(normal,3*i).transformDirection(at).toArray(to.n,o)
       // Lamps light themselves.
-      const shade=coat.finish==='paint'||coat.finish==='print'||coat.shaded?open[i]/255:1,rub=rubbed?wear[i]/255:0
+      const shade=coat.finish==='paint'||coat.finish==='print'||coat.shaded?(open[i]/255)**(coat.deep??1):1,rub=rubbed?wear[i]/255:0
       to.c[o]=(colour.r+(rubbed?rubbed.r-colour.r:0)*rub)*shade
       to.c[o+1]=(colour.g+(rubbed?rubbed.g-colour.g:0)*rub)*shade
       to.c[o+2]=(colour.b+(rubbed?rubbed.b-colour.b:0)*rub)*shade

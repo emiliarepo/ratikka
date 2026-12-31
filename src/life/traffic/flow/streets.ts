@@ -4,7 +4,7 @@ import {lengths} from '../../../vehicles/saloon/layout.js'
 import {bodySections} from '../../../travel/duties.js'
 import type {RoadTram as Tram,RoadRoom} from '../../../travel/separation.js'
 import {createClearance,trainBody} from '../clearance.js'
-import {overlaps,createTrafficSteps,type createTraffic,type TrafficData} from '../index.js'
+import {overlaps,createTrafficSteps,type createTraffic,type TrafficData,type Foreign} from '../index.js'
 import {halves} from '../hitch.js'
 import {beyond,type Body,Flow,type FlowCar} from './index.js'
 import {createSite,reserveMotorway} from './site.js'
@@ -12,7 +12,7 @@ import type {Net} from './net.js'
 import {Tracks,kerbed,type Track,type TrackTram} from './tracks.js'
 
 interface Box {x:number;y:number;z:number;tx:number;tz:number;h:number;w:number}
-interface User {id:number;p:Box;prev:Box;speed:number}
+interface User {id:number;p:Box;prev:Box;speed:number;turn?:number}
 const EMPTY_BODIES:readonly Body[]=[],EMPTY_TRAMS:TrackTram[]=[]
 const half:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,bus:6},flank:Readonly<Record<string,number>>={car:.95,van:1.02,lorry:1.25,bus:1.28}
 
@@ -34,6 +34,8 @@ export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}
 }
 /** Every road user on every road, and how far they let the trams drive. */
 export class Streets {
+  private readonly through=(id:number,rider?:number)=>this.flow.through(Math.floor(id/2),rider)
+  private readonly rider=(id:number)=>this.flow.cyclistAhead(Math.floor(id/2))
   readonly room:RoadRoom
   private users:User[]=[]
   readonly stopped:Box[]=[]
@@ -163,12 +165,12 @@ export class Streets {
         const parts=halves(car)
         for(let j=0;j<parts.length;j++){
           const b=parts[j],p:Box={x:b.x,y:car.y,z:b.z,tx:b.tx,tz:b.tz,h:b.h,w:1.28},id=car.id*2+j
-          nextUsers.push({id,p,prev:was.get(id)??p,speed})
+          nextUsers.push({id,p,prev:was.get(id)??p,speed,turn:car.turn})
           if(speed<.1)this.stopped.push(p)
         }
       }else{
         const p:Box={x:car.x,y:car.y,z:car.z,tx:-Math.sin(car.yaw),tz:-Math.cos(car.yaw),h:half[car.type],w:flank[car.type]},id=car.id*2
-        nextUsers.push({id,p,prev:was.get(id)??p,speed})
+        nextUsers.push({id,p,prev:was.get(id)??p,speed,turn:car.turn})
         if(speed<.1)this.stopped.push(p)
       }
     }
@@ -176,10 +178,10 @@ export class Streets {
     this.clearance.refresh(this.users)
     if(this.cycles){
       const checkRider=this.flow.waitingForRider
-      const around:Parameters<NonNullable<typeof this.cycles>['around']>[0][number][]=[]
+      const around:Foreign[]=[]
       for(let i=0;i<nextUsers.length;i++){
-        const {id,p,speed}=nextUsers[i]
-        around.push({x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,id,speed,waitingFor:checkRider?this.flow.riderAhead(Math.floor(id/2)):undefined})
+        const {id,p,speed,turn}=nextUsers[i]
+        around.push({x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,id,speed,turn,through:this.through,rider:this.rider,waitingFor:checkRider?this.flow.riderAhead(Math.floor(id/2)):undefined})
       }
       for(const rider of this.others)if(rider.cycle&&rider.id!==undefined)
         around.push({x:rider.x,y:rider.y,z:rider.z,tx:rider.tx,tz:rider.tz,h:rider.h,w:rider.w,id:rider.id,speed:rider.speed,waitingFor:undefined})

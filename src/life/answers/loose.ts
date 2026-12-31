@@ -79,6 +79,8 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
   return {
     /** Nodes for the vertex shader: where a leaf is, with how far it has turned, and how it flies in metres a second. */
     place:lie.element(instanceIndex) as unknown as V4,way:go.element(instanceIndex) as unknown as V4,
+    /** The height of the ground at a place, or far below or above it where nothing can lie. */
+    floorAt,
     /** Look up the ground as the eye moves on, a little in each picture. `whole` does it all at once. */
     update(at:{x:number;z:number},wet:number,whole:boolean){
       soaked.value=wet
@@ -103,6 +105,8 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
       heights.value.addUpdateRange(first*2,(last-first+1)*2)
       heights.value.needsUpdate=true
     },
+    /** Only so many of them are in use, the first ones. */
+    only(n:number){step_.count=n},
     dispose(){step_.dispose()}
   }
 }

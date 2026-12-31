@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,
+import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,dot,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,
   normalWorldGeometry,normalize,positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {SNOW} from '../../render/materials.js'
@@ -9,14 +9,15 @@ import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {CLEAN,ROOT,SKIRT,crustMaterial,heaped as broken,type Winter} from './crust.js'
-import {KERB,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
-import {cleared} from '../../render/winter-day.js'
+import {CUT_OFF,KERB,crestAt,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
+import {cleared,laidBy} from '../../render/winter-day.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
 import {DECK,streetsOf,type Street} from '../../town/streets/roads/record.js'
 import {Points,type Lines} from '../../core/route.js'
 import {packed,type Sealed} from '../../core/cells.js'
 import {drift} from '../../core/random.js'
+import {waysOf} from '../../town/yards/approach.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
 /** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a deck. Without a height, any of them. */
@@ -292,13 +293,20 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
   // The ridge follows its neighbours and runs out into the ground at its ends.
   const heaps:Heap[]=[],set=new Map<Heap,Heap>(),tall=stature()
   const atEdge=(h:Heap)=>Math.min(h.x-tile.x,h.z-tile.z,tile.x+SIZE-h.x,tile.z+SIZE-h.z)<1.3
+  /** Whether somebody cut the bank open there, for a door, a stop or a crossing. Elsewhere it runs out in a low tongue. */
+  const sheer=(h:Heap)=>[...entries.around(h.x,h.z)].some(d=>{
+    const out=(h.x-d.x)*d.nx+(h.z-d.z)*d.nz
+    return out>-.5&&out<8&&Math.abs((h.x-d.x)*d.nz-(h.z-d.z)*d.nx)<2.6
+  })||dropped(h.x,h.z)>.2||!!raised&&ways.some(([u,v])=>raised(h.x+u*1.8,h.z+v*1.8,h.y))
   /** From 0 at the end of a run to 1 a few heaps into it. */
   function taper(h:Heap){
     let least=RUN
     for(const step of [(o:Heap)=>o.next,(o:Heap)=>behind.get(o)]){
-      let n=0,o:Heap|undefined=h
-      while(n<least&&(o=step(o)))n++
-      least=Math.min(least,n)
+      let n=0,o:Heap|undefined=h,last=h
+      while(n<least&&(o=step(last))){last=o;n++}
+      if(cleared&&!o&&sheer(last))continue
+      // On a cleared street the next tile carries the bank on.
+      if(n<least&&!(cleared&&o===undefined&&atEdge(last)))least=n
     }
     const t=least/RUN
     return t*t*(3-2*t)
@@ -313,11 +321,11 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     // The blade sheds a load every few metres. Sink the lightest
     // stretches into the ground, keeping the links across the gaps.
     // High draws them long and low, and lets them run out softly.
-    const long=!cleared&&!initialLevel.compact,often=long?.12:.39,thin=long&&!edge?taper(h):1
+    const long=!cleared&&!initialLevel.compact,often=long?.12:.39,thin=(long||cleared)&&!edge?taper(h):1,open=cleared&&end&&sheer(h)
     const [least,most]=cleared?[.02,.62]:[.21,.57],uneven=long?.35*drift(h.x*.55+3,h.z*.55+5)-.175:0,load=Math.min(1,Math.max(0,(drift(h.x*often+11,h.z*often-7)+uneven-least)/most))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,...cleared?
       // The ledge of a cleared street runs on in one piece, now higher and now lower.
-      {high:end?0:Math.min(TALLEST,h.wide*.9,h.high*(.72+.6*load)*tall),wide:h.wide*(end?.74:.86+.22*load)}:
+      {high:open?CUT_OFF:end?0:Math.min(TALLEST,h.wide*.9,h.high*(.55+.85*load)*tall)*(.12+.88*thin),wide:h.wide*(open?.95:end?.74:.86+.22*load)}:
       long?{y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.35+.85*load)*tall*thin,wide:h.wide*(end?.6:.6+(.12+.32*load)*thin)}:
       {y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}}
     set.set(h,out)
@@ -334,6 +342,26 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
 }
 /** Metres. What is higher the city carts away, and what is steeper falls down. */
 const TALLEST=.62
+/** What somebody has shovelled aside on the way to a door: a low ridge on both sides, higher here and lower there. */
+export function shovelled(tile:Tile):Heap[]{
+  const out:Heap[]=[]
+  for(const [x,z,dx,dz,length] of waysOf(tile))for(const side of [-1,1]){
+    const n=Math.max(2,Math.round((length-1)/1.1)),off=1.02
+    let before:Heap|undefined
+    for(let i=0;i<=n;i++){
+      const d=.8+(length-1)*i/n,X=x+dx*d-dz*off*side,Z=z+dz*d+dx*off*side,at=localSurface(tile,X,Z),load=drift(X*.6,Z*.6)
+      if(at.blocked||!soft.has(Number(at.id))){
+        if(before)before.high=0
+        before=undefined
+        continue
+      }
+      const heap:Heap={x:X,y:at.y,z:Z,yaw:Math.atan2(-dz*side,dx*side),wide:.34+.14*load,high:before&&i<n?.17+.26*load:0,clean:true}
+      if(before)before.next=heap
+      out.push(before=heap)
+    }
+  }
+  return out
+}
 /** The banks of a tile, all at once. */
 export function layBanks(tile:Tile,rails:Rails,raised?:Raised,removed?:ReturnType<Removed>,spans?:readonly Street[],doors?:readonly Doorway[]){
   const work=ploughTile(tile,rails,raised,removed,spans,doors)
@@ -363,7 +391,7 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
       if(across>right)continue
       const [left,low]=shape[n-1],h=low+(rise-low)*(across-left)/(right-left)
       const start=from[i+3],end=to[i+3]
-      const crest=start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
+      const crest=cleared?crestAt(start,end,t):start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
       top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?upon(crest,across)-.02:(crest+root)*h-root-skirt*(1-h)**2))
       break
     }
@@ -437,9 +465,17 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     rise.assign(height.add(smoothstep(-.76,.21,p.z).mul(.32)).add(slab.z.mul(.055)))
     return place
   })():Fn(()=>{
+    const lifted=attribute<'float'>('rise','float')
     at.assign(positionLocal)
-    rise.assign(attribute<'float'>('rise','float'))
-    return positionLocal
+    rise.assign(lifted)
+    if(cleared){
+      // The wind takes the edge of a roof that it meets and builds a cornice on the other. The foot and the end on the roof stay where they are.
+      const lee=dot(normalGeometry.xz.div(normalGeometry.xz.length().max(.001)),laidBy).toVar(),edge=select(lifted.greaterThan(.9),float(1),select(lifted.equal(.5),float(.8),float(0)))
+      const uneven=(grains.sample(positionLocal.xz.mul(1.3/256)).level(float(0)) as unknown as Node<'vec4'>).x.mul(.9).add(.55)
+      const out=laidBy.mul(lee.max(0)).mul(edge).mul(uneven).mul(.13)
+      at.addAssign(vec3(out.x,edge.mul(select(lee.lessThan(0),lee.mul(.09),lee.mul(.05))),out.y))
+    }
+    return cleared?at:positionLocal
   })()
   // Unfold the steep faces, or the grain would run down them in streaks.
   const spread=at.xz.add(normalWorldGeometry.xz.mul(rise.mul(-1.4).add(.65)))
@@ -471,7 +507,7 @@ interface Part {x:number;z:number;forms:readonly Snow[]}
 /** Parts along the side of a tile. Finer ones keep the most corners to the few metres that show them. */
 const PARTS=cleared?6:2
 /** The banks of one tile: still being laid while there is work left. `whole` is all of them from afar. */
-interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;whole:Snow|null;parts:Part[]}
+interface Bed {tile:Tile;/** How many ways to doors were known when their snow was laid. Only on a bed of such ways. */ways?:number;work:Generator<undefined,Heap[]>|null;count:number;up:number;whole:Snow|null;parts:Part[]}
 
 /** Ploughed snow around the eye. A tile is one draw, or one for each quarter close by, laid a little per frame and long before it matters. */
 export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:Removed,spans?:(tile:Tile)=>readonly Street[],doors?:(tile:Tile)=>readonly Doorway[]|undefined){
@@ -489,7 +525,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
     const along=(d:number)=>Math.min(PARTS-1,Math.max(0,Math.floor(d/size)))
     for(const from of heaps){
       const {next}=from
-      if(next&&(from.high||next.high))parts[along(from.x-x)+PARTS*along(from.z-z)].steps.push([from,next])
+      if(next&&(from.high>0||next.high>0))parts[along(from.x-x)+PARTS*along(from.z-z)].steps.push([from,next])
     }
     const steps=parts.flatMap(part=>part.steps)
     bed.count=steps.length
@@ -500,7 +536,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
       to.set([b.x,b.y,b.z,b.high],n*4)
       form.set([a.yaw+(a.clean&&!initialLevel.compact&&!cleared?CLEAN:0),b.yaw,a.wide,b.wide],n*4)
     }
-    profiles.set(bed.tile,{from,to,form})
+    if(!bed.ways)profiles.set(bed.tile,{from,to,form})
     /** Some of the banks, drawn as they look from nearby or from afar. */
     function make(ridges:readonly (typeof low)[],first:number,count:number,x:number,z:number,size:number){
       let lowest=Infinity,highest=-Infinity
@@ -533,7 +569,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
   }
   const drawn=({whole,parts}:Bed)=>[...whole?[whole]:[],...parts.flatMap(({forms})=>forms)]
   function drop(key:string,bed:Bed){
-    profiles.delete(bed.tile)
+    if(!bed.ways)profiles.delete(bed.tile)
     for(const mesh of drawn(bed)){
       mesh.removeFromParent()
       // All banks share the ridge. Disposing of it here would take it from the others too.
@@ -570,11 +606,16 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
         reach.value.set(from,to)
         if(!on)return
       }
-      for(const [key,bed] of beds)if(active.get(key)?.tile!==bed.tile||distance(bed.tile,eye)>REACH+SIZE/2)drop(key,bed)
+      for(const [key,bed] of beds)if(active.get(bed.tile.key)?.tile!==bed.tile||bed.ways&&bed.ways!==waysOf(bed.tile).length||distance(bed.tile,eye)>REACH+SIZE/2)drop(key,bed)
       const jumped=!beds.size,seconds=Math.min(.1,Math.max(0,now-last)/1000)
       last=now
       for(const [key,{tile}] of active)if(!beds.has(key)&&distance(tile,eye)<REACH)
         beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised,removed?.(tile),spans?.(tile),doors?.(tile)),count:0,up:0,whole:null,parts:[]})
+      if(!initialLevel.compact)for(const [key,{tile}] of active){
+        const {length}=waysOf(tile)
+        if(length&&!beds.has(key+' ways')&&distance(tile,eye)<NEAR.simple[1])
+          beds.set(key+' ways',{tile,ways:length,work:(function*(){yield;return shovelled(tile)})(),count:0,up:0,whole:null,parts:[]})
+      }
       // After a jump the street around the eye is finished at once, and then the nearest tile a little per frame.
       const waiting=[...beds.values()].filter(bed=>bed.work).map(bed=>({bed,d:distance(bed.tile,eye)})).sort((a,b)=>a.d-b.d)
       const start=performance.now(),budget=simple?.8:1

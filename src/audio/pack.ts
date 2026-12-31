@@ -1,17 +1,18 @@
 import {partAt} from './axles.js'
-import {calls} from './engine/nature.js'
-import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
+import {calls,falls} from './engine/nature.js'
+import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,RATTLE,S,TRAM_BELL,VOICE,VOICE_AT,W,WALL,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
 import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
+import {soles} from './engine/shoes.js'
 import {strength,things,type Thing} from './engine/things.js'
-import {machines} from './engine/tram.js'
+import {leaky,machines} from './engine/tram.js'
+import type {Placed,Room,SoundFrame,TramVoice} from './frame.js'
 import {seeded,unit} from './voices.js'
-import type {Placed,Room,SoundFrame} from './frame.js'
 
-const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors,thing:things}
+const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors,thing:things,gutter:falls}
 /** Loudness in dB at one metre, to choose whom the ears hear best. */
-const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:119,door:78,horn:138,gong:101,dog:98,thing:70,crowd:66}
+const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:66,talk:64,bird:80,shore:64,vent:64,gutter:64,siren:108,church:119,door:78,horn:138,gong:101,dog:98,thing:70,crowd:66}
 /** Small wheels that somebody pushes are far below a car. */
 const PUSHED=60
 const loudnessOf=({kind,type,speed=0}:Placed)=>kind==='thing'?strength[type as Thing]:type==='pram'||type==='chair'||type==='case'?PUSHED:
@@ -24,14 +25,14 @@ export function shellOf(view:SoundFrame['view'],doors:number){
   return {gain:(cab?.085:.1)+open*(cab?.2:.5),cut:(cab?640:720)*(1+open*(cab?4:9))}
 }
 /** What the floor and the walls of a car let in of its own wheels, and of what stands on its roof. */
-export const floorOf=(view:SoundFrame['view'],part:number)=>part===3?{gain:view==='cab'?.75:.95,cut:7000}:
-  view==='cab'?{gain:.12,cut:2900}:{gain:.14,cut:1500}
+export const floorOf=(view:SoundFrame['view'],part:number,stock:TramVoice='x54')=>part===3?{gain:view==='cab'?.75:.95,cut:7000}:
+  view==='cab'?{gain:.12,cut:2900}:{gain:.14,cut:leaky.has(stock)?4600:1300}
 
 /** The player's own tram when nobody says what else there is. */
 export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,brake=0,curvature=0,doors=0}:SoundFrame):Placed[]{
   const inside=view==='cab'||view==='saloon',eye=view==='cab'?partAt(stock,0)+2:0
   return [0,1,2,3].map(part=>{
-    const along=part===3?0:partAt(stock,part)-eye,{gain,cut}=inside?floorOf(view,part):{gain:1,cut:2e4}
+    const along=part===3?0:partAt(stock,part)-eye,{gain,cut}=inside?floorOf(view,part,stock):{gain:1,cut:2e4}
     return {id:part+1,kind:'tram',type:stock,machine:0,part,seed:1,indoor:inside,gain,cut,speed,power:unit(traction*Math.sign(speed||1)),brake:unit(brake),bend:curvature,doors,
       ...inside?{x:part===3&&view==='saloon'?1:0,y:part===3?.9:-1.7,z:part===3?-1:along*.35-.4}:{x:part===3?0:along,y:part===3?1.6:-1.2,z:2.2+distance}}
   })
@@ -40,15 +41,19 @@ export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,br
 /** Over a frozen street the air is warmer the higher it is, which bends sound back down: what is far away is heard as if it were close. */
 const carried=({x,y,z}:Placed,cold:number)=>1+1.3*cold*unit((Math.hypot(x,y,z)-35)/220)
 
+/** Fresh snow swallows what passes over it, and the high notes first, so the city is near and dull. */
+const laid=({x,y,z}:Placed,snow:number)=>snow*unit(Math.hypot(x,y,z)/60)
 /** Half the size in metres of what is close to the ears. A car sounds from four wheels, so beside it nobody hears all of it from a hand's breadth away. */
 const sizeOf=({kind,type}:Placed)=>kind==='road'?type==='car'||type==='van'?1.9:type==='cycle'||type==='pram'||type==='chair'||type==='case'?.4:3:type==='beeper'?.9:0
 /** Beyond twice its size a sound is a point like any other. Closer than that the distance bends gently, and stops at its size. */
 const spread=(sound:Placed)=>{const size=sizeOf(sound),r=Math.max(.3,Math.hypot(sound.x,sound.y,sound.z));return r<2*size?r/(size+r*r/(4*size)):1}
 
+/** Half the length in metres of a wall that nobody has measured. */
+const ENDLESS=1e3
 /** Metres from a wall that is too far to throw the wheels back at a car. */
 const FREE=26
-/** Clicks of the lever from its middle to either end. */
-const NOTCHES=5
+/** Clicks of the lever from its middle to either end. The lever of a tram has no steps: one feels its middle and its two ends. */
+const NOTCHES=5,trams:readonly unknown[]=['x54','x34','valmet','sparakoff']
 
 /** Puts one step of the game into a row of numbers, and gives every sound a place among the few that there are. */
 export class Packer{
@@ -109,8 +114,9 @@ export class Packer{
     if(!own||!step)return
     this.lever+=((own.brake?-own.brake:own.power??0)-this.lever)*(1-Math.exp(-step/.11))
     // Whoever rests between two notches stays in the one before.
-    if(Math.abs(this.lever*NOTCHES-this.notch)<.7)return
-    this.notch=Math.round(this.lever*NOTCHES)
+    const notches=trams.includes(own.type)?1:NOTCHES
+    if(Math.abs(this.lever*notches-this.notch)<(notches===1?.95:.7))return
+    this.notch=Math.round(this.lever*notches)
     this.event(NOTCH,this.notch)
   }
   /** How much of a wall there is beside the car, and how near. */
@@ -134,7 +140,7 @@ export class Packer{
     packet[W.inside]=inside
     packet[W.shell]=shell.gain
     packet[W.muffle]=shell.cut
-    packet[W.rain]=weather==='rain'?Math.max(.06,frame.fall??1):0
+    packet[W.rain]=Math.max(weather==='rain'?Math.max(.06,frame.fall??1):0,view==='cab'||view==='saloon'?frame.patter??0:0)
     packet[W.soak]=unit(frame.wet??(packet[W.rain]?1:0))
     // At night a tram that waits with its doors shut is a quiet place.
     packet[W.hush]=view==='cab'&&!speed&&!doors&&!packet[W.rain]&&!frame.rockets&&(hour<6||hour>=21.5)?1:0
@@ -148,6 +154,11 @@ export class Packer{
       packet[W.drum]=drums.indexOf(room.drum??'stone')
       packet[W.tin]=unit(room.tin??0)
     }
+    if(frame.rest&&!inside){
+      packet[W.walk]=frame.rest.walk
+      packet[W.near]=frame.rest.near
+      packet[W.tyres]=frame.rest.tyres
+    }
     packet[W.speed]=inside?speed:cycling?.speed??0
     const wiper=view==='cab'?frame.wiper:undefined
     packet[W.wiper]=wiper?.at??-1
@@ -156,6 +167,7 @@ export class Packer{
     packet[W.echo]=room.echo*(1-.45*snow)
     packet[W.dull]=room.dull*(1-.4*snow)
     packet[W.wide]=room.wide
+    packet[W.vault]=inside?0:unit(room.vault??0)
     const floor=snow>.4&&frame.floor!=='hall'?'snow':frame.floor??'stone'
     packet[W.floor]=floors.indexOf(floor)
     this.effort+=((walk&&!cycling?running:cycling?.pedalling?.25:0)-this.effort)*(1-Math.exp(-step/8))
@@ -170,7 +182,12 @@ export class Packer{
     if(walk&&footfall&&step&&!cycling)this.event(OWN_FOOT,footfall,packet[W.floor],running,1)
     if(cycling&&cycling.railHits>this.hits)this.event(OWN_FOOT,1,floors.indexOf('stone'),1,1.4)
     this.hits=cycling?.railHits??0
-    for(let i=0;i<Math.min(room.walls.length,WALLS*4);i++)packet[WALL_AT+i]=room.walls[i]
+    for(let i=0;i<Math.min(room.walls.length/4,WALLS);i++){
+      const o=WALL_AT+i*WALL,{spans}=room
+      for(let k=0;k<4;k++)packet[o+k]=room.walls[i*4+k]
+      packet[o+4]=spans?.[i*2]??-ENDLESS
+      packet[o+5]=spans?.[i*2+1]??ENDLESS
+    }
     if(inside)this.beside(room.walls)
     const {rockets}=frame
     if(rockets&&!muted){
@@ -191,12 +208,14 @@ export class Packer{
       const {kind,type,seed=0,machine=-1,part=0}=sound
       packet[o+S.id]=this.ids[i]
       packet[o+S.kind]=kinds.indexOf(kind)
-      packet[o+S.type]=type?Math.max(0,types[kind]?.indexOf(type)??0):0
+      // Snow lies under everybody's shoes, but not in a hall or on a step.
+      packet[o+S.type]=kind==='steps'&&snow>.4&&type!=='hall'&&type!=='wood'?floors.indexOf('snow'):type?Math.max(0,types[kind]?.indexOf(type)??0):0
       packet[o+S.part]=part
       packet[o+S.machine]=machine
       packet[o+S.x]=sound.x;packet[o+S.y]=sound.y;packet[o+S.z]=sound.z
-      packet[o+S.gain]=sound.gain*carried(sound,cold)*spread(sound)
-      packet[o+S.cut]=sound.cut
+      const lost=sound.indoor||inside?0:laid(sound,snow)
+      packet[o+S.gain]=sound.gain*carried(sound,cold)*spread(sound)*(1-.45*lost*(1-.8*cold))
+      packet[o+S.cut]=Math.min(sound.cut,lost?7000/(.35+2.2*lost):2e4)
       packet[o+S.indoor]=sound.indoor?1:0
       packet[o+S.speed]=sound.speed??sound.pace??0
       packet[o+S.power]=sound.power??sound.long??0
@@ -204,13 +223,17 @@ export class Packer{
       packet[o+S.bend]=sound.bend??0
       packet[o+S.doors]=sound.doors??0
       packet[o+S.seed]=seed
-      packet[o+S.amount]=kind==='tram'?+!!sound.other:sound.amount??0
+      packet[o+S.amount]=kind==='tram'?+!!sound.other:kind==='steps'?Math.max(0,soles.indexOf(sound.sole??'leather')):sound.amount??0
       packet[o+S.setts]=sound.setts??0
-      packet[o+S.sand]=unit(sound.sand??0)
+      packet[o+S.sand]=unit(sound.sand??sound.deep??0)
       packet[o+S.slip]=unit(sound.slip??0)
+      packet[o+S.spin]=sound.spin??Math.abs(sound.speed??0)
+      packet[o+S.rough]=sound.rough??0
+      packet[o+S.ground]=sound.ground??0
       if(!step||muted)continue
       const {knocks}=sound
       if(knocks)for(let j=0;j<knocks.length;j+=2)this.event(IMPACT,machine,part,knocks[j],knocks[j+1])
+      if(sound.rattle)this.event(RATTLE,machine,sound.rattle)
       if(sound.foot!==undefined)this.event(FOOT,i,packet[o+S.type],sound.foot,.8+.4*this.random())
       if(sound.ring)this.event(BIKE_BELL,i,packet[o+S.type])
     }

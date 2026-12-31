@@ -1,5 +1,5 @@
 import {BufferAttribute,Color,DoubleSide,DynamicDrawUsage,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,MeshBasicMaterial,Vector3,type BufferGeometry} from 'three'
-import {abs,attribute,cameraPosition,float,floor,fract,length,max,mix,mx_noise_float,normalWorldGeometry,positionGeometry,positionLocal,positionWorld,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {Fn,abs,attribute,cameraPosition,float,floor,fract,length,max,mix,mx_noise_float,normalWorldGeometry,positionGeometry,positionLocal,positionWorld,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Steps} from '../../core/works.js'
 import {steady} from '../../render/gpu/nodes.js'
@@ -7,18 +7,21 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {fitting} from '../../render/lamplight.js'
 import {bring,geometryOf,type Model,type Shape} from '../../render/models.js'
 import type {SkyUniforms} from '../../render/weather.js'
+import {lays,rush,stirs} from '../../render/stir/air.js'
+import {tremor} from '../../render/stir/tremor.js'
 import {blow,wind,yields} from '../../render/wind.js'
 import {carRain,roofSnow} from '../../vehicles/cars/paintwork.js'
 import type {Loose} from '../../render/loose.js'
 import {cleared} from '../../render/winter-day.js'
 import type {Site} from '../buildings/shopfronts/pavement.js'
 import {dice} from './clutter/draw.js'
+import {blanket} from './blanket.js'
 import {boardOf,leaning,menus,written,type Board,type Menu} from './clutter/greens.js'
 import {lengthOf,write} from './clutter/letters.js'
 
 /** What scripts/models/wares.py makes. */
 export type Part='shirt'|'tee'|'knit'|'coat'|'dress'|'trousers'|'hanger'|'rail'|'card'|'crate'|'apples'|'oranges'|'tomatoes'|'lemons'|
-  'pot'|'bucket'|'box'|'geranium'|'grass'|'winter'|'tulips'|'roses'|'daisies'|'chair'|'table'|'cup'|'board'|'lantern'
+  'pot'|'bucket'|'box'|'geranium'|'grass'|'winter'|'tulips'|'roses'|'daisies'|'chair'|'table'|'cup'|'board'|'lantern'|'blanket'
 /** One part of a display: where it stands in it, the colour of what the part leaves open, and what is written on a card or a board.
  * `weave` is the pattern of cloth, and a garment at the end of a row is `last`, so its side is in the light. */
 export interface Piece {part:Part;at:Matrix4;dye:number;text?:string;weave?:number;last?:boolean}
@@ -99,12 +102,18 @@ function flowers(seed:number,season:string,out:Piece[]){
   }
   out.push({part:'card',at:put(.01,.36,.315,0,-.14,.9),dye:0xf3efe2,text:pick(prices.flowers,seed+4)})
 }
-function table(seed:number,out:Piece[]){
+const fleeces=[0x7c1f24,0x7a7d80,0xb98a2e,0x2f4a40,0xc9c2b4,0x35566f] as const
+function table(seed:number,out:Piece[],blankets:boolean){
   const dye=pick(paints,seed),turn=dice(seed+1)*6
   out.push({part:'table',at:put(0,0,0,turn),dye})
   if(dice(seed+2)<.6)out.push({part:'cup',at:put(0,0,0,turn),dye:0xffffff})
   // Nobody pushes a chair back quite straight.
-  for(const side of [1,-1])out.push({part:'chair',at:put(side*(.62+.1*dice(seed+side+3)),0,(dice(seed+side+5)-.5)*.16,(side<0?Math.PI:0)+(dice(seed+side+7)-.5)*.7),dye})
+  for(const side of [1,-1]){
+    const at=put(side*(.62+.1*dice(seed+side+3)),0,(dice(seed+side+5)-.5)*.16,(side<0?Math.PI:0)+(dice(seed+side+7)-.5)*.7)
+    out.push({part:'chair',at,dye})
+    // Whoever sits outside in April needs one. All of a café are of one colour. `last` leaves it in the light.
+    if(blankets)out.push({part:'blanket',at,dye:pick(fleeces,seed+9),weave:seed%3?EVEN:CHECK,last:true})
+  }
 }
 function pot(seed:number,season:string,out:Piece[]){
   const plant=season==='winter'?'winter':pick(season==='autumn'?['box','grass','winter'] as const:['box','geranium','geranium','grass'] as const,seed+1),at=put()
@@ -117,13 +126,13 @@ function board(seed:number,season:string,shop:string|undefined,out:Piece[]){
   out.push({part:'board',at:put(),dye:pick(frames,seed),text:boardOf(seed,season,false,shop)})
 }
 /** What a shop has put out here at this time of the year, or nothing where the shapes of all other steps stay. */
-export function display({kind,seed,shop}:Pick<Site,'kind'|'seed'|'shop'>,season:string):readonly Piece[]|undefined{
+export function display({kind,seed,shop}:Pick<Site,'kind'|'seed'|'shop'>,season:string,blankets=false):readonly Piece[]|undefined{
   const out:Piece[]=[],own=seed%9973
   switch(kind){
     case 'rail':rail(own,season,out);break
     case 'crate':crates(own,out);break
     case 'flowers':flowers(own,season,out);break
-    case 'table':table(own,out);break
+    case 'table':table(own,out,blankets);break
     case 'pot':pot(own,season,out);break
     case 'board':board(seed,season,shop,out);break
     default:return
@@ -228,7 +237,9 @@ function finished({t}:Pick<SkyUniforms,'t'>){
   // Each garment falls a little to one side, and in a slow bend of its own.
   const own=chance.mul(6.28),leans=sin(own.mul(5)).mul(.022).add(sin(p.z.mul(6).add(own.mul(3))).mul(.02)).mul(low).mul(when(CLOTH))
   const goes=swings.add(nods)
-  material.positionNode=positionLocal.add(vec3(wind.way.x.mul(goes),0,wind.way.y.mul(goes))).add(vec3(row.x.mul(leans),0,row.y.mul(leans)))
+  // The wind of a tram takes cloth and leaves along, and all that stands trembles as the ground does.
+  const gale=stirs()?lays(rush(place)).mul(low.mul(when(CLOTH)).mul(.3).add(high.mul(when(LEAF)).mul(.35))):vec2(0),shakes=stirs()?Fn(()=>tremor(place))().mul(sin(t.mul(39).add(own))).mul(p.y.clamp(0,1.5)).mul(.005):float(0)
+  material.positionNode=positionLocal.add(vec3(gale.x.add(shakes),0,gale.y.add(shakes.mul(.4)))).add(vec3(wind.way.x.mul(goes),0,wind.way.y.mul(goes))).add(vec3(row.x.mul(leans),0,row.y.mul(leans)))
   steady(material,roofSnow,carRain)
   return material
 }
@@ -293,7 +304,7 @@ const holds:ReadonlySet<Part>=new Set<Part>(['board','table','chair','crate','po
 
 /** The displays near the eye, drawn once for each part and step of detail. `arrived` is told when the shapes are there. */
 export function createDisplays(parent:Group,sky:Pick<SkyUniforms,'t'>,arrived:()=>void){
-  const known=new WeakMap<Site,{season:string;pieces:readonly Piece[]}>(),spot=new Matrix4(),tint=new Color()
+  const known=new WeakMap<Site,{season:string;blankets:boolean;pieces:readonly Piece[]}>(),spot=new Matrix4(),tint=new Color()
   let pools:Map<string,InstancedMesh>|undefined
   const bodies=new Map<Part,BufferGeometry>(),snowy=new Map<Site,Loose>()
   const keyOf=(part:Part,step:number|'shadow',text='')=>part+' '+step+' '+text
@@ -324,7 +335,7 @@ export function createDisplays(parent:Group,sky:Pick<SkyUniforms,'t'>,arrived:()
       made.set(key,mesh)
       group.add(mesh)
     }
-    for(const [name,shapes] of parts){
+    for(const [name,shapes] of [...parts,['blanket',[blanket(materials.indexOf('cloth'))]]] as const){
       const part=name as Part,room=ROOM[part]??COMMON
       if(cleared&&holds.has(part))bodies.set(part,geometryOf(shapes[Math.min(1,shapes.length-1)]))
       for(const [step,shape] of shapes.entries()){
@@ -360,13 +371,13 @@ export function createDisplays(parent:Group,sky:Pick<SkyUniforms,'t'>,arrived:()
     leave,
     begin(){if(shown)for(const mesh of pools!.values())mesh.count=0},
     /** Whether the display stands here, so that the simple shape of the other steps does not. */
-    show(site:Site,season:string,at:Matrix4,far:number,whole=true){
+    show(site:Site,season:string,at:Matrix4,far:number,whole=true,blankets=false){
       if(!shown)return false
       let own=known.get(site)
-      if(own?.season!==season){
-        const pieces=display(site,season)
+      if(own?.season!==season||own.blankets!==blankets){
+        const pieces=display(site,season,blankets)
         if(!pieces)return false
-        known.set(site,own={season,pieces})
+        known.set(site,own={season,blankets,pieces})
       }
       if(cleared&&season==='winter'){
         if(!whole)snowy.delete(site)

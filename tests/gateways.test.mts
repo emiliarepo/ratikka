@@ -4,7 +4,8 @@ import {gateways} from '../web/town/buildings/solid/gateways.js'
 import {entrances} from '../web/town/buildings/residential/entrances.js'
 import {paintedWalls} from '../web/town/buildings/index.js'
 import type {Instance} from '../web/town/buildings/residential/place.js'
-import type {Tile} from '../web/town/ground/spatial.js'
+import {frontsOf,generatedRows,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
+import type {Building,Tile} from '../web/town/ground/spatial.js'
 
 type P=[x:number,y:number,z:number]
 const quad=(a:P,b:P,c:P,d:P)=>[...a,...b,...c,...a,...c,...d]
@@ -41,6 +42,17 @@ test('a passage has a ceiling and an opening at each end that looks out of the h
   }
   assert.deepEqual([gate.mouths[0].z,0,gate.mouths[1].z].map(z=>gate.along(0,z)),[0,6,12])
   assert.equal(gateways(house({ends:1}),0)[0].mouths.length,1)
+})
+
+test('the lamps of a passage hang in its middle, inside the house, and as many as it is long',()=>{
+  const [both]=gateways(house(),0),[one]=gateways(house({ends:1}),0)
+  assert.equal(both.lamps.length,2)
+  assert.equal(one.lamps.length,1)
+  for(const gate of [both,one])for(const [x,z] of gate.lamps){
+    assert.ok(Math.abs(x)<.01&&Math.abs(z)<4)
+    assert.ok(Math.abs(gate.across(x,z))<.01)
+  }
+  assert.equal(Math.abs(both.across(1.8,2)),1.8)
 })
 
 test('a closed recess, a canopy and a high ceiling are no passages',()=>{
@@ -83,4 +95,20 @@ test('a curved front in many short pieces has a door every 14 m at most, and win
     assert.ok(doors.every((a,i)=>doors.slice(i+1).every(b=>Math.hypot(a.x-b.x,a.z-b.z)>13.9)))
     assert.ok(walls.every(w=>w.openings.some(o=>o.bottom<2)),'a wall lost its window beside the street')
   }
+})
+
+test('a shop beside a gateway leaves the way into the yard free',()=>{
+  const tile=street(),b=built(house(),{address:'Hämeentie 1'}) as unknown as Building
+  const span=({x,width}:{x:number;width:number})=>[+(x-width/2).toFixed(2),+(x+width/2).toFixed(2)]
+  // The wall in front runs from -12 to 12 m, and the passage takes the middle 3.6 m with .4 m of stone on each side.
+  const sides=(rows:readonly StreetRow[])=>rows.filter(({wall:[,z,,v]})=>z===6&&v===6).flatMap(r=>r.shops.map(span))
+  const own=sides(generatedRows(tile,b))
+  assert.ok(own.length)
+  for(const [l,r] of own)assert.ok(r<=9.81||l>=14.19,`a shop from ${l} to ${r} m`)
+  const shop=(x:number,width:number,id:string)=>({x,y:0,width,kind:'cafe',name:'Kahvila',id})
+  const listed=(...shops:StreetRow['shops'])=>sides(frontsOf({gate:[{wall:[-12,6,12,6],doors:[],shops}]},tile,b))
+  assert.deepEqual(listed(shop(9,8,'n1')),[[5,9.8]],'the wider part stays')
+  assert.deepEqual(listed(shop(5,8,'n1')),[[1,9]],'a shop elsewhere stays whole')
+  assert.deepEqual(listed(shop(12,4,'n1')),[],'nothing stands in the passage')
+  assert.deepEqual(sides(frontsOf({gate:[{wall:[-12,6,12,6],doors:[],shops:[shop(12,8,'n1')]}]},tile,built(house({ends:0})) as unknown as Building)),[[8,16]],'a closed wall keeps its shop')
 })

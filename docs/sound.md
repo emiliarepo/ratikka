@@ -33,7 +33,19 @@ Every sound travels at the speed of sound, so it arrives late and its pitch fall
 
 [The survey](../src/scene/ears/survey.ts) sends 24 rays from the ears to the walls up to three times a second. The nearest walls that face the ears each send back one echo. The tail comes from the room that the rays found: its area and height, the sky and the open ends that swallow sound, and walls that return 94% of it. Sound goes to and fro only where walls face each other, so a single wall sends it back once and nothing rings after it. The time between the echoes grows with the way from wall to wall: in a street 14 m wide half of the answer comes within 0.1 s, on a square of 80 m it comes later, and a park hardly answers at all. Tunnels and halls have fixed values. When the walls move, [the hall](../src/audio/engine/room.ts) fades one of its eight lines after the other to its new length, because lines that slide would bend the pitch. In a car the street comes through the shell, 21 dB softer and dull above 640 Hz in the cab, until the doors open.
 
-Rules place what the city has no data for: fans and rain pipes on walls, birds in trees, front doors, a van that idles, a siren some streets away and a church tower that strikes the hour from 7 to 22, one to a square of 850 m. There are no lists of places, and the times between them are never the same.
+On foot a computer hears the real houses instead. [Outlines](../src/scene/ears/outlines.ts) keeps every wall within 168 m as the map has it, to the centimetre, and [Echoes](../src/scene/ears/echoes.ts) looks along 96 directions for fronts, ends of fronts and corners. The six fronts that matter most send back one echo each, exactly after the way there and back, and none where a side street opens. Then 480 rays, 16 in a step, run between the houses until nothing is left of them. What comes back to the ears is the strength and the length of the tail. Stone returns 90%, a third of that in any direction. Under a bridge the rays meet the deck where it is drawn. A phone, and everybody in a car, keeps to the squares.
+
+We tried two ways and compared both with a slow, exact count of rays at 65 places all over the city. The other one measured the width, height and openness of a street and read the answer from a table of shapes.
+
+| Error, middle of the places and the worst tenth | Rays between houses | Shapes of streets | Squares of 4 m, as before |
+| --- | ---: | ---: | ---: |
+| Strength of the tail | 0.9 and 2.2 dB | 2.0 and 9.3 dB | 3.5 and 10.2 dB |
+| Length of the tail | 0.2 and 0.9 s | 0.2 and 0.9 s | 1.9 and 2.7 s |
+| Arrival of the two strongest echoes | 0.01 and 15 ms | 8.6 and 58 ms | 10 and 31 ms |
+
+The rays won. On a desktop computer all the ears together take 0.2 ms of a step in the middle, and the walls are gathered in slices of 0.3 ms.
+
+Rules place what the city has no data for: fans on walls, birds in trees, a van that idles, a siren some streets away and a church tower that strikes the hour from 7 to 22, one to a square of 850 m. There are no lists of places, and the times between them are never the same.
 
 ### Trams
 
@@ -46,6 +58,8 @@ In the cab the lever clicks from notch to notch as it follows the effort, and th
 The current of the motors is switched at a pitch that climbs a little and wavers while the tram starts. A real one may stand still, but a pure tone that stands for seconds wears an ear out. From a certain speed the pitch follows the motor in steps, as traction inverters do. These steps lead back through the same pitches again and again, so they say nothing about the speed and fade out between 16 and 31 km/h. Teeth and motor slots take over. They climb and fall with the wheels and reach the car through its steel. A test plays each kind at 25 and 38 km/h and looks for the same peaks 1.5 times as high.
 
 Each stock has its own steps, gears, fans, chime and state of repair in [`natures`](../src/audio/engine/tram.ts). The pitches are our own choice, as no measured spectra of these vehicles were available.
+
+Inside a tram [the ears](../src/scene/ears/trams.ts) also say what holds the rails: a lawn and ballast swallow the wheels, setts and a slab throw them back, and `laid` in [the track bed](../src/core/trackbed.ts) gives the rails of each few streets an age. Older cars let in more hiss (`leaky`), and each body booms at a strength of its own (`bodies`).
 
 A car is so small that its echoes come back within 3 to 10 ms. If their lengths share a step, they agree on one pitch and the car sings it over everything. Ours once did at 1600 Hz. The lengths in [`cabin`](../src/audio/engine/room.ts) come from a search for the most even echo, and a test keeps any pitch of it within 8 dB of its neighbours.
 
@@ -104,10 +118,13 @@ Whoever stands on the platform with closed eyes knows what happens: the rails si
 
 | What one hears | Where it is made | Rule |
 | --- | --- | --- |
-| Rails that sing before a tram is there and after it has gone | `sings` in [trams.ts](../src/scene/ears/trams.ts), `Rails` in [things.ts](../src/audio/engine/things.ts) | On foot, within 15 m of the track. From 135 m, a third as loud every 40 m |
+| Rails that sing before a tram is there and after it has gone | `sings` in [trams.ts](../src/scene/ears/trams.ts), `Rails` in [things.ts](../src/audio/engine/things.ts) | On foot, within 15 m of the track. From 210 m, a third as loud every 49 m, so that far away they are only a hint |
 | The note of teeth and motors | [tram.ts](../src/audio/engine/tram.ts) | It falls and climbs with the speed and is louder beside the track than inside |
 | A brake that sings on the last metres | `Halt` in [tram.ts](../src/audio/engine/tram.ts) | Two stops of five in the dry and three of four in the wet. One bogie, at most 2.6 seconds, so a tram that creeps does not sing all the way |
 | The sigh of the springs | [tram.ts](../src/audio/engine/tram.ts) | A quarter of a second after it stands, if it has driven before. Soft inside |
+| Wheels that shake the ground | `RUMBLE` in [tram.ts](../src/audio/engine/tram.ts) | Only outside, at 41 and 63 Hz. One feels it more than one hears it, and it comes round a corner before the rest |
+| The brake that lets go before the tram leaves | [tram.ts](../src/audio/engine/tram.ts) | A short breath where the brakes run on air, and a clunk where they do not |
+| A bell for whoever walks in the way | `warned` in [the ears](../src/scene/ears/index.ts) | On a computer. 14 to 30 m ahead of the middle of a tram, two strokes, and not again for 45 seconds |
 | Warning, doors and rubber | `gate` in [tram.ts](../src/audio/engine/tram.ts) | Front, middle and end each from their own place, up to 90 ms apart. Inside from everywhere. Outside the warning has to stand out of the passing cars |
 | Steps on the floor of the car, and voices through open doors | `onStep` and `riders` in [the ears](../src/scene/ears/index.ts) | Hollow steps inside. Voices as many as the street has people |
 
@@ -120,6 +137,43 @@ Nothing is a point when it is close. `sizeOf` in [pack.ts](../src/audio/pack.ts)
 In a car the wheels, the fan and the voices behind come from around the ears (`Around` in [room.ts](../src/audio/engine/room.ts)), and each window faces its own side of the street. What the ears share stays the same, so nothing is lost on one speaker.
 
 `node qa/replay.mjs RIDE.heard.json.gz OUT.wav` makes the sound of a ride again without a browser, with `--without` and `--only` to find what clicks. `qa.ride --log` writes the file. [`tests/stop-sound.test.mts`](../tests/stop-sound.test.mts) holds the order of a stop.
+
+`node qa/arrival.mjs STAGE OUT` lets a tram arrive at stops of the real city and writes 32 s of each: a narrow street, a square, an underpass, a park, snow and rain. It needs no browser. `--web OLD` plays another build, and `--levels` measures every source alone at 1, 10 and 50 m.
+
+What is small must stay below what is large. The loudest eighth of a second at one metre, in dB(A):
+
+| Source | Before | Now |
+| --- | ---: | ---: |
+| Tram at 32 km/h | 91 | 95 |
+| Crossing on red and on green | 71 and 72 | 62 and 63 |
+| Step of somebody else on stone | 63 | 54 |
+| Stick | 76 | 67 |
+| Wings of a pigeon | 79 | 70 |
+| Brake of a bicycle | 85 | 76 |
+| Rails | 74 | 77 |
+| Front door | 73 | 70 |
+| Fan in a wall | 66 | 57 |
+| Car at 30 km/h, without change | 76 | 76 |
+| Talk, without change | 72 | 72 |
+
+How far the events of a stop stand out of what goes on between them, in the octave where they do so most:
+
+| Where | Sigh | Doors open | Doors shut | Bell | Leaves | From the quietest to the loudest twentieth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Narrow street | 24 dB | 22 dB | 20 dB | | 22 dB | 20 dB |
+| Square | 25 dB | 19 dB | 17 dB | | 22 dB | 20 dB |
+| Narrow street in the rain | 15 dB | 14 dB | 18 dB | | 15 dB | 15 dB |
+| Cab in the rain | | 19 dB | 25 dB | 20 dB | 12 dB | 9 dB |
+
+In a cab in the rain the doors were 1 to 4 dB(A) above the rain before, and are 11 to 14 dB(A) now.
+
+- Doors and brakes have soft edges, and on the finished sound they take 190 to 530 ms to fall by 10 dB, as heavy things do. Edges of a few milliseconds that are gone at once sound like a switch.
+- Outside a tram at one speed drifts by about 7 dB, for no two stretches of rail carry alike (`STRETCH` and `UNEVEN` in [tram.ts](../src/audio/engine/tram.ts)). One that only gets louder sounds like a tape.
+- On a computer the lowest tones outside stand around the ears (`Ground` in [room.ts](../src/audio/engine/room.ts)). Both ears agree to 0 to .4 there and not to .6. One speaker loses nothing.
+- The echo counts for an ear and not for a point in the open, or it hides that a tram comes nearer. Rays from trams 3 to 80 m down seven streets fall no faster with distance than the rule of 14 m in [voice.ts](../src/audio/engine/voice.ts).
+- A tram begins at the level of the street's own bed 160 m away, and the last 40 m bring most of the rest: 47 to 71 dB(A) for one that rolls in at 8 m/s. Whoever stands where it stops hears less of that, for it brakes before it is there. The ears find a tram from 240 m, where it is still silent (`COMES` in [trams.ts](../src/scene/ears/trams.ts)).
+
+We found no published maximum for a tram of this kind at this speed and distance, so its level stands on the values below. For the ticks of a crossing, [guidance](https://www.access-board.gov/research/prow/common-problems-aps-installation/installation-issues/) asks for at most 5 dB above the street, heard from 2 to 4 m.
 
 ### Seen and heard
 
@@ -134,7 +188,7 @@ What somebody sees happen, they hear: at that place, in the same step, and as st
 | A hand strap that swings far out | [straps.ts](../src/vehicles/straps.ts) | Saloon | 19 |
 | A bird that takes off | [the ears](../src/scene/ears/index.ts) | On foot | |
 | A crossing, slow on red and fast on green | the drawn lamp | On foot, within 17 m | |
-| A pram, a wheelchair or a pushed bicycle | the walker | On foot, within 13 m | |
+| A pram, a wheelchair or a pushed bicycle | the walker | On foot, within 25 m | |
 | The blade of a snow tractor | the vehicle | Everywhere | |
 | Leaves behind the wheels | [wake.ts](../src/life/winter/wake.ts) | Everywhere but under the own cab, which covers them | |
 | A suitcase, which clatters on setts | the passenger at the central station | On foot | |
@@ -142,6 +196,43 @@ What somebody sees happen, they hear: at that place, in the same step, and as st
 | The brake of a bicycle, more often in rain | the cyclist who slows down | On foot, within 26 m | |
 
 Wheels find some water all the time, so only the deepest part of a puddle is heard, and the same wheels not again for ten seconds. Count a new sound over a whole ride before it goes in.
+
+### Small voices of a street
+
+On foot everything within about 25 m has a small voice at its own place, and what is beyond joins a bed that is as busy as the street is. Nothing here is heard where it is not drawn, except birds in the trees and over the roofs.
+
+| Voice | Where it is made | Rule | In ten minutes of a wet evening |
+| --- | --- | --- | ---: |
+| Shoes | `Steps` in [people.ts](../src/audio/engine/people.ts), [shoes.ts](../src/audio/engine/shoes.ts) | The drawn shoes decide: leather, foam, a heel, a boot or a sandal. Each on the ground that it treads, in the puddle that it meets. The nearest six within 25 m | 4 at a time |
+| One pair in an empty street | `feet` in [the ears](../src/scene/ears/index.ts) | With two walkers or fewer, from 70 m | at night 1 at a time |
+| Tyres | [road.ts](../src/audio/engine/road.ts) | Fine drops hiss above 4 kHz on a wet road. A puddle flies up for as long as the wheels are in it. The nearest six cars | 1.4 at a time |
+| Bicycle | [road.ts](../src/audio/engine/road.ts) | Whoever rides pedals for 3 to 9 seconds and then rolls for 1 to 4, and the hub ticks | 1.4 at a time |
+| A door, and the room behind it for two seconds | [doors.ts](../src/audio/engine/doors.ts), [fixtures.ts](../src/scene/ears/fixtures.ts) | A real door of the map, open at this hour: stairs, a shop or a pub. The drawn doors stay shut, so it is one that nobody is looking at | 13 |
+| Rain pipe and drain | `Water` in [nature.ts](../src/audio/engine/nature.ts) | The drawn pipes within 16 m and the nearest drain of the map within 11 m. They pour in the rain, and drip while the street is wet | 20 |
+| Flag | `fly` in [things.ts](../src/audio/engine/things.ts) | Only one that is out, in the wind. The cloth beats, and its ring taps the pole | only on flag days |
+| Shop sign | `creak` in [things.ts](../src/audio/engine/things.ts) | One that hangs from an arm, when the wind is up, and not again for one to three minutes | 4 |
+| Birds | `singers` in [events.ts](../src/scene/ears/events.ts) | A blackbird before sunrise and at dusk in spring and summer, crows on the way to and from their sleeping trees in the dark half of the year, gulls over the roofs in the light one, sparrows and tits by day | none after dark |
+| The rest | [bed.ts](../src/audio/engine/bed.ts) | Counts who walks and drives within 70 and 190 m and has no voice of their own | |
+
+We tried another way on the same minute: a bed composed for the district and the hour, with solos that have nothing to do with what is seen. Your own shoes are left out here, and the cars are the same in all three.
+
+| 2 to 8 kHz, a wet evening street | Before | Composed bed with solos | Voices of what is seen |
+| --- | ---: | ---: | ---: |
+| Events in a minute that stand 6 dB out of their ground | 26 | 55 | 79 |
+| The same, 10 dB | 1 | 5 | 18 |
+| The loudest twentieth above the ground, in the quiet half of the minute | 5.5 dB | 5.8 dB | 7.5 dB |
+| Loudness of the minute | 63.9 dB(A) | 63.7 dB(A) | 63.7 dB(A) |
+
+With its bed 8 dB louder the composed one had only 6 events a minute, your own shoes included, for a bed that never ends fills the gaps in which one hears small things. The voices won.
+
+- A shoe is as loud on somebody else as on you. They were 8 dB apart, and then nobody else was there.
+- A car far down the street stays between the parked cars. It fills the street like one 6 m away (`ROADS` in [engine.ts](../src/audio/engine/engine.ts)), and a tram like one 14 m away.
+- A knock can be no higher than it is short. A heel touches the stone for half a millisecond, or it is as dull as a boot.
+- A drain stands 6 dB out of the rain around 250 Hz from 3 m, 4 dB from 6 m, and is gone at 10 m. Its place is the one in the map from which the street is drawn.
+- A siren comes some five times in an hour of the centre by day, less than a fifth of that among few houses, and a third of it at night.
+- Two who pass each other are no couple. They have to be side by side for 2.5 seconds before they talk.
+
+`node qa/street.mjs STAGE OUT` walks for a minute through the same street by day, in the evening, in rain and snow, at night and at dawn. It needs no browser. `--count` lists how often each voice begins in ten minutes. Run it for every new voice: what is rare must stay rare.
 
 ### Traffic, weather and people
 
@@ -203,6 +294,12 @@ The three [outdoor raves](events.md#pop-up-parks) rotate with the evening progra
 The hiss of water on hot stones, the gull, its beak on the glass and its gulp are tones and bands of noise in [`antics.ts`](../src/audio/antics.ts). They are our own work and nothing was recorded or sampled.
 
 The three MP3s in `web/audio/raves` come from the owner’s Phase Garden project at c696b00. Render Autopilot with makeBank and exportWave at 48 kHz, seed 45038117, no gestures, worlds 2 (Helios), 6 (Switchyard) and 0 (Orchid). Skip 24 bars and take 32 bars at 132, 136 and 128 BPM respectively. Crossfade the following 100 ms into the start and encode at 160 kbps.
+
+Each series of the Metro has [its own voice](../src/audio/metro/trains.ts): bass, body, wheels, rail and air as bands of noise, and the notes of its motors. [The track](../src/travel/metro/track.ts) says how it sounds at a place. Tunnel, bridge, curves, braking stretches and the width of a platform come from the map. The welds are the ones that rock the cars. How rough a stretch of rail is belongs to the place too, but is invented, for nobody has measured it. The noise is different on each side, so it stands around the ears. A knock is the rail first, then the carriage a little later and lower. A phone leaves out the lowest bass and the hum of the motors, the second side of the noise and the long echoes.
+
+In a car the rolling hides whatever is not hard. A crossing therefore strikes the floor several times harder than its bend says (`BLOW`), and the body answers 14 ms later and lower. In the 63 to 250 Hz range it stands about 5 dB out of the ride and a good weld 2. A tram that stands is 12 to 15 dB quieter than one at 40 km/h.
+
+What to measure a ride against: real trains move by 2 to 4 dB over 4-second averages while they drive on steadily, and trams by up to 7. Above 500 Hz the two sides agree by less than .4. Knocks and doors rise within 13 to 30 ms and take 150 to 550 ms to fall by 10 dB. In a tram 40 Hz lies about 10 to 19 dB below 125 Hz.
 
 Metro trains use their own effects in [`src/audio/metro`](../src/audio/metro/index.ts), with oscillators, seeded noise and two synthetic room responses. Nothing is recorded from a real train or station. Effects drop under speech, there is one call per leg and one door warning per dwell, and a driver who holds the doors open does not get the scheduled warning.
 

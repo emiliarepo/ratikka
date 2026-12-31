@@ -1,4 +1,5 @@
 import {Color,Frustum,Group,type BufferGeometry,InstancedMesh,Matrix4,type Camera,type InstancedBufferAttribute} from 'three'
+import {formOf as formed} from './nursery.js'
 import {bareTree,evergreen,formsOf,growAll,habits,kindOf} from './habits.js'
 import {foliage,type Rgb} from './seasons.js'
 import type {Year} from '../../render/year.js'
@@ -6,7 +7,7 @@ import type {Season} from './atlas.js'
 import {bareReach,sparing,type FloraUniforms} from './shader.js'
 import {GLIMPSED,SHADE} from '../../render/shadows.js'
 import {initialLevel} from '../../render/levels.js'
-import {BESIDE,RINGS} from './timber.js'
+import {BESIDE,CAST,CASTS,CAST_FAR,RINGS,SMALL} from './timber.js'
 import type {WoodMaterial} from './wood.js'
 import {PortraitMaterial,createAlbum,easel} from './far.js'
 
@@ -14,8 +15,7 @@ import {PortraitMaterial,createAlbum,easel} from './far.js'
 export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
 /** Trees of all kinds in a tile as pictures. `simple` stands in for `mesh` until the pictures are there. */
 export interface Row {mesh:InstancedMesh;simple:InstancedMesh;ids:Uint8Array;seeds:Int32Array;trades:boolean}
-/** The lightest copy of a tree throws the shadow of all of them. */
-const CAST=RINGS.length-1,STEP=3,/** The copy that panes and puddles show: that of the farthest trees, of which every tree has one. */GLIMPSE=RINGS.length,WHITE=new Color(1,1,1),tint=new Color()
+const STEP=3,/** The copy that panes and puddles show: that of the farthest trees, of which every tree has one. */GLIMPSE=RINGS.length,WHITE=new Color(1,1,1),tint=new Color()
 /** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
 const DENSE=4,EASE=.01
 /** Three shares of a colour in two numbers: red before the point and blue after it, and then green. */
@@ -46,7 +46,7 @@ const inView=({x,y,z,tall,wide}:Grown)=>planes.planes.every(({normal:n,constant}
 const lightOf=(seed:number)=>.43+(Math.imul(seed,2654435761)>>>24)/255*.14
 
 /** Ultra grows several different trees of each kind. */
-const formOf=(id:number,seed:number)=>(Math.imul(seed^0x2545f491,2246822519)>>>16)%formsOf(id,initialLevel.deep?4:1)
+const formOf=(id:number,seed:number)=>formed(id,seed,initialLevel.deep?4:1)
 /** The order in which they grow. Those that stand along the streets come first, and other trees of the same kinds last. */
 export const nursery=()=>{
   const ids=Object.keys(habits).map(Number).sort((a,b)=>b-a),deep=initialLevel.deep?4:1
@@ -58,6 +58,8 @@ export const nursery=()=>{
 export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUniforms){
   const {reach,sparing:spare}=u,places=new Map(nursery().map(([id,form],i)=>[id+':'+form,i])),album=createAlbum(places.size),sheet=easel()
   const pictures=[new PortraitMaterial(u,album,false),new PortraitMaterial(u,album,true)] as const,rows=new Set<Row>(),painted=new Set<string>()
+  /** Those of them that the graphics card has. */
+  let shown=new Set<string>()
   let worn:Season|undefined
   const group=new Group(),glimpse=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
@@ -92,7 +94,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     // It goes with the eye, and the eye is always among the trees that it holds.
     mesh.frustumCulled=false
     mesh.receiveShadow=true
-    if(ring===CAST){
+    if(ring===CAST||ring===CAST_FAR){
       mesh.castShadow=true
       mesh.layers.set(SHADE)
     }
@@ -105,14 +107,16 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   }
   /** Which copy a tree shows at a distance. Beside the eye it is the finest, however dense the wood. */
   const copy=(d:number,k:number)=>initialLevel.deep&&(d*k<RINGS[1]||d<BESIDE+STEP)?0:d*k<RINGS[2]?1:d*k<RINGS[3]?2:3
+  /** Which copy throws its shadow. The shader thins that of the far ones a step earlier, so that none is ever thinner than it should be. */
+  const caster=(d:number)=>d<CASTS+STEP+1?CAST:CAST_FAR
   /** Never so near that a flat picture stands among the trees beside the eye. */
   const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,bareReach()*(sparing()/k)**.7)
-  /** How much to spare so that these trees, by species and distance, do not have too many triangles. */
-  function spared(trees:readonly (readonly [id:number,d:number])[]){
+  /** How much to spare so that these trees, by species, distance and how much coarser a small one may be, do not have too many triangles. */
+  function spared(trees:readonly (readonly [id:number,d:number,fine:number])[]){
     let k=sparing()
     for(;k<DENSE*sparing();k*=1.12){
       let sum=0
-      for(const [id,d] of trees)if(d<endOf(k)+STEP)sum+=triangles(id,copy(d,k))+triangles(id,CAST)
+      for(const [id,d,fine] of trees)if(d<endOf(k)+STEP)sum+=triangles(id,copy(d,k*fine))+triangles(id,caster(d))
       if(sum<most())break
     }
     return k
@@ -132,7 +136,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     reach.value=endOf(spare.value)
     if(!stale&&far<STEP*STEP&&Math.abs(spare.value-built)<EASE*5)return
     lastX=x;lastZ=z;stale=false
-    const near:[Stand,number,number][]=[],trees:[number,number][]=[]
+    const near:[Stand,number,number,number][]=[],trees:[number,number,number][]=[]
     for(const stand of stands){
       if(!grown.has(stand.id+':0'))continue
       // A tile hangs in the city a little after it was made.
@@ -141,8 +145,9 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       for(let i=0;i<stand.seeds.length;i++){
         const d=Math.hypot(array[i*16+12]-x,array[i*16+14]-z)
         if(d>bareReach()+STEP)continue
-        near.push([stand,i,d])
-        trees.push([stand.id,d])
+        const fine=Math.min(2.5,Math.max(1,SMALL/Math.max(1,Math.hypot(array[i*16+4],array[i*16+5],array[i*16+6]))))
+        near.push([stand,i,d,fine])
+        trees.push([stand.id,d,fine])
       }
     }
     wanted=spared(trees)
@@ -150,10 +155,10 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     if(!(far<40**2)){spare.value=wanted;reach.value=endOf(wanted)}
     built=spare.value
     const found=new Map<string,[Stand,number][]>()
-    for(const [stand,i,d] of near){
+    for(const [stand,i,d,fine] of near){
       if(d>reach.value+STEP)continue
       const own=formOf(stand.id,stand.seeds[i]),form=grown.has(stand.id+':'+own)?own:0
-      for(const ring of initialLevel.deep?[copy(d,built),CAST,GLIMPSE]:[copy(d,built),CAST]){
+      for(const ring of initialLevel.deep?[copy(d,built*fine),caster(d),GLIMPSE]:[copy(d,built*fine),caster(d)]){
         const key=stand.id+':'+form+':'+ring,list=found.get(key)
         if(list)list.push([stand,i])
         else found.set(key,[[stand,i]])
@@ -186,7 +191,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   function place(mesh:InstancedMesh,key:string,all:readonly Grown[]){
     const [id,,ring]=key.split(':').map(Number),tints=mesh.instanceColor as InstancedBufferAttribute
     for(const [n,{stand,i}] of all.entries()){
-      const [red,green]=packed(ring===CAST?SHADOW:colour(id,stand.seeds[i]))
+      const [red,green]=packed(ring===CAST||ring===CAST_FAR?SHADOW:colour(id,stand.seeds[i]))
       mesh.setMatrixAt(n,matrix.fromArray(stand.mesh.instanceMatrix.array,i*16))
       tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),red,ring===GLIMPSE?-1-Math.max(green,1/255):green)
     }
@@ -215,11 +220,12 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   swap()
   /** Hang the pictures of the season that they show. */
   function hang({mesh,simple,ids,seeds}:Row){
-    mesh.visible=worn!==undefined
+    // Until those of a new season are there, the simple ones show it. A crown of summer would stand among bare trees.
+    mesh.visible=worn===season
     simple.visible=!mesh.visible
-    if(!worn)return
+    if(!worn||worn!==season)return
     for(let i=0;i<ids.length;i++){
-      const id=ids[i],own=id+':'+formOf(id,seeds[i]),place=places.get(painted.has(own)?own:id+':0')??0
+      const id=ids[i],own=id+':'+formOf(id,seeds[i]),place=places.get(shown.has(own)?own:id+':0')??0
       mesh.setColorAt(i,tint.setRGB(place*8+kindOf(id)+lightOf(seeds[i]),...packed(foliage(id,worn,seeds[i]))))
     }
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
@@ -274,6 +280,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
         // They go to the graphics card twice: with the first tree of each kind, and with all.
         if(!--left||waited&&!needed.size){
           album.show()
+          shown=new Set(painted)
           worn=now
           for(const row of rows)hang(row)
           join()
@@ -305,6 +312,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     wear(next:Season):Promise<void>{
       season=next
       swap()
+      for(const row of rows)hang(row)
       return grow()
     },
     /** Let a year go by, or end it. */

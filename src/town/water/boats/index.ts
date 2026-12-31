@@ -1,11 +1,12 @@
 import type {SkyTime} from '../../../render/weather.js'
+import {boatAfloat} from '../../../core/calendar.js'
 import {falling} from '../../../render/wetness.js'
 export type MarineKind='ferry'|'launch'|'sloop'
 export interface MarineMark {x:number;z:number;kind:string;lit:boolean}
 type Cubic=readonly [number,number,number,number,number,number,number,number]
 interface MarineRoute {id:string;kind:MarineKind;speed:number;segments:readonly Cubic[]}
 interface Pose {x:number;z:number;heading:number;phase:number}
-export interface MarineFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;clock?:number;hour:number;season:string;night?:number}
+export interface MarineFrame extends Pick<SkyTime,'weather'|'turning'|'day'> {time:number;clock?:number;hour:number;season:string;night?:number}
 interface MarineData {sea:number;routes:MarineRoute[];marks:MarineMark[]}
 function record(value:unknown):value is Record<string,unknown>{
   return !!value&&typeof value==='object'&&!Array.isArray(value)
@@ -43,8 +44,9 @@ function readMarine(data:unknown):MarineData|undefined{
 
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {modelWorldMatrix,normalize,positionLocal,vec2,vec3,vec4} from 'three/tsl'
-import {dress} from '../../../render/dress.js'
+import {mix,modelWorldMatrix,normalize,positionGeometry,positionLocal,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {grain} from '../../../render/gpu/grain.js'
+import {dress,painted} from '../../../render/dress.js'
 import {APART,POINTS,WAKES,surround,wakes} from '../../../render/wakes.js'
 import {vessel} from './models.js'
 
@@ -57,7 +59,11 @@ function afloat<M extends T.MeshLambertMaterial|T.MeshBasicMaterial>(material:M,
   const at=(way:Node<'vec2'>,metres:number)=>lift(middle.add(way.mul(metres)),length*.4).toVar(),x=length*.32,z=beam*.5
   const bow=at(ahead,x),stern=at(ahead,-x),starboard=at(right,z),port=at(right,-z)
   const up=bow.add(stern).add(starboard).add(port).mul(.25).add(bow.sub(stern).mul(positionLocal.x).div(2*x)).add(starboard.sub(port).mul(positionLocal.z).div(2*z))
-  return dress(material,{positionNode:positionLocal.add(vec3(0,up,0))})
+  // The waves keep the planks above the water wet and dark, and a green film grows in patches at the line. Below it the paint of the bottom shows. It goes up and down with the hull.
+  const ragged=grain(vec2(positionGeometry.x.mul(1.3),positionGeometry.z.mul(.9))).sub(.5),high=positionGeometry.y.add(ragged.mul(.16)).toVar()
+  const wet=smoothstep(.34,.12,high),film=smoothstep(.16,.03,high).mul(smoothstep(-.3,-.06,high)).mul(smoothstep(.4,.64,grain(vec2(positionGeometry.x.mul(3.7),positionGeometry.y.mul(2.3).add(positionGeometry.z)))))
+  const worn=mix(painted.mul(wet.mul(-.48).add(1)),painted.mul(.3).add(vec3(.03,.042,.016)),film.mul(.7))
+  return dress(material,{positionNode:positionLocal.add(vec3(0,up,0)),...(material instanceof T.MeshLambertMaterial?{colorNode:worn}:{})})
 }
 
 
@@ -222,7 +228,7 @@ export function createMarine(data?:unknown,lift?:Lift) {
       locate(ctx.clock??ctx.time,pose)
       const d2=(pose.x-eye.x)**2+(pose.z-eye.z)**2
       const sail=route.kind==='sloop', ferry=route.kind==='ferry'
-      root.visible=d2<(ferry?2100:1250)**2 && !(sail&&(rough&&!ctx.turning||ctx.hour<6||ctx.hour>=22))
+      root.visible=d2<(ferry?2100:1250)**2 && !(!ferry&&ctx.day?.known&&!boatAfloat(ctx.day,.6)) && !(sail&&(rough&&!ctx.turning||ctx.hour<6||ctx.hour>=22))
       if(!root.visible)continue
       boat.away=d2
       detail(d2<(ferry?340:170)**2)
@@ -264,5 +270,5 @@ export function createMarine(data?:unknown,lift?:Lift) {
     markMat.dispose()
     lanternMat.dispose()
   }
-  return {group,update,dispose}
+  return {group,sea,update,dispose}
 }

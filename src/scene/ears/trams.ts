@@ -1,12 +1,18 @@
 import {approach,clamp,type Pose,type Route} from '../../core/route.js'
 import {Axles,partAt,type Bed,type Wheels} from '../../audio/axles.js'
 import {floorOf} from '../../audio/pack.js'
+import {SANDING,type Cab} from '../../travel/drive.js'
 import type {Placed,SoundFrame,TramVoice} from '../../audio/index.js'
 import type {Put} from './index.js'
 import type {Spot} from './survey.js'
 
+type Running=Pick<Cab,'wheels'|'direction'|'speed'|'sand'>
+/** Metres that a wheel rolls in one turn. */
+const ROUND=1.86
+/** The sander pours for a moment. After that only what is left in the pipe comes down. */
+const POURS=2.4,DRIPS=.12
 /** A tram as the ears take it: where it is on its route and what its driver does. */
-export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** Sand that falls and wheels that slip, from 0 to 1. */sand?:number;slip?:number;far:number}
+export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** The cab of whoever drives it, which knows what each bogie does. */running?:Running;/** A blow of its doors in this picture. */rattle?:number;far:number}
 /** One of the few trams that have a sound of their own. */
 class Machine{
   uid=''
@@ -16,11 +22,52 @@ class Machine{
   used=false
   readonly axles=new Axles()
   private speed=NaN
+  /** How much faster than the car its slipping wheels run, how far each bogie has turned, and the brakes that have been handed over. */
+  private off=0
+  private readonly turned:number[]=[]
+  private handed=NaN
   begin(uid:string,run:number){
     this.uid=uid
     this.run=run
     this.speed=NaN
-    this.power=this.brake=0
+    this.power=this.brake=this.off=0
+    this.handed=NaN
+  }
+  /** The part of the car that a bogie of its driver belongs to. Whoever drives backwards has the first one at the end. */
+  private part({wheels:{bogies},direction}:Running,i:number,facing:number){
+    const at=bogies[i].at*direction*facing,near=bogies[0].at/2
+    return at>near?0:at<-near?2:1
+  }
+  /** What the slip control does under this part of the car. */
+  slips(sound:Placed,part:number,{running,flip}:Heard,dt:number){
+    if(!running)return
+    const {wheels:{bogies},sand}=running,v=Math.abs(running.speed),facing=flip?-1:1
+    let slip=0,pours=0,most=0
+    for(const [i,b] of bogies.entries()){
+      const off=b.off(v)
+      if(b.driven&&Math.abs(off)>Math.abs(most))most=off
+      if(this.part(running,i,facing)!==part)continue
+      slip=Math.max(slip,clamp(Math.abs(off)/2,0,1))
+      if(v>.2&&b.sand>0)pours=sand>0&&sand<=SANDING-POURS?DRIPS:1
+    }
+    if(!part)this.off+=(most-this.off)*-Math.expm1(-dt/.04)
+    sound.slip=slip
+    sound.sand=pours
+    sound.spin=Math.max(0,v+this.off)
+  }
+  /** Adds the knock of the discs that take over, and of wheels that have slid themselves flat, to those of the rail. */
+  beats(knocks:number[],part:number,{running,flip}:Heard,dt:number){
+    if(!running||!(dt>0))return knocks
+    const {wheels}=running,v=Math.abs(running.speed),turns=v*dt/ROUND
+    for(const [i,{flat}] of wheels.bogies.entries())if(this.part(running,i,flip?-1:1)===part){
+      const was=this.turned[i]??i*.37,now=was+turns
+      this.turned[i]=now%1
+      if(flat>.02&&now>=1&&turns<4)for(let n=1;n<=now;n++)knocks.push(.15*flat*Math.min(1,v/4),(n-was)*ROUND/v)
+    }
+    // The callipers of all bogies close at once.
+    if(wheels.handed>this.handed)knocks.push(.03+.05*wheels.blow,.004*part)
+    if(part===2||!(wheels.handed>=this.handed))this.handed=wheels.handed
+    return knocks
   }
   /** Whoever keeps to a timetable has no levers, but the speed shows what the car does. */
   drive({speed,traction,brake}:Heard,dt:number){
@@ -32,11 +79,19 @@ class Machine{
   }
 }
 /** How far the rails carry a tram, in metres, how near to them one has to stand, and how far apart the places are at which they are looked for. */
-const CARRIES=135,BESIDE=15,APART=6
+const CARRIES=210,BESIDE=15,APART=6
 /** Metres of rail in which its singing falls to a third. */
-const FADES=40
+const FADES=49
+/** Metres from which a tram is heard at all, and over which it comes in, so that none begins in a step. */
+export const COMES=240
+const SOFTLY=60
 /** Metres within which a tram is heard with everything on it. */
 const NEAR=32,MOST=3
+/** What holds the rails, in decibels of the wheels and of the ground: a lawn swallows them, stones and a slab throw them back. */
+const beds:Partial<Record<string,readonly [rough:number,ground:number]>>={meadow:[-3.5,-1.5],garden:[-3.5,-1.5],shrub:[-3,-1.5],ballast:[-1,-2.5],gravel:[-1,-2],
+  setts:[2.5,1],roadsetts:[2.5,1],granite:[1.5,1.5],concrete:[1,2],'concrete roadway':[1,2]}
+/** Metres until the ground is looked at again. */
+const STRETCH=7
 /** The number of the singing rails among the things. */
 const RAILS=4.9e8
 
@@ -48,9 +103,11 @@ export function awayFrom(eye:{x:number;y:number;z:number},view:SoundFrame['view'
 }
 
 /** The trams around the ears, each as its front, middle and end and the roof with its fans. */
-export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
+export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put,under:(x:number,y:number,z:number)=>string=()=>''){
   const machines=Array.from({length:MOST},()=>new Machine()),pose={} as Pose
   let runs=0
+  /** The ground under the ears' own tram, asked again after a few metres. */
+  const floor={s:NaN,rough:0,ground:0}
   const rail={uid:'',s:0,seen:0,far:Infinity,x:Infinity,z:Infinity}
   /** The place on the way of this tram that is nearest to the ears. It stays where it is until they walk on. */
   function besides({uid,route,s}:Heard,eye:Spot){
@@ -99,6 +156,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         if(other&&part===1)continue
         const at=part===3?0:partAt(stock,part),p=route.pose(s+facing*at,0,pose)
         const sound:Placed=put('tram',m.run*8+part,p.x,p.y+(part===3?3.3:.4),p.z,!inside)
+        if(!inside)sound.gain*=clamp((COMES-tram.far)/SOFTLY,0,1)
         sound.type=stock
         sound.machine=index
         sound.part=part
@@ -107,15 +165,24 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         sound.speed=speed*facing
         sound.power=m.power
         sound.brake=m.brake
-        sound.sand=tram.sand
-        sound.slip=tram.slip
+        m.slips(sound,part,tram,dt)
         sound.bend=p.curvature
         sound.doors=doors
         sound.setts=route.bridgeAt(s+facing*at)?1:0
-        sound.knocks=part<3?knocks[part]:undefined
+        sound.knocks=part<3?m.beats(knocks[part],part,tram,dt):undefined
         if(inside){
-          const {gain,cut}=floorOf(view,part)
+          if(part<3){
+            const at=s+facing*partAt(stock,part),laid=bed?.(route.key).laid?.(at)
+            if(!part&&!(Math.abs(at-floor.s)<STRETCH)){
+              const [rough,ground]=beds[under(p.x,p.y,p.z)]??[0,0]
+              Object.assign(floor,{s:at,rough,ground})
+            }
+            sound.rough=(laid?.rough??0)+floor.rough
+            sound.ground=(laid?.ground??0)+floor.ground+(sound.setts?3:0)
+          }
+          const {gain,cut}=floorOf(view,part,stock)
           sound.indoor=true
+          if(part===3)sound.rattle=tram.rattle
           sound.gain=gain
           sound.cut=cut
           // The floor carries the wheels at the other end better than the air does.

@@ -3,6 +3,7 @@ import type {Drum} from '../../audio/index.js'
 import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
 import {rutSpan} from '../../render/ruts.js'
+import {furled} from '../../town/buildings/shopfronts/cloth.js'
 import {awningOf,AWNING,shopsOf} from '../../town/buildings/shopfronts/model.js'
 import {streetsOf} from '../../town/streets/roads/record.js'
 import {shelters} from '../../town/ground/shelter.js'
@@ -65,12 +66,17 @@ export function createOverhead({tiles,stops,fronts,stations=()=>[]}:Town){
       round(x,z,radius,share){trees.push({x,z,radius,share})},
       roof(corners,y,glass){next.push({corners,y,drum:glass?'glass':'stone'})}
     })
-    for(const tile of near)for(const roof of yield* awnings(tile))if(Math.hypot(roof.corners[0]-x,roof.corners[1]-z)<reach)next.push(roof)
+    if(furled.value<.5)for(const tile of near)for(const roof of yield* awnings(tile))if(Math.hypot(roof.corners[0]-x,roof.corners[1]-z)<reach)next.push(roof)
     roofs=next
     crowns=trees
     yield* drawn.look(eye)
   }
   return {
+    /** How high stone hangs over a place near the last look, or no height. */
+    stone(x:number,z:number,above:number){
+      for(const {corners,y,drum} of roofs)if(drum==='stone'&&y>above&&y<above+22&&under(corners,{x,y,z}))return y
+      return drawn.at(x,z)
+    },
     /** How much of the rain something keeps off the ears, and what the rain drums on there. `leafy` as in `Survey`. */
     over(eye:Spot,leafy:number):Readonly<typeof found>{
       if(!work&&(Math.hypot(eye.x-from.x,eye.z-from.z)>AGAIN||Math.abs(eye.y-from.y)>CLIMB||tiles.size!==loaded)){

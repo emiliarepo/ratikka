@@ -5,6 +5,7 @@ import {Aboard} from '../core/balance.js'
 import type {Coffee} from '../core/coffee.js'
 import type {LooseThings} from './desk/loose.js'
 import {riding,Straps,type Stir} from './straps.js'
+import {Shiver} from './shiver.js'
 import {Bottle} from './saloon/leftbehind.js'
 import type {Trackbed} from '../core/trackbed.js'
 import {valmetSpec} from './valmet/spec.js'
@@ -12,7 +13,7 @@ import {x34Spec} from './x34/spec.js'
 import {sparakoffSpec} from './sparakoff/spec.js'
 import {trainTypes} from './commuter/index.js'
 import {isTrain} from './train-type.js'
-import {x54Bogies} from './artic/body.js'
+import {x54Bogies} from './saloon/layout.js'
 import type {Stock} from './stock.js'
 import type {StockGeometry} from './metro-stock.js'
 import type {M300Rail} from './m300/geometry.js'
@@ -25,19 +26,26 @@ export function carSpec(lengths:readonly number[],bogies:readonly number[],rest:
     at-=length
     return {length,at:at+length/2}
   })
-  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.55,...rest}
+  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.55,tremble:.026,lumps:.85,heave:1.25,sway:1.15,roll:.8,cant:0,aloof:0,...rest}
 }
-/** Trains lean less: the rails tilt in their bends, and air springs hold them and keep out the knocks. */
-const train={axle:1.25,lean:.016,felt:.36,hard:.26}
+/** A train is heavy on soft springs. It sways slowly and wide, never slower than half a swing a second, which makes people sick. The rails tilt in its
+ * bends and lean it inwards. Each bogie knocks over points on its own. */
+const train={axle:1.25,lean:.016,felt:.36,hard:.4,tremble:.012,lumps:1.3,weight:5,heave:1,sway:.62,roll:.68,cant:.035,aloof:.3}
+/** The old trains ride on steel springs, which let more through. */
+const steel={...train,hard:.5,tremble:.018,lumps:1,heave:1.1,sway:.68}
+/** A Metro train is short in its springs, so it moves less and shakes finer. */
+const metro={...train,hard:.42,tremble:.026,lumps:.5,heave:1.5,sway:1.05,roll:1,cant:.03}
+/** The new trams have rubber in their wheels and tremble less, and finer. */
+const smooth={tremble:.016,lumps:.6}
 function springsOf(stock:Stock,lengths:readonly number[]):CarSpec{
   if(isTrain(stock)){
     const {motor,trailing,shared}=trainTypes[stock].bogies,half=[...motor,...trailing]
-    return carSpec(lengths,[...half,...shared,...half.map(at=>-at)],train)
+    return carSpec(lengths,[...half,...shared,...half.map(at=>-at)],stock==='sm2'||stock==='sm4'?steel:train)
   }
   if(stock==='valmet')return carSpec(lengths,valmetSpec.bogies)
-  if(stock==='x34')return carSpec(lengths,x34Spec.bogies)
+  if(stock==='x34')return carSpec(lengths,x34Spec.bogies,smooth)
   if(stock==='sparakoff')return carSpec(lengths,sparakoffSpec.bogies)
-  return carSpec(lengths,x54Bogies(lengths),{axle:.87,weight:1.2})
+  return carSpec(lengths,x54Bogies(lengths),{axle:.87,weight:1.2,...smooth})
 }
 
 const turn=new Quaternion(),before=new Quaternion(),none=new Quaternion(),euler=new Euler(),shift=new Vector3(),low=new Vector3(),place=new Matrix4()
@@ -48,6 +56,9 @@ function displace({up,right,pitch,yaw,roll,hop,rock}:Offset){
   return shift.set(right,up+hop+PIVOT,0).sub(low.set(0,PIVOT,0).applyQuaternion(turn))
 }
 
+/** A blow of a door that is heard, and the seconds before the next one. */
+const HARD=.25,PAUSE=.35
+
 /** The bodies of one vehicle, moved on their springs after the track has placed them. */
 export class Springs{
   readonly car:Suspension
@@ -55,6 +66,11 @@ export class Springs{
   private readonly frames:readonly {rest:Vector3;object:Object3D}[][]
   private readonly straps:readonly (Straps|undefined)[]
   private readonly bottles:readonly (Bottle|undefined)[]
+  /** Doors, wipers and curtains, looked for once somebody sits inside. */
+  private shivers?:readonly Shiver[]
+  private inside=false
+  /** Seconds until the next rattle may be heard. */
+  private quiet=0
   private moved=false
   private coffee?:Coffee
   /** Whoever hears what swings and spills in here. */
@@ -81,8 +97,13 @@ export class Springs{
     this.moved=false
     for(const frames of this.frames)for(const {object,rest} of frames)object.position.copy(rest)
   }
-  /** Show the hand straps to whoever can see them. */
-  hang(shown:boolean){
+  /** Show the hand straps to whoever can see them, and let doors, wipers and curtains tremble for whoever is `inside`. */
+  hang(shown:boolean,inside=false){
+    if(inside!==this.inside){
+      this.inside=inside
+      this.shivers??=Shiver.in(this.sections)
+      for(const one of this.shivers)one.join(this.car,inside)
+    }
     for(const [i,hanging] of this.straps.entries())hanging?.show(shown,this.car,i)
     for(const [i,lying] of this.bottles.entries())lying?.show(shown,this.car,i)
   }
@@ -120,9 +141,12 @@ export class Springs{
   }
   /** The bodies have just been placed on the track. They stay there if they are `still`, and the wheels meet the same places. */
   ride(path:Path,bed:Trackbed,travel:Travel,dt:number,still=false){
+    for(const one of this.shivers??[])one.struck=0
     this.car.advance(path,bed,travel,dt)
-    if(still)return
+    this.quiet-=dt
+    if(still)return this.calm()
     this.moved=true
+    if(this.inside)for(const one of this.shivers??[])one.show()
     for(const [i,{group}] of this.sections.entries()){
       const by=displace(this.car.bodies[i])
       group.position.add(low.copy(by).applyQuaternion(group.quaternion))
@@ -138,6 +162,19 @@ export class Springs{
       if(lying?.visible)lying.roll()
     }
   }
+  /** How hard a door has struck its track in this picture, from 0 to 1. What the eye sees and the ear hears is one blow. */
+  rattled(){
+    if(!this.inside||this.quiet>0)return 0
+    const hard=Math.max(0,...(this.shivers??[]).map(one=>one.struck))
+    if(hard<HARD)return 0
+    this.quiet=PAUSE
+    return hard
+  }
+  /** Nothing in here moves for somebody who asked for less motion. */
+  private calm(){
+    if(this.inside)for(const one of this.shivers??[])one.hide()
+    for(const hanging of this.straps)if(hanging?.visible)hanging.calm()
+  }
   /** Move something that is fixed to a body, but was placed as if the body stood still. Only a share of the turn reaches its view. */
   carry(body:number,thing:Object3D,share:number){
     const {group}=this.sections[body],by=displace(this.car.bodies[body])
@@ -149,7 +186,7 @@ export class Springs{
 }
 
 /** A Metro train. Its cars have two bogies each, and are named from the leading cab. */
-export const metroSpec=({centres,bogie}:StockGeometry):CarSpec=>({...train,weight:2,
+export const metroSpec=({centres,bogie}:StockGeometry):CarSpec=>({...metro,
   bodies:[...centres].reverse().map(at=>({length:22.1,at})),bogies:descending(centres.flatMap(at=>[at-bogie,at+bogie]))})
 
 /** A track that only knows its places, as the springs ask for it. */

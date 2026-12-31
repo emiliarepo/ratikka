@@ -3,6 +3,8 @@ import type {Node} from 'three/webgpu'
 import {Fn,If,attribute,cos,float,floor,fract,fwidth,length,max,mix,normalize,positionGeometry,reflect,sin,smoothstep,step,uv,varying,vec2,vec3} from 'three/tsl'
 import {openSky} from '../../render/gpu/lit.js'
 import {grain,speck} from '../../render/gpu/grain.js'
+import {initialLevel} from '../../render/levels.js'
+import {drawLater} from '../../render/optics/later.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {CabMaterial,aged,beam,daylight,eye,held,lamp,leaves,lampLight,place as p,skyLight,streetShade,sun,sunLight,type Opening} from './light.js'
@@ -13,7 +15,7 @@ export interface Pane {w:number;h:number;frame:Matrix4;/** The glass of a dial. 
 const one=float(1),facing=varying(attribute<'vec3'>('normal','vec3')),light=varying(daylight(positionGeometry,attribute<'vec3'>('normal','vec3')))
 
 /** Marks of fingertips, some of them close together, at a place in metres. Their ridges run in arcs half a millimetre apart. */
-const touched=Fn(([at]:[Node<'vec2'>])=>{
+export const touched=Fn(([at]:[Node<'vec2'>])=>{
   const cell=floor(at.div(.021)).toVar(),a=speck(cell).mul(6.28).toVar(),off=vec2(speck(cell.add(7.3)),speck(cell.add(3.1))).sub(.5).mul(.006)
   const q=fract(at.div(.021)).sub(.5).mul(.021).sub(off).toVar(),r=vec2(q.x.mul(cos(a)).sub(q.y.mul(sin(a))),q.x.mul(sin(a)).add(q.y.mul(cos(a)))).toVar()
   const round=length(r.div(vec2(.0052,.0074))).toVar(),arc=length(r.add(vec2(grain(at.mul(420)).sub(.5).mul(.0011),.0045))).toVar()
@@ -72,12 +74,14 @@ export function screenFilm(opening:Opening,panes:readonly Pane[]){
     if(i&&j)index.push(own-n-2,own-n-1,own-1,own-1,own-n-1,own)
   }
   const geometry=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(corners,3)).setAttribute('normal',new Float32BufferAttribute(normals,3))
-    .setAttribute('uv',new Float32BufferAttribute(places,2)).setIndex(index),material=new CabMaterial(opening)
-  material.colorNode=film()
-  Object.assign(material,{transparent:true,depthWrite:false,fog:false,toneMapped:false,blending:CustomBlending,blendEquation:AddEquation,
-    blendSrc:OneFactor,blendDst:OneFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor})
-  const mesh=new Mesh(geometry,steady(material,streetSun.edition,shadeEdition))
+    .setAttribute('uv',new Float32BufferAttribute(places,2)).setIndex(index),shown=(light:Node<'vec3'>)=>{
+    const material=new CabMaterial(opening)
+    material.colorNode=light
+    return steady(Object.assign(material,{transparent:true,depthWrite:false,fog:false,toneMapped:false,blending:CustomBlending,blendEquation:AddEquation,
+      blendSrc:OneFactor,blendDst:OneFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor}),streetSun.edition,shadeEdition)
+  }
+  const mesh=new Mesh(geometry,shown(film()))
   mesh.name='Screen film'
   mesh.renderOrder=9480
-  return mesh
+  return initialLevel.passes===3?drawLater(mesh,({open,gain})=>shown(film().mul(gain).mul(open)),true):mesh
 }

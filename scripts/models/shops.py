@@ -9,7 +9,7 @@ import numpy as np
 import insides
 from doors import FIELD, leaf, plate, pull, turned_out
 from fittings import bar
-from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, DOOR, FRAME, GOODS, GRANITE, INK, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
+from shape import AMBER, BOARDS, BRASS, BULB, CANVAS, CLOTH, CREAM, DOOR, FRAME, GOODS, GRANITE, INK, INNER, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, ROSE, SKY, STONE, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
 from windows import section, smooth
 
 WIDE, HIGH, DEEP = 2.4, 2.72, .95
@@ -20,11 +20,16 @@ REACH = .25
 LOOKS = {
     'timber': dict(parts=['bay-timber', 'stage-timber', 'fascia', 'awning', 'bust', 'spot'], eye=(-1.6, 1.5, 3.4), aim=(0, 1.5, 0), fov=52),
     'entry': dict(parts=['entry-timber', 'lobby'], eye=(-1.2, 1.5, 2.6), aim=(0, 1.3, 0), fov=52),
+    'grille': dict(parts=['bay-metal', 'grille'], eye=(-1.6, 1.5, 3.0), aim=(0, 1.2, 0), fov=52),
+    **{name: dict(colours=insides.TINTS, parts=[name], eye=(-1.2, 1.5, 2.2), aim=(0, .7, -.4), fov=46) for name in ('dinner', 'ledge', 'crates', 'baskets', 'waiting', 'care', 'bistro')},
+    'tag': dict(colours=insides.TINTS, parts=['tag'], eye=(-.2, -.6, .8), aim=(0, -.85, -.27), fov=40),
     'metal': dict(parts=['bay-metal', 'stage-metal', 'books'], eye=(-1.6, 1.5, 3.0), aim=(0, 1.2, 0), fov=52),
     **insides.LOOKS,
 }
 #: Height of the sill, by the kind of front.
 SILL = {'timber': .47, 'metal': .3}
+#: A front of steel whose glass goes down to the floor, where people sit or stand behind it.
+LOW = .1
 
 
 def frame(s, x0, y0, x1, y1, kind, fine, slim=False):
@@ -65,8 +70,8 @@ def sill(s, x0, x1, y, kind, fine):
 
 
 def bay(kind, detail=2, wide=WIDE, high=HIGH):
-    s, w, fine, y = Shape(), wide / 2, detail > 1, SILL[kind]
-    if kind == 'metal':
+    s, w, fine, y = Shape(), wide / 2, detail > 1, SILL.get(kind, LOW)
+    if kind != 'timber':
         e = frame(s, -w, y, w, high, FRAME, fine, True)
         foot(s, -w, w, y - .045, fine)
         sill(s, -w, w, y, FRAME, fine)
@@ -136,6 +141,28 @@ def stage(kind, detail=2, wide=WIDE, high=HIGH):
     return s
 
 
+def ground(floor, wide=WIDE, high=HIGH):
+    """The floor of the shop itself as far as the glass, with the ceiling over it. It lies a finger above the pavement."""
+    s, w = Shape(), wide / 2
+    a, b = GLASS - .005, -DEEP
+    levels = [a, IN, *(IN + (b - IN) * i / 4 for i in range(1, 5))]
+    for near, far in zip(levels, levels[1:]):
+        s.face([(-w, .008, near), (w, .008, near), (w, .008, far), (-w, .008, far)], floor)
+    s.face([(-w, high, b), (w, high, b), (w, high, a), (-w, high, a)], LINEN)
+    box_down(s, (-w, high - .035, -.34), (w, high, -.3), INK)
+    return s
+
+
+def grille(detail=2, wide=WIDE, high=HIGH):
+    """The box and the rails of a rolling grille behind the glass. The game draws the lattice on the inner sheet, once the shop has shut."""
+    s, w, z = Shape(), wide / 2, -.17
+    box_down(s, (-w, high - .19, z - .1), (w, high - .001, z + .03), INK)
+    for x in (-w + .02, w - .05):
+        box(s, (x, .05, z - .015), (x + .03, high - .19, z + .015), INK, 0)
+    s.face([(-w, .05, z), (w, .05, z), (w, high - .19, z), (-w, high - .19, z)], INNER)
+    return s
+
+
 def side(kind, high=HIGH):
     """The wall at the end of a shop, in the light of its spots: plaster over a panel. Both its faces show."""
     s, a, b = Shape(), GLASS - .005, -DEEP
@@ -157,8 +184,10 @@ def box_down(s, low, high, kind):
 def lobby(wide=1.15, high=HIGH):
     """The floor behind a shop door, with a brush mat."""
     s, w = Shape(), wide / 2
-    s.face([(-w, .006, GLASS), (w, .006, GLASS), (w, .006, -DEEP), (-w, .006, -DEEP)], OAK)
-    s.face([(-w + .1, .012, -.16), (w - .1, .012, -.16), (w - .1, .012, -.8), (-w + .1, .012, -.8)], INK)
+    s.face([(-w, .006, GLASS), (w, .006, GLASS), (w, .006, -DEEP), (-w, .006, -DEEP)], TILES)
+    # Coir in a rim of rubber.
+    box(s, (-w + .1, .0, -.8), (w - .1, .016, -.17), INK, .004)
+    s.face([(-w + .13, .0175, -.2), (w - .13, .0175, -.2), (w - .13, .0175, -.77), (-w + .13, .0175, -.77)], OAK)
     s.face([(-w, high, -DEEP), (w, high, -DEEP), (w, high, GLASS), (-w, high, GLASS)], LINEN)
     return s
 
@@ -439,6 +468,154 @@ def pendant(detail=2):
     return s
 
 
+def tag(detail=2):
+    """A price on a card that hangs on two threads from the rail, written with a thick pen. Its top is at the ceiling."""
+    s, y, z = Shape(), -.92, -.27
+    turn = .22
+    at = lambda x, h, out=0: (x * math.cos(turn) + out * math.sin(turn), y + h, z - x * math.sin(turn) + out * math.cos(turn))
+    for x in (-.1, .1):
+        tube(s, [(x * .9, 0, z), at(x, .19)], .0016, INK, 3, False)
+    w = .14
+    s.face([at(-w, 0), at(w, 0), at(w, .2), at(-w, .2)], CREAM)
+    s.face([at(w, 0, -.003), at(-w, 0, -.003), at(-w, .2, -.003), at(w, .2, -.003)], CREAM)
+    s.face([at(-w + .012, .165, .002), at(w - .012, .165, .002), at(w - .012, .188, .002), at(-w + .012, .188, .002)], RED)
+    stroke = .009
+
+    def line(*points):
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
+            long = math.hypot(bx - ax, by - ay)
+            nx, ny = -(by - ay) / long * stroke, (bx - ax) / long * stroke
+            ring = [at(ax + nx, ay + ny, .002), at(ax - nx, ay - ny, .002), at(bx - nx, by - ny, .002), at(bx + nx, by + ny, .002)]
+            s.face(ring, INK)
+    # 24,–
+    line((-.105, .115), (-.085, .137), (-.055, .13), (-.052, .105), (-.105, .04), (-.045, .04))
+    line((.012, .035), (.012, .137), (-.027, .07), (.03, .07))
+    line((.05, .045), (.04, .02))
+    line((.06, .085), (.115, .088))
+    return s
+
+
+def dinner(detail=2):
+    """A table for two right behind the glass."""
+    s = Shape()
+    s.join(insides.setting(detail > 1), (0, 0, MID - .04))
+    # A candle in a glass, and the menu that stands on every table.
+    turned(s, [(.03, .757), (.032, .83), (.028, .83), (.026, .765), (0, .765)], (-.02, 0, MID + .16), AMBER, 8)
+    s.face([(.06, .757, MID + .12), (.17, .757, MID + .08), (.17, .93, MID + .06), (.06, .93, MID + .1)], CREAM)
+    s.face([(.075, .87, MID + .1085), (.155, .87, MID + .0795), (.155, .9, MID + .0761), (.075, .9, MID + .1051)], RED)
+    return s
+
+
+def bistro(detail=2, wide=1.2):
+    """Half a curtain on a rod of brass, which hides the plates of the guests and not their faces."""
+    s, w, n = Shape(), wide / 2, 60 if detail > 1 else 24
+    top, z = 1.22, -.16
+    tube(s, [(-w, top + .012, z), (w, top + .012, z)], .008, BRASS, 6, False)
+    xs = np.linspace(-w, w, n + 1)
+    fold = lambda x, h: z + (.012 + .012 * h) * math.sin(x * 2 * math.pi / .1) + .006 * math.sin(x * 2 * math.pi / .4)
+    levels = [(top, 0), (top - .06, .3), (.85, .8), (.5, 1)]
+    for a, b in zip(xs, xs[1:]):
+        for (h0, k0), (h1, k1) in zip(levels, levels[1:]):
+            s.face([(a, h1, fold(a, k1)), (b, h1, fold(b, k1)), (b, h0, fold(b, k0)), (a, h0, fold(a, k0))], LINEN)
+    return s
+
+
+def ledge(detail=2):
+    """A board along the glass to eat at, with stools behind it, a holder for napkins and two bottles of sauce."""
+    s, n = Shape(), 10 if detail > 1 else 6
+    box(s, (-.6, .98, -.5), (.6, 1.02, -.15), OAK, .006 if detail > 1 else 0, True)
+    for x in (-.5, .5):
+        box(s, (x - .02, .82, -.42), (x + .02, .98, -.17), INK, 0)
+        tube(s, [(x, 0, -.32), (x, .82, -.32)], .02, INK, 6, False)
+    box(s, (-.09, 1.02, -.34), (.05, 1.13, -.24), METAL, .006)
+    s.face([(-.075, 1.13, -.25), (.035, 1.13, -.25), (.03, 1.16, -.3), (-.07, 1.16, -.3)], WHITE)
+    for x, kind in ((.12, RED), (.19, AMBER)):
+        turned(s, [(.026, 0), (.028, .01), (.028, .11), (.012, .15), (.005, .19), (0, .19)], (x, 1.02, -.3), kind, n)
+    for x in (-.3, .3):
+        s.join(insides.stool(detail > 1), (x, 0, -.74))
+    return s
+
+
+def crates(detail=2):
+    """Fruit in crates on a rack that leans towards the street."""
+    s, rand = Shape(), insides.dice(77)
+    fruit = (AMBER, RED, LEAF, ROSE, POT, AMBER)
+    for row in range(3):
+        y, z = .22 + .27 * row, -.27 - .24 * row
+        for k in range(2):
+            x0 = -.57 + .58 * k
+            for low, high in (((x0, y, z), (x0 + .55, y + .13, z + .015)), ((x0, y + .05, z - .3), (x0 + .55, y + .18, z - .285))):
+                box(s, low, high, OAK, 0, True)
+            for x in (x0, x0 + .535):
+                box(s, (x, y, z - .3), (x + .015, y + .15, z), OAK, 0, True)
+            kind = fruit[(row * 2 + k) % 6]
+            s.face([(x0, y + .06, z), (x0 + .55, y + .06, z), (x0 + .55, y + .11, z - .3), (x0, y + .11, z - .3)], kind)
+            across, back = (7, 3) if detail > 1 else (5, 2)
+            for i in range(across):
+                for j in range(back):
+                    r = .27 / across * (1.1 + .15 * rand.random())
+                    turned(s, [(r * .95, 0), (r * .85, r * .55), (0, r)], (x0 + .035 + (i + .5) * .48 / across + .008 * rand.random(), y + .055 + .013 * j + .012 * rand.random(), z - .035 - j * .24 / back), kind, 6 if detail > 1 else 5)
+            # The price stands in the crate.
+            box(s, (x0 + .2, y + .1, z - .012), (x0 + .36, y + .21, z - .006), WHITE, 0)
+            for a, b in ((.225, .24), (.255, .285), (.3, .33)):
+                s.face([(x0 + a, y + .13, z - .0045), (x0 + b, y + .13, z - .0045), (x0 + b, y + .185, z - .0045), (x0 + a, y + .185, z - .0045)], RED)
+    for x in (-.59, .59):
+        box(s, (x - .015, 0, -.3), (x + .015, .4, -.27), INK, 0, True)
+        box(s, (x - .015, 0, -1.05), (x + .015, .95, -1.02), INK, 0, True)
+    return s
+
+
+def baskets(detail=2):
+    """A stack of shopping baskets, a little askew."""
+    s = Shape()
+    for k in range(7):
+        y, dx, dz = .03 + .055 * k, .012 * ((k * 5) % 3 - 1), .01 * ((k * 7) % 3 - 1)
+        line = [(0, .0), (.012, .2), (.022, .205), (.022, .222), (.0, .222)] if k == 6 else [(.0085, .15), (.012, .2), (.022, .205), (.022, .222)]
+        for (o0, h0), (o1, h1) in zip(line, line[1:]):
+            a = [(-.2 - o0 + dx, y + h0, MID + .14 + o0 + dz), (.2 + o0 + dx, y + h0, MID + .14 + o0 + dz), (.2 + o0 + dx, y + h0, MID - .14 - o0 + dz), (-.2 - o0 + dx, y + h0, MID - .14 - o0 + dz)]
+            b = [(-.2 - o1 + dx, y + h1, MID + .14 + o1 + dz), (.2 + o1 + dx, y + h1, MID + .14 + o1 + dz), (.2 + o1 + dx, y + h1, MID - .14 - o1 + dz), (-.2 - o1 + dx, y + h1, MID - .14 - o1 + dz)]
+            for i in range(4):
+                j = (i + 1) % 4
+                s.face([a[i], a[j], b[j], b[i]], RED)
+    tube(s, [(-.21, .56, MID), (-.2, .62, MID + .1), (.2, .62, MID + .1), (.21, .56, MID)], .008, INK, 6, False)
+    return s
+
+
+def waiting(detail=2):
+    """Two low chairs with a table between them, and what one reads while the dye takes."""
+    s, n, fine = Shape(), 14 if detail > 1 else 8, detail > 1
+    for x in (-.6, .6):
+        box(s, (x - .29, .26, MID - .27), (x + .29, .43, MID + .27), TEAL, .04 if fine else .02, True)
+        box(s, (x - .29, .43, MID - .31), (x + .29, .84, MID - .19), TEAL, .04 if fine else .02, True)
+        for a in (-.22, .22):
+            for b in (-.2, .2):
+                tube(s, [(x + a * 1.1, 0, MID + b * 1.1), (x + a, .27, MID + b)], .013, OAK, 5 if fine else 3, False)
+    turned(s, [(.17, 0), (.17, .012), (.02, .03), (.02, .4), (.21, .41), (.215, .425), (.21, .435), (0, .435)], (0, 0, MID + .02), OAK, n)
+    for k, (kind, a) in enumerate(((ROSE, .1), (SKY, -.25), (WHITE, .3))):
+        c, q, y = math.cos(a), math.sin(a), .437 + .006 * k
+        ring = [(px * c - pz * q + .02 * k, y + .005, MID + .02 + px * q + pz * c) for px, pz in ((-.09, .12), (.09, .12), (.09, -.12), (-.09, -.12))]
+        s.face(ring, kind)
+    return s
+
+
+def care(detail=2):
+    """A narrow shelf of steel with bottles for the hair, three boards high."""
+    s, n = Shape(), 9 if detail > 1 else 6
+    kinds = (WHITE, ROSE, INK, AMBER, CREAM, TEAL, SKY)
+    for x in (-.44, .44):
+        for z in (-.34, -.58):
+            tube(s, [(x, 0, z), (x, 1.28, z)], .009, INK, 5, False)
+    for row, y in enumerate((.3, .72, 1.14)):
+        box(s, (-.46, y, -.6), (.46, y + .02, -.32), WHITE, .003, True)
+        for k in range(9):
+            if (k * 5 + row) % 9 == 4:
+                continue
+            x, z, r, h = -.38 + .095 * k, -.41 - .05 * ((k + row) % 2), .026 + .005 * ((k // 3 + row) % 2), .15 + .05 * ((k // 3 + row * 2) % 3)
+            kind = kinds[(k // 3 + row * 3) % 7]
+            turned(s, [(r, 0), (r * 1.04, .008), (r * 1.04, h * .78), (r * .5, h * .86), (r * .42, h), (0, h)], (x, y + .02, z), kind, n)
+    return s
+
+
 around = insides.around
 
 
@@ -450,7 +627,12 @@ def shapes():
         put(parts, 'stage-'+kind, stage(kind))
         put(parts, 'side-'+kind, side(kind))
     put(parts, 'lobby', lobby())
-    for name in ('fascia', 'lintel', 'slim', 'sheet', 'porch', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant'):
+    put(parts, 'bay-low', bay('low'), bay('low', 1))
+    put(parts, 'ground-boards', ground(BOARDS))
+    put(parts, 'ground-tiles', ground(TILES))
+    put(parts, 'tag', tag())
+    put(parts, 'grille', grille())
+    for name in ('fascia', 'lintel', 'slim', 'sheet', 'porch', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant', 'dinner', 'bistro', 'ledge', 'crates', 'baskets', 'waiting', 'care'):
         make = globals()[name]
         put(parts, name, make(), make(1))
     put(parts, 'books', books())

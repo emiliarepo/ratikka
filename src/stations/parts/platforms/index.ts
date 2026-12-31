@@ -24,6 +24,7 @@ import {MeshBasicMaterial,type Material,type Plane,type Texture,Group,Mesh} from
 import {initialLevel,onScreen} from '../../../render/levels.js'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {adverts} from '../adverts/index.js'
+import {curvedSeats,drinksMachine} from './belongings.js'
 import {dressLast,enamelled,rawConcrete,trodden} from './surfaces.js'
 import {cutOpening,outside} from '../../../render/gpu/openings.js'
 import {Batch,finishEach,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
@@ -82,7 +83,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
   const rock=new Batch(world,maps.stone),tiles=kurvi?Batch.platformFloor(world,maps.stone,undefined,{tiles:[8,8],polish:.62}):Batch.platformFloor(world,maps.floor)
-  const dots=new Batch(world,maps.tactile),enamel=ultra&&kurvi?new Batch(world,maps.stone):undefined,papers=ultra&&kurvi?adverts(world,station.id):undefined
+  const dots=new Batch(world,maps.tactile),enamel=ultra&&kurvi?new Batch(world,maps.stone):undefined,panes=ultra&&kurvi?new Batch(world):undefined,papers=ultra&&kurvi?adverts(world,station.id):undefined
   const aaltoGlass=corten&&(nativeAaltoA||nativeAaltoB)?new Batch(world):undefined
   const aaltoBoards=aaltoGlass?endSigns(station):undefined
   const box=solid.box.bind(solid)
@@ -407,6 +408,8 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
 
   function bench(x:number,z:number,s:number){
     for(const dx of [-1,0,1])block(x+dx,z,.64)
+    // Sörnäinen has the seats of Hakaniemi. Phones keep the plain ones.
+    if(kurvi&&initialLevel.reflections)return curvedSeats(solid,x,z-s*.3,[s],high)
     for(const dx of [-1.12,1.12]){
       box(x+dx,0,z,.12,.43,.48,steel)
       box(x+dx,.38,z,.08,.28,.055,steel)
@@ -499,9 +502,12 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
           bench(cx+cw*.24,benchZ,s)
           // Iconic red vending/snack kiosk recessed beside the yellow wall.
           const vx=cx-cw*.02,vz=faceZ+s*.42
-          box(vx,0,vz,1.12,1.98,.72,0x45494e)
-          box(vx,.08,vz+s*.35,.96,1.82,.04,0xb82222)
-          box(vx,.82,vz+s*.38,.72,.82,.03,0xd8e2ea)
+          if(panes)drinksMachine(solid,panes,vx,vz,[0,s])
+          else{
+            box(vx,0,vz,1.12,1.98,.72,0x45494e)
+            box(vx,.08,vz+s*.35,.96,1.82,.04,0xb82222)
+            box(vx,.82,vz+s*.38,.72,.82,.03,0xd8e2ea)
+          }
           block(vx,vz,.62)
           // Backlit HSL station map frame on the yellow wall.
           const mx=cx+cw*.02+3.2
@@ -639,9 +645,10 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     if(central)lightIsland(group,frame,maps.stone)
     if(ultra&&profile.worn)wear(group,maps.stone,kurvi)
     if(papers)dispose.push(yield* papers.finishing(group))
+    if(panes)dispose.push(yield* panes.finishing(group,.2))
     if(enamel){dispose.push(yield* enamel.finishing(group));dressLast(group,enamelled)}
     const bright=island&&island!=='sea'&&island!=='ice'
-    const lamps=yield* platformLightSteps(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile)
+    const lamps=yield* platformLightSteps(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile,!harbour&&profile.pierStyle!=='blue-pier'&&(!island||bright)&&{half:half(length/2)})
     if(lamps)dispose.push(lamps)
     if(opening?.length){
       const materials=new Set<Material>(),keep=outside(opening)

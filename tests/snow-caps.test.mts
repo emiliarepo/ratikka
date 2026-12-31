@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Matrix4,BufferGeometry,Float32BufferAttribute,Object3D,Vector3} from 'three'
+import {BoxGeometry,Group,Matrix4,Mesh,MeshBasicMaterial,BufferGeometry,Float32BufferAttribute,Object3D,Vector3} from 'three'
 import {complete} from '../web/core/works.js'
 import {startGraphics} from '../web/render/levels.js'
 
 startGraphics(5)
-const {capSteps}=await import('../web/life/winter/caps.js'),{createFalls}=await import('../web/life/winter/falls.js'),{laden}=await import('../web/render/winter-day.js')
+const {capSteps,createCaps}=await import('../web/life/winter/caps.js'),{createFalls}=await import('../web/life/winter/falls.js'),{laden}=await import('../web/render/winter-day.js')
 const {drawSign}=await import('../web/town/streets/signals/posts.js'),{Batch}=await import('../web/render/mesh.js')
 
 const box=(w:number,h:number,l:number,x=0,y=0,z=0)=>({geometry:new BoxGeometry(w,h,l),matrix:new Matrix4().makeTranslation(x,y,z)})
@@ -56,11 +56,34 @@ test('snow falls seldom, and never when none lies',()=>{
   let count=0
   const puffs={add(){count++}} as unknown as Parameters<typeof createFalls>[0]['puffs']
   const tile={buildings:[],plants:[[5,0,5,12,'linden',1]]},tiles=new Map([['0_0',tile]]) as unknown as Parameters<typeof createFalls>[0]['ground']['tiles']
-  const falls=createFalls({puffs,eaves:new Object3D(),fronts:{},ground:{surface:()=>({y:0}),tiles}},()=>.3)
+  const falls=createFalls({puffs,powder:()=>{count++},eaves:new Object3D(),fronts:{},ground:{surface:()=>({y:0}),tiles}},()=>.3)
   const ride=(minutes:number)=>{count=0;let began=0;for(let t=0;t<minutes*60;t+=.1){const was=count;falls.update(t,.1,{x:0,y:2,z:0},[{tile}] as unknown as Parameters<typeof falls.update>[3],[]);if(count>was)began++}return began}
   laden.value=0
   assert.equal(ride(20),0)
   laden.value=1
   const often=ride(20)
   assert.ok(often<50,'at most every 24 seconds: '+often)
+})
+
+test('snow on things is busy until all have their caps, and a thing that hides keeps its own',()=>{
+  const caps=createCaps(()=>({y:-5})),layer=new Group(),eye=new Vector3(),things=[2,4,6].map(x=>{
+    const mesh=new Mesh(new BoxGeometry(.4,1,.4),new MeshBasicMaterial())
+    mesh.position.x=x
+    layer.add(mesh)
+    return mesh
+  })
+  layer.updateMatrixWorld(true)
+  const step=()=>caps.update(1/60,true,eye,[layer],()=>[])
+  step()
+  for(let i=0;i<900&&caps.busy;i++)step()
+  assert.equal(caps.group.children.length,3,'a picture that waits for them shows them all')
+  const before=[...caps.group.children]
+  things[1].visible=false
+  for(let i=0;i<60;i++)step()
+  assert.deepEqual(caps.group.children.map(o=>o.visible),[true,false,true])
+  things[1].visible=true
+  for(let i=0;i<60;i++)step()
+  assert.deepEqual(caps.group.children,before,'the same snow, not a new one')
+  assert(before.every(o=>o.visible))
+  caps.dispose()
 })

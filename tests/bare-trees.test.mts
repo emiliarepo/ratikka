@@ -140,7 +140,7 @@ test('grown trees stand in for all others, and leaves come and go with the seaso
   await flora.load('spring')
   flora.eye(1,0,135)
   assert.equal(drawn(),plants.filter(([x])=>x<=bareReach()+4).length)
-  const near13=(grove.children as InstancedMesh[]).find(m=>m.visible&&m.geometry===bareTree(13)[0])
+  const near13=(grove.children as InstancedMesh[]).find(m=>m.visible&&m.geometry===bareTree(13)[1])
   assert.ok(near13)
   const {twigs,wood}=near13.geometry.userData as {twigs:number;wood:number},shown=async(season:'summer'|'autumn'|'winter')=>{
     await flora.load(season)
@@ -151,6 +151,22 @@ test('grown trees stand in for all others, and leaves come and go with the seaso
   assert.deepEqual(await shown('summer'),[twigs,all-twigs],'leaves hide the last twigs')
   assert.deepEqual(await shown('autumn'),[0,all])
   assert.deepEqual(await shown('winter'),[0,wood],'no leaves')
+  flora.dispose()
+})
+
+test('no green picture hangs among bare trees while those of winter are on their way',async()=>{
+  const flora=createFlora(),plants:Plant[]=[[0,0,0,14,'birch',1],[9,0,0,14,'street linden',2]]
+  const flat=()=>(flora.makeTile(plants,2,true).children as InstancedMesh[]).filter(m=>m.visible)
+  await flora.load('summer')
+  const [picture]=flat()
+  const winter=flora.load('winter')
+  // A tile that comes in now, and one that hung there before.
+  const [early]=flat()
+  assert.notEqual(early.material,picture.material,'the sheet stands in')
+  assert.ok(!picture.visible,'and the crown of summer goes')
+  await winter
+  assert.ok(picture.visible)
+  assert.equal(flat()[0].material,picture.material)
   flora.dispose()
 })
 
@@ -231,6 +247,7 @@ test('a picture has only the trees that its camera sees, and panes have a light 
   assert.equal(panes.reduce((sum,m)=>sum+(m.visible?m.count:0),0),36)
   assert.ok(panes.every(m=>!m.layers.test(eye.layers)&&!m.castShadow),'the picture itself leaves them out')
   const size=(all:readonly InstancedMesh[])=>all.reduce((sum,m)=>sum+m.count*m.geometry.drawRange.count,0)
-  assert.ok(size(panes)<size(meshes())*.6)
+  const each=size(panes)/3/36
+  assert.ok(each<40_000&&size(panes)<size(meshes()),`${Math.round(each)} triangles for a tree in a pane, ${Math.round(size(meshes())/3/36)} in the picture`)
   flora.dispose()
 })

@@ -1,0 +1,1 @@
+Fences and garden walls stand where the map has them, from the posts and netting before the Kindergarten Museum on Helsinginkatu to iron railings, wooden pales and the tall wire round football pitches. Gates and driveways are open.

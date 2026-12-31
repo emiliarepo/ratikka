@@ -1,3 +1,4 @@
+import {initialLevel} from '../../../render/levels.js'
 import {stationFrame,type Point,type Station} from '../../parts/platforms/frame.js'
 import {surroundings} from './approaches.js'
 import {verticalLift} from '../../parts/access/vertical-lift.js'
@@ -53,6 +54,7 @@ const plans=new Map<string,[End,End]>([
   ]],
 ])
 
+const ultra=initialLevel.passes===3
 export function layout(station:Station){
   const plan=plans.get(station.id)
   if(!plan)throw Error('Unknown Vuosaari branch station')
@@ -89,11 +91,16 @@ export function layout(station:Station){
     return {...spec,entries,rise,sign,run,toe,lifts,cars,streetLift,stairs,lane:spec.twin?2.9:1.05}
   })
   const span=length/Math.ceil(length/4)
-  const furniture:{x:number;seat:boolean}[]=[]
+  const furniture:{x:number;z?:number;seat:boolean;kind?:'bin'|'map'}[]=[]
   for(let j=0;j<Math.round(length/span);j++){
     const x=(j+.5)*span
     if(ends.some(e=>(x-e.toe)*e.sign>-4))continue
-    if(j%3===0||j%6===1)furniture.push({x,seat:j%6===1})
+    if(ultra&&station.id==='1000117'&&j%3===0)furniture.push({x:j*span,z:-1.3,seat:false},{x:j*span,z:1.3,seat:false})
+    else if(j%3===0||j%6===1)furniture.push({x,seat:j%6===1})
+    if(ultra&&j%6===1)furniture.push({x:x+1.6,seat:false,kind:'bin'})
+    if(ultra&&j%12===4)furniture.push({x,seat:false,kind:'map'})
+    // Puotila has a column every six metres.
+    if(ultra&&station.id==='1000115'&&j%3===1&&!ends.some(e=>(x+span/2-e.toe)*e.sign>-4))furniture.push({x:x+span/2,seat:false})
   }
   const [west,east]=ends
   return {station,world,length,half,local,base,ends,dx,dz,span,furniture,

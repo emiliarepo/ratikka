@@ -1,13 +1,13 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,cameraViewMatrix,float,mix,modelWorldMatrix,normalWorldGeometry,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,dot,cameraViewMatrix,float,mix,modelWorldMatrix,normalGeometry,normalWorldGeometry,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Work} from '../../core/works.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {grit} from '../../render/grit.js'
 import {streetLight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
-import {laden} from '../../render/winter-day.js'
+import {laidBy,laden} from '../../render/winter-day.js'
 import {initialLevel} from '../../render/levels.js'
 import {settledOn} from '../../render/stir/settled.js'
 import type {Loose,Source} from '../../render/loose.js'
@@ -27,6 +27,9 @@ const WELD=.004
 /** The rounded edge from its foot to the top: how far it bulges and how high it stands as shares of the thickness, how far in it lies as a share of the
  * rim, and which way it looks. */
 const EDGE=[[.04,-.05,0,.94,-.34],[.17,.3,0,.97,.24],[.06,.74,.3,.72,.69],[0,1,1,.16,.987]] as const
+
+/** What the wind takes from the side it meets and adds to the other, as shares of the thickness, and how far the snow hangs over there. */
+const SWEPT=.5,HEAPED=.14,LIP=.45
 
 export interface Capping {
   /** The height of the ground below a place. What lies on it gets nothing. */
@@ -195,11 +198,20 @@ export function capSnow(rides=false){
     const wave=wide.x.mul(.55).add(fine.y.mul(.25)).add(.62),stays=smoothstep(.08,.3,laden.add(wide.z.mul(.6)).sub(.38))
     const open:F=!rides&&shelter?shelter.open(place.add(vec3(0,.35,0))):float(1)
     const full=laden.mul(rides?.8:1).mul(wave).mul(stays).mul(open).toVar()
+    const blown=vec2(0).toVar()
     // Trams that go by lay their powder on benches and bins.
     if(!rides&&initialLevel.passes===3)full.addAssign(settledOn(place).mul(wide.x.mul(.5).add(.7)).mul(open).mul(.9))
+    if(!rides){
+      // Points inside a top have no way out and stay as they are.
+      const lee=dot(normalGeometry.xz.div(normalGeometry.xz.length().max(.001)),laidBy).toVar(),row=cap.z.div(cap.w.max(.001))
+      const hangs=smoothstep(-.05,.6,row).mul(smoothstep(.74,1,row).mul(-.6).add(1))
+      // It hangs over in tongues, not in one even shelf.
+      full.mulAssign(lee.mul(select(lee.lessThan(0),float(SWEPT),float(HEAPED))).add(1))
+      blown.assign(laidBy.mul(lee.max(0)).mul(hangs).mul(cap.w).mul(full.min(1)).mul(wide.y.mul(.8).add(.6)).mul(LIP))
+    }
     thick.assign(full.mul(cap.w))
     // Without any snow the cap folds into the ledge below it.
-    return positionLocal.add(vec3(cap.x,cap.z,cap.y).mul(vec3(full.min(1),full,full.min(1)))).sub(vec3(0,select(full.lessThan(.03),float(.03),float(0)),0))
+    return positionLocal.add(vec3(cap.x,cap.z,cap.y).mul(vec3(full.min(1),full,full.min(1)))).add(vec3(blown.x,select(full.lessThan(.03),float(-.03),float(0)),blown.y))
   })()
   material.colorNode=Fn(()=>{
     const p=positionWorld.xz.add(positionWorld.y.mul(.31)),coarse=read(p.mul(9/256)),fine=read(p.mul(61/256))
@@ -262,16 +274,21 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
   function look(eye:T.Vector3,layers:readonly T.Object3D[],trams:Iterable<Rider>,loose:Iterable<Loose>){
     const seen=new Set<T.Object3D>(),riding=new Set<T.Object3D>(),here=new Set<Loose>()
     let best=REACH,next:T.Mesh|undefined,tram:T.Object3D|undefined,other:Loose|undefined
-    const visit=(o:T.Object3D)=>{
-      if(!o.visible)return
-      if(o instanceof T.Mesh&&solid(o.material)&&(!(o instanceof T.InstancedMesh)||o.name.startsWith('railings'))){
-        const far=away(o,eye)
-        if(far<GONE)seen.add(o)
-        if(far<best&&!caps.has(o)){best=far;next=o}
+    const visit=(o:T.Object3D,shown:boolean)=>{
+      shown&&=o.visible
+      if(o instanceof T.Mesh){
+        // What is hidden for a while keeps its cap out of sight. Made anew it would come long after its thing.
+        const cap=caps.get(o)
+        if(cap)cap.visible=shown
+        if((shown||cap!==undefined)&&solid(o.material)&&(!(o instanceof T.InstancedMesh)||o.name.startsWith('railings'))){
+          const far=away(o,eye)
+          if(far<GONE)seen.add(o)
+          if(shown&&far<best&&cap===undefined){best=far;next=o}
+        }
       }
-      o.children.forEach(visit)
+      for(const child of o.children)visit(child,shown)
     }
-    layers.forEach(visit)
+    for(const layer of layers)visit(layer,true)
     for(const {sections} of trams)for(const {group} of sections){
       const far=group.getWorldPosition(at).distanceTo(eye)
       if(far<NEAR*1.5)riding.add(group)
@@ -356,7 +373,8 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
         wait=0
       }
     },
-    get busy(){return !!making},
+    /** Until a look around finds nothing more without a cap. */
+    get busy(){return group.visible&&(!!making||wait<=0)},
     dispose(){for(const key of [...others.keys()])drop(others,key);for(const key of [...caps.keys()])drop(caps,key);for(const key of [...roofs.keys()])drop(roofs,key)},
   }
 }

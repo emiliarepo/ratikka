@@ -27,6 +27,7 @@ The desk of the cab fills the picture, so nobody may see it change. A drive asks
 
 - The file is fetched after the first picture of a ride. `models` in [levels.ts](../src/render/levels.ts) says which steps draw any: Ultra all of them, High only those asked for with `'high'`, phones none.
 - Paint with the materials of the game, so that rain, snow, dirt and lamps go on working. Vehicles use `coated` in [modelled.ts](../src/vehicles/modelled.ts), which gives a model the same lists of points as the shapes in the code. Then no new shader has to be built. Others can start from `geometryOf`, which has `open`, `wear` and the number of the material in the attribute `baked`.
+- Wear that stays in one place belongs in the points and not in a shader, so no pixel pays for it. A coat has `worn` for rubbed edges and `deep` for hollows that hold dirt, which are darker than the open sky alone makes them. [marks.ts](../src/vehicles/marks.ts) lays scratches on doors as strips a few millimetres wide. Their outline has the colour of the sheet below, so they need no blending, and they stay clear of its edge. A strip narrower than 7 mm breaks into dots on Ultra, which draws fewer points than the screen has.
 - Keep the simple shape as the one that throws the shadow.
 - `make` returns nothing if a part or a material is missing, for a page that is older than the file.
 
@@ -49,8 +50,12 @@ On Ultra a shop within 42 m has a room of its own, 1.5 to 4.4 m deep: floor, wal
 
 - A part stands with its back at 0 and looks along Z. It has no back or underside. The room is drawn 1 m deep and pulled to its depth.
 - `claim` in `shopfronts/index.ts` keeps rooms inside their house and apart at a corner. A shop without space keeps the painted room.
-- `shopfronts/looks.ts` picks paint, letters, light and what burns at night. It goes along the wall, so two neighbours never get the same. Add a new choice there and not by the number of the shop alone.
+- `shopfronts/looks.ts` picks paint, letters, light and the plan for the night. It goes along the wall, so two neighbours never get the same. Add a new choice there and not by the number of the shop alone.
 - `buildsOf` in `looks.ts` chooses how a front is built, by the age of its house: a deep board, a narrow one, a sheet of enamel or letters on the stone (`SIGNS`), a frame of wood or steel, and a door that may stand back. Fewer than half of the shops have an awning, and most of those are plain. The windows of the house stay behind a deep board, so every other front has a band of the stone of the house there (`lintel`). Without models, letters on stone become a narrow board. Paper on the glass hangs beside the figures of a window or not at all (`freeSpot` in `fitout.ts`).
+- A few shops have a rolling grille behind the glass (`guarded` in `render/shop-hours.ts`), most of all those with small, dear goods. The model has its box and rails, and one sheet between them on which `grille` in `joinery.ts` draws a lattice. Its bars are thinner than a pixel from across the street, so there they cover a share of it, and do not flicker. The sheet is gone while the shop is open.
+- Restaurants and pubs, hairdressers, snack bars and grocers have no stage (`openOf` in `fitout.ts`). Their floor runs up to the glass a finger above the pavement (`ground`), a front of steel has glass down to it (`bay-low`), and what belongs to the trade stands right behind: tables, a board to eat at, chairs to wait in or crates. A shop without space for a room keeps the stage. `floorOf` gives the door, the window and the room one floor.
+- Prices hang from the rail (`tag`) where no figure stands. The glass of a door has the opening hours of its trade and round stickers (`OPEN` and `STICKERS` in `atlas.ts`). Phones keep the shorter sheet without them.
+- By day the lamps of a shop burn at about half, or the lit room hides the street in the glass.
 - A room and its shelves are separate parts, so the bake cannot see them together. `around` in `insides.py` lends the room boards that only throw shade.
 - A window shows a few groups with space between them. One group follows the season (`seasonal` in `fitout.ts`), and `units.ts` leaves out what belongs to another.
 - `wallOf` in `room.ts` gives the walls of the model the same paint as the painted room, or a shop would change its colour at 42 m.

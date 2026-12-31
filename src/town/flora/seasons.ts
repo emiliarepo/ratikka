@@ -1,3 +1,4 @@
+import {random} from '../../core/random.js'
 import type { Season } from './atlas.js'
 import { species } from './trees.js'
 
@@ -68,14 +69,14 @@ export function seasonal(id:number,season:Season,seed:number):Rgb {
   return base
 }
 
+/** Whether a tree is in blossom in spring. Its petals fall and lie below it. */
+export const blossoms=(id:number,seed:number)=>seasonal(id,'spring',seed)[0]>1.5
 const linear=(v:number)=>((v/255+.055)/1.055)**2.4
-/** The mean colour in autumn by the kinds of `habits.ts`, for trees that turn before the eye. */
-export const GOLD:readonly Rgb[]=[[.55,.36,.035],[.53,.35,.045],[.5,.2,.03],[.3,.17,.05],[.42,.33,.05],[.45,.12,.04]]
 /** What is still green inside a crown in autumn. */
 export const LATE:Rgb=[.075,.105,.024]
 /** The leaves of a species in the light of June. They are darker and bluer than one thinks: beside a photograph of the avenue in Munkkiniemi the
  * greens of the painted sheet are neon. */
-const JUNE:Readonly<Record<string,string>>={birch:'55673a',linden:'455c34',maple:'43542a',oak:'45522f',rowan:'49604a',willow:'64755c',cherry:'46502f'}
+const JUNE:Readonly<Record<string,string>>={birch:'55673a',linden:'455c34',maple:'43542a',oak:'45522f',rowan:'4a5f3a',willow:'64755c',cherry:'46502f'}
 /** The colour that the leaves of a species have in the light, before the tint of the single tree. */
 export function leafColour(id:number,season:Season):Rgb {
   const kind=name(id),june=season==='summer'?JUNE[kind]:undefined
@@ -105,4 +106,9 @@ export function growth(id:number,seed:number):Rgb {
   if(species[id]==='bush')return [.88+.39*form,.68+.58*age,.87+.38*depth]
   if(!woody) return [.9+.2*form,.92+.16*age,.9+.2*depth]
   return [.78+.4*age+.14*form,.9+.18*age,.78+.4*age+.14*depth]
+}
+/** How wide and how high a tree is drawn. scripts/track_trees.py keeps this much clear of the trains. */
+export function sizeOf(id:number,high:number,seed:number):readonly [wide:number,tall:number]{
+  const [wide,tall]=growth(id,seed)
+  return [high*(.84+random(Math.imul(seed,2654435761))()*.33)*wide,high*tall]
 }

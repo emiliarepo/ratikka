@@ -1,9 +1,10 @@
 import {Euler} from 'three'
 import {Bird,type BirdPlayer,type Sky} from './index.js'
-import {button,fields,icon,requireNode} from '../art.js'
+import {button,fields,icon,pressed,requireNode} from '../art.js'
 import {skyNames,tell} from '../title.js'
 import {clamp,clock,mod} from '../../core/route.js'
 import {initialLevel} from '../../render/levels.js'
+import {ages} from '../../town/years/cut.js'
 import {download,snapshot} from '../snapshot.js'
 import type {Session} from '../../travel/session.js'
 import type {Season,Weather} from '../../render/weather.js'
@@ -11,7 +12,9 @@ import type {Season,Weather} from '../../render/weather.js'
 interface PhotoPlayer extends BirdPlayer {
   game:BirdPlayer['game']&Pick<Session,'view'|'clock'|'walking'>
   settings:BirdPlayer['settings']&{season:Season;weather:Weather}
-  stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>;frame(dt:number,input:object):void}
+  stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>;frame(dt:number,input:object):void
+    /** Follows the light of the street before the camera, until something moves. */
+    realLight(on:boolean,failed:()=>void):Promise<void>;readonly halted?:object}
   /** A night in 15 seconds, from this camera and back to it. */
   watchNight():void
   /** A year in 30 seconds beside the tracks nearby, where the graphics can show one. */
@@ -39,7 +42,8 @@ const controls=(app:PhotoPlayer)=>{
       ${button('photo','Return to journey','back','text')}
       ${button('guide','Light and lens','sun')}
       ${button('night','A night in 15 seconds','clock')}
-      ${initialLevel.passes>1&&!initialLevel.compact?button('year','A year in 30 seconds','sun')+button('ages','Through the years','clock'):''}
+      ${initialLevel.passes>1&&!initialLevel.compact?button('year','A year in 30 seconds','sun'):''}
+      ${ages()?button('ages','Through the years','clock'):''}
       ${button('hud','Hide controls (H)','hide')}
       </nav>
       <aside><form>
@@ -58,6 +62,7 @@ export class Photo extends Bird{
   private busy=false
   /** Where the camera stood when it left the seat in the tram. */
   private readonly stepped?:readonly [number,number,number]
+  private real=false
   private readonly listeners=new AbortController()
   constructor(private readonly player:PhotoPlayer){
     // The first picture starts from the player's own view.
@@ -115,6 +120,17 @@ export class Photo extends Bird{
     const mm=mmOf(this.zoom),slider=this.node.querySelector('[name=lens]')
     if(slider instanceof HTMLInputElement&&document.activeElement!==slider)slider.value=String(mm)
     this.show('lens',mm+' mm')
+    const on=!!this.player.stage.halted
+    if(on!==this.real){
+      this.real=on
+      const node=this.node.querySelector('[data-do=real]')
+      if(node instanceof HTMLElement)pressed(node,on)
+    }
+  }
+  private follow(){
+    const {stage}=this.player
+    this.hover()
+    return stage.realLight(!stage.halted,()=>tell('Real light needs more room on the graphics chip. Try a smaller window.'))
   }
   private async shoot(share:boolean){
     if(this.busy)return
@@ -137,6 +153,7 @@ export class Photo extends Bird{
     // Space, and A on a gamepad.
     if(a==='shoot'||a==='doors'||a==='cruise')return this.shoot(false)
     if(a==='share')return this.shoot(true)
+    if(a==='real')return this.follow()
     if(a==='night')return this.player.watchNight()
     if(a==='year')return this.player.watchYear()
     if(a==='ages')return this.player.watchAges(!!this.stepped&&Math.hypot(this.x-this.stepped[0],this.y-this.stepped[1],this.z-this.stepped[2])<.5)
@@ -144,6 +161,7 @@ export class Photo extends Bird{
   }
   override leave(action:string){
     this.listeners.abort()
+    void this.player.stage.realLight(false,()=>{})
     return super.leave(action)
   }
 }

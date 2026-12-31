@@ -9,7 +9,8 @@ import {spend} from '../../../render/panels.js'
 
 // East-facing, starboard +Z. One flat-shaded batch and one luminous batch.
 // Dimensions in metres, relative to still water.
-export function vessel(kind:MarineKind, variant:number, paint:T.Material, light:T.Material) {
+/** `moored` leaves out the people and the sails. */
+export function vessel(kind:MarineKind, variant:number, paint:T.Material, light:T.Material, moored=false) {
   const ferry = kind === 'ferry', sail = kind === 'sloop'
   const length = ferry ? 23 : sail ? 9.2 : 7.4
   const beam = ferry ? 6 : sail ? 2.86 : 2.54
@@ -170,7 +171,7 @@ export function vessel(kind:MarineKind, variant:number, paint:T.Material, light:
     cabin(0,deck,3.8,.57,1.82,3)
     box(-1.34,1.68,0,4.02,.09,.09,steel)
     // Sewn panels with a cambered leech, a coloured reef band and a headsail.
-    for(const jib of [false,true]) {
+    if(!moored)for(const jib of [false,true]) {
       const tack=jib?3.92:-3.34, head=jib?9.8:11.92
       function panel(u:number,v:number) {
         const chord=(1-v)*(tack-.64)
@@ -197,14 +198,16 @@ export function vessel(kind:MarineKind, variant:number, paint:T.Material, light:
     box(ferry?6.14:1.55,ferry?5.73:deck+.21,side*(ferry?2.22:beam*.44),
       .24,.17,.16,side<0?0xff1306:0x00ff70,lights)
   box(-length*.5,deck,0,.12,.15,.22,white,lights)
-  // Finnish ensign aft.
+  // Finnish ensign aft, while somebody is aboard.
   const x=-length*.465, s=ferry?1:.52
+  if(!moored){
   box(x,deck+s,0,.05,2*s,.05,teak)
   for(const [a,b] of [[0,.66],[.66,.94],[.94,1.55]])
     for(const [c,d] of [[0,.35],[.35,.61],[.61,.96]]) {
     const p=(u:number,v:number)=>[x-u*s,deck+(1.96-v-u*.1)*s,-u*s*.24]
       quad(p(a,c),p(b,c),p(b,d),p(a,d),a===.66||c===.35?0x164781:white)
     }
+  }
   // Both batches have a contiguous distant silhouette. Trimming the draw
   // ranges keeps the same transforms, shadow and reflection passes.
   const bodyCount=body.positions.length/3, lampCount=lights.positions.length/3
@@ -295,7 +298,7 @@ export function vessel(kind:MarineKind, variant:number, paint:T.Material, light:
     box(5.8,8.05,0,.08,.08,1.02,white)
     spar([2.95,6.2,0],[2.95,6.64,0],.35,white,.28,10)
   } else if(sail) {
-    person(-2.4,deck,.69,.68,0xb94524,white,true)
+    if(!moored)person(-2.4,deck,.69,.68,0xb94524,white,true)
     for(const side of [-1,1]) {
       box(-2.77,deck+.23,side*.69,1.44,.46,.48,white)
       box(-2.77,deck+.45,side*.69,1.46,.06,.51,teak)
@@ -306,7 +309,7 @@ export function vessel(kind:MarineKind, variant:number, paint:T.Material, light:
     spar([-3.97,deck,0],[-2.74,1.39,0],.045,teak)
     buoy(-3.28,1.24,-1.34)
   } else {
-    person(-2.5,deck,.45,.26,0xca5430,navy,true)
+    if(!moored)person(-2.5,deck,.45,.26,0xca5430,navy,true)
     for(const side of [-1,1]) {
       for(const x of [-.5,.27,1.04])box(x,1.67,side*1.05,.055,.86,.036,white)
       box(.27,1.14,side*1.018,3.09,.076,.04,accent)

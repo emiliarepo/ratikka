@@ -3,9 +3,29 @@ import { type Kit, black, steel, wood, brass, cream, leather, wine } from "./kit
 const sides = [-1, 1],
   pi = Math.PI,
   mahogany = 0x5d2317;
-export function saloon({ box, rod, panel, quad }: Kit) {
+/** The height that the curtains hang from. */
+export const RAIL = 2.668;
+/** `hanging` takes what swings from the rail as one shape. */
+export function saloon({ box, rod, panel, quad }: Kit, hanging: (draw: (kit: Kit) => void) => void) {
   const seats: (typeof booths)[number]["benches"][number]["seats"] = [];
   box(0x465063, 0, 0.866, 0, 2.156, 0.012, 9.34);
+  for (const s of sides) hanging(({ box, rod }) => {
+    for (let i = 0; i < 5; i++) {
+      const z = (i - 2) * 1.77;
+      // Gathered curtains with tiebacks.
+      for (let j = 0; j < 6; j++) {
+        const u = z + (j - 2.5) * 0.021,
+          x = s * (0.984 + 0.012 * (j % 2));
+        rod(
+          j % 2 ? 0xb78143 : 0xd9aa67,
+          [x, 1.676, u],
+          [x, RAIL, z + 1.55 * (u - z)],
+          0.017,
+        );
+      }
+      box(wood, s * 0.983, 2.004, z, 0.079, 0.049, 0.173, "timber");
+    }
+  });
   for (const s of sides) {
     box(mahogany, s * 1.065, 1.248, 0, 0.049, 0.758, 9.34, "timber");
     box(wood, s * 1.022, 1.625, 0, 0.133, 0.05, 9.35, "timber");
@@ -54,18 +74,6 @@ export function saloon({ box, rod, panel, quad }: Kit) {
           0.018,
           "metal",
         );
-      // Gathered curtains with tiebacks.
-      for (let j = 0; j < 6; j++) {
-        const u = z + (j - 2.5) * 0.021,
-          x = s * (0.984 + 0.012 * (j % 2));
-        rod(
-          j % 2 ? 0xb78143 : 0xd9aa67,
-          [x, 1.676, u],
-          [x, 2.668, z + 1.55 * (u - z)],
-          0.017,
-        );
-      }
-      box(wood, s * 0.983, 2.004, z, 0.079, 0.049, 0.173, "timber");
       if (s === 1 && (i === 1 || i === 3)) continue;
       const x = s === 1 ? 0.535 : -0.038;
       rod(brass, [x, 0.878, z], [x, 2.962, z], 0.019, "metal", 12);

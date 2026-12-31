@@ -13,6 +13,10 @@ const FROM=60,TO=95,GONE=110
 const ROUND={pigeon:6.4,seagull:8.6},WAVE=.55
 /** Birds go this many seconds before a vehicle is there, and come down only if none will be for so long. */
 const NOTICE=1.9,CALM=4.5
+/** Metres beside a vehicle in which a bird is in its way, and in which a shy one flees from a tram or a bus. About half of them are shy. */
+const HIT=1.3,SHY=3.6,BIG=.8,TIMID=.5
+/** Metres within which a bird keeps an eye on whoever chased it, and how fast it turns, in radians a second. */
+const WARY=16,TURN=2.4
 /** Seconds between two looks for a place. */
 const LOOK=.8
 const lot=(a:number,b=0)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)}
@@ -20,19 +24,31 @@ const soft=(t:number)=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u)}
 /** Paving between the rails, where crumbs lie open. Not grass or ballast. */
 const paving=new Map([...['asphalt','roadsetts','concrete roadway'].map(kind=>[kind,LOTS] as const),...['setts','granite','pavement','asphalt pavement','tracks','platform'].map(kind=>[kind,WALKS] as const)])
 
-interface Bird {animal:Animal;home:Place;/** Which way it turns, and how wide and high it goes. */side:number;wide:number;high:number;/** When it reacts, as a share of `WAVE`. */late:number;/** Seconds in the air, or below 0 on the ground. */up:number;/** Whether it has made up its mind to come down in this round. */lands:boolean}
+interface Bird {animal:Animal;home:Place;/** Which way it turns, and how wide and high it goes. */side:number;wide:number;high:number;/** When it reacts, as a share of `WAVE`. */late:number;/** Seconds in the air, or below 0 on the ground. */up:number;/** Whether it also flees from what only passes beside it. */shy:boolean;/** Whether it has made up its mind to come down in this round. */lands:boolean;/** Whether somebody on foot chased it. */wary:boolean}
 interface Site extends Place {tx:number;tz:number}
 
 /** Seconds until a vehicle is over a place, or infinity if it never will be. What stands there now is as good as due. */
-export function dueAt({x,z}:{x:number;z:number},passers:Iterable<Passer>){
+export function dueAt({x,z}:{x:number;z:number},passers:Iterable<Passer>,/** Whether what is big counts too if it only passes close by. */shy=false){
   let soon=Infinity
   for(const b of passers){
     const dx=x-b.x,dz=z-b.z,along=dx*b.tx+dz*b.tz,side=Math.abs(dz*b.tx-dx*b.tz)
-    if(side>b.wide+1.3||along<-b.half-1)continue
+    if(side>b.wide+(shy&&b.bulk>=BIG&&b.speed>1?SHY:HIT)||along<-b.half-1)continue
     const gap=Math.max(0,along-b.half)
     soon=Math.min(soon,b.speed>1?gap/b.speed:gap<1?0:Infinity)
   }
   return soon
+}
+
+/** Which side of the track at `site` leads away from the vehicle that comes closest beside a bird: 1, -1, or 0 if it comes right over it. */
+function away({x,z}:{x:number;z:number},passers:Iterable<Passer>,{tx,tz}:{tx:number;tz:number}){
+  let near=HIT+SHY,way=0
+  for(const b of passers){
+    const dx=x-b.x,dz=z-b.z,along=dx*b.tx+dz*b.tz,ox=dx-along*b.tx,oz=dz-along*b.tz,side=Math.hypot(ox,oz)
+    if(b.bulk<BIG||side>=near||along<-b.half-1)continue
+    near=side
+    way=side<b.wide+.3?0:Math.sign(oz*tx-ox*tz)
+  }
+  return way
 }
 
 /** Pigeons that pick at crumbs between the rails, or gulls by the water. They wait until a tram is almost there, go up one after another in one
@@ -72,7 +88,7 @@ export function createFlock(routes:Readonly<Record<string,{points:Points}>>){
       // They keep half a metre from each other, spread along the track.
       const along=(i-(count-1)/2)*(water?1.1:.62)+(lot(key,i)-.5)*.4,off=(lot(key,i+20)-.5)*1.5,px=x+tx*along-tz*off,pz=z+tz*along+tx*off
       const home={x:px,y:floor(px,pz).y,z:pz}
-      birds.push({home,side:lot(key,i+40)<.72?1:-1,wide:(water?6:4.2)+1.6*lot(key,i+60),high:(water?7.5:6)+2*lot(key,i+80),late:lot(key,i+100),up:-1,lands:false,
+      birds.push({home,side:lot(key,i+40)<.72?1:-1,wide:(water?6:4.2)+1.6*lot(key,i+60),high:(water?7.5:6)+2*lot(key,i+80),late:lot(key,i+100),up:-1,shy:lot(key,i+160)<TIMID,lands:false,wary:false,
         animal:inhabit({...home,species,yaw:lot(key,i+120)*6.28,scale:.94+.12*lot(key,i+140),seed:key+i*71,swimming:false})})
     }
     shown.push(...birds.map(b=>b.animal))
@@ -96,12 +112,21 @@ export function createFlock(routes:Readonly<Record<string,{points:Points}>>){
       for(const b of birds){
         const {animal:a,home}=b,round=ROUND[a.species as keyof typeof ROUND]
         a.d2=(a.x-eye.x)**2+(a.y-eye.y)**2+(a.z-eye.z)**2
-        const due=dueAt(home,passers),close=Math.hypot(home.x-eye.x,home.z-eye.z)<2.6&&Math.abs(home.y-eye.y)<3
+        const due=dueAt(home,passers,b.shy),close=Math.hypot(home.x-eye.x,home.z-eye.z)<2.6&&Math.abs(home.y-eye.y)<3
         if(b.up<0){
           a.phase+=step*.39
           // The wave runs through the flock. Whoever stands right before the wheels does not wait for it.
-          if(!close&&due>NOTICE+WAVE*(1-b.late)*.9)continue
+          if(!close&&due>NOTICE+WAVE*(1-b.late)*.9){
+            if(b.wary){
+              const watches=a.d2<WARY*WARY,way=Math.atan2(eye.x-a.x,eye.z-a.z)-a.yaw
+              a.state=watches?'alert':'idle'
+              if(watches)a.yaw+=Math.max(-TURN*step,Math.min(TURN*step,Math.atan2(Math.sin(way),Math.cos(way))))
+            }
+            continue
+          }
           b.up=0
+          b.wary||=close&&due>NOTICE+WAVE
+          b.side=away(home,passers,site)||b.side
           b.lands=false
           a.state='fly'
         }

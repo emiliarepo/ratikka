@@ -30,7 +30,8 @@ function leanOf(seed:number){
   return [Math.sin(a)*most,Math.cos(a)*most]
 }
 
-type Shoot=readonly [...Plant,east?:number,south?:number]
+/** The last two are the slope that a bush stands on, or how far a young tree leans as a share of its height. */
+export type Shoot=readonly [...Plant,east?:number,south?:number,/** Which way a tree along a street is turned about its trunk, where any other just has one of its own. */turn?:number,/** How much wider than usual its crown is. */wide?:number]
 
 // Keep the compiler's root and clearance. Only the anonymous undergrowth
 // on woodland and scrub can change habit. Planted beds keep their species.
@@ -121,7 +122,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       mesh.receiveShadow=level===0&&!paired
       for(let i=0;i<count;i++){
         const [plant,id]=items[i]
-        const [x,y,z,h,,seed,,east,south]=plant
+        const [x,y,z,h,,seed,,east,south,faces,wide=1]=plant
         ids[i]=id
         if(bedded&&bed?.(plant))bedded[i]=1
         seeds[i]=seed
@@ -133,19 +134,21 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
         // without moving a mapped root or adding instances to a tile.
         const herb=blend==='small'&&(id===5||id===6)
         const patch=id===4?.73+.19*Math.sin(x*.52+z*.31)+.08*Math.sin(z*.93-x*.24):herb?.61:1
-        const tree=woody(id),lean=tree?leanOf(seed):[0,0]
+        const tree=woody(id),lean=!tree?[0,0]:east===undefined||south===undefined?leanOf(seed):[east,south]
         // A tree that leans gives up as much width, so it stays within the reach that the map keeps clear.
-        const w=base*g[0]*patch*(1-1.6*Math.hypot(lean[0],lean[1]))
+        const w=base*g[0]*patch*wide*(1-1.6*Math.min(.1,Math.hypot(lean[0],lean[1])))
         const d=tree?w:base*(.86+r()*.28)*g[2]*patch
         // The far picture of a tree knows by the same rule which side of it faces the eye.
-        const turn=(x*.43+z*.29)*1.37
-        matrix.makeRotationY(level?0:(turn-Math.floor(turn))*Math.PI*2).scale(scale.set(w,h*g[1]*(east===undefined?patch:.91),level?w:d)).setPosition(x,y,z)
+        const chance=(x*.43+z*.29)*1.37,turn=faces??(chance-Math.floor(chance))*Math.PI*2
+        matrix.makeRotationY(level?0:turn).scale(scale.set(w,h*g[1]*(tree||east===undefined?patch:.91),level?w:d)).setPosition(x,y,z)
         // The card turns about its root in world space. A shear along
         // both terrain axes keeps its lower edge on the bank at any bearing.
-        if(east!==undefined&&south!==undefined){
+        if(!tree&&east!==undefined&&south!==undefined){
           matrix.elements[1]=w*Math.max(-.8,Math.min(.8,east))
           matrix.elements[9]=w*Math.max(-.8,Math.min(.8,south))
         }
+        // Nothing reads the last row of a matrix, so there it tells the far picture how much further than usual a tree is turned.
+        if(level&&faces!==undefined)matrix.elements[3]=faces-(chance-Math.floor(chance))*Math.PI*2
         matrix.elements[4]+=h*lean[0]
         matrix.elements[6]+=h*lean[1]
         mesh.setMatrixAt(i,matrix)
