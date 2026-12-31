@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,complexion,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,UNIT,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {buildBag,dressFigure,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildBag,dressFigure,neckVertex,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {bagVertices,bagFaces,behindEar,crop,dressHair,growBeard,type Whisker,knot,napeDepth,looseHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
@@ -598,7 +598,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(shell&&look.scarf===undefined)x*=1+.17*bump(y,-.031,.03)
     const throat=bump(y,-.012,.013)*ease((.029-z)/.043)
     const slack=mature*bump(y,-.008,.032)*ease(-z/.032)
-    clay.vertex(up(x*fit,y-.003*slack,z*fit-.004*slack),shade(warm,.77-.24*throat),bone)
+    neckVertex(clay,up(x*fit,y-.003*slack,z*fit-.004*slack),warm,.77-.24*throat,bone)
   })
   const jointAt=shoulderOf(look),padded=look.top==='puffer',coat=look.top==='coat'||look.top==='parka'||look.top==='raincoat'
   const extension=look.legs?jointAt-(.153-.021*form):0

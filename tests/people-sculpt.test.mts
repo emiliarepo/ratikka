@@ -1856,6 +1856,28 @@ test('season changes the clothes but keeps the close face, build and page',()=>{
   for(const item of ['cap','sunhat','tee','shorts','shirt','dress','midi','hoodie'])assert.ok(summer.has(item))
 })
 
+test('the nape has a shallow groove between the muscles and shade under the skull',()=>{
+  for(const id of [96,64798,184]){ // tee, shirt, jacket
+    const {position:p,color,skin}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    const section:number[]=[],top:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.skin||skin[i]!==bones.neck&&skin[i+1]!==bones.neck)continue
+      const y=p[i+1]/UNIT
+      if(p[i+2]/UNIT<.012||p[i]<0||p[i]/UNIT>.036)continue
+      if(Math.abs(y-1.482)<.005)section.push(i)
+      if(y>1.5&&y<1.53)top.push(color[i+1])
+    }
+    const byWidth=section.sort((a,b)=>Math.abs(p[a])-Math.abs(p[b]))
+    const centre=byWidth[0],ridge=byWidth.at(-1)!
+    assert.ok(section.length>=2&&top.length>0,`nape on ${id}: ${section.length} and ${top.length}`)
+    // Measure the relief against a round neck of about 46 mm radius.
+    const depth=(i:number)=>Math.sqrt((.046*UNIT)**2-p[i]**2)
+    const round=depth(centre)-depth(ridge)
+    assert.ok(p[centre+2]-p[ridge+2]<round-.001*UNIT,`round nape on ${id}`)
+    assert.ok(color[centre+1]<color[ridge+1]&&Math.max(...top)<color[ridge+1])
+  }
+})
+
 test('the throat and the skin above a round collar face the sun together',()=>{
   const look=lookOf(57,'summer',{proportions:true})
   const {color,normal,position}=sculpt(model,look)!
