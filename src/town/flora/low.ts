@@ -412,10 +412,10 @@ export function createLow(u:FloraUniforms){
       }
       const under=mix(ink,vec3(dot(ink,vec3(.3,.59,.11))),.3).mul(vec3(1.25,1.3,1.33))
       ink.assign(mix(ink,under,step(seen,0).mul(far.oneMinus()).mul(plain)).mul(vein.mul(.5).add(1)))
-      // Deep between the shoots it is nearly dark.
-      return vec4(ink.mul(tint.w.mul(.84).add(.16)),1)
+      // Deeper between the shoots less light arrives, and what does has passed other leaves. So it is a dull green there, and hardly ever black.
+      return vec4(ink.mul(mix(vec3(.46,.54,.34),vec3(1),tint.w)),1)
     })()
-    m.normalNode=normalize(mix(normalFlat,normalize(out),far.mul(.5).add(.35)))
+    m.normalNode=normalize(mix(normalFlat,normalize(out),far.mul(.2).add(.65)))
     m.roughnessNode=mix(.92,mix(.42,.9,max(step(seenSide,0),far)),max(bark,bloom).oneMinus())
     return steady(m,map)
   }
@@ -440,11 +440,11 @@ export function createLow(u:FloraUniforms){
       const at=turned(f).mul(.92).add(.5),drawn=(texture(maps.shoots,at).depth(kind.mul(VARIANTS).add(step(.5,lot.y)) as unknown as Node<'int'>).grad(turned(right),turned(down)) as unknown as Node<'vec4'>).toVar()
       return vec2(step(.4,drawn.w).mul(step(at.sub(.5).abs().x.max(at.sub(.5).abs().y),.5)),drawn.y.mul(drawn.x.mul(.5).add(.6)).mul(lot.y.mul(.4).add(.7)))
     }
-    const upper=row(0).toVar(),lower=row(.5).toVar(),shade=mix(mix(.045,lower.y.mul(.26),lower.x),upper.y.mul(.6),upper.x)
+    const upper=row(0).toVar(),lower=row(.5).toVar(),shade=mix(mix(.34,lower.y.mul(.9),lower.x),upper.y.mul(1.35),upper.x)
     // Bare stems stand at the foot.
     const stem=fract(on.x.mul(1.7).add(sin(spot.y.mul(9).add(on.x)).mul(.35))).sub(.5).abs(),foot=smoothstep(.34,.1,inner.x).mul(smoothstep(.75,.5,n.y))
-    const leaf=mix(vec3(.05,.038,.028),mix(byKind(SUMMER,kind),byKind(AUTUMN,kind),u.autumn),leafy).mul(mix(shade,.27,blur))
-    return vec4(mix(leaf,vec3(.06,.046,.034).mul(smoothstep(.16,.04,stem).mul(.75).add(.12)),foot).mul(inner.y.mul(.6).add(.4)).mul(smoothstep(.25,.7,n.y).mul(-.8).add(1.9)),1)
+    const leaf=mix(vec3(.05,.038,.028),mix(byKind(SUMMER,kind),byKind(AUTUMN,kind),u.autumn),leafy).mul(mix(shade,.8,blur))
+    return vec4(mix(leaf,vec3(.06,.046,.034).mul(smoothstep(.16,.04,stem).mul(.75).add(.12)),foot).mul(inner.y.mul(.6).add(.4)).mul(smoothstep(.25,.7,n.y).mul(-.4).add(1.5)),1)
   })()
   body.roughness=1
   steady(body,maps.shoots)

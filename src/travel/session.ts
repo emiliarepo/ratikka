@@ -162,7 +162,7 @@ function isQueue(value:unknown):value is SavedCar[] {
 
 // Cab copies initial values onto itself. Reject extra keys, including method
 // names and __proto__, before either a parked or a driven cab reaches it.
-const cabFields:ReadonlySet<string>=new Set<keyof CabSave>(['score','coffee','approach','flip','s','speed','direction','acceleration',
+const cabFields:ReadonlySet<string>=new Set<keyof CabSave>(['score','coffee','drive','approach','flip','s','speed','direction','acceleration',
   'doors','open','stop','doorSide','interlock','holding','units','mirrored'])
 const isUnit=(n:unknown,from:number)=>n===undefined||typeof n==='number'&&Number.isInteger(n)&&n>=from&&n<from+MOST_UNITS
 function isSavedCab(c:unknown,route:Route):c is CabSave {
@@ -172,7 +172,7 @@ function isSavedCab(c:unknown,route:Route):c is CabSave {
     (c.flip===undefined||typeof c.flip==='boolean')&&(c.direction===1||c.direction===-1)&&
     finite(c.doors)&&c.doors>=0&&c.doors<=1&&typeof c.open==='boolean'&&
     finite(c.stop)&&Number.isInteger(c.stop)&&c.stop>=-1&&c.stop<route.stops.length&&
-    (c.doorSide===1||c.doorSide===-1)&&finite(c.interlock)&&typeof c.holding==='boolean'&&
+    (c.doorSide===1||c.doorSide===-1)&&finite(c.interlock)&&(c.drive===undefined||Array.isArray(c.drive)&&c.drive.length<200&&c.drive.every(finite))&&typeof c.holding==='boolean'&&
     isUnit(c.units,1)&&(c.mirrored===undefined||typeof c.mirrored==='boolean')
 }
 
@@ -308,6 +308,8 @@ export class Session{
   }
   declare rider?:Rider|null
   declare lastBellTime?:number
+  /** The timetable tram whose driver just rang, until somebody hears it. */
+  declare rang?:string
   /** Free metres ahead of the driver's tram, when something stands on the track. */
   declare obstacle?:(s:number,direction:number)=>number
   traffic:SessionTraffic[]
@@ -703,15 +705,16 @@ export class Session{
     return Object.assign(state,run.units===undefined?{}:{units:run.units,mirrored:run.mirrored},run.stock?{stock:run.stock}:{},{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
-  private readonly dressed=new WeakMap<DutyRun,{key:string;flip:boolean|undefined;rawNumber:number;runStock:string|undefined;restaurant:boolean|undefined;workStock:Stock|SceneryStock|undefined;stock:Stock|SceneryStock;number:number;unchanged:boolean}>()
+  private readonly dressed=new WeakMap<DutyRun,{key:string;flip:boolean|undefined;rawNumber:number;runStock:string|undefined;restaurant:boolean|undefined;workStock:Stock|SceneryStock|undefined;body:DutyRun['body'];stock:Stock|SceneryStock;number:number;unchanged:boolean}>()
   private baseDress(t:TrafficEntry){
     const run=t.run,rawNumber=numberFor(t)
     let cached=this.dressed.get(run)
     if(cached&&cached.key===t.key&&cached.flip===t.flip&&cached.rawNumber===rawNumber
-      &&cached.runStock===run.stock&&cached.restaurant===run.restaurant&&cached.workStock===run.work?.stock)return cached
+      &&cached.runStock===run.stock&&cached.restaurant===run.restaurant&&cached.workStock===run.work?.stock&&cached.body===run.body)return cached
     const route=this.routes[t.key]
     let stock:Stock|SceneryStock='x54',number=rawNumber,unchanged=false
     if(run.work){stock=run.work.stock}
+    else if(run.body)({stock,number}=run.body)
     else if(route.far){stock='kauko'}
     else if(route.vehicle==='sm5'){
       const type=stockOf(route,run)
@@ -723,7 +726,7 @@ export class Session{
       else if(mod(serial,3)!==0){stock='x34';number=403+mod(serial,70)}
       else{stock='valmet';number=71+mod(Math.floor(serial/3),42)}
     }else unchanged=true
-    cached={key:t.key,flip:t.flip,rawNumber,runStock:run.stock,restaurant:run.restaurant,workStock:run.work?.stock,stock,number,unchanged}
+    cached={key:t.key,flip:t.flip,rawNumber,runStock:run.stock,restaurant:run.restaurant,workStock:run.work?.stock,body:run.body,stock,number,unchanged}
     this.dressed.set(run,cached)
     return cached
   }
@@ -1133,7 +1136,7 @@ export class Session{
           const {s,speed,open,doors,direction}=this.train
           if(signals&&direction>0){
             const room=signals.room({key,s})
-            if(!open&&!doors&&room<=speed*speed/1.8+speed*1.6+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
+            if(!open&&!doors&&room<Infinity&&room<=this.train.stopping(room)+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
             if(signals.passed(before,{key,s}))this.passSignal()
           }
           this.work?.advance(s,speed,step)

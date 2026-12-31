@@ -300,6 +300,7 @@ class Driver{
     if(!cab)return
     this.speed=Math.abs(speed)
     cab.sway()
+    cab.material.daylight?.bring()
     const [x,y,z]=cab.seat,fresh=Number.isNaN(this.value),value=lever?.value??0
     cab.worldToLocal(seen.copy(eye))
     // The shoulders sway with the head on the springs of the car. They lean with it to the glass, but not all the way.

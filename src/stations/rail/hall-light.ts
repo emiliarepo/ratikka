@@ -21,18 +21,21 @@ export interface HallGloss {
   rings:{first:number;step:number;height:number}
 }
 
-// Signed distance to the nearest opening above the doors in the long hall.
-// The same missing bays at the arch interrupt both sunlight and reflections.
+// Signed distance to the nearest window high in the north wall of the long hall.
+// They see the sky and never the sun.
 function highWindow(x:Node<'float'>,y:Node<'float'>,bays:HallGloss['clerestory'],blur:Node<'float'>){
   let edge:Node<'float'>=float(100)
   for(const [a,b] of bays)edge=min(edge,abs(x.sub((a+b)/2)).sub((b-a)/2))
-  const border=max(edge,abs(y.sub(11.05)).sub(1.85))
+  const border=max(edge,abs(y.sub(12.12)).sub(1.18))
   // The vertical divisions run from jamb to jamb in each opening.
-  const bar=abs(fract(y.sub(9.2).div(.925).add(.5)).sub(.5))
+  const bar=abs(fract(y.sub(10.94).div(.787).add(.5)).sub(.5))
   const upright=abs(fract(edge.div(.91).add(.5)).sub(.5))
   const bars=smoothstep(.032,.096,min(bar,upright)).mul(.88).add(.12)
   return smoothstep(blur.negate(),blur,border).oneMinus().mul(mix(bars,1,smoothstep(.04,.23,blur)))
 }
+
+/** How far a surface turns to the arched window in the west end. */
+const facingWest=(axis:readonly [number,number])=>turned(axis,normalWorldGeometry).x.mul(-.4).add(.6)
 
 /** Light entering the arched window is clipped by the actual head, sill and
  * glazing bars. Use the same projection on plaster, furnishings and stone. */
@@ -83,14 +86,10 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
     const diffuse=vec3(.18,.16,.17).add(sky.mul(vec3(.17,.21,.26)).mul(daylight).mul(view))
       .add(vec3(1,.72,.44).mul(falloff)).mul(contact)
     const across=smoothstep(long.v0-.1,long.v0+.3,z).mul(smoothstep(long.v1,long.v1+.3,z).oneMinus())
-    const run=float(long.v1).sub(z).max(0).div(max(.06,light.z)).toVar()
-    const projected=point.xy.add(light.xy.mul(run)).toVar()
-    const shaft=highWindow(projected.x,projected.y,clerestory,run.mul(.0048).add(.018))
-      .mul(across).mul(windowSun).mul(smoothstep(.04,.21,light.z)).mul(max(0,dot(normalWorldGeometry,tones.sunDir)))
     const inset=abs(z.sub(long.v1)).min(abs(z.sub(long.v0)))
     const floorSky=smoothstep(.1,3.8,inset).mul(.68).add(.32)
-    const port=highWindow(point.x,float(11),clerestory,float(1.8))
-    const pool=port.mul(exp(float(long.v1).sub(z).abs().mul(-.16))).mul(across)
+    const port=highWindow(point.x,float(12),clerestory,float(1.8))
+    const pool=port.mul(exp(z.sub(long.v0).abs().mul(-.16))).mul(across)
     const grazing=smoothstep(6,10,y).mul(smoothstep(11,14,y).oneMinus())
     const spill=sky.mul(vec3(.16,.23,.33)).mul(across).mul(smoothstep(4,11,y).mul(.91).add(.25)).mul(floorSky)
     const foot=smoothstep(.06,.81,inset.add(y.sub(level).abs())).mul(.72).add(.28)
@@ -98,7 +97,7 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
     const upward=smoothstep(.75,.99,normalWorldGeometry.y)
     // The lower brick facing sits behind the projecting piers. Fade
     // mortar joints below a pixel instead of sampling a distant grille.
-    const facing=across.mul(smoothstep(.12,.2,inset).oneMinus()).mul(smoothstep(7.88,7.92,y).oneMinus()).mul(upward.oneMinus())
+    const facing=across.mul(smoothstep(.12,.2,abs(z.sub(long.v1))).oneMinus()).mul(smoothstep(7.88,7.92,y).oneMinus()).mul(upward.oneMinus())
     const course=y.sub(level).div(.095),joint=point.x.div(.29).add(floor(course).mul(.5))
     const brick=vec2(joint,course)
     const width=fwidth(vec2(point.x.div(.29),course)).clamp(.015,.48)
@@ -111,7 +110,7 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
     const bounced=sky.mul(pool).mul(grazing.add(.36)).mul(mix(reveal,1,upward))
     // Light reflected from the stone warms the underside of the beams.
     // The wall facing an opening receives more sky than its deep reveals.
-    const facingWindow=turned(axis,normalWorldGeometry).z.mul(.5).add(.5)
+    const facingWindow=turned(axis,normalWorldGeometry).z.mul(mix(.5,-.5,across)).add(.5)
     const lift=smoothstep(level,level+6,y)
     const lateral=exp(abs(abs(x).sub(6)).mul(-.36))
     const reach=exp(abs(y.sub(window.arch-1)).mul(-.22))
@@ -120,7 +119,10 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
       .mul(mix(.37,1,facingWindow)).mul(upward.oneMinus()).mul(sky)
       .mul(across.add(daylight.mul(view)).min(1)).mul(contact)
     indirectDiffuse.mulAssign(diffuse.add(spill).add(bounced).add(returnLight).mul(mix(1,foot,across)))
-    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(9.2,6.14,3.15)).mul(shaft))
+    // The two ends of the long hall have a window or a row of lamps of their own.
+    const west=smoothstep(long.u0-.35,long.u0+.05,point.x).oneMinus(),east=smoothstep(long.u1-.05,long.u1+.35,point.x)
+    const glow=sky.mul(vec3(.5,.55,.62)).mul(exp(point.x.sub(rooms.west.u0).max(0).mul(-.045))).mul(facingWest(axis)).add(vec3(.52,.42,.3))
+    indirectDiffuse.addAssign(diffuseColor.rgb.mul(glow.mul(west).add(vec3(.5,.4,.28).mul(east))).mul(skirting))
     const low=smoothstep(.12,.6,light.y).oneMinus()
     directDiffuse.addAssign(diffuseColor.rgb.mul(mix(vec3(6.8,4.7,2.52),vec3(19,11,4.7),low)).mul(sun))
   }
@@ -174,16 +176,17 @@ export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from
       const streak=exp(bay.pow2().mul(-.28).sub(span.pow2().mul(.55)))
       shine.addAssign(vec3(.72,.49,.25).mul(streak).mul(down.oneMinus()))
       if(clerestory.length){
-        const travel=float(long.v1).sub(spot.y).div(max(.01,way.z))
+        const north=way.z.negate(),deep=spot.y.sub(long.v0)
+        const travel=deep.div(max(.01,north))
         const x=spot.x.add(middle).add(way.x.mul(travel)),y=float(level).sub(way.y.mul(travel))
-        const image=highWindow(x,y,clerestory,float(long.v1).sub(spot.y).mul(.056).add(.12))
+        const image=highWindow(x,y,clerestory,deep.mul(.056).add(.12))
         const polish=texture(stone,uv()).g.pow2().mul(3.25).add(.04)
         // The rough stone spreads the bright lintels below the clear image.
         // Viewed down the hall, polishing stretches the window image
         // towards the eye along the floor, across many individual slabs.
         const glow=highWindow(x,y.add(1.7),clerestory,float(4.5))
-        shine.addAssign(pane.mul(glow).mul(step(.01,way.z)).mul(polish).mul(.94))
-        shine.addAssign(pane.mul(image).mul(step(.01,way.z)).mul(down.oneMinus()).mul(polish).mul(1.42))
+        shine.addAssign(pane.mul(glow).mul(step(.01,north)).mul(polish).mul(.94))
+        shine.addAssign(pane.mul(image).mul(step(.01,north)).mul(down.oneMinus()).mul(polish).mul(1.42))
       }
     })
     if(clerestory.length){
@@ -203,7 +206,7 @@ export function polishedStone(stone:Texture,level:number){
   const blur=down.oneMinus().mul(1.7).add(1.85).sub(polish)
   const reflected=seenIn(hall,vec3(0),positionWorld,undefined,blur)
   const fresnel=down.oneMinus().pow(3).mul(.32).add(.13)
-  return reflected.mul(fresnel).mul(polish).mul(smoothstep(.02,.1,positionWorld.y.sub(level).abs()).oneMinus())
+  return reflected.mul(fresnel).mul(polish).mul(smoothstep(.1,.3,positionWorld.y.sub(level).abs()).oneMinus())
 }
 
 /** Light on coats and faces under the station roof, in the same frame as the windows. */
@@ -217,7 +220,20 @@ export const travellerLight:Shape=({indirectDiffuse})=>{
   const day=smoothstep(-.1,.12,tones.sunDir.y)
   const skylight=vec3(.75,.83,1).mul(window.pow2()).mul(day)
   const bounce=vec3(.48,.35,.23).mul(day.mul(.56).add(.44))
-  indirectDiffuse.addAssign(diffuseColor.rgb.mul(skylight.add(bounce)).mul(indoors))
+  // The west wing has lamps everywhere and windows only in its rooms.
+  const wing=smoothstep(rooms.end.v0-1,rooms.end.v0,p.z).mul(smoothstep(rooms.long.v0-1,rooms.long.v0,p.z).oneMinus()).mul(step(p.x,rooms.travel.u1))
+  const lamps=vec3(.86,.74,.58).mul(normalWorldGeometry.y.mul(.25).add(.75))
+  indirectDiffuse.addAssign(diffuseColor.rgb.mul(skylight.add(bounce).mul(indoors).add(lamps.mul(wing))))
+}
+
+/** Daylight in the west wing. It comes in through the outer walls, and far into the gateway from both of its ends. */
+export const wingDaylight:Shape=({indirectDiffuse})=>{
+  const origin=hallWorld(0,0),east=hallWorld(1,0),{gate,hall:west,travel}=rooms
+  const p=turned([east.x-origin.x,east.z-origin.z],positionWorld.sub(vec3(origin.x,0,origin.z)))
+  const near=min(p.x.sub(west.u0),float(travel.u1).sub(p.x)).max(0)
+  const open=smoothstep(gate.v0-.2,gate.v0-.05,p.z).mul(smoothstep(gate.v1+.05,gate.v1+.2,p.z).oneMinus())
+  const share=mix(exp(near.mul(-.34)).mul(.5),exp(near.mul(-.16)).mul(2.6),open)
+  indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.84,.93,1.06)).mul(share).mul(smoothstep(-.08,.2,tones.sunDir.y)))
 }
 
 /** Sun and sky through a rectangular roof light, in the hall's own axes.

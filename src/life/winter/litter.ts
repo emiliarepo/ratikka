@@ -18,6 +18,7 @@ import {blow,wind} from '../../render/wind.js'
 import {leafEdge,leafVein} from '../../town/flora/bark.js'
 import {blossoms,foliage,growth} from '../../town/flora/seasons.js'
 import {kindOf} from '../../town/flora/habits.js'
+import {lostBy,shedBy} from '../../town/flora/leaves.js'
 import {species,widthOf} from '../../town/flora/trees.js'
 import {patch} from '../../town/flora/sward.js'
 import {cellKey,localSurface,surfaceId,type Tile} from '../../town/ground/spatial.js'
@@ -262,10 +263,13 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     // A whole turn more tells `loose` that these are new.
     round=round%60+1
     const tracks=stirred?tracksNear(x,z,stirred.rails.at):[]
+    // As many lie there as the crown has lost.
+    const remain=deep&&!spring?Math.min(1,.2+.95*lostBy(shape,x,z)):1
     const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056,.022][shape]??.048
     for(let n=0;n<EACH;n++){
       const i=SCRAPS+slot*EACH+n,falls=n<FALLING,at=()=>{const a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62);return [x+Math.cos(a)*out,z+Math.sin(a)*out] as const}
       let [px,pz]=at()
+      if(!falls&&r()>remain){form.setXYZW(i,0,0,0,0);continue}
       // The wind sweeps them together, so that they lie on top of each other in one place and hardly at all in the next.
       if(deep&&!falls&&patch(px,pz,2.3)<.55)[px,pz]=at()
       // Fewer reach the far track than the near one.
@@ -278,7 +282,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       const age=r()*(falls?.3:!home[2]&&stirred?.rails.at(home[0],home[1])?.4:1),lawn=deep&&lies.id<2,pile=home[2]?.022*r():lawn?.012+.045*r():(deep?.02:.008)*r()
       spot.setXYZW(i,home[0],lies.y+.012+pile,home[1],(r()+round)*Math.PI*2)
       // One in the air has just left the tree. Those between the rails have just fallen, or the last tram would have taken them. Yellow when they fall, some still green, and brown after some days on the ground.
-      tint.setRGB(...own).multiplyScalar(.75+.5*r())
+      tint.setRGB(...deep&&!spring?shedBy(shape,r()):own).multiplyScalar(.75+.5*r())
       if(spring){
         // Petals fade to a pale brown.
         tint.lerp(new T.Color(.3,.2,.13),Math.max(0,age-.6)*1.2)

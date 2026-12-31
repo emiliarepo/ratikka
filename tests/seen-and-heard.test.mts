@@ -247,7 +247,8 @@ test('over a whole ride what is rare stays rare',t=>{
   const within=(n=0,least:number,most:number)=>assert.ok(n>=least&&n<=most,text)
   within(counts.keys,0,15)
   within(counts.spill,0,6)
-  within(counts.strap,1,30)
+  // A hard bend and a quick brake make them creak, and a calm driver may have neither.
+  within(counts.strap,0,30)
   within(counts.splash,20,80)
   within(evening.found.length,0,5)
   within(morning.found.length,1,5)

@@ -21,7 +21,7 @@ interface Inputs {
   visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround;ways?:Ways
 }
-export interface HetkiFrame {stories?:import('../stories.js').Stories;whistle?:()=>void;steam?:Parameters<ReturnType<typeof createSetPieces>>[2]['steam'];time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;walker?:Point|null;people?:readonly Point[]}
+export interface HetkiFrame {stories?:import('../stories.js').Stories;whistle?:()=>void;steam?:Parameters<ReturnType<typeof createSetPieces>>[2]['steam'];time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;day?:Day;walker?:Point|null;people?:readonly Point[]}
 export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
@@ -38,6 +38,7 @@ import {sceneLamps} from './lamps.js'
 import {Group} from 'three'
 import {offset,pathPoint,SIZE,cellKey} from '../../town/ground/spatial.js'
 import {batches} from '../people/kit.js'
+import {inItsWeek,type Day} from '../../core/calendar.js'
 import {figures,type Anchor} from './figures.js'
 import {castId,company} from './company.js'
 
@@ -145,7 +146,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
     if(ctx.season==='winter')group.visible=winter(eye,ground,ctx.hour,clock,a=>{
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
         draw(a,clock,NaN,ctx.season,.3)
-    })
+    },ctx.day)
     const gathering=ctx.stories&&!ctx.stories.wants()?undefined:gatherings(eye,ground,ctx.hour,clock,(a,t)=>{
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
         draw(a,t,NaN,ctx.season,.35)
@@ -185,7 +186,7 @@ export function createHetki({paths,routes,ground,fronts,visitSeed=sessionSeed(),
       if(site.season&&site.season!==ctx.season)continue
       if(site.seasons&&!site.seasons.includes(ctx.season))continue
       if(site.weather&&(!ctx.weather||!site.weather.includes(ctx.weather)))continue
-      if(center.role==='kamppi'&&!moment)continue
+      if(center.role==='kamppi'&&!moment||!inItsWeek(center.role,ctx.day))continue
       if(ctx.stories&&!ctx.stories.show(center.role,center))continue
       const time=moment||site.show?clock:ctx.time
       for(const anchor of site.cast){

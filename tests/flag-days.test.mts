@@ -97,8 +97,8 @@ test('a drawn Midsummer eve goes on through the night',()=>{
   assert.deepEqual(lots.on({season:'summer',clock:20*3600}),{from:18,to:24,official:true})
   assert.deepEqual(lots.on({season:'summer',clock:26*3600}),{from:0,to:21,official:true})
 })
-test('as many rides have one as the season has days of it, and one in twelve in spring and summer',()=>{
-  for(const [season,share] of [['spring',8/92],['summer',1/12],['autumn',6/91],['winter',4/90]] as const){
+test('as many rides have one as the season has days of it, and one in twelve in summer',()=>{
+  for(const [season,share] of [['spring',7/61],['summer',1/12],['autumn',6/91],['winter',5/121]] as const){
     const at=(roll:number)=>new FlagLots(()=>roll,2026).on({season,clock:12*3600})
     assert.ok(at(share-.001),season)
     assert.equal(at(share+.001),undefined,season)

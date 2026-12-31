@@ -195,9 +195,8 @@ export const glassAround=(map:TextureNode,met?:(p:V3,r:V3,wide:F)=>Node<'vec4'>)
     }
     if(met){
       const street=met(p,r,wide).toVar()
-      image.assign(street.rgb)
-      // Beyond the triangles there is the sky, or a house too far off to have any.
-      If(street.w.lessThan(.5),search)
+      If(street.w.lessThan(1),search)
+      image.assign(mix(image,street.rgb,street.w))
     }else search()
     const hit=vec2(0).toVar(),there=p.toVar()
     If(close.greaterThan(0),()=>{

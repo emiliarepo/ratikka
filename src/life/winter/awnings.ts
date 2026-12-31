@@ -5,6 +5,7 @@ import {ageOf} from '../../town/buildings/residential/sashes.js'
 import {buildsOf} from '../../town/buildings/shopfronts/looks.js'
 import {modelled} from '../../render/models.js'
 import type {Tile} from '../../town/ground/spatial.js'
+import {furled} from '../../town/buildings/shopfronts/cloth.js'
 import type {Loose} from '../../render/loose.js'
 
 /** An awning over the window of a shop: the middle of its front bar, which way the street is, and how wide it is, in metres. */
@@ -16,7 +17,9 @@ const ROWS=5
 const known=new WeakMap<Tile,readonly Awning[]>()
 
 /** Every awning of a tile. `fronts` are the shops of the city, as `fronts.json` lists them. */
-export function awnings(fronts:unknown,tile:Tile){
+export function awnings(fronts:unknown,tile:Tile):readonly Awning[]{
+  // Nothing lies on one that is rolled up.
+  if(furled.value>.5)return []
   let own=known.get(tile)
   if(own)return own
   const found:Awning[]=[]

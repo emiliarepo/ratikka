@@ -15,7 +15,7 @@ export interface Pane {w:number;h:number;frame:Matrix4;/** The glass of a dial. 
 const one=float(1),facing=varying(attribute<'vec3'>('normal','vec3')),light=varying(daylight(positionGeometry,attribute<'vec3'>('normal','vec3')))
 
 /** Marks of fingertips, some of them close together, at a place in metres. Their ridges run in arcs half a millimetre apart. */
-const touched=Fn(([at]:[Node<'vec2'>])=>{
+export const touched=Fn(([at]:[Node<'vec2'>])=>{
   const cell=floor(at.div(.021)).toVar(),a=speck(cell).mul(6.28).toVar(),off=vec2(speck(cell.add(7.3)),speck(cell.add(3.1))).sub(.5).mul(.006)
   const q=fract(at.div(.021)).sub(.5).mul(.021).sub(off).toVar(),r=vec2(q.x.mul(cos(a)).sub(q.y.mul(sin(a))),q.x.mul(sin(a)).add(q.y.mul(cos(a)))).toVar()
   const round=length(r.div(vec2(.0052,.0074))).toVar(),arc=length(r.add(vec2(grain(at.mul(420)).sub(.5).mul(.0011),.0045))).toVar()
