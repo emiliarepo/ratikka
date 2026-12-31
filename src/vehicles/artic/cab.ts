@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { modelled } from '../../render/models.js';
 import { initialLevel } from '../../render/levels.js';
-import { hubs } from '../../render/optics/cinema.js';
+import { HUB, hubs, pairOfBlades } from '../../render/optics/cinema.js';
 import { Wipers, barPoints, bladePoints, turnedPoints, type Glass } from '../wiper.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
@@ -230,7 +230,6 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   else room(open ? CLEAR : 0x244052, 0, (1.36 + lintel + 0.01) / 2, tip + 1.69, 2.22, lintel + 0.01 - 1.36, 0.012, 'glass');
 }
 
-const arm = 0.483;
 const same = (n: number) => () => n;
 const solidPoints = 2 * (2 * barPoints(8) + barPoints(8) + barPoints(2) + turnedPoints(9) + 2 * turnedPoints(4) + bladePoints);
 
@@ -243,34 +242,35 @@ export function wipers(parent: THREE.Group, tip: number) {
   mesh.userData.tip = tip;
   parent.add(mesh);
   const rounds = (mesh.userData.rounds = new Rounds());
+  const { arm, middle, turn, foot, long } = pairOfBlades();
   let previous: number | undefined;
   function shapes(dx: number, dy: number) {
     for (const s of sides) {
-      const x = s * (hubs() + dx), y = 1.32 + dy;
+      const x = s * (hubs() + dx), y = HUB + dy;
       if (blades.flat) {
-        for (const q of [-0.015, 0.015]) blades.strip(s * (hubs() + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
+        for (const q of [-0.015, 0.015]) blades.strip(s * (hubs() + q), HUB, s * dx, dy, 0.007, 0.044, 6);
         blades.strip(x, y - 0.028, 0, 0.085, 0.023, 0.031, 3);
-        blades.strip(x, y - 0.095, 0, 0.846, 0.011, 0.009, 7);
+        blades.strip(x, y + foot, 0, long, 0.011, 0.009, 7);
         continue;
       }
       // The arm that drives, the thinner one that keeps the blade upright, and the hose of the washer along the first.
       const bar = (q: number, wide: number, thick: number, off: number) =>
-        blades.bar({ x: s * hubs(), y: 1.32 + q, u: s * dx, v: dy, rows: 8, wide: (t) => wide * (1 - 0.3 * t), thick: same(thick), off: same(off) });
+        blades.bar({ x: s * hubs(), y: HUB + q, u: s * dx, v: dy, rows: 8, wide: (t) => wide * (1 - 0.3 * t), thick: same(thick), off: same(off) });
       bar(0, 0.017, 0.009, 0.047);
       bar(0.041, 0.0095, 0.006, 0.045);
       bar(0.0025, 0.0055, 0.0055, 0.0545);
-      blades.turned(s * hubs(), 1.32, [[0.0001, 0], [0.036, 0.0005], [0.036, 0.022], [0.031, 0.03], [0.021, 0.034], [0.021, 0.055], [0.0125, 0.0565], [0.0125, 0.063], [0.0001, 0.0645]]);
+      blades.turned(s * hubs(), HUB, [[0.0001, 0], [0.036, 0.0005], [0.036, 0.022], [0.031, 0.03], [0.021, 0.034], [0.021, 0.055], [0.0125, 0.0565], [0.0125, 0.063], [0.0001, 0.0645]]);
       blades.bar({ x, y: y - 0.022, u: 0, v: 0.085, rows: 2, wide: same(0.024), thick: same(0.012), off: same(0.0415) });
       for (const q of [0, 0.041]) blades.turned(x, y + q, [[0.0105, 0.04], [0.0105, 0.0555], [0.0075, 0.0575], [0.0001, 0.058]]);
-      blades.blade(x, y - 0.095, y + 0.751);
+      blades.blade(x, y + foot, y + foot + long);
     }
   }
   function refresh({ weather, time, wipers = needsWipers(weather) }: Pick<VehicleState, 'weather' | 'time' | 'wipers'> = {}) {
     const phase = Math.min(1, rounds.step(wipers, weather === 'snow' ? 2.55 : 1.65, time) / 1.52);
-    const angle = 0.245 + 1.275 * (1 - Math.cos(phase * 2 * Math.PI));
+    const angle = middle + turn * Math.cos(phase * 2 * Math.PI);
     if (angle === previous) return;
     previous = angle;
-    blades.draw(() => shapes(arm * Math.cos(angle), arm * Math.sin(angle)));
+    blades.draw(() => shapes(arm * Math.sin(angle), arm * Math.cos(angle)));
   }
   return { mesh, refresh, dispose: () => blades.dispose() };
 }
