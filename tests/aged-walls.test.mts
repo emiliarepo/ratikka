@@ -6,6 +6,8 @@ import {complete} from '../web/core/works.js'
 import {KINDS,SIDE,STEEP,grains} from '../web/town/buildings/aged/grains.js'
 import {FOOT,HIGH,LEDGE,PIPE,SILL,SPANS,WIDE,rain} from '../web/town/buildings/aged/runs.js'
 import {livelyBrick,livelyPlaster} from '../web/town/buildings/aged/coat.js'
+import {firedClay} from '../web/town/buildings/index.js'
+import {Color} from 'three'
 import {valueOf} from './tsl-value.mjs'
 
 const runs=complete(rain()),stuff=complete(grains())
@@ -77,5 +79,13 @@ test('a front keeps its bands and clouds at any distance, and its mean',()=>{
     const spread=Math.sqrt(seen.reduce((a,v)=>a+(v-middle)**2,0)/300)
     assert.ok(Math.abs(middle-1)<.05,`${name} keeps its colour: ${middle}`)
     assert.ok(spread>.02&&spread<.12,`${name} at ${pixel} m a pixel: ${spread}`)
+  }
+})
+
+test('a brick wall seen from the air gets the colour of fired clay, and is never greenish',()=>{
+  const seen=(hex:number,own:number)=>firedClay(new Color(hex),own)
+  for(const own of [0,.5,1]){
+    for(const hex of [0xa1a7a2,0xcfcfbb,0xd9e1d9,0xe2e2e2,0xb2a592,0]){const c=seen(hex,own);assert.ok(c.r>c.g&&c.g>c.b&&c.r/c.g<1.3,`${hex.toString(16)} stays buff or grey`)}
+    for(const hex of [0xb78c72,0xcdaa88,0xbc9d84]){const c=seen(hex,own);assert.ok(c.r/c.g>2.1&&c.r<.35,`${hex.toString(16)} is red brick`)}
   }
 })
