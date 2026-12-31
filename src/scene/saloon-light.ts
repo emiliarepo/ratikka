@@ -14,9 +14,9 @@ interface Car {stock:Stock;halfWidth:number;sections:readonly {group:T.Object3D;
 const FACE=38,GLASS=.05
 /** The share through the tinted glass of a whole row of windows. New snow throws nearly all of it back, and with more of it the field beside a tram is one white floor. */
 const ROW=.02
-/** The same for whoever looks on from outside where no snow lies. Two metres beside a tram its windows then give about a quarter of what a street lamp gives
- * the road, and that is much of what its own shadow has left. */
-export const FROM_STREET=.13
+/** The same for whoever looks on from outside where no snow lies. A lit saloon shows about 50 cd/m² and its glass lets six tenths of that out. Two metres
+ * beside a tram that is about 10 lux, where the lamps of a main street give 15 to 20, and it is much of what the shadow of the tram has left. */
+export const FROM_STREET=.24
 /** Metres that this light reaches from an open door and from the rest, and the watts that a lamp needs to be as bright from afar as a square metre of such a window. */
 const REACH=9,NEAR=5,PASSES=8,WATT=1/(2.8*Math.PI)
 /** Metres of a window, of the cab at each end, which is dark, and of the wall between the last window and a door or a joint. */
@@ -25,14 +25,14 @@ const at=new T.Vector3(),out=new T.Vector3()
 
 /** The light that falls out of a tram or a train: the windows between two doors throw their panes on the ground and a door throws a patch, which grows
  * while it opens and reaches down to its floor. People and bins that stand there throw shadows. */
-export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:DoorState&{doors?:number},beam:number,standing:readonly Upright[]=[],row=ROW){
+export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:DoorState&{doors?:number;lamps?:string},beam:number,standing:readonly Upright[]=[],row=ROW){
   const {doors,centres}=interior(stock),sill=isTrain(stock)?.55:.36,open=sideOf(state),share=clamp(state.doors??0,0,1)
   for(const [i,{group,length}] of sections.entries()){
     group.updateWorldMatrix(true,false)
-    const pane=(side:number,from:number,to:number,low:number,high:number,glow:number,parts:number)=>{
+    const pane=(side:number,from:number,to:number,low:number,high:number,glow:number,parts:number,/** Which end it closes, if it is no side window. */end=0)=>{
       const wide=to-from,area=wide*(high-low)*WATT
-      at.set(side*halfWidth,(low+high)/2,(from+to)/2).applyMatrix4(group.matrixWorld)
-      out.set(side,0,0).transformDirection(group.matrixWorld)
+      at.set(end?(from+to)/2:side*halfWidth,(low+high)/2,end?end*length/2:(from+to)/2).applyMatrix4(group.matrixWorld)
+      out.set(end?0:side,0,end).transformDirection(group.matrixWorld)
       const {x,y,z}=at,{x:u,z:v}=out,near:[number,Upright][]=[]
       for(const one of standing){
         const dx=one[0]-x,dz=one[2]-z,before=dx*u+dz*v,aside=Math.abs(dx*v-dz*u)-wide/2
@@ -41,6 +41,9 @@ export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:Doo
       near.sort(([a],[b])=>a-b)
       list.push([x,y,z,glow===row&&row>GLASS?PASSES:NEAR+(REACH-NEAR)*Math.max(0,glow-GLASS)/(1-GLASS),beam*FACE*glow*area,1,.86,.66,Math.atan2(u,v)+WINDOW+MOVING,[wide/2,(high-low)/2,1/area,parts,near.slice(0,SHADES).map(([,one])=>one)]])
     }
+    // The saloon shines through the empty cab at the rear as well, and the shadow of a tram often falls behind it. The driver sits in the dark.
+    if(row>GLASS&&!isTrain(stock)&&i===(state.flip?0:sections.length-1)&&state.lamps!=='front'&&state.lamps!=='none')
+      pane(0,.2-halfWidth,halfWidth-.2,sill+.8,sill+2,row,1,state.flip?-1:1)
     for(const side of [-1,1]){
       // The glass of a shut door is one more window in the row, which saves most of the price. An open one reaches down to the floor.
       const ajar=side===open&&share>0,own=!ajar?[]:doors.filter(d=>d.section===i&&d.side===side).map(d=>({z:d.z-centres[i],half:d.width/2,step:d.sill??sill})).sort((a,b)=>a.z-b.z)
