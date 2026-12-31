@@ -97,8 +97,8 @@ export class PortraitMaterial extends SheenMaterial {
       const lot=fract(body.y.mul(7.31).add(sky.mul(3.7))),leaves=leafTone(seasonOf(u,tint,kind.x,tree.z,sky,tree.w,lot),body.y,sky)
       const needle=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x))
       const radius=body.y.mul(THICK),bark=byKind(BARK.map(([r,g,b],i)=>[r*(i?.105:.5),g*(i?.105:.5),b*(i?.105:.5)] as const),kind.x)
-      // The upper half of a pine is orange.
-      const skin=mix(bark,vec3(.34,.155,.066),step(5.5,kind.x).mul(step(kind.x,6.5)).mul(smoothstep(.3,.5,tree.w)))
+      // The upper half of a pine is orange, and the foot of a birch is black.
+      const skin=mix(bark.mul(mix(mix(.22,1,smoothstep(.6,4,tree.w.mul(kind.z))),1,step(.5,kind.x))),vec3(.34,.155,.066),step(5.5,kind.x).mul(step(kind.x,6.5)).mul(smoothstep(.3,.5,tree.w)))
       const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),smoothstep(.012,.04,radius),step(.5,kind.x))
       const colour=mix(mix(byKind(TWIG,kind.x),skin,barked),mix(freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
       colour.assign(mix(colour,vec3(.72,.77,.84),snow))

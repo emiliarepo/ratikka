@@ -70,7 +70,7 @@ export function portrait({position,normal,grain,shade,rings}:Timber,width:number
     for(let i=wood;i<index.length;i+=3){
       const a=index[i],rank=grain[a*4+1]/32767
       if(code(a)>=LEAF.first){if(rank<=full(position[a*4+1]/32767)/(big*big))one(a,a,index[i+1],index[i+2])}
-      else line(a,a,index[i+2],Math.max(thin*1.2,grain[a*4]/32767*GRAIN[0]*tall*3),true)
+      else if(rank<=.82)line(a,a,index[i+2],Math.max(thin*1.2,grain[a*4]/32767*GRAIN[0]*tall*3),true)
     }
     // Four fine points make one. What is empty takes what is beside it, so that smaller copies stay as dark at their edge.
     const from=side*ACROSS*HIGH*4
@@ -94,6 +94,7 @@ export function portrait({position,normal,grain,shade,rings}:Timber,width:number
       body[to+3]=Math.round(n/(FINER*FINER)*255)
     }
     spread(light,body,from)
+    soften(light,body,from)
   }
   return {light,body}
 }
@@ -114,4 +115,29 @@ function spread(light:Uint8Array,body:Uint8Array,from:number){
       break
     }
   }
+}
+
+/** The depths without the single leaves, going over to that of the trunk where there is no tree. With a step in them, a bit of
+ * the crown would stand beside it a second time when the picture is seen from a little further round. */
+function soften(light:Uint8Array,body:Uint8Array,from:number,reach=6){
+  const points=ACROSS*HIGH,there=new Float32Array(points),out=new Float32Array(points),row=new Float32Array(HIGH)
+  for(let i=0;i<points;i++){
+    there[i]=body[from+i*4+3]/255
+    out[i]=(light[from+i*4+3]/255-.5)*there[i]
+  }
+  const blur=(map:Float32Array,first:number,step:number,count:number)=>{
+    let sum=0
+    for(let i=0;i<count;i++)row[i]=map[first+i*step]
+    for(let i=0;i<reach;i++)sum+=row[i]
+    for(let i=0;i<count;i++){
+      if(i+reach<count)sum+=row[i+reach]
+      if(i>reach)sum-=row[i-reach-1]
+      map[first+i*step]=sum/(2*reach+1)
+    }
+  }
+  for(const map of [there,out])for(let pass=0;pass<2;pass++){
+    for(let q=0;q<HIGH;q++)blur(map,q*ACROSS,1,ACROSS)
+    for(let p=0;p<ACROSS;p++)blur(map,p,ACROSS,HIGH)
+  }
+  for(let i=0;i<points;i++)light[from+i*4+3]=Math.round((out[i]/(there[i]+.12)+.5)*255)
 }

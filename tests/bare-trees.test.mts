@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {Group,InstancedMesh} from 'three'
 import {property,uniform} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
+import {RINGS} from '../web/town/flora/timber.js'
 import {bareTree,evergreen,formsOf,grainOf,habits} from '../web/town/flora/habits.js'
 import {growTree,growWood,paintTree} from '../web/town/flora/nursery.js'
 import {grow} from '../web/town/flora/grow.js'
@@ -153,7 +154,7 @@ test('a tree is there before the shader of its close copy is',async()=>{
   assert.deepEqual(look(),[0,plain],'nothing changes while they do')
   there=true
   const [close,rest]=look()
-  assert.equal(close,plants.filter(([x])=>x<18).length)
+  assert.equal(close,plants.filter(([x])=>x<RINGS[1]).length)
   assert.equal(close+rest,plain,'every tree stands in one copy, before and after')
   flora.dispose()
 })
