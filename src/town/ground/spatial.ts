@@ -226,7 +226,7 @@ function traced(tile:Parameters<typeof linePicture>[0]){
   return {lines:packLines(picture),...picture.runs.length?{stoneRuns:picture.runs}:{}}
 }
 /** The picture of where materials meet takes 1.3 MB. Unless it is kept `open` for a tile that is drawn at once, it opens again then.
- * Posts beside the road stay clear of the `trams`. `lines` also traces the kerbs. */
+ * Posts beside the road stay clear of the `trams`, and the ground at their platforms stays as it is. `lines` also traces the kerbs. */
 export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Tile {
   if(!record(tile)||tile.version!==1)throw Error('Expected RC format version 1')
   const {i,k,factor,walls,props,plants,buildings,edges}=tile
@@ -244,10 +244,10 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
-  const packed=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k),edgePixels=decodeEdges({factor,edges:packed,ground})
+  const packed=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k,trams?.platforms),edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
   const version:1=tile.version,flights=readFlights(tile.steps,h,i,k)
-  const laid=trams?.moorings&&layPlanes({x:i*SIZE,z:k*SIZE,factor,h,ground,shift,buildings,steps:tile.steps,retaining:tile.retaining,quays:tile.quays},trams.moorings,trams.tracks)
+  const laid=trams?.moorings&&layPlanes({x:i*SIZE,z:k*SIZE,factor,h,ground,shift,buildings,steps:tile.steps,retaining:tile.retaining,quays:tile.quays},trams.moorings,trams.tracks,trams.platforms)
   if(laid)standOn(laid,i,k,props,plants)
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights,
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},

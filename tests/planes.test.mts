@@ -30,10 +30,10 @@ test('a pavement that swells like cloth becomes flat, and the road keeps its hei
 test('the edge of a tile and everything that is moored stay as surveyed',()=>{
   const tile=lot((x,z)=>10+.15*Math.sin(x)*Math.cos(z),()=>SLABS)
   const at=moor({crossings:[{outline:[[50,50],[90,50],[90,60],[50,60]]}]},[{x:120,z:120}],192)
-  const laid=layPlanes(tile,at('0_0'),Float32Array.of(20,100,1,0))
+  const laid=layPlanes(tile,at('0_0'),Float32Array.of(20,100,1,0),Float32Array.of(160,30))
   assert.ok(laid)
   for(let n=0;n<N;n++)for(const p of [n,n*N,n*N+N-1,(N-1)*N+n])assert.equal(laid.moved[p],0)
-  for(const [x,z] of [[50,50],[70,48],[90,63],[120,120],[150,120],[20,100],[21,102]])assert.equal(laid.moved[z*N+x],0)
+  for(const [x,z] of [[50,50],[70,48],[90,63],[120,120],[150,120],[20,100],[21,102],[160,30],[164,33]])assert.equal(laid.moved[z*N+x],0)
   assert.ok(laid.moved.some(v=>v))
 })
 

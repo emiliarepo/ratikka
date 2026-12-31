@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CAMBER,LIE_SIDE,LIE_STEP,createLie,kerbOf} from '../web/town/ground/lie.js'
 import {linePicture,packLines} from '../web/town/ground/edges/lines.js'
+import {begins,createOnset,filled} from '../web/render/water/onset.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 /** A tile with a road from north to south, 9 m wide around x = 96, between pavements with raised kerbs. The heights are whole centimetres on a slope. */
@@ -66,4 +67,46 @@ test('a street that loads late is found',()=>{
 test('a word of the lines says how far the kerb is',()=>{
   const {away,wx}=kerbOf(1022|0<<10|2<<20|1<<22)
   assert.ok(Math.abs(away-.9)<.01&&Math.abs(wx-1)<1e-9)
+})
+/** A shower on the clock of the street: 120 seconds of full rain soak it. */
+function shower(onset:ReturnType<typeof createOnset>,from:number,to:number,rain=1){
+  let wet=from
+  for(;wet<to;wet+=1/1200)onset.step(.1,rain,wet)
+  return wet
+}
+test('the first rain on a dry street fills it from nothing',()=>{
+  const onset=createOnset()
+  shower(onset,0,.1)
+  assert.equal(begins.value,1)
+  assert.equal(filled.value,0)
+  assert.ok(onset.film(.1)<.3)
+  // The film is whole and the kerb runs before the hollows are full.
+  assert.ok(onset.runoff(.3)>2.5&&onset.film(.3)>.99)
+  shower(onset,.1,1)
+  for(let i=0;i<40;i++)onset.step(.1,1,1)
+  assert.equal(begins.value,0)
+  assert.equal(filled.value,1)
+  assert.equal(onset.runoff(1),1)
+})
+test('a street that is seen in the rain, or still wet when more comes, has no first drops',()=>{
+  const onset=createOnset()
+  onset.clear()
+  onset.step(.1,1,1)
+  assert.equal(begins.value,0)
+  shower(onset,.4,1)
+  assert.equal(begins.value,0)
+  assert.equal(filled.value,1)
+})
+test('rain that stops half way lets go of its spots slowly',()=>{
+  const onset=createOnset()
+  onset.clear()
+  shower(onset,0,.2)
+  onset.step(1,0,.2)
+  assert.ok(begins.value>.9)
+  for(let i=0;i<30;i++)onset.step(1,0,.18)
+  assert.equal(begins.value,0)
+  // And the next shower starts anew once the street has dried.
+  onset.step(1,1,.01)
+  assert.equal(begins.value,1)
+  onset.clear()
 })

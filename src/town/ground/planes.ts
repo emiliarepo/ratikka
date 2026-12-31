@@ -21,9 +21,10 @@ export interface Lot {x:number;z:number;factor:number;h:Int16Array;ground:Uint8A
 /** The heights before, and how far each point went from there, in centimetres. */
 export interface Laid {before:Int16Array;moved:Int16Array}
 
-/** Changes `h` in place. The ground stays where it is around each line of `moorings`, five numbers each, and along the tracks, four each.
+/** Changes `h` in place. The ground stays where it is around each line of `moorings`, five numbers each, along the tracks, four each, and
+ * at the edges of train platforms, two each.
  * It also stays at the edge of the tile, because the next tile cannot know what happens here. */
-export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),tracks:Float32Array=new Float32Array()):Laid|undefined{
+export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),tracks:Float32Array=new Float32Array(),platforms:Float32Array=new Float32Array()):Laid|undefined{
   const {h,ground,factor,shift}=tile,dim=SIZE*factor+2,size=N*N,before=h.slice(),filled=fillQuays(tile)
   const done=()=>{const moved=new Int16Array(size);for(let p=0;p<size;p++)moved[p]=h[p]-before[p];return {before,moved}}
   // What a point is: 0 stays, 1 soft, 2 paving, 3 bare, 4 below a house, 5 rock.
@@ -53,7 +54,7 @@ export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),trac
       }
   }})
   for(const p of shift?.points.keys()??[])for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)kind[p+b*N+a]=0
-  moorAll(tile,kind,moorings,tracks)
+  moorAll(tile,kind,moorings,tracks,platforms)
   // Grass goes along only as far as the paving beside it moves.
   const work=kind.slice()
   for(let p=0;p<size;p++)if(work[p]===1){
@@ -151,7 +152,9 @@ function fillQuays({x:left,z:top,h,ground,factor,quays}:Lot){
   }
   return filled
 }
-function moorAll({x:left,z:top,steps,retaining}:Lot,kind:Uint8Array,moorings:Float32Array,tracks:Float32Array){
+/** Metres around the edge of a train platform, as in `courts.ts`. */
+const PLATFORM=6
+function moorAll({x:left,z:top,steps,retaining}:Lot,kind:Uint8Array,moorings:Float32Array,tracks:Float32Array,platforms:Float32Array){
   const hold=(ax:number,az:number,bx:number,bz:number,r:number)=>{
     const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz||1
     for(let k=Math.max(0,Math.ceil(Math.min(az,bz)-r-top));k<=Math.min(SIZE,Math.max(az,bz)+r-top);k++)for(let i=Math.max(0,Math.ceil(Math.min(ax,bx)-r-left));i<=Math.min(SIZE,Math.max(ax,bx)+r-left);i++){
@@ -161,6 +164,7 @@ function moorAll({x:left,z:top,steps,retaining}:Lot,kind:Uint8Array,moorings:Flo
   }
   for(let i=0;i+4<moorings.length;i+=5)hold(moorings[i],moorings[i+1],moorings[i+2],moorings[i+3],moorings[i+4])
   for(let i=0;i+3<tracks.length;i+=4)hold(tracks[i],tracks[i+1],tracks[i]+tracks[i+2],tracks[i+1]+tracks[i+3],3.5)
+  for(let i=0;i+1<platforms.length;i+=2)hold(platforms[i],platforms[i+1],platforms[i],platforms[i+1],PLATFORM)
   if(list(steps))for(const row of steps)if(record(row)&&numbers(row.axis)&&row.axis.length>4)hold(row.axis[0],row.axis[1],row.axis[2],row.axis[3],row.axis[4]/2+2)
   // Each point of a retaining wall is x, z, foot and top.
   if(list(retaining))for(const row of retaining)if(list(row)&&numbers(row[1]))for(let i=0;i+7<row[1].length;i+=4)hold(row[1][i],row[1][i+1],row[1][i+4],row[1][i+5],2)

@@ -17,7 +17,7 @@ import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
-import {darkened} from '../../render/rain/walls.js'
+import {SOAKS,deepened,rainedOn,wetSheen} from '../../render/soak.js'
 import {GREY,RED,SAWN} from '../ground/stones.js'
 import {ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived} from './soot.js'
@@ -1585,13 +1585,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const wet=rain.mul(one.sub(snow)),seen=weatheredWall(wall,{p:metres.add(vec2(seed.mul(3.7),0)),steps,pixel:max(metre.x,metre.y),grains:grit,n,sun:sunDir,worn,foot:rise.mul(size.y),down:drain,aside:past,sill:step(past,8),gush,
           pipe:min(wp.x,field.w.sub(wp.x)).mul(size.x).sub(.3),lot,stone:max(base,step(wp.y,stoneTop)),wet,falls:falling,
           share:bared.mul(smoothstep(120,190,dist).oneMinus()).mul(select(newbuild,.6,1)).mul(select(wood.or(office),.6,1))})
-        wall.assign(darkened(seen.wall,seen.dark))
+        // Each wall drinks as its material does. What still runs down it is water on top, and that a granite foot shows as well as brick.
+        wall.assign(deepened(seen.wall,seen.dark.mul(select(max(base,step(wp.y,stoneTop)).greaterThan(.5),SOAKS.granite,select(metal,SOAKS.enamel,select(brick,SOAKS.brick,select(wood,SOAKS.wood,select(office.or(newbuild),SOAKS.concrete,SOAKS.plaster))))))))
         rough.subAssign(seen.dark.mul(.12).add(seen.film.mul(.42)))
         // Hands, coats and bags have rubbed the granite smooth for a hundred years, from the knee to the shoulder.
         const up=rise.mul(size.y),rubbed=max(base,step(wp.y,stoneTop)).mul(smoothstep(.35,.7,up)).mul(smoothstep(1.2,1.6,up).oneMinus()).mul(worn.mul(.5).add(.5)).toVar()
         rough.subAssign(rubbed.mul(.2))
         // A grain that is full of water is smooth.
         relief.mulAssign(max(seen.film.mul(.6),rubbed.mul(.45)).oneMinus())
+      })
+      else if(!initialLevel.compact)If(house.z.greaterThanEqual(0),()=>{
+        wall.assign(deepened(wall,rain.mul(one.sub(snow)).mul(rainedOn(n)).mul(.7).mul(select(brick,SOAKS.brick,select(office.or(newbuild),SOAKS.concrete,SOAKS.plaster))).mul(one.sub(glassShare))))
       })
     })
     // A wall near the pavement sees little open sky. The side facing
@@ -1724,6 +1728,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const base=smoothstep(0,.32,field.y),cap=one.sub(smoothstep(.08,.16,field.z))
       paint.assign(mix(paint,vec3(.183,.19,.19),.38).mul(base.mul(.33).add(cap.mul(.18)).add(.67)))
     })
+    const wet=initialLevel.compact?float(0):rain.mul(one.sub(snow)).toVar(),facing=initialLevel.compact?float(0):clamp(dot(n,normalize(eye)),0,1).toVar(),soaks=select(flat,SOAKS.felt,select(tile,SOAKS.tile,SOAKS.sheet))
+    if(!initialLevel.compact)paint.assign(deepened(paint,wet.mul(soaks)))
     // A thaw clears strips down the slope. Snow catches at standing
     // seams and remains continuous on level decks.
     const slip=noise(vec2(along.mul(.79),run.mul(.14))).add(wear.mul(.22))
@@ -1737,7 +1743,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const fresnel=pow(one.sub(clamp(dot(n,v),0,1)),4.5).mul(.94).add(.06)
       const spec=pow(max(dot(n,h),0),42).mul(sunBright).mul(max(dot(n,sunDir),0))
       const metal=one.sub(cover.mul(.92)).mul(one.sub(rib.mul(.35).mul(fade))).mul(select(flat,.09,select(tile,.22,1)))
-      glow.addAssign(sunlight.mul(spec.mul(.89)).add(mix(skyMid,skyTop,.35).mul(fresnel).mul(one.sub(night).mul(.49).add(.20))).mul(metal))
+      const sky=initialLevel.compact?fresnel:mix(fresnel,wetSheen(facing,rough,reflect(v.negate(),n)),wet).toVar()
+      glow.addAssign(sunlight.mul(spec.mul(.89)).add(mix(skyMid,skyTop,.35).mul(sky).mul(one.sub(night).mul(.49).add(.20))).mul(metal))
+      // What the water mirrors never comes to the sheet below it. Added on top of a dry roof, it made a wet one the palest thing in the street.
+      if(!initialLevel.compact)paint.mulAssign(one.sub(sky.mul(metal).mul(wet)))
     })
   }
 

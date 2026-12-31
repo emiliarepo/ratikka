@@ -100,9 +100,9 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   const u={time:number(),eye:triple(),/** 1 while flying leaves are drawn apart. */apart:number(),/** The share of them that is down while a year goes by, how many of those are gone again, and whether one does. */down:number(1),under:number(),passing:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=initialLevel.passes===3?stirred?.over:undefined
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
-  const ahead=varyingProperty('float','litterAhead'),share=varyingProperty('float','litterShare')
-  /** The corners of a leaf in the world. Two drawings share the leaves: those that lie, and those that fly. */
-  const leaf=(part:'all'|'lying'|'flying')=>Fn(()=>{
+  const ahead=varyingProperty('float','litterAhead'),share=varyingProperty('float','litterShare'),raised=varyingProperty('float','litterRaised')
+  /** The corners of a leaf in the world. Two drawings share the leaves: those that lie, and those that fly. A third has the shadows of the papers that fly. */
+  const leaf=(part:'all'|'lying'|'flying'|'shadow')=>Fn(()=>{
     const first=attribute<'vec4'>('spot','vec4'),now=loose?.place.toVar(),spot=(now?vec4(now.xyz,first.w.add(now.w)):first).toVar(),way=loose?.way.toVar(),own=attribute<'vec4'>('dye','vec4'),form=attribute<'vec4'>('form','vec4'),lot=fract(own.w).toVar(),corner=positionGeometry
     at.assign(corner.xz)
     dye.assign(own)
@@ -116,7 +116,8 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     long.mulAssign(mix(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls),step(.0001,fell).mul(smoothstep(due.mul(.8),due.mul(.8).add(.2),u.under).oneMinus()),u.passing))
     const speed=way?length(way.xyz).toVar():float(0),flies=smoothstep(...FLIES,speed).toVar()
     if(part==='lying')long.mulAssign(max(step(flies,.5),u.apart.oneMinus()))
-    if(part==='flying')long.mulAssign(step(.5,flies))
+    if(part==='flying'||part==='shadow')long.mulAssign(step(.5,flies))
+    if(part==='shadow')long.mulAssign(step(PETAL+1,own.w))
     const p=vec3(spot.x,spot.y.add(up.mul(from)),spot.z).toVar()
     p.xz.subAssign(wind.way.mul(up.mul(from).mul(blows.mul(.35).add(.12))))
     p.x.addAssign(swing.mul(.34).mul(min(1,up.mul(12))))
@@ -144,6 +145,14 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       share.assign(long.div(drawn).pow2())
       long.assign(drawn.mul(step(.001,long)))
     }
+    if(part==='shadow'&&loose){
+      // It lies where the sun throws it. Where no ground is known, or a wall stands, there is none.
+      const {sunDir}=sky.u,height=p.y.sub(loose.floorAt(p.xz)).toVar(),foot=p.xz.sub(sunDir.xz.mul(height.div(max(sunDir.y,.12)))).toVar(),ground=loose.floorAt(foot).toVar()
+      long.mulAssign(step(abs(height),6).mul(step(abs(ground.sub(p.y)),6)))
+      const from=along.mul(corner.x.sub(.45)).add(side.mul(corner.z.mul(wide))).mul(long).toVar(),lower=from.y.div(max(sunDir.y,.12))
+      raised.assign(max(height,0))
+      return vec3(foot.x.add(from.x).sub(sunDir.x.mul(lower)),ground.add(.012),foot.y.add(from.z).sub(sunDir.z.mul(lower)))
+    }
     p.addAssign(along.mul(corner.x.sub(.45)).add(side.mul(corner.z.mul(wide))).add(top.mul(curl)).mul(long))
     facing.assign(cameraViewMatrix.mul(vec4(normalize(top.add(side.mul(corner.z.mul(form.y).mul(-.55)))),0)).xyz)
     return p
@@ -167,7 +176,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const paper=step(PETAL+.5,kind).toVar(),crease=sin(at.x.mul(9).add(at.y.mul(5)).add(lot.mul(40))).mul(sin(at.x.mul(4).sub(at.y.mul(7)).add(lot.mul(90))))
     colour.assign(mix(colour,colour.mul(print.oneMinus()).mul(crease.mul(.11).add(.9)),paper))
     colour.assign(mix(colour,ink.mul(crease.mul(.2).add(1)),paper.mul(flyer).mul(shown).mul(inside)))
-    colour.assign(mix(colour,colour.mul(.75).add(.05),step(faceDirection as unknown as F,0)))
+    colour.assign(mix(colour,colour.mul(.75).add(.05),step(faceDirection as unknown as F,0).mul(paper.oneMinus())))
     return vec4(colour.mul(sky.u.rain.mul(-.38).add(1)),1)
   }
   material.colorNode=Fn(colours)()
@@ -181,7 +190,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   mesh.matrixAutoUpdate=false
   mesh.receiveShadow=true
   mesh.visible=false
-  const high=over&&flying(over)
+  const high=over&&flying(over),shadows=over&&loose&&shadowed(over)
   function flying(over:Over){
     const material=new NodeMaterial(),sunny=varyingProperty('float','leafSunny'),{u:day}=sky
     Object.assign(material,{name:'Flying leaves',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
@@ -199,10 +208,38 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       const pale=step(PETAL-.5,kind)
       const light=mix(shadeOf(day),mix(day.horizon,day.skyMid,.5),sunny).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(sunny).mul(max(beam,0).add(max(beam.negate(),0).mul(.6)).max(pale.mul(.45))).mul(1.5))
       // A pale petal or a page as bright as a dark leaf has to be would glow like a spark. It gets what it had on the ground.
-      return vec4(colour.mul(light).mul(select(kind.lessThan(PETAL-.5),1.25,.7)),seen.mul(share))
+      const usual=light.mul(select(kind.lessThan(PETAL-.5),1.25,.7))
+      // Paper is seen against the street below it, so it gets the very light that the street has. By eye it came out darker than the asphalt in the sun.
+      const beamed=max(day.open.sub(day.shaded),0).div(max(day.sunDir.y,.08)).mul(sunny),through=max(beam,0).add(max(beam.negate(),0).mul(.6)).max(.55)
+      const sheet=day.shaded.mul(dot(n,up).mul(.2).add(.8)).add(mix(day.shaded,day.open,sunny).mul(.15)).add(beamed.mul(through))
+      return vec4(colour.mul(select(kind.lessThan(PETAL+.5),usual,sheet)),seen.mul(share))
     })()
     const mesh=new T.Mesh(g,material)
     Object.assign(mesh,{name:'Flying leaves',frustumCulled:false,matrixAutoUpdate:false,visible:false})
+    over.scene.add(mesh)
+    return mesh
+  }
+  /** What a flying paper takes from the light on the ground. Without it one cannot tell how high it flies. */
+  function shadowed(over:Over){
+    const material=new NodeMaterial(),sunny=varyingProperty('float','paperSunny'),{u:day}=sky,own=new T.InstancedBufferGeometry()
+    // The papers are the first of all that lies here.
+    own.setIndex(g.index)
+    for(const [name,row] of Object.entries(g.attributes))own.setAttribute(name,row)
+    own.instanceCount=SCRAPS
+    Object.assign(material,{name:'Shadows of papers',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
+    material.vertexNode=Fn(()=>{
+      const p=leaf('shadow').toVar(),view=cameraViewMatrix.mul(vec4(p,1)).toVar()
+      ahead.assign(view.z.negate())
+      sunny.assign(sunAt(p.add(vec3(0,.1,0))))
+      return cameraProjectionMatrix.mul(view)
+    })()
+    material.fragmentNode=Fn(()=>{
+      const edge=min(min(at.x,at.x.oneMinus()),abs(at.y).oneMinus().mul(.5)),soft=smoothstep(0,raised.mul(.06).add(.05),edge)
+      const grey=vec3(.3,.55,.15),takes=dot(day.shaded,grey).div(max(dot(day.open,grey),.001)).oneMinus().clamp(0,1)
+      return vec4(vec3(0),takes.mul(sunny).mul(soft).mul(smoothstep(2.6,.6,raised).mul(.75).add(.25)).mul(smoothstep(.1,.2,day.sunDir.y)).mul(over.clear(ahead.sub(.08))))
+    })()
+    const mesh=new T.Mesh(own,material)
+    Object.assign(mesh,{name:'Shadows of papers',frustumCulled:false,matrixAutoUpdate:false,visible:false,renderOrder:-1})
     over.scene.add(mesh)
     return mesh
   }
@@ -335,6 +372,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
         if(mesh.visible)clear()
         mesh.visible=false
         if(high)high.visible=false
+        if(shadows)shadows.visible=false
         return
       }
       u.passing.value=year?1:0
@@ -357,6 +395,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       // A pass of their own only while something flies. High draws all leaves in one.
       const apart=!!high&&whole&&mesh.visible&&!!stirred?.air.stirred
       if(high)high.visible=apart
+      if(shadows)shadows.visible=apart&&papers.size>0
       u.apart.value=Number(apart)
       if(mesh.visible)loose?.update(eye,wet,jump>=30)
       u.time.value=time%4096
@@ -369,6 +408,6 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       for(;n<MOVERS;n++)movers[n].set(0,0,0,1)
     },
     clear,
-    dispose(){g.dispose();material.dispose();mesh.removeFromParent();loose?.dispose();high?.material.dispose();high?.removeFromParent()}
+    dispose(){g.dispose();material.dispose();mesh.removeFromParent();loose?.dispose();high?.material.dispose();high?.removeFromParent();shadows?.geometry.dispose();shadows?.material.dispose();shadows?.removeFromParent()}
   }
 }

@@ -8,15 +8,19 @@ const EDGE=16
 export const REAL=45
 
 /** What belongs to the trams in and round a tile: tracks as rows of x, z and the way that trams run there, and the
- * signals that they obey as rows of x and z. */
-export interface TramWays {tracks:Float32Array;heads:Float32Array;/** What the ground may not move away from. Without it the ground stays as surveyed. */moorings?:Float32Array}
+ * signals that they obey as rows of x and z. `platforms` has places along the edges of the train platforms there, as rows of x and z. */
+export interface TramWays {tracks:Float32Array;heads:Float32Array;platforms?:Float32Array;/** What the ground may not move away from. Without it the ground stays as surveyed. */moorings?:Float32Array}
 
 export function trackFinder(routes:Readonly<Record<string,Pick<RouteData,'length'|'points'>>>,size:number,
-  signals:readonly {x:number;z:number}[]=[]){
+  signals:readonly {x:number;z:number}[]=[],platforms:readonly {points:readonly (readonly number[])[]}[]=[]){
   const lines=Object.entries(routes).filter(([key])=>/^\d/.test(key)).map(([,{length,points}])=>{
     const all=Points.of(points)
     return {points:all,step:length/(all.length-1)}
   })
+  const edges=Float32Array.from(platforms.flatMap(({points})=>points.slice(1).flatMap((b,i)=>{
+    const a=points[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/STEP))
+    return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*k/n,a[2]+(b[2]-a[2])*k/n]).flat()
+  })))
   return (x:number,z:number):TramWays=>{
     const rows:number[]=[],seen=new Set<string>(),reach=size/2+EDGE,cx=x+size/2,cz=z+size/2
     for(const {points,step} of lines){
@@ -32,6 +36,8 @@ export function trackFinder(routes:Readonly<Record<string,Pick<RouteData,'length
       }
     }
     const heads=signals.filter(h=>Math.max(Math.abs(h.x-cx),Math.abs(h.z-cz))<reach+REAL).flatMap(h=>[h.x,h.z])
-    return {tracks:Float32Array.from(rows),heads:Float32Array.from(heads)}
+    const rims:number[]=[]
+    for(let i=0;i<edges.length;i+=2)if(Math.abs(edges[i]-cx)<reach&&Math.abs(edges[i+1]-cz)<reach)rims.push(edges[i],edges[i+1])
+    return {tracks:Float32Array.from(rows),heads:Float32Array.from(heads),...rims.length&&{platforms:Float32Array.from(rims)}}
   }
 }
