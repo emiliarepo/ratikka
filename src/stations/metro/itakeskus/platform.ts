@@ -1,15 +1,21 @@
 import {complete} from '../../../core/works.js'
+import {initialLevel} from '../../../render/levels.js'
+import {painted} from '../../../render/dress.js'
+import {carriageLight} from '../../parts/platforms/gleam.js'
+import {dressLast,laidBricks,rawConcrete,steelColumn,trodden} from '../../parts/platforms/surfaces.js'
 import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {exitBoard,stationName,signSymbol} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
-import type {Group} from 'three'
+import {Mesh,type Group} from 'three'
 import {ITAKESKUS,banks,lifts,liftWidth,liftOpening,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,tallinnanaukioCover,westPlatformEdge,wellStart} from './layout.js'
 import {paving,toilets,stoneFinish,stoneUV} from './halls.js'
 
 const iron=0x433934,chrome=0xc0c1ba
 const sides=[-1,1]
+const ultra=initialLevel.passes===3
+const origin=itisWorld([0,0,0]),along=itisWorld([1,0,0]),axis=[along[0]-origin[0],along[2]-origin[2]]
 const bay=7.58
 const piers=Array.from({length:18},(_,i)=>-44.9+bay*i)
 const columns=piers.flatMap(x=>{
@@ -78,7 +84,7 @@ function bench(b:Batch,x:number,z:number){
   }
 }
 
-function column(b:Batch,stone:Batch,x:number,z:number,h:number,high:boolean){
+function column(b:Batch,stone:Batch,sheet:Batch|undefined,x:number,z:number,h:number,high:boolean){
   const n=high?48:20
   const p=(i:number,y:number,r:number):Point=>[x+r*Math.cos(i*2*Math.PI/n),y,z+r*Math.sin(i*2*Math.PI/n)]
   const a=platformY,d=a+1.965
@@ -90,10 +96,13 @@ function column(b:Batch,stone:Batch,x:number,z:number,h:number,high:boolean){
     const s=gloss(i),t=gloss(i+1)
     const ring=(y:number,e:number,r:number,color:number,lo:number,hi:number)=>
       b.quad(p(i,y,r),p(i+1,y,r),p(i+1,e,r),p(i,e,r),color,[s*lo,t*lo,t*hi,s*hi])
+    if(sheet)sheet.quad(p(i,a,.41),p(i+1,a,.41),p(i+1,d,.41),p(i,d,.41),0xc8d1d2,[.6,.6,1,1],(i+1)/n,d-a,0,i/n)
+    else{
     ring(a,a+.047,.411,0x928573,.54,.8)
     ring(a+.047,a+.25,.41,0xc1b3a5,.47,.71)
     ring(a+.25,a+.92,.41,0xd4c9bd,.66,.97)
     ring(a+.92,d-.023,.41,0xc8d1d2,.95,1.18)
+    }
     ring(d-.023,d,.412,0x958870,.58,1.55)
     stone.quad(p(i,d,.4),p(i+1,d,.4),p(i+1,h,.4),p(i,h,.4),0xcabead,[.68+.21*s,.68+.21*t,.25,.25])
   }
@@ -132,13 +141,13 @@ function fluorescent(b:Batch,x:number,z:number,h:number,high:boolean){
 function bricks(){
   if(typeof document==='undefined')return
   return paint(512,512,c=>{
-    c.fillStyle='#885f4c';c.fillRect(0,0,512,512)
+    c.fillStyle='#43372f';c.fillRect(0,0,512,512)
     for(let i=0;i<16;i++)for(let j=-1;j<8;j++){
-      const v=Math.floor(14*Math.sin(i*86+j*184)),x=j*64+(i%2)*32,y=i*32
-      c.fillStyle='rgb('+(177+v)+','+(88+v)+','+(56+v)+')'
-      c.fillRect(x,y,62,29)
-      c.fillStyle='#c77753';c.fillRect(x,y,62,1)
-      c.fillStyle='#704134';c.fillRect(x,y+28,62,2)
+      const v=Math.floor(14*Math.sin(i*86+(j+8)%8*184)),x=j*64+(i%2)*32,y=i*32
+      c.fillStyle='rgb('+(186+v)+','+(106+v)+','+(62+v)+')'
+      c.fillRect(x,y,61,27)
+      c.fillStyle='#c98a5c';c.fillRect(x,y,61,1)
+      c.fillStyle='#6d432d';c.fillRect(x,y+26,61,2)
     }
   })
 }
@@ -409,7 +418,9 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
   const westEdge=.56,eastEdge=15.99
   const finish:(()=>void)[]=[],stone=stoneFinish(high),brick=bricks()
   const slab=stone?new Batch(itisWorld,stone,undefined,stoneUV):b
-  const wall=brick?new Batch(itisWorld,brick,undefined,([x,h])=>[x/2.29,h/1.64]):b
+  const wall=brick?new Batch(itisWorld,brick,undefined,([x,h])=>[x/2.1,h/1.21]):b
+  // The picture only lets its corners count the way round a column.
+  const sheet=ultra&&brick?new Batch(itisWorld,brick):undefined,decks:Mesh[]=[]
   const tile=typeof document==='undefined'?undefined:paint(512,512,c=>{
     c.fillStyle='#a49d92';c.fillRect(0,0,512,512)
     for(let i=0;i<8;i++)for(let j=0;j<8;j++){
@@ -482,7 +493,11 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
       }
       band(left,right,g,g,0x60594f,b,y-.012)
     }
-    if(deck!==b)finish.push(yield* deck.finishing(group))
+    if(deck!==b){
+      finish.push(yield* deck.finishing(group))
+      const floor=ultra&&dressLast(group,trodden(painted.mul(.93),8).add(carriageLight()))
+      if(floor instanceof Mesh)decks.push(floor)
+    }
   }
 
   finish.push(yield* ballastShoulderSteps(group,b,!!boarding))
@@ -537,7 +552,7 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
     }
   }
   for(const [x,z] of supports){
-    column(b,slab,x,z,ceil-.31,high)
+    column(b,slab,sheet,x,z,ceil-.31,high)
     if(!hasBin(x,z))continue
     const bin=(i:number,h:number,r:number):Point=>[x+Math.sin(i*Math.PI/8)*r,y+h,z-.48+Math.cos(i*Math.PI/8)*r]
     for(let i=0;i<16;i++){
@@ -594,9 +609,20 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
     finish.push(yield* labels.finishing(group),()=>plate.dispose())
   }
   if(slab!==b)finish.push(yield* slab.finishing(group))
+  if(ultra&&slab!==b)dressLast(group,rawConcrete)
   if(wall!==b)finish.push(yield* wall.finishing(group))
+  if(ultra&&wall!==b)dressLast(group,laidBricks)
+  if(sheet){
+    finish.push(yield* sheet.finishing(group))
+    dressLast(group,steelColumn(axis))
+  }
   finish.push(yield* b.finishing(group))
   const lamplight=yield* platformLightSteps(group,{length:134,world:([x,h,z])=>itisWorld([x-46,h+y,z+10])},tile,'covered',stone)
   if(lamplight)finish.push(lamplight)
+  // Finished floors join the group once more, so that whoever mirrors the room in them hears of it.
+  for(const floor of decks){
+    if(!Array.isArray(floor.material))floor.material.userData.platformFloor=true
+    group.add(floor)
+  }
   return ()=>{for(const drop of finish)drop()}
 }

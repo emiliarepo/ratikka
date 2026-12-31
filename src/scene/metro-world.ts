@@ -1,5 +1,6 @@
 import {westRoomFit} from '../stations/metro/admission/native-west.js'
 import {initialLevel} from '../render/levels.js'
+import {itisMirror} from '../stations/metro/itakeskus/layout.js'
 import {mouth,ride,track} from '../vehicles/saloon/mouth.js'
 import type {Display} from '../render/gpu/display.js'
 import {platformFittings} from '../stations/metro/admission/platform-fittings.js'
@@ -294,7 +295,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   // Under cover the streets wait until they were drawn once. The rails and lining east of Kulosaari must not.
   const approach=createApproach(stage.display,stage.scene,layer,
     [...interiors,stage.city.eastTrack?.group,stage.city.eastLining?.group],data.stations)
-  const floors=stage.level.reflections?platformReflections(camera,data.stations,stations,halls):undefined
+  const floors=stage.level.reflections?platformReflections(camera,data.stations,stations,east&&initialLevel.passes===3?[...halls,{group:east.itisArtwork,mirror:itisMirror,deferred:true}]:halls):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
     if(stage.level.detail>1)actors.push(crowd.group)
@@ -564,7 +565,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)}
   network.surface=(clock,eye,concourseAudio,aboard)=>{
     if(concourseAudio)attachAudio(concourseAudio)
-    floors?.update(stage.display,0,reflectedActors)
     journey.clock=clock
     updateCars(eye)
     approach.follow(eye,false)
@@ -583,6 +583,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     wheels.update(clock,eye,near,settings.season)
     network.roofed=roofOver(eye)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
+    // A film camera sees the same polished floors as somebody who walks there.
+    floors?.update(stage.display,initialLevel.passes===3&&!aboard&&network.roofed?stage.level.detail:0,reflectedActors)
   }
   function sealedStart(){
     const t=journey.train

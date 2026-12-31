@@ -200,7 +200,7 @@ export const vestibule={
 
 function lobby(b:Batch,group:Group){
   const glass=new Batch(centralBankWorld)
-  const box=b.box.bind(b),bronze=0x9b8a78
+  const box=b.box.bind(b),bronze=0x786c5e
   const side=(front-3.23)/2
   box(side,2.32,0,3.8,1.87,10.65,0x423b39)
   for(const z of [-5.16,-3.78,0,3.78,5.16])box(side,2.306,z,3.61,.014,.026,0xd8d5c6)
@@ -232,7 +232,7 @@ function lobby(b:Batch,group:Group){
   }
   for(const k of [-1,1]){
     box(front,0,k*(doorHalf+corner)/2,.072,2.32,doorHalf-corner,bronze)
-    for(const d of [k*4.05,k*2.08])box(side,2.291,d,3.44,.024,.094,0xfffcf6)
+    for(const d of [k*4.05,k*2.08])box(side,2.291,d,3.44,.024,.094,0xfffcf6,true)
     for(const x of [front+.09,-3.39])box(x,2.294,k*3.86,.066,.015,2.7,0x75624f)
     box(-.12,2.994,k*3.59,.66,1.204,.151,0x423a37)
     const a=front-.089
@@ -446,7 +446,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   const hallDoor=(side:number)=>side<0&&streetSides?.has('A')?[29.6,openNorthBalcony?38.94:34.3] as const:
     side>0&&streetSides?.has('B')?[28,32.4] as const:undefined
   const apron=enclosed?-1.61:-5,y=enclosed?.008:0
-  geometry.quad([apron,y,-side],[.02,y,-side],[.02,y,side],[apron,y,side],0xa7a4a0)
+  geometry.quad([apron,y,-side],[.02,y,-side],[.02,y,side],[apron,y,side],enclosed?0x8f9190:0xa7a4a0,enclosed?[.95,.62,.62,.95]:undefined)
   if(enclosed)for(let i=0;i<24;i++){
     const a=apron+i*.066
     geometry.quad([a,y+.003,-side],[a+.013,y+.003,-side],[a+.013,y+.003,side],[a,y+.003,side],0x666465)
@@ -467,6 +467,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     // Photographs show panels of a blue black lacquer and bare steel between the lanes.
     const lacquer=mirrors?new SteelSheets(shaftMaterial(shaftOf(clear),'wall')):undefined,decks=mirrors?new SteelSheets(shaftMaterial(shaftOf(clear),'steel')):undefined
     const navy=new Color(0x14171c)
+    decks?.sheet([[apron,.013,-side],[.02,.013,-side],[.02,.013,side],[apron,.013,side]],apron,.02,.013,.013,[.42,.42])
     for(let i=0;i<n;i++){
       const a=i*end/n,b=(i+1)*end/n
       const u=escalatorHeight(a,end,rise),v=escalatorHeight(b,end,rise)
