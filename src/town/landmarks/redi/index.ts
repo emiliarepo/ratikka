@@ -1,3 +1,4 @@
+import {hour} from '../hour.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,clamp,cos,cross,diffuseColor,dot,float,floor,fract,fwidth,length,max,min,mix,mod,normalWorld,normalize,positionViewDirection,
@@ -35,7 +36,7 @@ const residential=1, retail=2, screen=3, light=4, station=5, office=6
 type V2=Node<'vec2'>
 // Metre coordinates on each elevation. Filter small mullions before they alias.
 // The component uses the same solar twilight blend as ordinary city windows.
-const one=float(1),dusk=number(),dark=(share:number)=>one.sub(dusk.mul(share))
+const one=float(1),dusk=number(),dark=(share:number)=>one.sub(hour.mul(share))
 const randomBay=Fn(([p]:[V2])=>{
   const q=fract(p.xyx.mul(vec3(.1031,.103,.0973))).toVar()
   q.addAssign(dot(q,q.yzx.add(33.33)))
