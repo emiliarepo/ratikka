@@ -269,5 +269,13 @@ export function createMarine(data?:unknown,lift?:Lift) {
     markMat.dispose()
     lanternMat.dispose()
   }
-  return {group,update,dispose}
+  /** The boats that go in every weather, wherever they are, with half their length. From high above only their lights are seen. */
+  function ferries({clock,time,season}:Pick<MarineFrame,'clock'|'time'|'season'>,take:(pose:Readonly<Pose>,half:number)=>void) {
+    if(season==='winter')return
+    for(const {route,locate,before,length} of boats)if(route.kind==='ferry'){
+      locate(clock??time,before)
+      take(before,length/2)
+    }
+  }
+  return {group,update,ferries,dispose}
 }

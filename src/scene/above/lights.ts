@@ -116,6 +116,7 @@ export class Lights {
       const k=route.stops.findIndex(({s})=>s>frame.s+4)
       vehicles.push({id,line:frame.run.trip.line??'M',next:k<0?undefined:route.stations[k].fi,late:0,x:p.x,y:p.y+2,z:p.z})
     }
+    stage.marine.ferries(stage.ctx,({x,z,heading},half)=>{if(at+RODS<=MOST*RODS)draw({x,y:.6,z,tx:Math.cos(heading),tz:-Math.sin(heading)},half,1)})
     this.shape.instanceCount=at
     this.buffer.clearUpdateRanges()
     this.buffer.addUpdateRange(0,at*STRIDE)

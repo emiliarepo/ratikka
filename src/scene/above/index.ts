@@ -35,6 +35,8 @@ const frameOf=(aspect:number):Frame=>aspect<.9?{fov:60,pitch:-.44,aspect}:{fov:4
 const OVER={shutter:2.6,iris:.8,dim:.8,ahead:900}
 /** Pixels around a light that belong to it, for a mouse and for a finger. */
 const REACH=[36,52] as const
+/** Pixels around the middle of the picture, for a gamepad and for keys. */
+const MIDDLE=130
 /** No car drives by itself up there, only as a stream. */
 const ROADS=9000
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -73,7 +75,9 @@ export class Above extends Bird {
   /** What the player has turned and moved up there. */
   private readonly aside={x:0,z:0,yaw:0,pitch:0,near:0}
   private readonly label=document.createElement('p')
-  private readonly pointer={x:NaN,y:NaN,downX:0,downY:0,touch:false}
+  private readonly pointer={x:NaN,y:NaN,downX:0,downY:0,touch:false,at:0}
+  /** Hands are on a gamepad or on the keys, so that the middle of the picture points. */
+  private steered=false
   private aimed?:Vehicle
   private readonly gone=new AbortController()
   readonly overlook:Overlook={x:0,z:0,sight:1,shutter:1,iris:1,above:0,pools:1,dim:1,arcs:0}
@@ -111,7 +115,10 @@ export class Above extends Bird {
       if(Math.hypot(e.clientX-this.pointer.downX,e.clientY-this.pointer.downY)<8)this.pick()
     },{signal})
   }
-  private pointAt({clientX,clientY,pointerType}:PointerEvent){Object.assign(this.pointer,{x:clientX,y:clientY,touch:pointerType!=='mouse'})}
+  private pointAt({clientX,clientY,pointerType}:PointerEvent){
+    Object.assign(this.pointer,{x:clientX,y:clientY,touch:pointerType!=='mouse',at:performance.now()})
+    this.steered=false
+  }
   /** The picture that the player's own seat has now. The tilt of the head and the crop of the picture are kept beside it. */
   private seated(dt:number):View{
     const {stage,game}=this.player,{lens}=stage,{eye}=lens
@@ -160,6 +167,8 @@ export class Above extends Bird {
   override get sky(){return null}
   override look(dx:number,dy:number){
     if(this.inMotion)return
+    // A mouse that turns the view has just moved. A stick has not.
+    if(performance.now()-this.pointer.at>200)this.steered=true
     this.aside.yaw+=dx*.6
     this.aside.pitch=clamp(this.aside.pitch-dy*.6,-.9,.28)
   }
@@ -202,6 +211,7 @@ export class Above extends Bird {
   }
   private roam(dt:number,{forward=0,right=0,lift=0,turn=0,run}:Parameters<Bird['update']>[2]){
     const {aside}=this,v=this.picture(),pace=(run?2.2:1)*.32*v.y*dt,sx=Math.sin(v.yaw),sz=-Math.cos(v.yaw)
+    if(forward||right||turn)this.steered=true
     aside.x+=(sx*forward-sz*right)*pace
     aside.z+=(sz*forward+sx*right)*pace
     aside.yaw+=turn*dt*.5
@@ -292,7 +302,8 @@ export class Above extends Bird {
   }
   /** Says which vehicle the pointer is at. */
   private name(){
-    const {pointer,label,eye}=this,found=this.phase==='aloft'&&Number.isFinite(pointer.x)?this.lights.at(eye,pointer.x/innerWidth*2-1,1-pointer.y/innerHeight*2,innerWidth,innerHeight,REACH[pointer.touch?1:0]):undefined
+    const {pointer,label,eye,steered}=this,aims=this.phase==='aloft'&&(steered||Number.isFinite(pointer.x))
+    const found=!aims?undefined:steered?this.lights.at(eye,0,0,innerWidth,innerHeight,MIDDLE):this.lights.at(eye,pointer.x/innerWidth*2-1,1-pointer.y/innerHeight*2,innerWidth,innerHeight,REACH[pointer.touch?1:0])
     this.aimed=found?.vehicle
     label.hidden=!found
     if(!found)return
@@ -354,7 +365,7 @@ export class Above extends Bird {
   override action(a:string):void|Promise<void>{
     if(a==='pause'||a==='trip')return this.leave(a)
     if(a==='bird'||a==='escape'||a==='reset')this.enter()
-    else if(a==='doors'||a==='transfer')this.pick()
+    else if(a==='doors'||a==='transfer'||a==='cruise')this.pick()
   }
   override async leave(action:string){
     const {stage}=this.player
