@@ -784,8 +784,10 @@ export class Flow{
     const main=this.main(e)&&!this.rounds(this.net.from[e])&&!this.rounds(this.net.to[e])
     const v=main?this.flowing(e):this.net.speed[e]*(this.arterial(e)&&(this.rights[e]&pass(!!(lane&4)))?.68:.9),t=this.now*tick,share=main?1:part
     const q=main?Math.min(v/14,rate*part*length/Math.max(end-3,length*.3)):rate,last=Math.floor((t+1/q)*q)
+    // Each lane has its own rhythm, or all short blocks would be full or empty together.
+    const shift=main?unit(hash(lane,0,9)):0
     for(let m=last;m>=0;m--){
-      const s=v*(t-this.departure(lane,m)/q)
+      const s=v*(t-(this.departure(lane,m)+shift)/q)
       if(s>length)break
       if(s<3||s>end||unit(hash(lane,m,6))>share)continue
       pose(l,link,s,this.spot,0)

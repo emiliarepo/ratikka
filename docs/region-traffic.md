@@ -95,6 +95,11 @@ device. Ship this client together with the city containing the access rules and 
   Around a driver who has stood on tram tracks for more than eight seconds, none starts either.
   A car that waits counts twice, so a street with a queue gets fewer, and no car starts on a street that a driver at a
   junction needs to be empty.
+- Where drivers turn follows the counts. Habits alone sent 2 % of them off a busy street into Kaisaniemenkatu, whose
+  count asks for a quarter. `balance` scales the turns of each junction until every street gives and gets its share.
+  Roundabouts are left out. A main street that is short of cars draws up to three times as many, one with a queue fewer.
+- A ride starts with the cars that the counts ask for on main streets, also where the blocks are short. Measure a
+  street from a moving tram: one that is parked in the only lane keeps the street ahead of it empty.
 - A driver who waits 20 seconds for a road that is not loaded, or holds up a tram, asks for that
   road. If it is too far away, they leave there, out of sight, instead of holding up everyone
   behind them.
