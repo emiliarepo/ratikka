@@ -605,8 +605,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     // The way the surface faces, for all that asks below. Each asking would read the metres around it again.
     const faces=vec3(0,0,1).toVar(),flat=()=>surrounded?faces:normalAt(p,lies)
     if(surrounded)If(z.lessThan(space.outside),()=>{faces.assign(normalAt(p,lies))})
+    const far0=float(0).toVar()
     c.assign((drawn?drawn.rgb:exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5)))).add(lampLight(uv)))
-    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z,lies,markAt(lies)))})
+    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{const f=farShade(p,z,lies,markAt(lies)).toVar();far0.assign(f.oneMinus());c.mulAssign(f)})
+    const finder=vec3(0).toVar()
     const under=float(0).toVar(),sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
@@ -615,6 +617,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const lifted=surrounded?u.lift.greaterThan(1.001).and(aboard.and(z.lessThan(ABOARD)).not()).and(z.lessThan(space.outside)):z.lessThan(0),deep=float(1).toVar()
     If(initialLevel.compact?far:far.or(lifted).and(seated.not()),()=>{
       sunny.assign(sunShare(p,z,lies,c,markAt(lies)))
+      const fq=u.sunClip.mul(vec4(p,1)).xyz.toVar(),fs=vec2(maps.sunDepth.size(int(0) as unknown as Node) as unknown as V2)
+      finder.assign(vec3(max(0,pick(maps.sunDepth,fq.xy,fs).r.sub(fq.z).div(u.sunMetre.z)).div(150),far0,sunny.oneMinus()))
       if(clouds)If(clouded,()=>{
         const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).toVar()
         if(initialLevel.passes>=2)If(hidden.greaterThan(0),()=>{
@@ -622,6 +626,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           c.mulAssign(underCloud(hidden,sunny,fill,u.beam))
         })
         else c.mulAssign(one.sub(hidden))
+        finder.y.assign(max(finder.y,hidden))
         sunny.assign(sunny.sub(hidden).div(max(one.sub(hidden),.05)))
       })
       const blocked=min(.8,max(0,fx.z.negate())).mul(sunny).toVar()
@@ -705,6 +710,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
+    If(finder.x.add(finder.y).add(finder.z).greaterThan(0),()=>{c.assign(finder.mul(.8).div(max(.05,u.exposure)))})
     // Other air has a shader without all this, as even a branch that is never taken makes it slower.
     if(icy){
       // Smoke that ends at a pier must not bleed over it, so take the looks that went as far as this one.
