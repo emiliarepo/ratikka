@@ -69,11 +69,15 @@ export function sunFacing(cosine:F,close:F){
  * along it. */
 export const mirrored=(n:V3,p:V3)=>one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)).pow(5).mul(.96).add(.04)
 
+/** How white the shade of a cloud is, from 0 for the blue of the sky to 1 for grey. The cloud itself is bright and white and lights the street too.
+ * The eye of Ultra takes the shade for white already, so it needs less. */
+const milky=()=>initialLevel.passes===3?.2:.5
 /** What is left of each colour after a cloud took the share `hidden` of a light of which `sunny` came from the sun. The cloud takes the warm
- * light of the sun and leaves the blue of the sky, as bright together as if it took from all colours alike. */
+ * light of the sun and leaves the paler blue of a sky with a cloud in it, as bright together as if it took from all colours alike. */
 export function underCloud(hidden:F,sunny:F,fill:V3,beam:V3){
   const sun=beam.mul(sunny.div(max(one.sub(sunny),.02)).mul(luminance(fill)).div(max(luminance(beam),1e-4)))
-  return vec3(1).sub(sun.div(max(fill.add(sun),vec3(1e-4))).mul(hidden.div(max(sunny,1e-4))))
+  const lit=fill.add(sun),shade=mix(fill,vec3(luminance(fill)),milky())
+  return vec3(1).sub(lit.sub(shade).div(max(lit,vec3(1e-4))).mul(hidden.div(max(sunny,1e-4))))
 }
 
 /** Each step turns a direction by the same angle, so that the taps form a spiral. */
