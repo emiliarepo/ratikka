@@ -5,7 +5,7 @@ import {ageOf} from '../../town/buildings/residential/sashes.js'
 import {buildsOf} from '../../town/buildings/shopfronts/looks.js'
 import {modelled} from '../../render/models.js'
 import type {Tile} from '../../town/ground/spatial.js'
-import type {Loose} from './caps.js'
+import type {Loose} from '../../render/loose.js'
 
 /** An awning over the window of a shop: the middle of its front bar, which way the street is, and how wide it is, in metres. */
 export interface Awning extends Loose {y:number;away:{x:number;z:number};width:number}

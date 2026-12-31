@@ -8,6 +8,7 @@ import {grit} from '../../render/grit.js'
 import {streetLight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
 import {laden} from '../../render/winter-day.js'
+import type {Loose,Source} from '../../render/loose.js'
 import type {Cover} from '../../render/optics/cover.js'
 
 type V2=Node<'vec2'>
@@ -25,8 +26,6 @@ const WELD=.004
  * rim, and which way it looks. */
 const EDGE=[[.04,-.05,0,.94,-.34],[.17,.3,0,.97,.24],[.06,.74,.3,.72,.69],[0,1,1,.16,.987]] as const
 
-/** A shape that stands still, and where. */
-export interface Source {geometry:T.BufferGeometry;matrix:T.Matrix4}
 export interface Capping {
   /** The height of the ground below a place. What lies on it gets nothing. */
   ground?:(x:number,y:number,z:number)=>number
@@ -35,8 +34,6 @@ export interface Capping {
   /** The most snow that stays there, in metres. */
   most?:number
 }
-/** Things that come and go without a mesh of their own. The same object stands for the same thing. */
-export interface Loose {x:number;z:number;most?:number;sources():readonly Source[]}
 
 const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3()
 const moves=(g:T.BufferGeometry)=>{
