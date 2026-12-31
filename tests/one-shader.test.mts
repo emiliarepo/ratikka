@@ -8,6 +8,7 @@ import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {paint} from '../web/render/mesh.js'
 import {packCopies,packPiece} from '../web/render/packed.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
+import {createTram} from '../web/vehicles/artic/index.js'
 
 function shape(normal=1){
   const g=new BufferGeometry()
@@ -94,4 +95,19 @@ test('the opal lamps of the central station share the shader of its panes, and o
   })
   assert.deepEqual(kinds,{warm:0,dim:0,cold:0,opal:1})
   assert.equal(keys.size,1)
+})
+
+test('the bellows of an Artic are drawn with the shader of its painted body',()=>{
+  const page=Object.getOwnPropertyDescriptor(globalThis,'document'),context=new Proxy({},{get:(o,k)=>Reflect.get(o,k)??(()=>{})})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  try{for(const detail of ['high','low'] as const){
+    const {sections}=createTram({detail}),body:Mesh[]=[],bellows:Mesh[]=[]
+    for(const {group} of sections)group.traverse(o=>{if(o instanceof Mesh)(o.name==='Bellows'?bellows:o.name==='paint'?body:[]).push(o)})
+    assert.ok(bellows.length&&body.length)
+    for(const mesh of bellows){
+      const same=body.find(o=>o.material===mesh.material)
+      assert.ok(same)
+      assert.deepEqual([formats(mesh),mesh.receiveShadow],[formats(same),same.receiveShadow],detail)
+    }
+  }}finally{if(page)Object.defineProperty(globalThis,'document',page);else Reflect.deleteProperty(globalThis,'document')}
 })
