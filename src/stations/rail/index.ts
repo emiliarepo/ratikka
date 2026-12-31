@@ -211,9 +211,9 @@ function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,
   const base=new Batch(),far=new Batch(),places:Lay=[]
   for(const {a,b,track,s,n} of segments(row)){
     if(fine())layStones(base,places,a,b,track,s,n,oil)
-    else     base.stripe(a,b,-1.86,1.86,-.29,0x927f6c)
+    else base.stripe(a,b,-1.86,1.86,-.2,0x918b82)
     for(const s of [-1,1]){
-      if(!fine())base.stripe(a,b,s*1.86,s*2.28,-.29,0x786a5d,-.44)
+      if(!fine())base.stripe(a,b,s*1.86,s*2.28,-.2,0x7d776f,-.44)
       const r=s*.762
       far.stripe(a,b,r-.102,r+.102,0,0x99918a)
     }
