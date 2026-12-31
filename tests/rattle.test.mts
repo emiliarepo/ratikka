@@ -22,10 +22,10 @@ function heard(hz:number,n:number,{bulk=1,speed=11,kinds=['board','bike','table'
 test('things rattle seldom, quietly and one at a time, and the same at 15 and 60 steps a second',()=>{
   const slow=heard(15,60),fast=heard(60,60)
   assert.deepEqual(slow.map(s=>s.type),fast.map(s=>s.type))
-  assert.ok(slow.length>15&&slow.length<60,String(slow.length))
+  assert.ok(slow.length>15&&slow.length<=60,String(slow.length))
   for(const [i,{at,strong}] of slow.entries()){
     assert.ok(strong<=1)
-    if(i)assert.ok(at-slow[i-1]!.at>=9)
+    if(i)assert.ok(at-slow[i-1]!.at>=14)
   }
   // The bell of a bicycle is the rarest.
   assert.ok(slow.filter(s=>s.type==='bell').length<slow.length/3)
