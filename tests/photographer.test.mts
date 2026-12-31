@@ -37,7 +37,7 @@ test('the camera closes for white walls and for the sun, and opens in a street w
 
 test('under a bridge the camera opens for the dark road, and the small bright end may burn',()=>at(1,()=>{
   const opening:[number,number]=[.7,18],below=measured(view([.045,60],[.15,18],opening)),street=measured(view([.045,18],[.15,60],opening))
-  assert.ok(below>1.9&&below<=2.3,`${below}`)
+  assert.ok(below>1.6&&below<=1.9,`${below}`)
   assert.ok(street<1,`${street}`)
   // It drives out from below: no step on the way.
   let last=below

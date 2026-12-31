@@ -29,7 +29,7 @@ export const darkOf=(shown:F):F=>smoothstep(.045,.09,shown).oneMinus()
 const WHITES=.42,LEAST=.5,MOST=1.3
 /** How many times further it opens where dark fills the picture. Under a bridge half of the places are dark, in a street at noon a fifth. Then a small bright
  * opening may burn out, for the road under the deck has to be seen: 35 to 50 of 255. */
-const DARK=2.3
+const DARK=1.9
 /** How far the camera opens beside the eye. `fourth` is the mean of `brightOf`, `dark` that of `darkOf` and `eye` what the eye does with that light. */
 export const metered=(fourth:F,dark:F,eye:F):F=>
   mix(1,mix(clamp(float(WHITES).div(max(fourth.pow(.25).mul(eye),1e-3)).pow(.6),LEAST,MOST),DARK,smoothstep(.25,.5,dark)),photo.mul(CAMERA))

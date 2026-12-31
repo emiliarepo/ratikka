@@ -289,10 +289,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         const stops=log2(measured(drawn,lit,hidden).clamp(.1,16)).toVar(),counts=step(ABOARD,z).toVar()
         sum.addAssign(vec4(stops,1,reached).mul(counts))
         if(kept){
-          const light=measured(drawn,lit,hidden).toVar()
+          // The camera reads the finished light. `picture` lacks what the rays find in the shade, and an underside of 100 of 255 counted as dark.
+          const done=pick(maps.lit,at,size).rgb.toVar(),whole=select(lit.greaterThan(0),done,seenHere).toVar(),light=luminance(whole).toVar()
           kept.element(i).assign(vec2(light,counts))
           fourth.addAssign(brightOf(light).mul(counts))
-          all.addAssign(min(seenHere,8).div(PLACES))
+          all.addAssign(min(whole,8).div(PLACES))
         }
       })
       if(initialLevel.passes===3){
