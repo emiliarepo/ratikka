@@ -1898,7 +1898,9 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     const extra=across?2*p.h+1:0
-    let narrow:Foreign|undefined
+    // That driver cannot use the way ahead before the cyclist has gone, so only the vehicle itself counts.
+    const narrow=oncoming?tight(a.actor,b):b
+    if(narrow!==b&&!crossesBody(a.actor,narrow,0))continue
     // If the car already blocks a later bend, it must be able to
     // drive through the first one before the rider enters it.
     let through:Box[]|undefined
@@ -1920,7 +1922,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       // Only treat the driver as parallel while the projected nose
       // stays within the car's own width.
       if(!through&&oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
-        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w&&!overlaps(q,b.speed?body:narrow??=tight(a.actor,b),0))continue
+        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w&&!overlaps(q,b.speed?body:narrow,0))continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d

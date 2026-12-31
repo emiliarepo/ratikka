@@ -1046,7 +1046,9 @@ test('a cyclist who rides against the traffic gets past a lorry that waits for t
   for(const [gap,waits,passes] of [[1.55,true,true],[1.55,false,false],[1.3,true,false]] as const){
     const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p:[[40,10,0],[-60,10,0]],v:4,next:[[0,[[-60,10,0],[0,10,90],[40,10,0]]]]}]}},flat,{},
       [{kind:'cycle',id:10,edge:0,s:10,speed:4}])
-    const lorry={x:0,y:10,z:gap,tx:1,tz:0,h:4.7,w:1.25,id:90,speed:0,rider:()=>waits?10:undefined}
+    const lorry={x:0,y:10,z:gap,tx:1,tz:0,h:4.7,w:1.25,id:90,speed:0,rider:()=>waits?10:undefined,
+      // Its own way on leads across the cycle path.
+      through:()=>[{x:12,y:10,z:0,tx:1,tz:0,h:4.7,w:1.25}]}
     let x=40
     for(let i=1;i<=250;i++){
       bikes.around([lorry])
