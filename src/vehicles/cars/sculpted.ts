@@ -129,6 +129,20 @@ export function sculpted(shape:number):Sculpted|undefined{
   if(!made.has(shape))made.set(shape,sculpt(found,shape))
   return made.get(shape)
 }
+const rears=new Map<number,readonly [up:number,back:number]>()
+/** The rear edge of the roof, where the third brake lamp sits: how high, and how far behind the middle of the car. */
+export function rearEdge(shape:number){
+  let edge=rears.get(shape)
+  if(edge)return edge
+  const body=sculpted(shape)?.driven[0],{roof,back}=sizesOf(shape)
+  if(!body)return [roof-.05,back+.1] as const
+  const p=body.attributes.position
+  let top=0,y=0,z=-Infinity
+  for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.3)top=Math.max(top,p.getY(i))
+  for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.3&&p.getY(i)>top-.17&&p.getZ(i)>z){y=p.getY(i);z=p.getZ(i)}
+  rears.set(shape,edge=[y,z+.012])
+  return edge
+}
 const loads=new Map<number,BufferGeometry|undefined>()
 /** The snow of a night on the roof alone. Its rim comes down to the paint where the rest of the blanket is gone. */
 export function roofLoad(shape:number){

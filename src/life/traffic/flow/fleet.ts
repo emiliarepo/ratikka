@@ -17,7 +17,7 @@ import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/
 import {register} from '../../../vehicles/cars/plates.js'
 import {paintwork,roofSnow,windscreen} from '../../../vehicles/cars/paintwork.js'
 import {enamel,pane as sculptedPane,snowCap} from '../../../vehicles/cars/enamel.js'
-import {FINEST,LINGER,roofLoad,sculpted} from '../../../vehicles/cars/sculpted.js'
+import {FINEST,LINGER,rearEdge,roofLoad,sculpted} from '../../../vehicles/cars/sculpted.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
 import {PIN} from '../hitch.js'
@@ -117,6 +117,8 @@ const shapes:Readonly<Record<Exclude<Make,'car'>,number>>={van:VAN,lorry:LORRY,a
 const pulled=round.tractorWheels(PIN)
 const axles:readonly Wheels[]=[...coachworks.map(carWheels),round.VAN,round.LORRY,round.TRAILER,round.BUS,pulled]
 const lights=[...coachworks.map(carLights),round.lamps.van,round.lamps.lorry,round.lamps.artic,round.lamps.bus]
+/** Where the plain bodies have their third brake lamp. */
+const topLamps=coachworks.map(({roof,back})=>[roof-.05,back+.1] as const)
 const gloomy:readonly round.Shade[]=[...coachworks.map(({w,l}):round.Shade=>[w+.06,-l,l]),round.shades.van,round.shades.lorry,round.shades.artic,round.shades.bus,round.tractorShade(PIN)]
 /** The same for the sculpted bodies, which stand on larger wheels. */
 const stands:readonly Wheels[]=Array.from({length:SCULPTS},(_,i)=>carWheels(sizesOf(i)))
@@ -400,9 +402,9 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     }
   }
   /** The third brake light of a car, over its rear window. */
-  function third(a:{x:number;z:number;yaw:number},y:number,shape:number,pitch:number,size:number){
-    const {roof,back}=coachworks[shape],s=Math.sin(a.yaw),c=Math.cos(a.yaw)
-    light.add(a.x+s*(back+.1),y+roof-.05-Math.sin(pitch)*back,a.z+c*(back+.1),a.yaw,0,1.3*size,.16*size,ink)
+  function third(a:{x:number;z:number;yaw:number},y:number,[up,back]:readonly [number,number],pitch:number,size:number){
+    const s=Math.sin(a.yaw),c=Math.cos(a.yaw)
+    light.add(a.x+s*back,y+up-Math.sin(pitch)*back,a.z+c*back,a.yaw,0,1.3*size,.16*size,ink)
   }
   function drawBody(shape:number,h:number,a:FleetCar,x:number,y:number,z:number,yaw:number,tilt:number,lean:number,close:boolean,level:0|1){
     const separate=close&&driver&&shape<CARS&&a.d<=reachHead*reachHead&&driven(shape,h,a,y,tilt,lean)
@@ -509,7 +511,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       slim=.3+.7*litLens
       if(best&&a.d<BOWLS*BOWLS){
         ink.set(0xff301e).multiplyScalar((1+6*litLens)*stop)
-        if(stop>.02)third(a,y,shape,tilt,1)
+        if(stop>.02)third(a,y,rearEdge(sculptOf(shape,h)),tilt,1)
         return
       }
       if(close){
@@ -520,7 +522,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         if(!dull||signal)lamp(back,a.x,y,a.z,a.yaw,tilt,-1,glare,signal,-1,lean)
         if(stop>.02&&type==='car'){
           ink.copy(red).multiplyScalar((1+6*litLens)*stop)
-          third(a,y,shape,tilt,1)
+          third(a,y,best?rearEdge(sculptOf(shape,h)):topLamps[shape],tilt,1)
         }
         return
       }
@@ -534,7 +536,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         const l=spec[2]+.06
         light.add(x-s*l*dir,a.y+spec[0]+Math.sin(pitch)*l*dir,z-c*l*dir,lit,0,size*1.5,size*1.2,ink)
       }else lamp(spec,x,a.y,z,lit,pitch,dir,size,0,blur)
-      if(!front&&a.braking&&type==='car'&&blur<1)third(a,a.y,shape,pitch,1-blur)
+      if(!front&&a.braking&&type==='car'&&blur<1)third(a,a.y,topLamps[shape],pitch,1-blur)
     },
     flush(){for(let i=0;i<all.length;i++)all[i].flush();near.finish()},
     /** The second half of a step, in the frame after an update. */
