@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,MAPPED,MOST,NOTHING,RAISED,linePicture,packLines,rowHeights,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {rounded} from '../web/town/ground/edges/corners.js'
 import {cornered,kerbRuns} from '../web/town/ground/edges/runs.js'
 
 const ROAD=7,SLABS=6,ASPHALT=23,N=194
@@ -195,6 +196,15 @@ test('a kerb of the map that ends at a corner goes round it in the same arc and 
   for(let i=1;i<x.length-1;i++){
     const a=[x[i]-x[i-1],z[i]-z[i-1]],b=[x[i+1]-x[i],z[i+1]-z[i]],m=Math.hypot(a[0],a[1])*Math.hypot(b[0],b[1])
     if(Math.hypot(x[i]-60,z[i]-60)<4&&m>1e-4)assert.ok((a[0]*b[0]+a[1]*b[1])/m>.9,`a kink at ${x[i]}, ${z[i]}`)
+  }
+})
+
+test('a row that ends at a tiny ring ends there, however few points the ring has',()=>{
+  const run=[[56,60,.1],[60,60,.1]] as const
+  for(const [points,wide] of [[2,0],[3,.2],[5,.2],[9,.25]]){
+    const turn=Array.from({length:points},(_,i)=>i%(points-1)/(points-1)*Math.PI*2)
+    const ring={x:Float64Array.from(turn,a=>60.3+Math.cos(a)*wide),z:Float64Array.from(turn,a=>60+Math.sin(a)*wide),closed:true}
+    for(const own of [run,run.slice().reverse()])assert.deepEqual(rounded([own],[ring],()=>true,LOW),[own])
   }
 })
 

@@ -80,6 +80,10 @@ export interface Start {
   walls?:Float32Array
   people?:readonly Place[]
   clearance:Pick<Clearance,'reach'|'crossed'>
+  /** Says how near a way comes to what shines, for an eye that comes down here. */
+  lamps?:Pick<Clearance,'glare'>
+  /** Metres from the eye to the side of its vehicle in a direction. A way through the cab would lead along the inside. */
+  side?:(dx:number,dz:number)=>number
 }
 /** How much of a street a lens sees that looks out of here in a direction, from 0 to 1: houses, neither in its face nor out of sight. */
 function streets({x,y,z}:Place,clearance:Pick<Clearance,'reach'>,rays=48){
@@ -94,7 +98,7 @@ function streets({x,y,z}:Place,clearance:Pick<Clearance,'reach'>,rays=48){
   }
 }
 /** The way out of the vehicle: a window as near to the gaze as there is and rather on the side of the coming view, with a street and free air outside. */
-export function exit({eye,walls,people=[],clearance}:Start,view=eye.yaw){
+export function exit({eye,walls,people=[],clearance,side}:Start,view=eye.yaw){
   if(!walls)return
   const seen=streets(eye,clearance)
   let best={dx:0,dz:0,yaw:eye.yaw,long:0},least=Infinity
@@ -105,7 +109,7 @@ export function exit({eye,walls,people=[],clearance}:Start,view=eye.yaw){
       return along>.1&&along<2.6&&Math.abs(x*dz-z*dx)<.36
     }).length
     const long=3.1,free=clearance.reach(eye,{x:eye.x+dx*long,y:eye.y,z:eye.z+dz*long})
-    const cost=Math.abs(i)*.045+.5*(1-Math.cos(yaw-view))+1.4*(1-seen(yaw))+(wall?3+Math.min(6,weight(walls,dx,dz)):0)+seated*2+(free<long-.05?5*(1-free/long)+1:0)
+    const cost=Math.abs(i)*.045+.5*(1-Math.cos(yaw-view))+1.4*(1-seen(yaw))+(wall?3+Math.min(6,weight(walls,dx,dz)):0)+seated*2+(side?2*clamp(side(dx,dz)-2.4,0,4):0)+(free<long-.05?5*(1-free/long)+1:0)
     if(cost<least){least=cost;best={dx,dz,yaw,long:Math.min(long,free-.3)}}
   }
   return best
@@ -134,14 +138,14 @@ export class Way {
   }
   /** Where the street is open above. Straight up is best, and else a little to a side. */
   private free(){
-    const {eye,clearance}=this.start,out=this.out,x=eye.x+(out?out.dx*out.long:0),z=eye.z+(out?out.dz*out.long:0)
+    const {eye,clearance,lamps}=this.start,out=this.out,x=eye.x+(out?out.dx*out.long:0),z=eye.z+(out?out.dz*out.long:0)
     let best={x:0,z:0},least=Infinity
     for(const r of [0,2,4,6.5,9.5])for(let a=0;a<(r?12:1);a++){
       const dx=r*Math.sin(a*TAU/12),dz=-r*Math.cos(a*TAU/12)
       let cost=r*.12,from:Place={x,y:eye.y,z}
       for(const share of [.12,.3,.55,.8,1]){
         const to={x:x+dx*share,y:eye.y+share**1.6*32,z:z+dz*share},gap=Math.hypot(to.x-from.x,to.y-from.y,to.z-from.z)
-        cost+=2*clearance.crossed(from,to,.5)
+        cost+=2*clearance.crossed(from,to,.5)+(lamps?3*lamps.glare(from,to,2):0)
         if(clearance.reach(from,to)<gap-.02)cost+=12
         from=to
       }
