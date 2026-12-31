@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler import bridge_stairs, far_view, lamp_places, metro_fork, regional_ground, short_paths  # noqa: E402
+from compiler import bridge_stairs, far_houses, far_view, lamp_places, metro_fork, regional_ground, short_paths  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
 from compiler.height_owners import AUTHORED, SOIL, STREET, TRACK, report  # noqa: E402
 from compiler.leikkaus import RESIZED, admitted, straighter  # noqa: E402
@@ -445,7 +445,7 @@ def assemble(folders, live, output, doors, restore_from=None):
     cells = meta['cells']
     v2.require(set(cells) >= set(old['cells']), 'The new bake lacks published tiles')
     meta.update(partial=False, tileHeights='hPlanes', attribution=old['attribution'],
-                extras=[name for name in meta['extras'] if name != short_paths.NAME and not far_view.FILE.fullmatch(name)])
+                extras=[name for name in meta['extras'] if name not in (short_paths.NAME, far_houses.NAME) and not far_view.FILE.fullmatch(name)])
     names = [f'tiles/{k}.rc' for k in cells]
     paths = json.loads(gzip.decompress(newest('paths.rc', *folders).read_bytes()))
     beds = rail_ground(paths)
@@ -529,6 +529,7 @@ def assemble(folders, live, output, doors, restore_from=None):
     far_view.cut(city)
     files = json.loads((output/'release.json').read_bytes())['files']
     far_view.record(city, files)
+    print('Far houses:', far_houses.save(city, files), flush=True)
     wire_anchors.apply(city, files)
     paths = retaining_walls.read(city/'paths.rc')
     if bridge_stairs.open_station_links(paths['crossings']):

@@ -1,4 +1,4 @@
-import {seasonOfMonth} from '../core/calendar.js'
+import {seasonOfMonth} from '../core/season.js'
 import type {Season,Weather} from './weather.js'
 
 /** The season outside in Helsinki, by calendar month. */

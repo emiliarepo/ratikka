@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
-import {bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
+import {besideQuays,bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
+import {tidyQuays} from '../web/town/ground/courts.js'
 import {sweep} from '../web/town/buildings/walls.js'
 import {waterline} from '../web/town/ground/bank.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
@@ -160,4 +161,28 @@ test('long granite backs slope into the sea on a steep shore, not beside a quay 
   assert.ok(steep>400,String(steep))
   assert.ok(shore(2)<steep/2)
   assert.equal(shore(30,true),0)
+})
+
+test('a scrap of rock beside a quay becomes the path around it, a real cliff stays rock',()=>{
+  const quays=[['q',1,[120,1.6,0,1,0,0],[120,1.6,192,1,0,192],0,[]]],GRAVEL=9
+  const count=(ground:Uint8Array)=>ground.reduce((n,id)=>n+Number(id===ROCK),0)
+  const scrap=(from:number,to:number,deep:number)=>{
+    const land=tile((x,z)=>x>=from&&x<to&&z>=50&&z<50+deep?ROCK:GRAVEL)
+    tidyQuays(land,besideQuays({x:0,z:0,quays}))
+    return count(land.ground)
+  }
+  assert.equal(scrap(112,119,8),0)
+  assert.equal(scrap(40,47,8),56,'far from the quay')
+  assert.equal(scrap(80,119,40),39*40,'a large rock')
+})
+
+test('where paving runs to the water the bank is laid with stone, but not below a quay',()=>{
+  const land=tile(()=>ROAD)
+  for(let z=0;z<193;z++)for(let x=0;x<193;x++)land.h[z*193+x]=x>=120?-160:130
+  const rock=bedrock(land,true)
+  assert.ok(rock)
+  for(let z=4;z<189;z++)assert.ok(weight(rock.map,120,z)>200)
+  assert.equal(weight(rock.map,110,100),0)
+  const quays=[['q',1,[120,1.6,0,1,0,0],[120,1.6,192,1,0,192],0,[]]]
+  assert.equal(bedrock({...land,quays},true),null)
 })
