@@ -15,7 +15,7 @@ export interface YearPlayer extends BirdPlayer {game:Session;stage:Stage}
 /** Seconds in which the street is made ready behind the picture, at least, and in which the picture comes and goes. */
 const READY=1.6,FADE=.5
 /** So many times as fast as on the timetable the trams run. */
-const RUSH=7
+const RUSH=4
 /** The sun stands at this share of the way from noon to its setting, every day, so that its shadows only sweep. */
 const LATE=.4
 const LATITUDE=60.17*Math.PI/180

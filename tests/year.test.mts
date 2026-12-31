@@ -44,10 +44,15 @@ test('the sun only sweeps: it is up on every day, and moves by less than two deg
   assert.ok(low>3&&low<8&&high>33&&high<42,`${low} to ${high} degrees`)
 })
 test('the camera stands beside a track under trees, and not in a trunk or a wall',()=>{
-  const pose=(s:number,q=0)=>({x:q,y:5,z:-s,tx:0,tz:-1,yaw:0,grade:0}) as never,line={length:600,stops:[{s:330}],pose}
+  const pose=(s:number,q=0)=>({x:q,y:5,z:-s,tx:0,tz:-1,yaw:0,grade:0}) as never,track=(at:number)=>({length:600,stops:[{s:330}],pose:(s:number,q=0)=>pose(s,at+q),nearest:(x:number)=>({distance:Math.abs(x-at)})}),line=track(0)
   const trees=Array.from({length:12},(_,i)=>[-8,8].map(x=>({x,z:-260-i*9,height:12,sheds:true}))).flat()
   const found=choose({x:0,z:-280},{lines:[line],trees,floor:x=>Math.abs(x)<7?5:undefined,crossed:()=>0})
   assert.ok(found&&Math.abs(found.x)<7&&Math.abs(found.x)>3&&found.y>6&&found.z<=-200&&found.z>-420)
   assert.ok(trees.every(t=>Math.hypot(t.x-found.x,t.z-found.z)>3.2))
+  // The other track of the street is as good as this one, and a tram would run through the eye there.
+  for(const other of [3.2,-3.2,5]){
+    const both=choose({x:0,z:-280},{lines:[line,track(other)],trees,floor:()=>5,crossed:()=>0})
+    assert.ok(both&&[0,other].every(at=>Math.abs(both.x-at)>=4.6),`${both?.x} beside ${other}`)
+  }
   assert.deepEqual(choose({x:0,z:-280},{lines:[line],trees:[],floor:()=>5,crossed:()=>0})?.score??0,0)
 })
