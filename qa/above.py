@@ -52,9 +52,10 @@ STEP = """async ([count,fps,stay,spot,after])=>{
     const began=performance.now()
     s.frame(1/fps,{})
     film.took.push(performance.now()-began)
+    // Before the next tick: afterwards the canvas can be empty.
+    ink.drawImage(s.display.domElement,0,0)
     await new Promise(requestAnimationFrame)
     film.t+=1/fps
-    ink.drawImage(s.display.domElement,0,0)
     const label=b?.label
     if(label&&!label.hidden){
       const [,x,y]=/translate\\(([-\\d.]+)px, ?([-\\d.]+)px/.exec(label.style.transform),k=paper.width/innerWidth
