@@ -348,6 +348,9 @@ The map knows houses, ground, trees and most streets, but not what stands in a y
 - [`sizes.ts`](../src/town/yards/sizes.ts) holds the ground each thing needs. A new thing needs a line there, a shape in [`shapes.ts`](../src/town/yards/shapes.ts) and a rule in the plan. The test checks that the shape stays inside its place and stands on the ground.
 - Everything is drawn into the street furniture of its tile, without a draw call of its own. Only what one season has is a mesh of its own, hidden for the rest of the year.
 - A hedge is a narrow bed of shrubs that `thicket.ts` grows with the others.
+- In a garden things stand along the edges and by the outbuildings, and the middle stays free. `rim()` gives the metres to the neighbours or to a way. Two neighbours share one hedge or fence, or have none.
+- Only the walls know where the doors are, so [`approach.ts`](../src/town/yards/approach.ts) works beside `entrances()`, for houses close by. A door on a lawn gets slabs to the nearest paving, and small houses get shrubs along walls without a door. In winter `shovelled()` lays low ridges of snow on both sides of the slabs.
+- Nothing stands in a gateway or within five metres of one. `passages()` keeps them free, from the shape of the house.
 - A phone keeps the large things in their plain shapes and every second car. `fewer()` drops the rest as the tile arrives.
 - On Ultra `driveMarks` in [`repairs.ts`](../src/town/ground/repairs.ts) patches drives and car parks along the walls of the nearest house.
 - Driveways, house years and the plots themselves are missing from the map in most suburbs. Plots are guessed from the nearest house, and a slab house without a year takes that of the houses around it.

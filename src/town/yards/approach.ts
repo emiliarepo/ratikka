@@ -8,14 +8,18 @@ import {FLAT} from './sizes.js'
 const PAVED:ReadonlySet<number>=new Set([6,7,9,10,11,19,23,24]),HALF=.62,SLAB=.5,FAR=16
 const slabs=[0xa39f96,0x9a968d,0xaca89d,0x928f88]
 type Spot=readonly [x:number,z:number,r:number]
+export type Way=readonly [x:number,z:number,dx:number,dz:number,length:number]
+const ways=new WeakMap<object,Way[]>()
+/** The ways from the doors of a tile over its lawns. They come with the houses, so there can be more of them later. */
+export const waysOf=(tile:{ground:object}):readonly Way[]=>ways.get(tile.ground)??[]
 const laid=new WeakMap<object,Spot[]>()
 /** Where slabs lie in the lawns of a tile, so that no grass grows there. */
 export const slabsOf=(tile:{ground:object}):readonly Spot[]=>laid.get(tile.ground)??[]
 
 /** The way from a door that opens on a lawn to the nearest paving: straight out first, then the shortest turn. The map draws most of these paths, but not all.
  * `nx` and `nz` look out of the house. */
-export function wayFrom(tile:Tile,x:number,z:number,nx:number,nz:number):readonly [x:number,z:number,dx:number,dz:number,length:number]|undefined{
-  let best:readonly [number,number,number,number,number]|undefined,least=Infinity
+export function wayFrom(tile:Tile,x:number,z:number,nx:number,nz:number):Way|undefined{
+  let best:Way|undefined,least=Infinity
   if(!SOFT.has(surfaceId(tile,x+nx*.9,z+nz*.9)))return
   // What stands near, each with the room it takes.
   const near:Spot[]=[]
@@ -50,6 +54,7 @@ export function approach(tile:Tile,solids:Instance[],x:number,z:number,nx:number
   if(!way)return
   const [,,dx,dz,length]=way,spots=laid.get(tile.ground)??[]
   laid.set(tile.ground,spots)
+  ways.set(tile.ground,[...waysOf(tile),way])
   for(let i=0,n=Math.ceil((length-.3)/SLAB);i<n;i++){
     const d=.3+(i+.5)*SLAB
     for(const side of [-1,1]){
@@ -59,5 +64,29 @@ export function approach(tile:Tile,solids:Instance[],x:number,z:number,nx:number
       solids.push([new Matrix4().set(dz*wide,0,dx*deep,X,across/.6*wide,.09,along/.5*deep,y,-dx*wide,0,dz*deep,Z,0,0,0,1),slabs[(seed+i*3+side)&3]])
     }
     spots.push([x+dx*d,z+dz*d,HALF+.04])
+  }
+}
+
+type Bed=readonly [x:number,z:number,tx:number,tz:number]
+const planted=new WeakMap<object,Bed[]>()
+/** Pieces of the beds at the foot of the houses of a tile, each as long as one of a hedge. */
+export const bedsOf=(tile:{ground:object}):readonly Bed[]=>planted.get(tile.ground)??[]
+interface Wall {lo:number;hi:number;dx:number;dz:number;at(u:number,y:number):{x:number;z:number};openings:readonly {left:number;right:number;door?:boolean}[]}
+/** Shrubs along the wall of a small house, one garden in two, with room on both sides of a door. */
+export function border(tile:Tile,wall:Wall,seed:number){
+  const luck=Math.imul(seed^Math.round(wall.dx*50+wall.dz*90),0x2c1b3c6d)>>>0
+  if(luck%2||wall.hi-wall.lo<5)return
+  const beds=planted.get(tile.ground)??[]
+  planted.set(tile.ground,beds)
+  for(let u=wall.lo+1;u<wall.hi-1;u+=1.5){
+    if(wall.openings.some(o=>o.door&&u>o.left-1.9&&u<o.right+1.9))continue
+    const {x,z}=wall.at(u,0),nx=-wall.dz,nz=wall.dx
+    // Along most walls runs a strip of gravel. The bed begins behind it.
+    const d=[.65,.9,1.2,1.5,1.8].find(d=>[-.4,.4].every(e=>SOFT.has(surfaceId(tile,x+nx*(d+e*.6),z+nz*(d+e*.6)))))
+    if(!d)continue
+    const X=x+nx*d,Z=z+nz*d
+    if((luck>>>8)%7===Math.floor(u)%7||slabsOf(tile).some(([a,b])=>Math.hypot(a-X,b-Z)<1.7)||
+      tile.props.some(([kind,a,,b])=>kind!=='bay'&&Math.abs(a-X)+Math.abs(b-Z)<2.4))continue
+    beds.push([X,Z,wall.dx,wall.dz])
   }
 }

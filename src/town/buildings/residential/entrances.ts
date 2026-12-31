@@ -7,7 +7,7 @@ import {houseNumber,plateHeight,plateWidth,type Plate} from './numbers.js'
 import {socketBeside} from '../../streets/flags/places.js'
 import {doorPaint,type Fitter} from './units.js'
 import {ageOf} from './sashes.js'
-import {approach} from '../../yards/approach.js'
+import {approach,border} from '../../yards/approach.js'
 
 type House=Building & Pick<Residence,'base'|'top'|'seed'>
 const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51
@@ -76,6 +76,9 @@ export function entrances(b:House,painted:ReturnType<typeof paintedWalls>,tile:T
     }
     if(!fitter||!age)box(w/2+.3,top-.35,.1,.14,.24,.16,LAMP)
   }
+
+  // Last, so that no shrub stands on the way to a door.
+  if(painted&&(b.kind==='timber'||b.kind==='small')&&b.top-b.base<9)for(const wall of painted.walls)if(wall.upright)border(tile,wall,b.seed)
 
   function outside({x,z,dx,dz}:Mouth,d=1.2){return localSurface(tile,cx+x-dz*d,cz+z+dx*d)}
   /** How much the ground in front looks like a street. Streets with a model of their own leave the ground below without a name. */

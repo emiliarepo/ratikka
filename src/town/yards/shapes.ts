@@ -146,7 +146,10 @@ function swing(p:LinePose,m:Batch,r:Rand,level:number){
     for(const d of [-.21,.21])if(!level)m.wire(xyz(p,0,h,z+d),xyz(p,lean,.5,z+d),.007,0x9aa09f)
     m.axis(p,lean,.48,z,.2,.045,.46,0x26282a)
     // The hollow that feet have dug below.
-    ring(m,{...p,x:xyz(p,0,0,z)[0],z:xyz(p,0,0,z)[2]},.012,0,.5,0x8a7759,10)
+    const [x,,at]=xyz(p,0,0,z),q={...p,x,z:at}
+    ring(m,q,.012,0,.26,0x65523b,10)
+    ring(m,q,.012,.26,.44,0x78654a,10,0,0)
+    ring(m,q,.012,.44,.58,0x8b7a58,10,0,.014)
   }
 }
 function rocker(p:LinePose,m:Batch,r:Rand){
@@ -190,24 +193,62 @@ function table(p:LinePose,m:Batch,r:Rand,level:number){
   }
   if(r()<.5){m.post(xyz(p,.05,.735,(r()-.5)*.7),.07,.12,0xa5603f,.09,10);m.post(xyz(p,.05,.83,0),.08,.1,0x4c6b35,.13,7)}
 }
+/** Birch split for the stove, stacked between two posts. No two logs are alike, and the top is as uneven as whoever carried it last left it. */
 function woodpile(p:LinePose,m:Batch,r:Rand,level:number){
-  const l=1.2,h=1.05
-  m.axis(p,0,h/2+.08,0,.4,h,2*l-.06,0x4a3b2c)
-  for(const z of [-l,l])m.axis(p,0,.6,z,.42,1.3,.07,TIMBER)
-  if(!level)for(const side of [-1,1])for(let k=0;k<8;k++)for(let i=0;i<18;i++){
-    const z=-l+.1+i*.133+(k%2)*.06,y=.16+k*.127,q=.068-.012*r(),ink=shade(pick(r,[0xb59a70,0xa38a66,0xc4ab82,0x8d7a5f]),.85+.25*r()),out=side*(.212+.03*r())
-    if(z>l-.1)continue
-    const at=(a:number)=>xyz(p,out,y+q*Math.sin(a),z+q*Math.cos(a)*side)
-    // Split logs show a wedge, whole ones a round.
-    if(r()<.6){const a=r()*6.28;m.quad(at(a),at(a+1.2),at(a+2.6),at(a+4.2),ink)}
-    else{m.quad(at(0),at(1.05),at(2.09),at(3.14),ink);m.quad(at(3.14),at(4.19),at(5.24),at(0),ink)}
+  const l=1.2,wood=[0xc3a578,0xb08f63,0xcdb48c,0x9a7d58,0xbb9c74] as const,bark=[0xd6d2c6,0xb9b4a8,0x5a4d42] as const
+  const wave=r()*6,top=(z:number)=>.98+.09*Math.sin(z*2.3+wave)+.05*Math.sin(z*6.1+wave*2)
+  // The dark between the logs.
+  const n=level?1:8
+  for(let i=0;i<n;i++){const z=-l+(i+.5)*2*l/n;m.axis(p,0,top(z)/2+.02,z,.34,top(z)-.1,2*l/n,0x33291f)}
+  for(const z of [-l-.04,l+.04])for(const x of [-.13,.13])m.axis(p,x,.62,z,.07,1.36,.06,TIMBER)
+  for(const x of [-.13,.13])m.axis(p,x,.05,0,.08,.08,2*l,shade(TIMBER,.8))
+  if(level)for(const side of [-1,1])m.quad(xyz(p,.19*side,.1,-l*side),xyz(p,.19*side,.1,l*side),xyz(p,.19*side,.98,l*side),xyz(p,.19*side,.98,-l*side),wood[1])
+  else for(const side of [-1,1])for(let y=.1,row=0;y<1.12;row++){
+    const h=.085+.045*r()
+    for(let z=-l+.01,i=row;z<l-.05;i++){
+      // Wedges lie nose to tail, so that they hold each other. Here and there one is still whole.
+      const w=Math.min(l-z,.085+.075*r()),out=side*(.185+.035*r()),tilt=(r()-.5)*.018,ink=shade(pick(r,wood),.82+.3*r()),lean=(i%2?1:-1)*w*(.18+.12*r())
+      if(y+h*.7<top(z+w/2)){
+        const at=(u:number,v:number)=>xyz(p,out,y+v*h+tilt*(u*2-1),side>0?z+w-u*w:z+u*w),low=Math.max(0,lean/w),high=Math.max(0,-lean/w)
+        m.quad(at(low+.04,.03),at(.96-low,.03),at(.96-high,.95),at(high+.04,.95),ink)
+        const edge=i%2?.95:.03,cut=i%2?high:low,skin=pick(r,bark)
+        if(r()<.7)m.quad(at(cut+.03,edge-.07),at(.97-cut,edge-.07),at(.97-cut,edge+.05),at(cut+.03,edge+.05),skin)
+      }
+      z+=w
+    }
+    y+=h
   }
-  m.quad(xyz(p,-.35,1.24,-l-.1),xyz(p,-.35,1.24,l+.1),xyz(p,.35,1.34,l+.1),xyz(p,.35,1.34,-l-.1),pick(r,[0x5d6464,RUST,0x3c5145]))
+  if(!level)for(let z=-l+.06;z<l-.03;z+=.1+.03*r())m.axis(p,(r()-.5)*.03,top(z)-.03,z,.37+.05*r(),.075,.085,pick(r,bark))
+  if(r()<.5){
+    // A tarpaulin sags between the logs and hangs over the edges.
+    const ink=pick(r,[0x3e5548,0x46566a,0x5a5f5c]),at=(x:number,z:number)=>xyz(p,x*.3,top(z)+.045-(Math.abs(x)>1?.2+.06*Math.sin(z*7+x):.02*Math.cos(z*9)),z)
+    const k=level?1:9
+    for(let i=0;i<k;i++)for(const [c,d] of [[-1.02,-.9],[-.9,.9],[.9,1.02]])m.quad(at(c,-l+.1+i*(2*l-.3)/k),at(c,-l+.1+(i+1)*(2*l-.3)/k),at(d,-l+.1+(i+1)*(2*l-.3)/k),at(d,-l+.1+i*(2*l-.3)/k),shade(ink,.92+.16*r()))
+  }else{
+    const ink=pick(r,[0x5d6464,RUST,0x3c5145]),at=(x:number,z:number,d=0)=>xyz(p,x*.36,1.3+x*.05+d,z*(l+.12))
+    m.quad(at(-1,-1,.02),at(-1,1,.02),at(1,1,.02),at(1,-1,.02),ink);m.quad(at(-1,-1),at(1,-1),at(1,1),at(-1,1),shade(ink,.6))
+  }
 }
-function compost(p:LinePose,m:Batch,r:Rand){
-  const ink=pick(r,[0x2d3b2f,0x2b2c2b,0x3e4a39]),at=(q:number,y:number,i:number)=>xyz(p,q*[1,1,-1,-1][i%4],y,q*[-1,1,1,-1][i%4])
-  for(let k=0;k<3;k++)for(let i=0;i<4;i++)m.quad(at(.42-k*.04,k*.28,i),at(.42-k*.04,k*.28,i+1),at(.4-k*.04,k*.28+.27,i+1),at(.4-k*.04,k*.28+.27,i),shade(ink,1+.08*k))
-  m.axis(p,0,.88,0,.62,.08,.62,shade(ink,1.25))
+/** Either a closed bin with a lid and a hatch, or a pen of boards with gaps. */
+function compost(p:LinePose,m:Batch,r:Rand,level:number){
+  if(r()<.55){
+    const ink=pick(r,[0x24382b,0x202322,0x2c3f2c]),at=(q:number,y:number,i:number)=>xyz(p,q*[1,1,-1,-1][i%4],y,q*[-1,1,1,-1][i%4])
+    for(let i=0;i<4;i++)m.quad(at(.42,0,i),at(.42,0,i+1),at(.35,.84,i+1),at(.35,.84,i),shade(ink,1+.05*(i%2)))
+    m.axis(p,0,.86,0,.8,.06,.8,shade(ink,1.2))
+    m.axis(p,0,.91,0,.5,.05,.5,shade(ink,1.3))
+    m.axis(p,0,.945,0,.05,.03,.2,shade(ink,.8))
+    m.quad(xyz(p,.425,.06,-.2),xyz(p,.425,.06,.2),xyz(p,.405,.34,.2),xyz(p,.405,.34,-.2),shade(ink,1.35))
+    return
+  }
+  const ink=pick(r,[0x77705f,0x8a7a60,0x5f5548])
+  for(const x of [-.44,.44])for(const z of [-.44,.44])m.axis(p,x,.42,z,.07,.92,.07,shade(ink,.8))
+  for(let k=0;k<(level?1:6);k++)for(const s of [-1,1]){
+    const y=level?.42:.08+k*.14,h=level?.8:.095,f=()=>shade(ink,.85+.3*r())
+    m.axis(p,.47*s,y,0,.022,h,.96,f());m.axis(p,0,y,.47*s,.9,h,.022,f())
+  }
+  // Leaves and cut grass, higher in the middle.
+  const at=(i:number,q:number,y:number)=>xyz(p,q*Math.cos(i*Math.PI/4),y,q*Math.sin(i*Math.PI/4))
+  for(let i=0;i<8;i++)m.quad(at(i,0,.74),at(i,0,.74),at(i+1,.48,.52),at(i,.48,.52),shade(pick(r,[0x5b4a2f,0x4d5a30,0x6d5733]),.8+.4*r()))
 }
 function flagpole(p:LinePose,m:Batch,r:Rand){
   const h=6.5+2*r()

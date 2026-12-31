@@ -8,6 +8,9 @@ import {Survey} from '../web/town/yards/survey.js'
 import {FLAT,fewer,isThing,sizes} from '../web/town/yards/sizes.js'
 import {drawThing,porch,washing} from '../web/town/yards/shapes.js'
 import {yards} from '../web/town/yards/plan.js'
+import {approach,wayFrom,waysOf} from '../web/town/yards/approach.js'
+import {shovelled} from '../web/life/winter/banks.js'
+import type {Instance} from '../web/town/buildings/residential/place.js'
 import {Solids,type SolidTile} from '../web/town/ground/solids.js'
 import {Batch,linePose} from '../web/render/mesh.js'
 
@@ -100,4 +103,23 @@ test('a phone keeps the large things of a yard and half of its cars, and all tha
   assert.equal(kept.filter(p=>p[0]==='parked_car').length,21)
   assert.deepEqual(kept.filter(p=>mapped.includes(p)),mapped)
   assert.ok(kept.some(p=>p[0]==='shed')&&!kept.some(p=>p[0]==='grill'))
+})
+test('a way from a door over a lawn leads to paving, and the snow beside it stays off the slabs',()=>{
+  // A lawn with a pavement at x=20, level.
+  const dim=194,ground=new Uint8Array(dim*dim)
+  for(let k=0;k<dim;k++)for(let i=21;i<dim;i++)ground[k*dim+i]=6
+  const tile={key:'0_0',x:0,z:0,factor:1,dim,shift:0,ground,h:new Int16Array(193*193),blocked:new Uint8Array(4657),plants:[],props:[]} as unknown as Tile
+  const boxes:Instance[]=[]
+  approach(tile,boxes,12,50,1,0,7)
+  const [way]=waysOf(tile)
+  assert.ok(way&&way[2]>.99&&way[4]>7&&way[4]<9.5,String(way))
+  assert.ok(boxes.length>20&&boxes.every(([m])=>m.elements[12]>12&&m.elements[12]<21&&Math.abs(m.elements[14]-50)<.7))
+  const heaps=shovelled(tile)
+  assert.ok(heaps.length>8&&heaps.every(h=>Math.abs(h.z-50)-h.wide/2>.62&&Math.sign(Math.cos(h.yaw))===Math.sign(h.z-50)))
+  assert.equal(heaps.filter(h=>h.high>0&&!h.next).length,0)
+  // A tree on the way turns it, and a door on paving gets none.
+  const treed={...tile,ground:ground.slice(),plants:[[16,0,50,8,'birch',1]]} as unknown as Tile
+  const turned=wayFrom(treed,12,50,1,0)
+  assert.ok(turned&&Math.abs(turned[3])>.1)
+  assert.equal(wayFrom(tile,30,50,1,0),undefined)
 })

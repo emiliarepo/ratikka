@@ -1,6 +1,7 @@
 import {sizes} from '../yards/sizes.js'
 import {random} from '../../core/random.js'
 import {localSurface,surfaceId,type Tile} from '../ground/spatial.js'
+import {bedsOf} from '../yards/approach.js'
 import type {Work} from '../../core/works.js'
 import {riseAt,wildness,within} from './sward.js'
 
@@ -86,6 +87,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
   let any=false
   // A planted hedge is on no map. It is a narrow bed of its own.
   const hedges=(tile.props??[]).filter(([kind,x,,z])=>kind==='hedge'&&x>x0-4&&z>z0-4&&x<x0+CELL+4&&z<z0+CELL+4).map(([,x,,z,yaw])=>[x,z,Math.cos(yaw),Math.sin(yaw)])
+    .concat(bedsOf(tile).filter(([x,z])=>x>x0-4&&z>z0-4&&x<x0+CELL+4&&z<z0+CELL+4).map(([x,z,tx,tz])=>[x,z,tx,tz]))
   const planted=(x:number,z:number)=>hedges.some(([a,b,c,s])=>Math.abs((x-a)*c+(z-b)*s)<sizes.hedge[0]+.1&&Math.abs((z-b)*c-(x-a)*s)<sizes.hedge[1])
   for(let n=0;n<deep.length;n++){
     const [x,z]=place(n)

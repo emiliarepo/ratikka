@@ -33,6 +33,8 @@ function houseOf(b:Building):House|undefined{
     floors:typeof b.floors==='number'&&b.floors||Math.max(1,Math.round(height/3)),year:typeof b.year==='number'?b.year:0,seed:b.seed}
 }
 
+/** Metres from a place to the walls of a house, as if it were a plain box. */
+const beside=(h:House,x:number,z:number)=>Math.hypot(Math.max(0,Math.abs((x-h.x)*h.tx+(z-h.z)*h.tz)-h.long),Math.max(0,Math.abs((z-h.z)*h.tx-(x-h.x)*h.tz)-h.wide))
 /** What belongs to the houses of a tile and is on no map. Everything follows from the plots themselves, as a gardener would lay them out. */
 export function yards(tile:YardTile):Prop[]{
   if(classifyDistrict({x:tile.x+96,z:tile.z+96})==='central')return []
@@ -50,6 +52,8 @@ export function yards(tile:YardTile):Prop[]{
     // The front of a shed looks at the drive, and that of anything else at the open yard.
     const open=(way:number)=>kind==='shed'?-s.to(s.drive,x-tz*way*(wide+2),z+tx*way*(wide+2)):s.to(s.house,x-tz*way*(wide+2),z+tx*way*(wide+2)),turn=open(-1)>open(1)?-1:1
     add(kind,x,z,Math.atan2(tz*turn,tx*turn))
+    // Nothing grows where feet brake a swing.
+    if(kind==='swing')for(const d of [-.8,.8])add('trod',x+tx*d,z+tz*d,Math.atan2(tz,tx),.62)
     return true
   }
   /** The best of many places in the yard of a house, by what it costs. */
@@ -79,6 +83,14 @@ export function yards(tile:YardTile):Prop[]{
     return score<0?-1:1
   }
 
+  const huts=houses.filter(h=>h.area<=55)
+  /** Metres from a garden to where that of the neighbours begins, or a way. */
+  const rim=(h:House,x:number,z:number)=>{
+    let d=Math.min(s.to(s.walk,x,z),s.to(s.drive,x,z),s.to(s.lane,x,z))
+    const own=beside(h,x,z)
+    for(const n of houses)if(n!==h&&n.area>55&&Math.abs(n.x-x)+Math.abs(n.z-z)<70)d=Math.min(d,(beside(n,x,z)-own)/2)
+    return d
+  }
   carParks(tile,s,houses,out,add)
   kerbside(tile,s,houses,add)
   const sheds:{x:number;z:number}[]=[],pits:{x:number;z:number}[]=[]
@@ -173,21 +185,23 @@ export function yards(tile:YardTile):Prop[]{
   }
   /** The plot of a house of its own. */
   function garden(h:House,side:number,rand:()=>number){
-    const roll=(p:number)=>rand()<p,lawn=(x:number,z:number,u:number,v:number)=>Math.abs(v-6)*.4+Math.abs(u-(rand()-.5)*h.long)*.3
+    // Things stand along the edges and by the outbuildings. The middle stays free to play in and to mow.
+    const roll=(p:number)=>rand()<p,by=(far:number,here=rand()*2-1)=>(x:number,z:number,u:number)=>Math.abs(rim(h,x,z)-far)+Math.abs(u-here*h.long)*.12
+    const stack=(x:number,z:number,u:number)=>Math.min(...huts.map(b=>Math.abs(beside(b,x,z)-.75)),by(.9,0)(x,z,u)+.8)
     drive(h,rand)
-    if(roll(.28))seek(h,'trampoline',side,4,11,LAWN,lawn)
+    if(roll(.28))seek(h,'trampoline',side,3.5,13,LAWN,by(2.4))
     if(roll(.55))seek(h,'table',side,2.6,9,COURT,(x,z,u,v)=>v+Math.abs(u)*.2)
     if(roll(.4))seek(h,'grill',side,2.4,8,COURT,(x,z,u,v)=>v)
-    if(roll(.2))seek(h,'swing',side,4,11,LAWN,lawn,{turn:true})
-    if(roll(.35))seek(h,'drier',side,3,11,LAWN,lawn)
-    if(roll(.3))seek(h,'flagpole',-side,3,9,LAWN,(x,z,u,v)=>Math.abs(v-6)+Math.abs(u)*.3)
-    if(roll(.45))seek(h,'compost',side,5,12,SOFT,(x,z,u,v)=>-v-Math.abs(u)*.4)
-    if(roll(.13))seek(h,'greenhouse',side,4,11,LAWN,lawn)
+    if(roll(.2))seek(h,'swing',side,3.5,13,LAWN,by(1.9),{turn:true})
+    if(roll(.35))seek(h,'drier',side,2.6,10,LAWN,(x,z,u,v)=>v*.4+by(2.2,Math.sign(u)||1)(x,z,u)*.6)
+    if(roll(.3))seek(h,'flagpole',-side,3,9,LAWN,(x,z,u,v)=>Math.abs(rim(h,x,z)-2.5)+Math.abs(v-6)*.3)
+    if(roll(.45))seek(h,'compost',side,5,12,SOFT,(x,z,u,v)=>Math.abs(rim(h,x,z)-.8)*2-v*.3-Math.abs(u)*.2)
+    if(roll(.13))seek(h,'greenhouse',side,3.5,13,LAWN,by(1.6))
     if(roll(.09))seek(h,'boat',side,3,14,new Set([...LAWN,9,6]),(x,z,u,v)=>v+4-Math.abs(u)*.2,{turn:true})
     if(roll(.8))seek(h,'porch',rand()<.5?side:-side,.45,1.4,COURT,(x,z,u,v)=>v*2+Math.abs(Math.abs(u)-h.long*.6),{wall:.3,road:1})
-    if(roll(.45))seek(h,'woodpile',side,1.2,12,COURT,(x,z,u,v)=>v-Math.abs(u)*.3,{wall:.9})
-    if(roll(.25))seek(h,'barrow',side,2.4,12,LAWN,lawn)
-    if(roll(.35))seek(h,'sandpit',side,3,10,LAWN,lawn)
+    if(roll(.45))seek(h,'woodpile',side,1.6,13,COURT,stack,{wall:.42,turn:true})
+    if(roll(.25))seek(h,'barrow',side,2.4,12,LAWN,by(1.2))
+    if(roll(.35))seek(h,'sandpit',side,2.6,10,LAWN,(x,z,u,v)=>v*.5+by(2.4)(x,z,u)*.5)
   }
   /** The car of a house stands on the drive, not on the lawn. */
   function drive(h:House,rand:()=>number){
@@ -314,7 +328,7 @@ function borders(tile:YardTile,s:Survey,houses:readonly House[],out:Prop[],add:A
   const nearest=(x:number,z:number)=>{
     let best:House|undefined,d=13
     for(const h of small){
-      const u=Math.abs((x-h.x)*h.tx+(z-h.z)*h.tz)-h.long,v=Math.abs((z-h.z)*h.tx-(x-h.x)*h.tz)-h.wide,l=Math.hypot(Math.max(0,u),Math.max(0,v))
+      const l=beside(h,x,z)
       if(l<d){d=l;best=h}
     }
     return best
@@ -369,6 +383,26 @@ function borders(tile:YardTile,s:Survey,houses:readonly House[],out:Prop[],add:A
       })
     }
   }
+  // Neighbours agree on a hedge or a fence between them, or on nothing.
+  small.forEach((h,i)=>{
+    for(const n of small.slice(i+1)){
+      if(Math.abs(n.x-h.x)+Math.abs(n.z-h.z)>55)continue
+      const luck=random(h.seed^n.seed^0x3c6f),type=luck(),kind=type<.5?'hedge':type<.72?'fence':undefined
+      if(!kind)continue
+      const u=(n.x-h.x)*h.tx+(n.z-h.z)*h.tz,v=(n.z-h.z)*h.tx-(n.x-h.x)*h.tz,ends=Math.abs(u)-h.long>Math.abs(v)-h.wide
+      // The line runs across the way from one house to the other, halfway between their walls.
+      const [ax,az]=ends?[h.tx*Math.sign(u),h.tz*Math.sign(u)]:[-h.tz*Math.sign(v),h.tx*Math.sign(v)],own=ends?h.long:h.wide,length=(ends?h.wide:h.long)+9
+      let far=own
+      while(far<40&&beside(n,h.x+ax*far,h.z+az*far)>far-own)far+=.5
+      if(far-own<2.6||far>=40)continue
+      const high=.85+luck()*.6,[long,wide]=sizes[kind]
+      for(let t=-length;t<=length;t+=1.5){
+        const x=h.x+ax*far-az*t,z=h.z+az*far+ax*t,a=beside(h,x,z),b=beside(n,x,z)
+        if(Math.abs(a-b)>5||small.some(o=>o!==h&&o!==n&&beside(o,x,z)<Math.min(a,b)))continue
+        if(s.fits({x,z,tx:-az,tz:ax,long:long*.9,wide},SOFT,{wall:2,road:.8,rise:.5}))held.push([kind,x,z,Math.atan2(ax,-az),high,h.seed^n.seed])
+      }
+    }
+  })
   for(const [kind,x,z,yaw,seed] of gates)if(s.fits({x,z,tx:Math.cos(yaw),tz:Math.sin(yaw),long:sizes[kind][0],wide:sizes[kind][1]},YARD,{wall:1.2,road:.5})){
     add(kind,x,z,yaw,1,seed)
     s.stamp({x,z,tx:Math.cos(yaw),tz:Math.sin(yaw),long:sizes[kind][0],wide:sizes[kind][1]},.2)
