@@ -139,6 +139,11 @@ export class Survey {
     }
     return false
   }
+  /** Whether three or more ways of asphalt meet here, so that a parked car would stand in the mouth of one. */
+  meets(x:number,z:number){
+    const n=24,out=Array.from({length:n},(_,i)=>this.reach(x,z,Math.cos(i/n*Math.PI*2),Math.sin(i/n*Math.PI*2),8)>=7.9)
+    return out.filter((far,i)=>far&&!out[(i+n-1)%n]).length>2
+  }
   /** Metres from a place to where the asphalt ends that way, to ten centimetres. */
   private reach(x:number,z:number,nx:number,nz:number,most:number){
     let d=0

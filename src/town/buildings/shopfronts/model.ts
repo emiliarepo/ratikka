@@ -161,6 +161,10 @@ const corner=[
   ['restaurant','Pizzeria Kivijalka'],['empty','Vapaa liiketila'],['convenience','Kioski Karkkipussi'],['beauty','Jalkahoitola Askel'],
   ['pet_grooming','Trimmaamo Tassu'],['craft','Ompelimo Neulansilmä'],['restaurant','Grilli Nakkipiha'],['hairdresser','Hiushuone Latva'],
 ] as const
+/** Among offices and workshops people buy lunch, and little else. */
+const lunch=[
+  ['restaurant','Lounas-Lempi'],['cafe','Kahvila Vuorotauko'],['restaurant','Lounasravintola Tarjotin'],['cafe','Aamukahvio Termos'],['restaurant','Henkilöstöravintola Kauha'],
+] as const
 const OLD=new Set(['classic','jugend','functional']),old=new WeakMap<Tile,boolean>()
 /** Streets of the time before the war have a shop in every house. Later the shops moved together, and most blocks have none. */
 function oldStreets(tile:Tile){
@@ -172,13 +176,13 @@ function oldStreets(tile:Tile){
   }
   return known
 }
-/** Houses of a suburb that keep shops at their foot: one in five. */
-const keeps=(seed:number)=>(Math.imul(seed^seed>>>15,0x2c1b3c6d)>>>0)%5===0
+/** Houses of a suburb that keep shops at their foot: one block of flats in five, and one office in three. */
+const keeps=(seed:number,one:number)=>(Math.imul(seed^seed>>>15,0x2c1b3c6d)>>>0)%one===0
 
 // Fill unsurveyed retail frontage only. Use the actual footprint and
 // pavement grade, leaving a break for the entrance between shops.
-function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType<typeof retail.get>,suburb=false):StreetRow[]{
-  const sellers=suburb?corner:traders
+function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType<typeof retail.get>,sellers:readonly (readonly [string,string])[]=traders):StreetRow[]{
+  const suburb=sellers!==traders
   if(b.landmark||b.sompa||b.ownedStreetFrontOpenings?.length||b.decorationCut||
     !finite(b.seed)||!finite(b.base)||!finite(b.top)||b.top-b.base<(block?7:8)||
     !['classic','jugend','functional','office','apartment','modern'].includes(String(b.kind)))return []
@@ -286,7 +290,7 @@ export function generatedRows(tile:Tile,b:Building):readonly StreetRow[]{
   const block=retail.get(b.id)
   if(block&&(b.mesh!==false||b.kind!=='office'||!finite(b.floors)||b.floors>2))return []
   const suburb=!block&&!highStreet&&!described(tile.x+96,tile.z+96)&&!oldStreets(tile)
-  const rows=!suburb?block||highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet,block):[]:finite(b.seed)&&keeps(b.seed)&&b.kind!=='office'?shoppingStreet(tile,b,false,undefined,true).slice(0,1):[]
+  const rows=!suburb?block||highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet,block):[]:finite(b.seed)&&keeps(b.seed,b.kind==='office'?3:5)?shoppingStreet(tile,b,false,undefined,b.kind==='office'?lunch:corner).slice(0,1):[]
   generated.set(b,rows)
   return rows
 }

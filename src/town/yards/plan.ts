@@ -207,7 +207,7 @@ export function yards(tile:YardTile):Prop[]{
       const plot={x,z,tx,tz,long:2.43,wide:.95}
       if(!s.fits(plot,STAND,{wall:1,road:2.4})||!s.same(h.x,h.z,x,z,true))continue
       // Nobody parks where others have to get past.
-      if(s.ground(x,z)===ASPHALT&&s.cuts(plot))continue
+      if(s.ground(x,z)===ASPHALT&&(s.meets(x,z)||s.cuts(plot)))continue
       s.stamp(plot,.5)
       add('parked_car',x,z,Math.atan2(tz,tx))
       left--
