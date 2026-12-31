@@ -1,13 +1,14 @@
 import {initialLevel} from '../../render/levels.js'
 import {modelled} from '../../render/models.js'
 import {deck} from './roof.js'
+import {FIRST_LAMP,LAMP_EVERY,ONE_END} from './solid/gateways.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../render/rainlight/shaders.js'
 import {mainsAt} from '../../render/storm.js'
 import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,luminance,max,min,mix,mod,normalLocal,
+import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,inverseSqrt,ivec2,length,luminance,max,min,mix,mod,normalLocal,
   normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4,ceil} from 'three/tsl'
 import {addLamplight} from '../../render/lamplight.js'
 import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
@@ -25,7 +26,7 @@ import {agedEdition,matterAt,weather} from './aged/maps.js'
 import {CAST,TIN} from './aged/grains.js'
 import {BOUNCED,CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomLamp,roomShare,throughGlass,thrown,twoPanes} from './glass.js'
 import {BAND} from './residential/districts.js'
-import {homeLight,homeRoom} from './residential/rooms.js'
+import {homeLight,homeRoom,throughCloth} from './residential/rooms.js'
 import {BLINDS,clothOver,depthOf,diceOf,freeOf,leafOf,mouldingOf,nicheOver,postOf,sideLit,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 import {burning,occupied} from '../../render/lit-windows.js'
@@ -1255,7 +1256,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               })
               deepDay.mulAssign(roomShare(u))
               inside.assign(deepDay)
-              lamps.assign(mix(lamps,cloth.mul(warmth).mul(lit).mul(1.37),drape))
+              lamps.assign(mix(lamps,cloth.mul(warmth).mul(lit).mul(throughCloth(frames.at.x.div(frames.half.max(.1)),frames.at.y.div(frames.high.max(.1)),vec3(tint,room,glassID),u.t,office)).mul(1.37),drape))
             })
             If((joined?entry.not().and(joined.not()):entry.not()).and(dist.lessThan(65)).and(inner.mul(pane).greaterThan(.01)),()=>{
               // The arch masks the room. Keep its blinds and shelves level.
@@ -1742,15 +1743,21 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       // Matt plaster. A ceiling sees the ground and never mirrors the sky.
       colour.mulAssign(mix(.93,1.04,noise(surface.xz.mul(.8))))
       If(house.x.lessThan(-3.5),()=>{
-        // In a passage daylight comes in only from the ends. A lamp under the ceiling every 6 m burns at night.
-        const end=max(min(field.x,field.z.sub(field.x)),0),away=fract(field.x.div(6)).sub(.5).mul(6),down=field.y
-        const lamp=float(1).div(away.mul(away).mul(.32).add(down.mul(down).mul(.22)).add(1))
+        // In a passage daylight comes in only from the ends. At night a lamp or two under the ceiling light a patch around them,
+        // and what the floor sends back keeps the rest from being black.
+        const end=max(min(field.x,field.z.sub(field.x)),0),down=field.y
+        const pitch=field.z.div(max(floor(field.z.div(LAMP_EVERY).add(.5)),1))
+        const away=select(field.z.greaterThan(ONE_END),field.x.sub(FIRST_LAMP),fract(field.x.div(pitch)).sub(.5).mul(pitch))
+        const roof=smoothstep(.5,.7,abs(normalWorldGeometry.y)),aside=abs(field.w)
+        const under=down.sub(.35),far=away.mul(away).add(aside.mul(aside)).add(under.mul(under)).add(.2)
+        const lamp=mix(aside,.4,roof).mul(inverseSqrt(far)).div(far).mul(.6)
+          .add(mix(exp(down.mul(-.7)).mul(.035),exp(aside.mul(-.5)).mul(.05),roof).mul(exp(abs(away).mul(-.25))))
         // The lower part has a coat of darker oil paint with a line above it.
         const dado=step(1.75,down),tone=mod(house.y,4).toVar()
         const oil=select(tone.lessThan(1),vec3(.60,.66,.56),select(tone.lessThan(2),vec3(.72,.60,.45),select(tone.lessThan(3),vec3(.57,.62,.68),vec3(.68,.46,.37))))
         colour.assign(mix(colour,colour.mul(oil),dado).mul(one.sub(line(abs(down.sub(1.75)),.025,fwidth(down).add(.004)).mul(.45))))
         colour.mulAssign(mix(.66,1,exp(end.mul(-.25))))
-        glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(night).mul(.95)))
+        glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(night)))
       })
     }).Else(()=>{roofs(colour)})
     return colour
@@ -1765,7 +1772,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const across=dot(vec3(n.z.negate(),0,n.x),u.sunDir)
     const facing=relief.x.mul(across).add(relief.y.mul(u.sunDir.y))
     light.directDiffuse.mulAssign(facing.mul(5).clamp(-.75,.42).mul(u.raking).add(1))
-    deepLamps(light)
+    // The walls of a passage have the light of their own lamp already. The lamps of the street and the shop next door do not know that
+    // a house stands between, so at night these walls take none of theirs.
+    If(house.x.greaterThan(-3.5),()=>{deepLamps(light)}).Else(()=>{
+      light.directDiffuse.mulAssign(one.sub(night))
+      light.directSpecular.mulAssign(one.sub(night))
+    })
   }
   // Let near and distant tiles share the facade program. Only the near
   // tiles take the sun map, and the same wall can move between levels.

@@ -5,7 +5,7 @@ import {createFitter} from '../web/town/buildings/residential/units.js'
 import {HEAD,fitOut,freeSpot} from '../web/town/buildings/shopfronts/fitout.js'
 import {claim} from '../web/town/buildings/shopfronts/index.js'
 import {LIGHTS,buildsOf,looksOf} from '../web/town/buildings/shopfronts/looks.js'
-import {FIRST,LONE,PLANS,createHours,firstGlow,glowAt,guarded,named,planOf,spills,trades} from '../web/render/shop-hours.js'
+import {NIGHTLONG,FIRST,LONE,PLANS,createHours,firstGlow,glowAt,guarded,named,planOf,spills,trades} from '../web/render/shop-hours.js'
 import {TRADES} from '../web/town/buildings/shopfronts/room.js'
 import {SCRAWLS,scrawlOf} from '../web/town/buildings/shopfronts/atlas.js'
 import {canWrite} from '../web/town/streets/clutter/letters.js'
@@ -35,6 +35,18 @@ test('a street at nine, at eleven and at three has other windows lit',()=>{
   assert.ok(nine.open>.35&&nine.open<.6&&nine.full>.08,JSON.stringify(nine))
   assert.ok(eleven.open>.1&&eleven.open<nine.open*.7&&eleven.dark>nine.dark,JSON.stringify(eleven))
   assert.ok(three.open<.06&&three.full>.02&&three.full<eleven.full&&three.dark>.5&&three.dark<.8,JSON.stringify(three))
+})
+
+test('no name burns over a black window',()=>{
+  for(const kind of [...kinds,'pub','fast_food','bicycle','pharmacy','bank'])for(let n=0;n<16;n++)for(let hour=0;hour<24;hour+=.25){
+    const plan=planOf(kind,n)
+    assert.ok(!named(plan,hour)||!['dark','lamp'].includes(glowAt(plan,hour)),`${kind} ${n} at ${hour}`)
+  }
+})
+
+test('the lamps of a gateway burn all night',()=>{
+  for(let hour=0;hour<24;hour+=.25)assert.equal(spills(NIGHTLONG,hour),1,`at ${hour}`)
+  assert.equal(spills(NIGHTLONG,2),1)
 })
 
 test('each kind of shop keeps its own hours',()=>{

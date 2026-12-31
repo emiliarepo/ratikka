@@ -130,6 +130,9 @@ export function createAir(u:SkyUniforms,grains:Texture){
   return {noise,gradient,glow,cloudSun}
 }
 
+/** The glow of a lit city low in a clear night sky. */
+const OVER_TOWN=[.013,.0095,.0075] as const
+
 export function createDome(u:SkyUniforms,grains:Texture){
   const {noise,gradient,glow}=createAir(u,grains),flat=u.clouds.value?undefined:flatClouds(u,noise)
   const stars=initialLevel.detail===2?createStars():undefined
@@ -144,6 +147,8 @@ export function createDome(u:SkyUniforms,grains:Texture){
     if(flat)col.assign(flat.streaks(d,h,col))
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
+      // The lamps of the city light the air above it, so that every roof has an edge.
+      if(deep)col.addAssign(vec3(...OVER_TOWN).mul(dark).mul(u.shutter).mul(h.mul(-3).exp()))
       // From above they come into view with their arcs.
       const turning=min(u.arcs.mul(40),1).toVar()
       if(stars){
