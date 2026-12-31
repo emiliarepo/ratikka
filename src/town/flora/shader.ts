@@ -182,7 +182,8 @@ export class LeafLight extends PhysicalLightingModel {
     if(this.blade?.weed&&u.sky)sky.mulAssign(mix(vec3(1),vec3(.62,.78,.85),u.sky.traced))
     // Light bounced from the surrounding autumn leaves reaches the shaded
     // side of the crown as well. Keep the sky on bark and evergreen needles.
-    const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())
+    // A weed has none of them around it. With the glow of a crown it stood like a small flame at the foot of a wall in the shade.
+    const deciduous=this.blade?.weed?float(0):step(cell,1).mul(u.autumn).mul(wood.oneMinus())
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
     // Where the crown itself is traced, a leaf shows what falls on its back too. It lets through about as much as it throws back, and greener.
     if(u.sky&&initialLevel.passes===3&&!this.blade?.low)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(shrub(cell).oneMinus()).mul(wood.oneMinus()).mul(max(step(2,cell).mul(step(cell,3)),u.broadleaf)).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))

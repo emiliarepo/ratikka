@@ -5,7 +5,10 @@ import {createGround} from '../web/town/ground/shader.js'
 import {flag,number} from '../web/render/gpu/nodes.js'
 import {createSky} from '../web/render/weather.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {LitMaterial} from '../web/render/gpu/lit.js'
+import {bladeColour,bladeTip} from '../web/town/flora/sward.js'
 import {enamel} from '../web/vehicles/cars/enamel.js'
+import {Fn,positionLocal,vec3} from 'three/tsl'
 import {boxOf,fragmentOf} from './fixtures/shader-uniforms.mjs'
 
 const at=<T,>(step:number,work:()=>T)=>{
@@ -30,4 +33,18 @@ test('worn earth in a lawn asks how much of a place is paved, on High and Ultra'
     const tile=ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)
     assert.ok((fragmentOf(boxOf(tile)).match(/textureGather/g)?.length??0)>=12)
   })
+})
+
+// A blade of grass is thinner than a pixel, so its colour ran on in the same way, and single points of a lawn shone green.
+test('a pixel at the edge of a blade of grass takes the colour of a place on the blade',()=>{
+  const blade=new LitMaterial()
+  blade.positionNode=Fn(()=>{
+    bladeColour.assign(vec3(.1,.2,.05))
+    bladeTip.assign(1)
+    return positionLocal
+  })()
+  blade.colorNode=bladeColour.mul(bladeTip)
+  const head=at(5,()=>fragmentOf(boxOf(blade))).split('fn main(')[1]
+  for(const name of ['bladeColour','bladeTip'])
+    assert.match(head,new RegExp(`@interpolate\\( ?perspective, centroid ?\\) ${name}\\b`),name)
 })
