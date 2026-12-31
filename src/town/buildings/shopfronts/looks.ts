@@ -31,7 +31,7 @@ export type Awning=0|1|2
 /** What carries the name: a deep board, a narrow one, a flat sheet of enamel, or nothing but letters on the stone. */
 export type Sign='board'|'slim'|'sheet'|'stone'
 /** The middle of each over the pavement, how high and how far out it is, and the height and place of its letters. */
-export const SIGNS={board:{y:3.01,high:.59,out:.26,letters:.47,at:3.005},slim:{y:2.93,high:.33,out:.08,letters:.29,at:2.93},sheet:{y:3.01,high:.5,out:.045,letters:.36,at:3.01},stone:{y:0,high:0,out:.02,letters:.42,at:3.03}} as const
+export const SIGNS={board:{y:3.01,high:.59,out:.26,letters:.47,at:3.005},slim:{y:2.95,high:.33,out:.18,letters:.29,at:2.95},sheet:{y:3.03,high:.5,out:.145,letters:.36,at:3.03},stone:{y:0,high:0,out:.12,letters:.38,at:3.01}} as const
 export interface Build {sign:Sign;
   /** Whether the door stands back from the street. */
   porch:boolean;timber:boolean;

@@ -17,7 +17,7 @@ import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
 import {closedShops,type SkyUniforms} from '../../../render/weather.js'
 import type {Building,Tile} from '../../ground/spatial.js'
-import {createFitter,shifting,type Fitter,type createUnits} from '../residential/units.js'
+import {createFitter,quarry,shifting,type Fitter,type createUnits} from '../residential/units.js'
 import {ageOf,type Age} from '../residential/sashes.js'
 import {HEAD,fitOut,houseDoor,type Cut,type Place} from './fitout.js'
 import {masonryLight} from '../facade.js'
@@ -187,7 +187,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     panel(x,y,d,wide,wide/s.aspect,tint,s.uv,s.ink)
   }
   /** What stands for a real front from afar: the bars, boards and paint of scripts/models/shops.py without their mouldings. */
-  function plainFront({cuts,entry,coat}:Cut,{x,y,width:w}:StreetRow['shops'][number],paint:number,timber:boolean,awning:Awning,sort:Sign){
+  function plainFront({cuts,entry,coat}:Cut,{x,y,width:w}:StreetRow['shops'][number],paint:number,timber:boolean,awning:Awning,sort:Sign,band:number){
     const bars=coat.getHex(),foot=timber?.12:.255,sill=timber?.47:.3,half=timber?.096:.057,last=cuts.length-1
     panel(x,y+(foot-.35)/2,.17,w,foot+.35,granite)
     for(const s of [-1,1])solid.quad(pt(x+s*w/2,y-.35,.08),pt(x+s*w/2,y-.35,.17),pt(x+s*w/2,y+foot,.17),pt(x+s*w/2,y+foot,.08),granite)
@@ -210,7 +210,8 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const from=i?cut-half:cut,to=i<last?cut+half:cut
       box(x+(from+to)/2,y+HEAD/2,.2,to-from,HEAD,.1,bars)
     }
-    const plate=SIGNS[sort],wall=sort==='board'?.27:.07
+    const plate=SIGNS[sort],wall=sort==='board'?.27:.11
+    if(sort!=='board')box(x,y+3.03,.1,w,.62,.1,band)
     if(sort!=='stone')box(x,y+plate.y,plate.out,w,plate.high,plate.out-.02,paint)
     if(sort==='board')box(x,y+3.34,.335,w,.06,.335,zinc)
     if(!awning)return
@@ -244,18 +245,21 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const left=x-w/2
     const panes=Math.max(1,Math.round(w/span)),own=frontLights(row,shop),shuts=own[0][1],lit=shuts+2*look.light
     lights.push(...own)
-    const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count:panes,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,build,shuts,look,chance:code%1,
+    const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count:panes,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,build,stone:quarry(house?.seed??address%997),shuts,look,chance:code%1,
       depth:(from,to)=>free?.([-1,1].flatMap(s=>[from,to].map(d=>{const [px,,pz]=pt(x+s*(w/2-.03),0,-d);return [px,pz] as const})))??false,
       door:shopDoor(row,shop),spot:(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]}):undefined
     const cuts=real?.cuts.map(u=>x+u)??Array.from({length:panes+1},(_,i)=>left+i*w/panes),count=cuts.length-1
     const frame=timber?0x49332b:iron
     // Letters without a ground need a model behind them. Elsewhere they get a narrow board.
-    const sort:Sign=build.sign==='stone'&&!real?'slim':build.sign,plate=SIGNS[sort],cloth=plate.out-.04
+    const sort:Sign=build.sign==='stone'&&!real?'slim':build.sign,plate=SIGNS[sort],cloth=plate.out-.04,band=quarry(house?.seed??address%997).getHex()
     solid.with(real&&{place:real})
     print.with(real&&{place:real})
-    if(real)plainFront(real,shop,paint,timber,awning,sort)
+    if(real)plainFront(real,shop,paint,timber,awning,sort,band)
     else if(sort==='board'||shop.store)panel(x,y+1.49+rise/2,.085,w,3.54+rise,frame)
-    else panel(x,y+1.25,.085,w,3.06,frame)
+    else{
+      panel(x,y+1.25,.085,w,3.06,frame)
+      box(x,y+3.05,.1,w,.58,.1,band)
+    }
     // A darker stone foot continues into the paving on a sloping street.
     if(near&&!real){
       const right=left+w
@@ -286,7 +290,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
           tape(u+side*(room/2-.16),1.62,hours)
           tape(u+side*(room/2-.16),1.4,cards)
         }
-        if(room>.8&&pick%5<2&&!food){
+        if(room>.8&&pick%5<1&&!food){
           const side=pick%2?1:-1,at=u+side*(room/2-.3),first=posters[pick%posters.length]
           if(i===(seed%2?count-1:0))tape(u,1.5,first)
           else{
@@ -366,8 +370,8 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     ink.with(real&&{place:real,back:0})
     const tall=plate.letters*(look.capitals?1:1.17)
     // On stone the letters stand off the wall, dark at the edges that lie in their own shade.
-    if(sort==='stone')for(const [k,d] of [.02,.034].entries())text(sign,x+.008*(2-k),y+plate.at-.008*(2-k),d,w-.5,tall,paint,face,0x15110d)
-    text(sign,x,y+plate.at,sort==='stone'?.05:plate.out+.01,w-(sort==='stone'?.5:.28),tall,paint,face,sort==='stone'?build.ink:0xffffff)
+    if(sort==='stone')for(const [k,d] of [.12,.134].entries())text(sign,x+.008*(2-k),y+plate.at-.008*(2-k),d,w-.5,tall,paint,face,0x15110d)
+    text(sign,x,y+plate.at,sort==='stone'?.15:plate.out+.01,w-(sort==='stone'?.5:.28),tall,paint,face,sort==='stone'?build.ink:0xffffff)
     ink.with()
     if(near&&awning&&!real){
       const stripes=awning===1?1:Math.round(w/.45)|1

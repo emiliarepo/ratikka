@@ -9,7 +9,7 @@ import numpy as np
 import insides
 from doors import FIELD, leaf, plate, pull, turned_out
 from fittings import bar
-from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, DOOR, FRAME, GOODS, INK, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
+from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, DOOR, FRAME, GOODS, GRANITE, INK, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
 from windows import section, smooth
 
 WIDE, HIGH, DEEP = 2.4, 2.72, .95
@@ -171,6 +171,18 @@ def fascia(detail=2, wide=WIDE):
     for side in (-1, 1):
         ring = [(side * w, y, z) for z, y in rows]
         s.face(ring if side < 0 else ring[::-1], WOOD)
+    return s
+
+
+def lintel(detail=2, wide=WIDE):
+    """A band of stone over the glass, which carries the name where there is no deep board. It covers what the wall has there."""
+    s, w = Shape(), wide / 2
+    line = [(0, 0), (.1, 0), (.1, .55), (.115, .56), (.115, .6), (.1, .61), (0, .62)]
+    for (za, a), (zb, b) in zip(line, line[1:]):
+        s.face([(-w, a, za), (w, a, za), (w, b, zb), (-w, b, zb)], GRANITE)
+    for side in (-1, 1):
+        ring = [(side * w, y, z) for z, y in line]
+        s.face(ring if side < 0 else ring[::-1], GRANITE)
     return s
 
 
@@ -433,7 +445,7 @@ def shapes():
         put(parts, 'stage-'+kind, stage(kind))
         put(parts, 'side-'+kind, side(kind))
     put(parts, 'lobby', lobby())
-    for name in ('fascia', 'slim', 'sheet', 'porch', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant'):
+    for name in ('fascia', 'lintel', 'slim', 'sheet', 'porch', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant'):
         make = globals()[name]
         put(parts, name, make(), make(1))
     put(parts, 'books', books())

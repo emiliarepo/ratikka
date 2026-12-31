@@ -55,7 +55,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   'balcony-jugend':{wide:2.2,high:.98},'balcony-classic':{wide:2.2,high:.98},'balcony-functional':{wide:2.2,high:.95},
   jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
   pipe:{wide:1,high:3.1,edge:.5},
-  'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},porch:{...pane,wide:1.15,edge:.1},slim:{wide:2.4,high:.41},sheet:{wide:2.4,high:.58,edge:.1},
+  'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},porch:{...pane,wide:1.15,edge:.1},slim:{wide:2.4,high:.41},lintel:{wide:2.4,high:.62},sheet:{wide:2.4,high:.58,edge:.1},
   'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
   'room-boards':{...pane,edge:0},'room-tiles':{...pane,edge:0},station:{wide:.96,high:2.05},counter:{wide:1.26,high:1.34,edge:.1},case:{wide:1.24,high:1.27,edge:.05},setting:{wide:1.45,high:.95,edge:.4},
   stool:{wide:.4,high:.77,edge:.2},foldtable:{wide:1.2,high:.95,edge:.1},booktable:{wide:1.2,high:1,edge:.1},gondola:{wide:1.2,high:1.5,edge:.05},menu:{wide:1.2,high:2.42,edge:.06},picture:{wide:1.2,high:2.4,edge:.6},

@@ -1,3 +1,4 @@
+import {Color} from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createFitter} from '../web/town/buildings/residential/units.js'
@@ -29,7 +30,7 @@ test('what stands in a shop stays inside, between the stage and the back wall, a
   for(let trade=0;trade<TRADES.length;trade++)for(const width of [2.6,4.2,6.6,9])for(let seed=0;seed<8;seed++)for(const side of [-1,1]){
     let end=0
     const fitter=createFitter()
-    fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width,count:3,trade,kind:'shop',seed,paint:0x293f56,timber:false,awning:0,build:{sign:'stone',porch:seed%2===0},door:{wide:1.1,side},shuts:.5,look:{light:1,night:2},chance:.3,
+    fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width,count:3,trade,kind:'shop',seed,paint:0x293f56,timber:false,awning:0,build:{sign:'stone',porch:seed%2===0},stone:new Color(.3,.3,.3),door:{wide:1.1,side},shuts:.5,look:{light:1,night:2},chance:.3,
       depth:(_,to)=>to<4&&(end=to)>0})
     const inside=fitter.units.filter(u=>u.wall),name=`${TRADES[trade]} of ${width} m, ${seed}`
     assert.ok(inside.some(u=>u.part.startsWith('room-')),name)
@@ -43,7 +44,7 @@ test('what stands in a shop stays inside, between the stage and the back wall, a
     }
   }
   const shoes=createFitter()
-  fitOut(shoes,{spot:(u,up=0)=>[u,up,0,1,0],width:8,count:3,trade:1,kind:'shoes',seed:2,paint:0,timber:false,awning:0,build:{sign:'stone',porch:false},shuts:.5,look:{light:1,night:2},chance:.3,depth:()=>true})
+  fitOut(shoes,{spot:(u,up=0)=>[u,up,0,1,0],width:8,count:3,trade:1,kind:'shoes',seed:2,paint:0,timber:false,awning:0,build:{sign:'stone',porch:false},stone:new Color(.3,.3,.3),shuts:.5,look:{light:1,night:2},chance:.3,depth:()=>true})
   assert.ok(shoes.units.some(u=>u.part==='shelf-shoes')&&!shoes.units.some(u=>u.part==='bust'),'a shoe shop sells shoes')
   assert.ok(new Set(taken).size>12,'the shops differ')
   assert.ok(HEAD>2.5)
@@ -87,8 +88,9 @@ test('fronts of a street are built in four ways, fewer than half have an awning,
 test('a window shows its goods in groups with space between, and changes with the season',()=>{
   for(let seed=0;seed<12;seed++)for(const kind of ['clothes','cafe','books']){
     const fitter=createFitter()
-    fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:8,count:3,trade:['cafe','clothes','food','books'].indexOf(kind),kind,seed,paint:0,timber:false,awning:2,build:{sign:'sheet',porch:true},door:{wide:1.1,side:1},shuts:.5,look:{light:1,night:2},chance:.3,depth:()=>true})
+    fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:8,count:3,trade:['cafe','clothes','food','books'].indexOf(kind),kind,seed,paint:0,timber:false,awning:2,build:{sign:'sheet',porch:true},stone:new Color(.3,.3,.3),door:{wide:1.1,side:1},shuts:.5,look:{light:1,night:2},chance:.3,depth:()=>true})
     for(const season of ['spring','summer','autumn','winter'])assert.ok(fitter.units.some(u=>u.season===season),season)
+    assert.ok(fitter.units.some(u=>u.part==='lintel'),'a band of stone hides the windows over the glass')
     assert.ok(fitter.units.filter(u=>u.part==='bust').length<=4)
     assert.equal(fitter.units.filter(u=>u.opening).length,fitter.units.filter(u=>/^(bay|porch)/.test(u.part)).length,'one hole in the wall for each pane, and one before the door')
   }

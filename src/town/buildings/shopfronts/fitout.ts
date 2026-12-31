@@ -40,6 +40,8 @@ export interface ShopFront {
   look:Pick<Look,'light'|'night'>
   /** From 0 to 1, for the paint of its walls. */
   chance:number
+  /** The stone of its house. */
+  stone:Color
   /** Takes the space from so many to so many metres behind the wall, if that is free. */
   depth:(from:number,to:number)=>boolean
 }
@@ -54,7 +56,7 @@ export interface Cut {coat:Color;cuts:readonly number[];entry?:number}
 
 /** Puts a real front on a shop: frames, glass and a door in the opening, a stage with goods and lamps behind the glass. The room
  * that the panes paint moves to the back of the stage. */
-export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,build:{sign,porch},door:entry,shuts,look,chance,depth}:ShopFront):Place&Cut&{back?:number;porch:number}{
+export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,build:{sign,porch},door:entry,shuts,look,chance,depth,stone}:ShopFront):Place&Cut&{back?:number;porch:number}{
   // A narrow shop has a shallow stage, or whoever comes along the street sees only its side wall.
   const deep=Math.min(1,Math.max(.6,width*.25)/DEEP),out=GLASS*(deep-1)
   const style=timber?'timber':'metal',coat=timber?new Color(paint):metals[seed%metals.length],canvas=new Color(paint)
@@ -77,7 +79,12 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
     put('entry-'+style,at,0,[door,HEAD],recess?{out:-recess}:{opening:'square'})
     if(!recess)put('lobby',at,0,[door,HEAD],{deep,out})
   }
-  if(sign!=='stone')put(sign==='board'?'fascia':sign,0,HEAD,[width,{board:BOARD-HEAD,slim:.41,sheet:.58}[sign]],{coat:canvas})
+  if(sign==='board')put('fascia',0,HEAD,[width,BOARD-HEAD],{coat:canvas})
+  else{
+    // The windows of the house stay behind a board. A band of its stone hides them where there is none.
+    put('lintel',0,HEAD,[width,.62],{trim:stone,bay:[shop.bay[0]+128,shuts,0,0]})
+    if(sign!=='stone')put(sign,0,HEAD+.02,[width-.1,sign==='slim'?.41:.58],{coat:canvas,out:.1})
+  }
   const floor=timber?.46:.29,own=kind==='shoes'?['shoesteps']:wares[TRADES[trade]??'clothes']
   // Goods in a few groups with room between them, as a window dresser sets them: something tall, something low a little in front, and a price.
   // One group is of the season.
@@ -103,7 +110,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
   const spots=Math.max(2,Math.round(rest/.9))
   for(let i=0;i<spots;i++)put('spot',from+(i+.5)*rest/spots,HEAD-.035,[1,1])
   // Without a deep board its cloth begins at the wall.
-  if(awning)put('awning',0,HEAD,[width,.6],{trim:canvas,out:sign==='board'?0:.05-.25,bay:[shop.bay[0]+(awning===1?128:0),shuts,0,0]})
+  if(awning)put('awning',0,HEAD,[width,.6],{trim:canvas,out:sign==='board'?0:-.16,bay:[shop.bay[0]+(awning===1?128:0),shuts,0,0]})
   else if(sign==='board'&&(timber||eatery(kind)))for(let i=0,k=Math.max(2,Math.round(width/1.6));i<k;i++)put('swan',-width/2+(i+.5)*width/k,HEAD+.5,[1,1])
   if(to){
     const [,,,dx,dz]=spot(0),ways={out:[1,0],right:[0,1],left:[0,-1],in:[-1,0]} as const
