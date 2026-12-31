@@ -4,6 +4,7 @@ import {lobbies,lobby} from '../asema/hall-plan.js'
 import * as T from 'three'
 import {initialLevel} from '../../../render/levels.js'
 import {packCopies} from '../../../render/packed.js'
+import type {Laid} from '../../../render/gpu/paving.js'
 import {batch} from '../laiturikatos/frame.js'
 import type {YardData} from './data.js'
 type Finish = 'deck'|'bed'|'studs'
@@ -11,6 +12,8 @@ type Batch = ReturnType<typeof batch>
 
 export const replacedIds=['b739969']
 const c=Math.cos(.052),s=Math.sin(.052)
+/** Worn concrete gives back a good third of the light. Cream, the platforms were one glaring sheet at noon. */
+const CONCRETE=0xa5a098
 const steel=0x5a4940, ink=0x303638, red=0xc03725
 
 // The house along track 19 stands up to 0.7 m from the edge of the mapped platform. Its paving goes on to the wall.
@@ -49,6 +52,7 @@ function* finish(kind: Finish){
   map.magFilter=T.LinearFilter
   map.anisotropy=4
   map.needsUpdate=true
+  if(kind==='deck')map.userData.laid={across:4,down:8,bond:true,metres:4} satisfies Laid
   return map
 }
 
@@ -89,18 +93,18 @@ export function* yardSteps(data:YardData,ring=false,laid=false){
   for(const [kind,,a,b,l,m,r,t] of [...data.spans,...data.tracks.some(({track})=>track===19)?[beside]:[]]){
     if(kind==='deck'){
       const wells=ring?centralWells.filter(w=>w.n<a&&w.b>b&&w.l>=Math.max(l,m)&&w.r<=Math.min(r,t)):[]
-      if(!wells.length)strip(deck,a,b,l,m,r,t,4.1,0xcac1b2)
+      if(!wells.length)strip(deck,a,b,l,m,r,t,4.1,CONCRETE)
       const left=(z:number)=>l+(m-l)*(a-z)/(a-b)
       const right=(z:number)=>r+(t-r)*(a-z)/(a-b)
       let start=a
       for(const w of wells.sort((u,v)=>v.b-u.b)){
         const end=Math.min(a,w.b),next=Math.max(w.n,b)
-        if(start>end)strip(deck,start,end,left(start),left(end),right(start),right(end),4.1,0xcac1b2)
-        strip(deck,end,next,left(end),left(next),w.l,w.l,4.1,0xcac1b2)
-        strip(deck,end,next,w.r,w.r,right(end),right(next),4.1,0xcac1b2)
+        if(start>end)strip(deck,start,end,left(start),left(end),right(start),right(end),4.1,CONCRETE)
+        strip(deck,end,next,left(end),left(next),w.l,w.l,4.1,CONCRETE)
+        strip(deck,end,next,w.r,w.r,right(end),right(next),4.1,CONCRETE)
         start=next
       }
-      if(wells.length&&start>b)strip(deck,start,b,left(start),left(b),right(start),right(b),4.1,0xcac1b2)
+      if(wells.length&&start>b)strip(deck,start,b,left(start),left(b),right(start),right(b),4.1,CONCRETE)
       for(const [x,u] of [[l,m],[r,t]])
         g.quad([x,3,a],[u,3,b],[u,4.1,b],[x,4.1,a],0x746e64)
     }else strip(bed,a,b,l,m,r,t,3.26,0x817469)
@@ -131,7 +135,7 @@ export function* yardSteps(data:YardData,ring=false,laid=false){
         const d=tr.side
         strip(target,a,end,x+l*d,v+l*d,x+r*d,v+r*d,h,col)
       }
-      band(1.8,2.24,4.108,0xe3ded0)
+      band(1.8,2.24,4.108,0xd0ccc2)
       band(2.24,2.57,4.112,0xedc657,studs)
       band(2.57,2.62,4.109,0x777165)
       band(2.64,2.72,4.11,0xfdf7e6)

@@ -46,10 +46,10 @@ test('yard keeps rail, platform, sleeper and catenary geometry with original tex
   })
   // Yard buffers including the new rail profile and texture pixels.
   assert.deepEqual(actual,[
-    ['b6a976108ed45245d92478dd9f1eb4996482c3c889c418d29376b1cd40277ed7',false,true,'MeshPhongMaterial'],
+    ['1b1eb9055363714d85f213d9b998387fb35634420a164aea84ddc91ad1b7d0cc',false,true,'MeshPhongMaterial'],
     ['bc692cf4c7c5b0aedbcd2edacc507c5b31f616d2f90d2049e71656c3f52cea26',false,true,'MeshPhongMaterial'],
     ['991b95518e856ad958a54d24332e1780afd776a6a49ce07f4a1e9d8b7824611f',false,true,'MeshPhongMaterial'],
-    ['7a536d8d9195a265dc89551ac5cf3f6697d294e7fcd71d3b771ab5032b921282',false,true,'MeshPhongMaterial'],
+    ['b998659c5751f0d9cf9683c0a4d743ba3faad005b90a388c6e71937034e5b7e2',false,true,'MeshPhongMaterial'],
     ['3f9e4d3f3c1c504bd8d2a381f4a9bb9e7b47cd9a6854c872a7be3f99ad66c28a',false,true,'MeshLambertMaterial'],
   ])
   assert.equal(createHash('sha256').update(JSON.stringify(overhead.bases)).digest('hex'),
