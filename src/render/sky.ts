@@ -31,7 +31,9 @@ const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
 export const rimmed=(rim:Rim,d:Node<'vec3'>,col:Node<'vec3'>)=>{
   const y=clamp(d.y,0,1),side=facing(rim,d).toVar(),{x:band,y:reach,z:climb}=rim.rim
   const lift=y.sub(.17).div(.1),rose=exp(lift.mul(lift).negate()).mul(float(1).sub(smoothstep(.2,.75,side))).mul(band)
-  return mix(mix(col,rim.belt,rose),rim.sunside,pow(side,reach).mul(exp(y.mul(climb).negate())))
+  // Straight up there is no side.
+  const aside=smoothstep(0,.35,d.xz.length())
+  return mix(mix(col,rim.belt,rose),rim.sunside,pow(side,reach).mul(exp(y.mul(climb).negate())).mul(aside))
 }
 /** At one optical depth the opposite bank retains about 60% of its contrast. */
 export function clearAir(path:Node<'float'>){
@@ -68,6 +70,9 @@ export const hazeTowards=(u:SkyUniforms)=>{
   return fog(mix(colour,rain,amount.div(both)),both)
 }
 
+/** How far a view goes into a front that is on its way. */
+const gustAt=(u:SkyUniforms,d:Node<'vec3'>)=>smoothstep(.05,.3,dot(d.xz,COMING)).mul(smoothstep(45000,25000,u.front))
+
 /** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea and the
  * panorama for everything else that mirrors ask here, so they agree. Flat clouds are in the sky alone. `wide` is a pixel in radians. Without it the thin ice clouds are left out. */
 export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide?:number){
@@ -94,7 +99,10 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
       tint.assign(tint.mul(u.lid.oneMinus()).add(closed))
     })
     // Far clouds take the colour of the air in front of them. An overcast day is grey but not hazy, so its deck shows its bands down to the shore.
-    const near=exp(far.negate().div(mix(26000,60000,u.lid))),shown=share.mul(smoothstep(.001,.05,h)).toVar()
+    // A front is dark down to the ground, and grey rather than blue.
+    const gust=gustAt(u,d).toVar()
+    tint.assign(mix(tint,vec3(dot(tint,vec3(.2126,.7152,.0722))),gust.mul(.6)))
+    const near=exp(far.negate().div(mix(mix(26000,60000,u.lid),60000,gust))),shown=share.mul(smoothstep(.001,mix(.05,.006,gust),h)).toVar()
     out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
     // The storm stands lower than all other clouds, or before them.
     const gale=u.storm.value
@@ -203,9 +211,9 @@ export function createDome(u:SkyUniforms,grains:Texture){
     })
     const over=(flat?flat.over(d,h,distSun,col):cloudsOver(u,d,col,.0007)).toVar(),veil=over.a
     col.assign(over.rgb)
-    const through=mix(veil,1,amber.mul(flat?.76:.2)).toVar()
+    const through=mix(veil,1,amber.mul(flat?.76:.2)).toVar(),hazy=flat?.53:mix(.53,.06,gustAt(u,d))
     col.addAssign(vec3(1,.88,.46).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
-    col.addAssign(glow(distSun).mul(mix(.53,1,through)).mul(deep?mix(vec3(1),deep,smoothstep(.02,.3,distSun)):1))
+    col.addAssign(glow(distSun).mul(mix(hazy as Node<'float'>,1,through)).mul(deep?mix(vec3(1),deep,smoothstep(.02,.3,distSun)):1))
     const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
     if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))

@@ -44,7 +44,7 @@ export function createCirrus(display:Display,size:number){
       all.addAssign(back.oneMinus())
     })
     const body=field(p,[[5,41,.5],[12,43,.28],[31,47,.14],[90,49,.08]]).toVar()
-    const share=sum.div(all).mul(1.15).add(smoothstep(.51,.86,body).mul(.3)).mul(smoothstep(.48,.74,body))
+    const share=sum.div(all).mul(1.15).add(smoothstep(.51,.86,body).mul(hooks.mul(-.36).add(.444))).mul(smoothstep(.48,.74,body))
     return vec4(share.clamp(0,1),0,0,1)
   })())
   const seen=texture(map.texture)

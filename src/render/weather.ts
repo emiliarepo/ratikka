@@ -422,7 +422,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       u.sheer.value=initialLevel.passes>=2?sheer(degrees)*(1-grey)*(1-mist)*(1-.6*(own?.pale??0)*(1-closed)):0
       const daylit=u.daylit.value=clearDay*(1-Math.max(below,roof))
       const milk=u.milk.value=own?own.veil*(1-closed):0
-      u.ice.value=own?own.ice*1.5*(1-closed):1
+      u.ice.value=own?own.ice*1.15*(1-closed):1
       u.trails.value=own?own.trails*(1-closed)*(1-night):0
       airAt(degrees,skyState,air)
       if(own)dayAir(air,own,1-closed)

@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {If,abs,dot,exp,float,max,sin,smoothstep,vec3} from 'three/tsl'
+import {If,abs,dot,exp,float,max,mix,sin,smoothstep,vec3} from 'three/tsl'
 import {mod} from '../core/route.js'
 import {four,pair} from './gpu/nodes.js'
 
@@ -34,7 +34,7 @@ export function createPlanes(lasting:F){
             const real=age.mul(SPREADS).add(NARROW).toVar(),half=max(real,metre.mul(.8)).toVar(),across=bent.div(half).toVar()
             // Two lines at first, one from each wing, and later a row of soft lumps.
             const young=smoothstep(4,40,age).oneMinus(),pair=exp(abs(across).sub(.5).pow2().mul(-14)).mul(young).add(exp(across.mul(across).mul(-1.6)).mul(young.oneMinus()))
-            const torn=smoothstep(.12,.62,fine.r.mul(.75).add(lump.r.mul(.5)).add(young.mul(.6)))
+            const torn=smoothstep(.12,.62,mix(fine.r,.5,smoothstep(12,45,metre)).mul(.75).add(lump.r.mul(.5)).add(young.mul(.6)))
             sum.assign(max(sum,pair.mul(torn).mul(exp(age.div(life).mul(-1.5))).mul(real.div(half)).mul(smoothstep(.35,1.6,age)).mul(state.w)))
           })
         }

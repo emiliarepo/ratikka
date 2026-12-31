@@ -59,10 +59,10 @@ export function skyOf(air:Air,{height,warm}:Ground,weather:Weather):DaySky{
   // The breeze from the sea holds the shore clear. In the evening the sea is the warmer one, and a bank stands far out.
   const calm=1-ramp(breeze,4,7),evening=warm*(1-ramp(height,.12,.4))*calm*ramp(low,.5,.7),ashore=heat*calm>evening?ramp(heat*calm,.45,.65):0-ramp(evening,.2,.45)
   const overcast=weather==='overcast'?1:0,veil=near*ramp(high,.4,.75)*(1-overcast),ice=ramp(high,.3,.75)*(1-.6*veil)*(1-overcast),rows=ramp(mid,.5,.82)*(1-.5*sinking)*(1-.7*veil)*(1-overcast)
-  const heaps=clamp(Math.max(.72*grown,.7*torn,.75*Math.max(0,-ashore))*(1-.7*veil)*(1-overcast),0,.8)
+  const heaps=clamp(Math.max(.72*grown,.7*torn,.75*Math.max(0,-ashore))*(1-ramp(veil,.1,.6))*(1-overcast),0,.8)
   return {
     from:LOOKS[weather].cloud,open:(1-overcast)*(1-.75*veil)*(1-.35*ramp(heaps,.4,.7)),
-    heaps,wide:clamp(.42+.5*grown*(1-sinking)+.35*torn+.4*Math.max(0,-ashore),.35,1),tall:clamp(.45+.95*grown*(1-sinking)-.1*torn+.7*Math.max(0,-ashore),.4,1.3),base:mix(mix(1700,800,low),620,torn),torn,ashore,
+    heaps,wide:clamp(.42+.5*grown*(1-sinking)+.35*torn+.4*Math.max(0,-ashore),.35,1),tall:clamp(.45+.95*grown*(1-sinking)-.1*torn+1.1*Math.max(0,-ashore),.4,1.6),base:mix(mix(1700,800,low),620,torn),torn,ashore,
     rows,veil,ice,hooks:ramp(jet,22,42),trails:ramp(high,.3,.5)*(1-.8*veil)*(1-overcast),
     rolls:ramp(aloft-breeze,0,6)*mix(.45,1,ramp(breeze,2,7)),pale:sinking*(1-ramp(breeze,4,8))*(1-overcast),field:0,
   }

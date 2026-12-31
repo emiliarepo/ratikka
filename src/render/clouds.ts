@@ -205,8 +205,8 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   const flock=(q:V2)=>{
     const far=shape(vec3(q.x,700,q.y),19000).toVar(),bent=q.add(vec2(far.a,far.b).sub(.5).mul(3800)).toVar()
     const along=bent.x.mul(.83).sub(bent.y.mul(.56)).toVar(),across=bent.x.mul(.56).add(bent.y.mul(.83)).toVar()
-    const lump=shape(vec3(along,clock.mul(.12).add(300),across.mul(.78)),1500).toVar(),row=sin(along.div(112)).mul(.5).add(.5)
-    return lump.r.mul(1.15).add(row.mul(.2)).add(lump.g.sub(.45).mul(.35)).add(far.b.sub(.5).mul(2.3)).add(rows.mul(1.15)).sub(1.62)
+    const lump=shape(vec3(along,clock.mul(.12).add(300),across.mul(.93)),1450).toVar(),row=sin(along.div(112)).mul(.5).add(.5)
+    return lump.r.mul(1.15).add(row.mul(.15)).add(lump.g.sub(.45).mul(.35)).add(far.b.sub(.5).mul(2.3)).add(rows.mul(1.15)).sub(1.62)
   }
   /** How dense the cloud is in a place, from 0 to 1, and how many metres it lies inside. `fine` also cuts the smallest curls, which light on its way through can do without. */
   const density=(p:V3,fine?:F)=>{
@@ -295,20 +295,24 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       // From afar it is a wall of towers. Their heads shine where they face the sun, and their feet are dark.
       If(wall.lessThan(FAR*1.4),()=>{
         const along=d.x.mul(COMING.y).sub(d.z.mul(COMING.x)).mul(wall).add(dot(gone,vec2(COMING.y,COMING.x.negate()))).toVar()
-        const head=(a:F|number,b:F|number)=>shape(vec3(along.add(a),up.sub(clock.mul(.4)).add(b),edge.mul(.2)),6400).toVar()
-        const here=head(0,0),lump=here.r.mul(.7).add(here.g.mul(.3)).toVar(),wide=shape(vec3(along,3300,0),23000).b.sub(.5).toVar()
-        const top=wide.mul(9000).add(4300).add(lump.sub(.42).mul(3800)).mul(smoothstep(1500,9000,edge)).toVar()
-        const part=smoothstep(0,420,top.sub(up)).mul(smoothstep(low.mul(.75),low.mul(1.25),up)).mul(smoothstep(FAR*1.4,FAR*.7,wall)).mul(left).toVar()
-        const next=head(sun.x.mul(COMING.y).sub(sun.z.mul(COMING.x)).mul(420),sun.y.mul(420)),slope=lump.sub(next.r.mul(.7).add(next.g.mul(.3)))
+        // Heads of three sizes on each other. One size alone is a wall of balls.
+        const head=(a:F|number,b:F|number)=>{
+          const x=along.add(a),y=up.sub(clock.mul(.4)).add(b),large=shape(vec3(x,y.mul(.8),700),17000).toVar(),small=shape(vec3(x.add(large.b.mul(2600)),y.add(large.a.mul(1900)),2900),5600).toVar()
+          return large.r.mul(.62).add(large.b.mul(.2)).add(small.r.mul(.2)).add(small.g.mul(.1)).toVar()
+        }
+        const lump=head(0,0),wide=shape(vec3(along,3300,0),23000).b.sub(.5).toVar()
+        const top=wide.mul(9000).add(4300).add(lump.sub(.5).mul(6500)).toVar()
+        const part=smoothstep(0,420,top.sub(up)).mul(smoothstep(low.mul(.75),low.mul(1.25),up)).mul(smoothstep(FAR*1.4,FAR*.7,wall)).mul(smoothstep(700,3200,edge)).mul(left).toVar()
+        const next=head(sun.x.mul(COMING.y).sub(sun.z.mul(COMING.x)).mul(420),sun.y.mul(420)),slope=lump.sub(next)
         // With the sun behind it only the rim shines, and all else is dark.
         const high=lift(up.div(max(top,1500))).toVar(),faced=lift(dot(sun.xz,COMING).mul(-.8).add(.3)).toVar(),rim=smoothstep(900,60,top.sub(up)).mul(.5)
-        sunny.addAssign(part.mul(lift(slope.mul(2.6).add(.42)).mul(high.mul(.75).add(.1)).mul(faced).add(rim.mul(faced.oneMinus()))).mul(.75))
-        airy.addAssign(part.mul(high.mul(.36).add(.06)).mul(lump.mul(.7).add(.6)))
+        sunny.addAssign(part.mul(lift(slope.mul(1.9).add(.45)).mul(high.mul(.75).add(.1)).mul(faced).add(rim.mul(rim).mul(1.5).mul(faced.oneMinus()))).mul(.75))
+        airy.addAssign(part.mul(high.mul(high).mul(.95).add(.02)).mul(lump.mul(2).sub(.15).max(0)))
         left.subAssign(part)
       })
       const s=edge.add(3500).div(nearing).toVar(),q=vec3(d.x.mul(s).add(drift.x),0,d.z.mul(s).add(drift.y)).toVar()
-      const streak=shape(vec3(q.x,900,q.z),5200).b.sub(.5).mul(1.5).add(shape(vec3(q.x,1500,q.z),1300).b.sub(.5).mul(.5)).add(.62)
-      const part=lift(streak).mul(smoothstep(FAR*1.2,FAR*.4,s)).mul(smoothstep(low.add(500),low.mul(.4),d.y.mul(s))).mul(.75).mul(left).toVar()
+      const streak=shape(vec3(q.x,900,q.z),5200).b.sub(.5).mul(1.5).add(shape(vec3(q.x,1500,q.z),1300).b.sub(.5).mul(.5)).add(1.05)
+      const part=lift(streak).mul(smoothstep(FAR*1.2,FAR*.4,s)).mul(smoothstep(low.add(500),low.mul(.4),d.y.mul(s))).mul(.94).mul(left).toVar()
       airy.addAssign(part.mul(.16))
       left.subAssign(part)
     })
@@ -336,8 +340,8 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
         depth.addAssign(shape(vec3(q.x,clock.mul(.2),q.z),1000).g.sub(.38).mul(.34).mul(fine))
         const gale=smoothstep(0,5200,behind(q)).toVar(),part=smoothstep(0,.25,depth.add(max(deck,gale).mul(2.1)).sub(1.35)).toVar()
         // Even cloud has no dark undersides, only places that are a little thinner.
-        const dark=max(gale.sub(deck),0).mul(.45).oneMinus()
-        sum.addAssign(vec3(exp(depth.mul(-2.2)).mul(1.65).mul(dark),mix(lift(float(1.1).sub(depth)),lift(float(.8).sub(depth.mul(mix(.6,1.1,rolls)))),calm).mul(dark),1).mul(part))
+        const dark=max(gale.sub(deck),0).mul(.55).oneMinus()
+        sum.addAssign(vec3(exp(depth.mul(-2.2)).mul(1.65).mul(dark.pow(4)),mix(lift(float(1.1).sub(depth)),mix(lift(float(.8).sub(depth.mul(.6))),exp(depth.mul(-1.6)).mul(1.2).min(1),rolls),calm).mul(dark),1).mul(part))
       })
       sum.mulAssign(left.div(RAYS))
       sunny.addAssign(sum.x.mul(glow))
@@ -350,7 +354,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       // The side towards the sun is bright, and the light of a low sun runs along below them.
       const beside=sun.xz.div(max(length(sun.xz),.05)).mul(min(length(sun.xz).div(max(abs(sun.y),.2)).mul(90),260)).toVar(),slope=deep.sub(flock(q.add(beside))).mul(sun.y.lessThan(.03).select(-1,1))
       const part=smoothstep(0,.42,deep).mul(smoothstep(FAR*1.6,FAR*.7,s)).mul(.9).mul(left).toVar(),body=lift(deep)
-      sunny.addAssign(part.mul(exp(body.mul(-2.6)).mul(.62).add(.05)).mul(lift(slope.mul(1.5).add(.6))).mul(twice.mul(.45).add(.3)))
+      sunny.addAssign(part.mul(exp(body.mul(-2.6)).mul(.62).add(.05)).mul(lift(slope.mul(1.5).add(.6))).mul(twice.mul(.45).add(.3)).mul(smoothstep(.25,.02,sun.y).mul(1.1).add(1)))
       airy.addAssign(part.mul(body.mul(-.5).add(.95)))
       left.subAssign(part)
     })
@@ -423,7 +427,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     tall.value=between(1,.6,fall.value)*(day?between(day.tall,1,closed):1)
     broad.value=day?between(day.wide,1,closed):1
     // Air that lets no heap grow wide has many small ones.
-    puffs.value=day?between(between(0,.6,smooth((day.wide-.4)/.4)),2,closed):2
+    puffs.value=day&&u.front.value>UNSEEN*.9?between(between(0,.6,smooth((day.wide-.4)/.4)),2,closed):2
     seldom.value=day?between(between(.5,.08,smooth((day.wide-.5)/.35)),.55,closed):.55
     full.value=day?day.heaps*(1-closed):0
     ashore.value=day?day.ashore*(1-closed):0
