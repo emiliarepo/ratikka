@@ -2,6 +2,9 @@ import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {complete,type Steps} from '../../../core/works.js'
 import {adverts} from '../../parts/adverts/index.js'
+import {initialLevel} from '../../../render/levels.js'
+import {trodden} from '../../parts/platforms/surfaces.js'
+import {dress,painted} from '../../../render/dress.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {passageEscalators} from '../../parts/access/passage.js'
 import {escalatorHeight} from '../../parts/escalator/index.js'
@@ -17,6 +20,7 @@ import {
   HERTSI_PORTALS,HERTSI_SHAFTS,hertsiArtEdge,hertsiBearing,hertsiFloorTiles,hertsiLocal,hertsiWorld,
 } from './survey.js'
 
+const ultra=initialLevel.passes===3
 const pine=0x506c51,darkPine=0x2d4435,ply=0xf2bc5c,steel=0xc6c7c7,
   darkSteel=0x5c6166,concrete=0xb6aca0,tiles=0xccc6bc,red=0xd91f20,
   black=0x313435,brokenWhite=0xe6e1d6,white=0xfff9e9
@@ -121,7 +125,7 @@ export function* herttoniemiSteps(quality:'light'|'high',surface:Surface='all',
   }
   const floor=texture(512,512,function*(c){
     c.drawImage(maps.floor.image,0,0)
-    c.globalAlpha=.43
+    c.globalAlpha=ultra?.1:.43
     c.drawImage(maps.stone.image,0,0)
     c.globalAlpha=1
     let seed=127
@@ -1146,7 +1150,7 @@ export function* herttoniemiSteps(quality:'light'|'high',surface:Surface='all',
         }
         for(let i=1;i<levels.length;i++){
           const l=p(a,i-1),r=p(b,i-1),u=p(b,i),v=p(a,i)
-          if(l[2]!==v[2]||r[2]!==u[2])floor.quad(l,r,u,v,0xbfbcb2,[f*tint[i-1],g*tint[i-1],g*tint[i],f*tint[i]])
+          if(l[2]!==v[2]||r[2]!==u[2])floor.quad(l,r,u,v,ultra?0xc3b592:0xbfbcb2,[f*tint[i-1],g*tint[i-1],g*tint[i],f*tint[i]])
         }
       }
       for(const dir of [-1,1]){
@@ -1156,7 +1160,7 @@ export function* herttoniemiSteps(quality:'light'|'high',surface:Surface='all',
             color,undefined,(b-a)/reps,1)
         }
         ribbon(floor,.98,.013,platform+.002,0xebe4d6,1)
-        ribbon(tactile,.955,.572,platform+.004,0xf2c465,.62)
+        if(!ultra)ribbon(tactile,.955,.572,platform+.004,0xf2c465,.62)
         ribbon(solid,1.04,.966,platform+.004,0xe5aa40,1)
         solid.quad([a,platform-1.14,edgeA(dir)],[b,platform-1.14,edgeB(dir)],
           [b,platform,edgeB(dir)],[a,platform,edgeA(dir)],0x716b63,[.51,.56,1,1])
@@ -1389,6 +1393,9 @@ export function* herttoniemiSteps(quality:'light'|'high',surface:Surface='all',
   for(const b of HERTSI_BANKS)if(surface==='all'||surface==='platform'||(b.id==='C'?surface==='C':surface==='AB')){bank(b);yield}
   resources.push(yield* wayfinding.finishing(local),yield* fixtures.finishing(local),yield* finishSigns(group,hertsiWorld))
   for(const batch of [solid,metal,concreteWall,soffit,...textures])resources.push(yield* batch.finishing(group,batch===guard?.94:1))
+  // Small warm tiles, each a little different, as in the photographs.
+  if(ultra)for(const mesh of group.children)if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial&&mesh.material.map===floor.map)
+    dress(mesh.material,{colorNode:trodden(painted,8,.12)})
   const lamplight=surface==='all'||surface==='platform'?yield* platformLightSteps(group,{length:east-west,world:([x,h,z])=>hertsiWorld([west+x,h+platform,z])},floor.map,'covered',maps.stone):undefined
   if(lamplight)resources.push(lamplight)
   if(surface==='all'||surface==='C'){

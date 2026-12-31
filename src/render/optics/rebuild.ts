@@ -4,7 +4,7 @@ import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoo
 import {number,pair} from '../gpu/nodes.js'
 import {swapping} from '../gpu/marks.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
-import {onWiper,type CinemaUniforms} from './cinema.js'
+import {inOwnCar,wiperAt,wiperBefore,type CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 
 type F=Node<'float'>
@@ -65,10 +65,12 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     }
     const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
     const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
-    const p=space.ray(seen).mul(z).toVar(),old=then(p)
+    const p=space.ray(seen).mul(z).toVar()
+    // A wiper moves by itself. Without its own past a fast blade was as coarse as the smaller picture, and torn.
+    If(wiperAt(p,cinema),()=>{p.assign(wiperBefore(p,cinema))})
+    const old=then(p)
     const to=old.xy.div(max(old.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
-    // A wiper moves by itself, so what was seen at its place says nothing.
-    return vec4(select(old.w.greaterThan(0).and(onWiper(p,cinema).not()),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
+    return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
   })()
 
   /** A smooth look at the last picture that keeps its edges, in five reads. In motion each picture is a look at the one before, and with the
@@ -136,8 +138,13 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     If(known,()=>{
       const old=before(from).toVar()
       // All around a wire has its motion. The window frame behind it has not, and got a notch.
-      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar()
+      // The edge of a wiper or a pillar of the own cab stands still on the screen while the street runs behind it, and so does a tram that the
+      // eye follows. Its own past is right there. To pick between two pasts would throw away what has settled, and leave steps.
+      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar(),passing=float(0).toVar()
+      const front=space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.z).toVar()
+      apart.assign(apart.and(speed.greaterThan(.35)).and(inOwnCar(front,m.z,cinema).not()))
       If(apart,()=>{
+        passing.assign(smoothstep(.0005,.002,length(cinema.motion.before(front).sub(front)).div(m.z)))
         const far=then(space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.w)),there=far.xy.div(max(far.w,.001)).mul(.5).add(.5).toVar()
         If(abs(abs(pick(past,there,screen).a).sub(m.w)).lessThan(m.w.mul(.03).add(.06)),()=>{
           const behind=before(there).toVar()
@@ -151,8 +158,9 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       // A still picture takes its time. In motion each look back costs sharpness, so there the new points count more.
       const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
-      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture.
-      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7))})
+      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture. At the edge of a
+      // pole or a house a new picture differs only because it looks a little to the side, and taking it would leave every edge in steps.
+      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7).mul(passing))})
       now.assign(mix(old,now,clamp(fresh,.02,select(mesh,SWAP,1))))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))

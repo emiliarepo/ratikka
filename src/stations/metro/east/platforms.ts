@@ -1,3 +1,4 @@
+import {onScreen} from '../../../render/levels.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {arrivalBoards} from '../../parts/platforms/wayfinding.js'
 import type { Batch, Point } from '../../parts/platforms/frame.js'
@@ -39,7 +40,7 @@ export function hakaniemiSeating(b:Batch,x:number,high:boolean,block:Block,sign:
   }
 }
 
-function kurviReturn(b:Batch,x:number,direction:number,a:number,d:number,enamel:number,block?:Block){
+function kurviReturn(b:Batch,x:number,direction:number,a:number,d:number,enamel:number,block?:Block,sheets?:Batch){
   const count=Math.ceil((d-a)/1.67),span=(d-a)/count,mid=(a+d)/2
   for(let i=0;i<count;i++){
     const z=a+i*span+.011,next=z+span-.022
@@ -49,8 +50,11 @@ function kurviReturn(b:Batch,x:number,direction:number,a:number,d:number,enamel:
       const light=.56+.07*row+.11*Math.cos(mid+3*i)
       const strip=(a:number,bottom:number,colour:number,intensity:number[])=>b.quad(
         [u,y+a,z],[u,y+a,next],[u,y+bottom,next],[u,y+bottom,z],colour,intensity)
-      strip(0,.485,enamel,[light,light+.09,light+.25,light+.21])
-      strip(.485,.609,enamel,[light+.21,light+.25,light+.36,light+.32])
+      if(sheets)sheets.quad([u,y,z],[u,y,next],[u,y+.609,next],[u,y+.609,z],enamel,[light,light+.09,light+.36,light+.32],i+.9999,.9999,row,i)
+      else{
+        strip(0,.485,enamel,[light,light+.09,light+.25,light+.21])
+        strip(.485,.609,enamel,[light+.21,light+.25,light+.36,light+.32])
+      }
       strip(.609,.622,0xffdb68,[light+.12,light+.18,light+.21,light+.26])
     }
   }
@@ -73,7 +77,7 @@ function kurviCanopy(b:Batch,start:number,end:number,side:number,half:number){
   for(let i=0;i<n;i++){
     const a=start+i*len/n,u=start+(i+1)*len/n,m=(a+u)/2
     const l=.47+.16*Math.cos(i*1.72)
-    b.quad([a,3.897,z(.1)],[u,3.897,z(.1)],[u,3.897,z(2.41)],[a,3.897,z(2.41)],0xafa08b,[l,l+.22,l+.35,l+.11])
+    b.quad([a,3.897,z(.1)],[u,3.897,z(.1)],[u,3.897,z(2.41)],[a,3.897,z(2.41)],onScreen(0x36322e,0xafa08b),[l,l+.22,l+.35,l+.11])
     b.box(m,3.655,z(2.711),.065,.083,5.225,0x49474a)
     if(i%4===2){
       b.box(m,3.563,z(.931),.268,.091,1.317,0x71706c)
@@ -92,9 +96,9 @@ function kurviCanopy(b:Batch,start:number,end:number,side:number,half:number){
   }
 }
 
-export function kurviEnds(b:Batch,start:number,end:number,half:number,enamel:number,block:Block) {
-  kurviReturn(b,start,-1,-half,half,enamel,block)
-  kurviReturn(b,end,1,-half,half,enamel,block)
+export function kurviEnds(b:Batch,start:number,end:number,half:number,enamel:number,block:Block,sheets?:Batch) {
+  kurviReturn(b,start,-1,-half,half,enamel,block,sheets)
+  kurviReturn(b,end,1,-half,half,enamel,block,sheets)
   for(const s of [-1,1]){
     kurviCanopy(b,start,end,s,half)
     const z=s*(half-.9)

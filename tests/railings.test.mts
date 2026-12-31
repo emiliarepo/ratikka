@@ -25,10 +25,10 @@ test('instanced railings keep posts plumb, follow the deck slope and release the
       assert.ok(Math.abs(p.z-(-390+i*3/22))<.00003)
     }
   }
-  for(const [z,p] of [[.5,a],[-.5,b]] as const){
+  for(const [y,p] of [[-.5,a],[.5,b]] as const){
     const target=new Vector3().fromArray(p)
     target.y+=1.145
-    assert.ok(target.distanceTo(new Vector3(0,0,z).applyMatrix4(matrix))<.00003)
+    assert.ok(target.distanceTo(new Vector3(0,y,0).applyMatrix4(matrix))<.00003)
   }
   mesh.getColorAt(0,color)
   assert.equal(color.getHex(),0x677577)

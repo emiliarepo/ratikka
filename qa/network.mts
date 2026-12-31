@@ -83,7 +83,7 @@ export function pasilaMesh({rows,way}:Pasila){
 export function structures(paths:ReturnType<typeof fittings> & {routes:Routes;pasila?:Pasila},{fitBridges,deck,contains}:{fitBridges:typeof fitBridgesFn;deck:typeof deckFn;contains:typeof containsFn}){
   const index=deckIndex(),grid=new Map<number,{d:AuditCrossing;mesh:ReturnType<typeof deckIndex>}[]>()
   for(const b of fitBridges(paths.bridges,paths.routes)){
-    deck(b,{box(){},quad(a,q,c,d,color,map){
+    deck(b,{box(){},along(_a,_b,draw){draw()},quad(a,q,c,d,color,map){
       if(map!=='grain'&&map!=='pave'&&color!==0x79756e&&color!==0xa8a196)return
       index.triangle(a,q,c,b.way)
       index.triangle(a,c,d,b.way)

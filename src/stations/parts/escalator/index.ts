@@ -6,6 +6,7 @@ import {
 import { complete, type Work } from '../../../core/works.js'
 import { Batch, type Point } from '../platforms/frame.js'
 import { SteelSheets } from './steel.js'
+import { standing } from './banks.js'
 import { openShaft, shaftMaterial, type Shaft } from './shaft.js'
 import { initialLevel } from '../../../render/levels.js'
 
@@ -25,6 +26,8 @@ interface Options {
   singleDirection?: -1|1
   /** How much brighter the outer side is at a place along the run, beside lit posters on the wall. */
   glow?: (x: number) => number
+  /** Yellow edges on the steps. Some stations have plain metal. */
+  edges?: boolean
   /** What the sides mirror on Ultra. */
   shaft?: Shaft
 }
@@ -83,7 +86,7 @@ export function createEscalatorView(camera: Camera) {
   }
 }
 
-function conveyor(run: number, rise: number, span: number, laneCentres: readonly number[], laneDirs: readonly number[], high: boolean, room = false) {
+function conveyor(run: number, rise: number, span: number, laneCentres: readonly number[], laneDirs: readonly number[], high: boolean, room = false, edges = true) {
   const comb = landing(run) * .63
   const length = run - 2 * comb
   const intervals = Math.ceil(length / Math.min(.395, maxRiser / slope(run, rise), comb))
@@ -103,8 +106,8 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
     indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3)
   }
   strip(0, -pitch * slope(run, rise) - .005, 0, -noseDrop, 0x69757c, .35)
-  strip(0, -noseDrop, .012, 0, 0xffc767, .64)
-  strip(.012, 0, .057, 0, 0xffca70, 1)
+  strip(0, -noseDrop, .012, 0, edges ? 0xffc767 : 0x8d9090, .64)
+  strip(.012, 0, .057, 0, edges ? 0xffca70 : 0x8d9090, 1)
   strip(.057, 0, .987, 0, 0x797b7b, 1.15)
   strip(.987, 0, 1, 0, 0x252c30, 1)
   const geometry = new BufferGeometry()
@@ -159,7 +162,7 @@ export function createEscalator(options: Options) {
 }
 
 /** The same escalator, made in steps. */
-export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDirection = 1, skirt = 'glass', steps, glow, shaft = openShaft }: Options):
+export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDirection = 1, skirt = 'glass', steps, glow, shaft = openShaft, edges = true }: Options):
   Work<{ group: Group, update: (seconds: number) => void, dispose: () => void }> {
   const group = new Group(), high = quality === 'high'
   const frame = new Batch(p => p), panes: number[] = []
@@ -189,7 +192,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
     laneCentres.push(-lanePitch * .5, lanePitch * .5)
     laneDirs.push(-1, 1)
   }
-  const belt = conveyor(run, rise, span, laneCentres, laneDirs, high, !!steel)
+  const belt = conveyor(run, rise, span, laneCentres, laneDirs, high, !!steel, edges)
   yield
   group.add(belt.steps)
   const segments = Math.ceil(run / (steel ? 2.7 : 1.35))
@@ -211,7 +214,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
     for (const end of [0, run]) {
       const sign = end ? -1 : 1, y = height(end)
       frame.box(end + sign * comb / 2, y - .085, centre, comb, .088, span, 0x8b9599)
-      frame.box(end + sign * (comb - .02), y + .003, centre, .04, .002, span, 0xdfad56)
+      frame.box(end + sign * (comb - .02), y + .003, centre, .04, .002, span, edges ? 0xdfad56 : 0x9da1a1)
       for (let j = 1; j < 11; j++) {
         frame.box(end + sign * (comb - .05) * j / 11, y + .003, centre, .005, .001, span, 0x505c63)
       }
@@ -340,7 +343,9 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
     depthWrite: false, shininess: 54, specular: 0xbadade, forceSinglePass: true,
   })
   if (!solid) group.add(new Mesh(glass, material))
+  const leave = standing({ group, run, rise, half: width / 2, lanes: laneCentres, height: x => escalatorHeight(x, run, rise) })
   return { group, update: belt.update, dispose() {
+    leave()
     group.removeFromParent()
     releaseFrame()
     releaseSteel?.()

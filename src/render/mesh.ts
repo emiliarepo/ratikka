@@ -1,4 +1,5 @@
 import {paintedSteps} from './panels.js'
+import {Slim,slimmed} from './slim.js'
 import {complete} from '../core/works.js'
 import * as T from 'three'
 import type {Point,Pose} from '../core/route.js'
@@ -26,10 +27,13 @@ export const lerp3=(a:Vertex,b:Vertex,u:number):Point=>[a[0]+(b[0]-a[0])*u,a[1]+
 export const xyz=(p:LinePose,r=0,h=0,along=0):Point=>[p.x-p.tz*r+p.tx*along,p.y+h,p.z+p.tx*r+p.tz*along]
 export class Batch {
   private panels:number[]=[]
+  private slim=new Slim()
   p:number[]=[]
   c:number[]=[]
   i:number[]=[]
-  clear(){this.p=[];this.c=[];this.i=[];this.panels=[]}
+  clear(){this.p=[];this.c=[];this.i=[];this.panels=[];this.slim.clear()}
+  /** What has been drawn since vertex `from` runs from `a` to `b`. */
+  private along(from:number,a:Vertex,b:Vertex){this.slim.note(this.p,from,this.p.length/3,a,b)}
   vertex(p:Vertex,color:Ink){
     this.p.push(p[0],p[1],p[2])
     const c=rgb(color)
@@ -48,9 +52,13 @@ export class Batch {
     const lo=x-width*.5,hi=x+width*.5,h=y+height*.5,t=y-height*.5
     const l=z-depth*.5,r=z+depth*.5
     const A=xyz(p,lo,t,l), B=xyz(p,hi,t,l), C=xyz(p,hi,t,r),D=xyz(p,lo,t,r)
-    const E=xyz(p,lo,h,l), F=xyz(p,hi,h,l), G=xyz(p,hi,h,r),H=xyz(p,lo,h,r)
+    const E=xyz(p,lo,h,l), F=xyz(p,hi,h,l), G=xyz(p,hi,h,r),H=xyz(p,lo,h,r),from=this.p.length/3
     this.quad(E,F,G,H,color);this.quad(D,C,B,A,color)
     this.quad(A,B,F,E,color);this.quad(B,C,G,F,color);this.quad(C,D,H,G,color);this.quad(D,A,E,H,color)
+    // The longest side is the way it runs.
+    if(height>=width&&height>=depth)this.along(from,xyz(p,x,t,z),xyz(p,x,h,z))
+    else if(width>=depth)this.along(from,xyz(p,lo,y,z),xyz(p,hi,y,z))
+    else this.along(from,xyz(p,x,y,l),xyz(p,x,y,r))
   }
   beam(a:Vertex,b:Vertex,w:number,h:number,color:Ink){
     const ax=v.fromArray(a),delta=u.fromArray(b).sub(ax)
@@ -64,14 +72,15 @@ export class Batch {
       p[1]+dx*right.y+dy*above.y,
       p[2]+dx*right.z+dy*above.z]
     const A=at(a,-1,-1),B=at(a,1,-1),C=at(a,1,1),D=at(a,-1,1)
-    const E=at(b,-1,-1),F=at(b,1,-1),G=at(b,1,1),H=at(b,-1,1)
+    const E=at(b,-1,-1),F=at(b,1,-1),G=at(b,1,1),H=at(b,-1,1),from=this.p.length/3
     this.quad(A,B,C,D,color);this.quad(E,H,G,F,color)
     this.quad(A,E,F,B,color);this.quad(B,F,G,C,color)
     this.quad(C,G,H,D,color);this.quad(D,H,E,A,color)
+    this.along(from,a,b)
   }
   /** A post of `n` sides on `a`. It stands upright unless its top is somewhere else. */
   post(a:Vertex,r:number,height:number,color:Ink,topR=r,n=8,top:Vertex=[a[0],a[1]+height,a[2]]){
-    const pts:[Point,Point][]=[]
+    const pts:[Point,Point][]=[],from=this.p.length/3
     for(let i=0;i<n;++i){
       const theta=i*Math.PI*2/n
       const x=Math.cos(theta),z=Math.sin(theta)
@@ -81,12 +90,15 @@ export class Batch {
       const [a,b]=pts[i],[c,d]=pts[(i+1)%n]
       this.quad(a,b,d,c,color)
     }
+    this.along(from,a,top)
   }
   wire(a:Vertex,b:Vertex,r:number,color:Ink){
+    const from=this.p.length/3
     this.quad([a[0],a[1]-r,a[2]],[b[0],b[1]-r,b[2]],[b[0],b[1]+r,b[2]],[a[0],a[1]+r,a[2]],color)
     const dx=b[0]-a[0],dz=b[2]-a[2],f=r/(Math.hypot(dx,dz)||1)
     this.quad([a[0]-dz*f,a[1],a[2]+dx*f],[b[0]-dz*f,b[1],b[2]+dx*f],
       [b[0]+dz*f,b[1],b[2]-dx*f],[a[0]+dz*f,a[1],a[2]-dx*f],color)
+    this.along(from,a,b)
   }
   mesh<M extends T.Material | T.Material[]>(mat:M,name:string,shadow=false){
     return complete(this.meshing(mat,name,shadow))
@@ -94,7 +106,8 @@ export class Batch {
   /** The same mesh, made in steps. */
   *meshing<M extends T.Material | T.Material[]>(mat:M,name:string,shadow=false){
     if(!this.i.length)return null
-    const g=yield* paintedSteps(this,this.panels,mat)
+    const thin=this.slim.corners(this.p.length/3),g=yield* paintedSteps({p:this.p,c:this.c,i:this.i,thin},this.panels,mat)
+    if(!g.hasAttribute('thin'))slimmed(g,thin)
     this.clear()
     yield
     g.computeBoundingSphere()

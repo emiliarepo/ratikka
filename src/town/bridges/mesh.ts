@@ -1,11 +1,13 @@
 import type {Group,Material,ColorRepresentation} from 'three'
+import {Slim,holdsThin,slimmed} from '../../render/slim.js'
+import {WireRibbons} from '../track/wires/index.js'
 import type {Strip} from './profile.js'
 import type {Point} from '../../core/route.js'
 import {Box3, BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
   RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
 
 type Part='plain'|'fine'|'stay'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'|'strip'
-type Buffers={pos:number[];rgb:number[];tex:number[];lit:number[]}
+type Buffers={slim:Slim;pos:number[];rgb:number[];tex:number[];lit:number[]}
 export type UV=[number,number,number,number,number,number,number,number]
 export type Lights=[number,number,number,number]
 export type BridgeBatch=ReturnType<typeof batch>
@@ -103,12 +105,13 @@ const THIN=.25
 const between=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 const thin=(a:Point,b:Point,c:Point,d:Point)=>Math.min(Math.max(between(a,b),between(c,d)),Math.max(between(b,c),between(d,a)))<THIN
 
-export function batch(name:string,group:Group,materials:Record<Part,Material>) {
+export function batch(name:string,group:Group,materials:Record<Part,Material>&{veil?:Material}) {
+  const cables=holdsThin()?new WireRibbons():undefined
   const parts=new Map<Part,Buffers>(), tint=new Color()
   function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights,lane?:Strip['kind']) {
     if(key==='plain'&&thin(a,b,c,d))key='fine'
     let part=parts.get(key)
-    if(!part)parts.set(key,part={pos:[],rgb:[],tex:[],lit:[]})
+    if(!part)parts.set(key,part={slim:new Slim(),pos:[],rgb:[],tex:[],lit:[]})
     const {pos,rgb,tex,lit}=part
     pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2])
     if(uv)tex.push(...uv)
@@ -131,9 +134,16 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>) {
       for(let j=1;j<n-1;j+=2)quad(ring[0],ring[j],ring[j+1],ring[(j+2)%n],Array.isArray(color)?color[0]:color,key)
     }
   }
+  /** What `draw` draws runs from `a` to `b`. */
+  function along(a:Point,b:Point,draw:()=>void,given=false){
+    const before=new Map([...parts].map(([key,{pos}])=>[key,pos.length/3]))
+    draw()
+    for(const [key,{slim,pos}] of parts)slim.note(pos,before.get(key)??0,pos.length/3,a,b,given)
+  }
   function box(p:(x:number,y:number,z:number)=>Point,r:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,key?:Part){
     const ring=(v:number)=>[p(r-w/2,v,z-l/2),p(r+w/2,v,z-l/2),p(r+w/2,v,z+l/2),p(r-w/2,v,z+l/2)]
-    loft(ring(y-h/2),ring(y+h/2),color,key)
+    const ends:[Point,Point]=h>=w&&h>=l?[p(r,y-h/2,z),p(r,y+h/2,z)]:w>=l?[p(r-w/2,y,z),p(r+w/2,y,z)]:[p(r,y,z-l/2),p(r,y,z+l/2)]
+    along(...ends,()=>{loft(ring(y-h/2),ring(y+h/2),color,key)})
   }
   function tube(a:Point,b:Point,r:number,color:ColorRepresentation,n=8,key:Part='plain',r2=r){
     const dir=new Vector3().subVectors(new Vector3(...b),new Vector3(...a)).normalize()
@@ -143,10 +153,13 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>) {
       const t=2*Math.PI*i/n
       return new Vector3(...p).addScaledVector(u,r*Math.sin(t)).addScaledVector(v,r*Math.cos(t)).toArray()
     })
-    loft(ring(a,r),ring(b,r2),color,key)
+    // Seen from afar a cable is a filtered line, or the many beside the pylon would break into dashes.
+    const far=key==='stay'?cables:undefined
+    far?.cable(a,b,r,tint.set(color).getHex())
+    along(a,b,()=>{loft(ring(a,r),ring(b,r2),color,key)},!!far)
   }
   function finish(){
-    for(const [key,{pos,rgb,tex,lit}] of parts){
+    for(const [key,{slim,pos,rgb,tex,lit}] of parts){
       const g=new BufferGeometry()
       g.setAttribute('position',new Float32BufferAttribute(pos,3))
       const quads=pos.length/12
@@ -165,6 +178,7 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>) {
       if(lit.length)g.setAttribute('uv1',new Float32BufferAttribute(lit,2))
       if(tex.length)g.setAttribute('uv',new Float32BufferAttribute(tex,2))
       g.setIndex(new BufferAttribute(indices,1))
+      slimmed(g,slim.corners(pos.length/3))
       g.computeVertexNormals()
       const source=g.attributes.normal.array,normals=new Int8Array(source.length)
       for(let i=0;i<source.length;i++)normals[i]=Math.round(source[i]*127)
@@ -175,7 +189,17 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>) {
       mesh.name=name+' / '+key;mesh.receiveShadow=true
       mesh.castShadow=key==='hull'
       group.add(mesh)
+      if(key!=='fins'||!materials.veil)continue
+      const veil=new Mesh(g,materials.veil)
+      veil.intersectsFrustum=inView
+      veil.name=name+' / veil';veil.receiveShadow=true
+      group.add(veil)
+    }
+    const lines=cables?.finish(name+' / cables')
+    if(lines){
+      lines.receiveShadow=false
+      group.add(lines)
     }
   }
-  return {quad,loft,box,tube,finish}
+  return {quad,loft,box,tube,along,finish}
 }
