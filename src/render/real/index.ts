@@ -16,6 +16,9 @@ export const ENOUGH=768
 const BOUNCES=5
 /** Milliseconds of work for the card between two frames, and workers that sort the shapes. */
 const BUSY=40,HANDS=3
+/** Rows of points in one parcel for the card. Between two parcels it can turn to others. A system takes a card that is busy with one thing for two seconds
+ * for a broken one and starts it anew, and the game is gone then. A row of glass costs a hundred times one of sky, so no measured time tells how many are safe. */
+const PARCEL=32
 /** Milliseconds after which the first light may start with the shapes that are there, and how many it needs at least. */
 const EARLY=900,SOME=24
 /** Numbers in `Now`. */
@@ -34,6 +37,10 @@ interface Backend {device:GPUDevice;get(of:object):{texture:GPUTexture;msaaTextu
 interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Patch>;people():Iterable<Body>;develop(picture:Texture):void;
   /** Draws with only what this eye sees. */
   seen(draw:()=>void):void}
+/** The parcels of the next `rows` rows from `row` on, in a picture so high. */
+export function* parcels(row:number,rows:number,high:number):Generator<readonly [from:number,many:number]>{
+  for(const end=Math.min(high,row+rows);row<end;row+=PARCEL)yield [row,Math.min(PARCEL,end-row)]
+}
 type Step='begin'|'even'|'finish'|'meter'
 type Phase='waits'|'gathers'|'traces'|'gone'
 
@@ -224,12 +231,12 @@ export class RealLight {
     work.surfaces=device.createBindGroup({layout:work.trace.getBindGroupLayout(1),entries:[many(colour),many(shape),many(glow),backend.get(colour.depthTexture!).texture.createView(),around.createView(),work.sharp,
       depth?backend.get(depth).texture.createView():none()].map((resource,binding)=>({binding,resource}))})
   }
-  private tell(){
+  private tell(row=0,rows=0){
     const {numbers:n,size,work}=this,{camera,sky,display}=this.place,{u,sun}=sky,lamps=display.lamps?.list,way=new Vector3().copy(sun.position).sub(sun.target.position).normalize()
     const shines=sun.intensity>.004&&!!sun.shadow.map
     n.set(this.turned.elements,0)
     n.set([...camera.position.toArray(),0,...way.toArray(),1,sun.color.r*sun.intensity,sun.color.g*sun.intensity,sun.color.b*sun.intensity,shines?1:0],16)
-    n.set([size.x,size.y,this.row,this.rows,this.samples,this.samples%4,BOUNCES,lamps?.lit?1:0,lamps?.corner.x??0,lamps?.corner.y??0,lamps?.lamps??0,lamps?.panes??0],28)
+    n.set([size.x,size.y,row,rows,this.samples,this.samples%4,BOUNCES,lamps?.lit?1:0,lamps?.corner.x??0,lamps?.corner.y??0,lamps?.lamps??0,lamps?.panes??0],28)
     n.set(sun.shadow.matrix.elements,40)
     const {r,g,b}=u.hazeTint.value
     n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT],56)
@@ -241,14 +248,16 @@ export class RealLight {
     if(this.phase!=='traces'||!work)return false
     if(this.samples<ENOUGH&&this.pending<2){
       if(!this.row&&this.samples%4===0)this.look()
-      this.tell()
-      const encoder=device.createCommandEncoder({label:'Real light'}),pass=encoder.beginComputePass()
-      pass.setPipeline(work.trace)
-      pass.setBindGroup(0,work.own!)
-      pass.setBindGroup(1,work.surfaces!)
-      pass.dispatchWorkgroups(Math.ceil(this.size.x/8),Math.ceil(this.rows/8))
-      pass.end()
-      device.queue.submit([encoder.finish()])
+      for(const [from,many] of parcels(this.row,this.rows,this.size.y)){
+        this.tell(from,many)
+        const encoder=device.createCommandEncoder({label:'Real light'}),pass=encoder.beginComputePass()
+        pass.setPipeline(work.trace)
+        pass.setBindGroup(0,work.own!)
+        pass.setBindGroup(1,work.surfaces!)
+        pass.dispatchWorkgroups(Math.ceil(this.size.x/8),Math.ceil(many/8))
+        pass.end()
+        device.queue.submit([encoder.finish()])
+      }
       this.row+=this.rows
       if(this.row>=this.size.y){
         this.row=0
@@ -259,7 +268,7 @@ export class RealLight {
       this.pending++
       void device.queue.onSubmittedWorkDone().then(()=>{
         this.pending--
-        const took=performance.now()-began,by=Math.min(1.5,Math.max(.6,BUSY/Math.max(1,took)))
+        const took=performance.now()-began,by=Math.min(1.2,Math.max(.4,BUSY/Math.max(1,took)))
         this.rows=Math.min(this.size.y,Math.max(16,Math.round(this.rows*by/8)*8))
       })
     }
