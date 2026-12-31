@@ -422,9 +422,11 @@ interface StreetChange {
   reveal:()=>void
 }
 
+/** A fade draws the finer street in shaders of its own. A phone builds each of those with a pause, up to two seconds for the stone
+ * houses, so there one form takes the place of the other at once when it can be drawn. */
 export class StreetChanges{
   private readonly changes=new Map<string,StreetChange>()
-  constructor(private readonly release:(group:Street)=>void){}
+  constructor(private readonly release:(group:Street)=>void,private readonly fades=true){}
   get active(){return this.changes.size>0}
   replace(key:string,old:Street,next:Street,entering:boolean,ready?:(parts:T.Object3D[])=>boolean){
     const visible=next?.visible
@@ -437,6 +439,7 @@ export class StreetChanges{
       if(!pair.layer){
         if(next&&ready&&!ready([next])){next.visible=false;return false}
         reveal()
+        if(!this.fades)return true
         pair.layer=detail(rich)
         pair.layer.show(entering?0:1)
       }
@@ -444,6 +447,7 @@ export class StreetChanges{
     }
     if(!prepared())pair.waiting=prepared
     this.changes.set(key,pair)
+    if(!this.fades&&!pair.waiting)this.finish(key)
   }
   finish(key:string){
     const pair=this.changes.get(key)
@@ -461,6 +465,7 @@ export class StreetChanges{
         pair.waiting=undefined
         pair.start=now
       }
+      if(!this.fades){this.finish(key);continue}
       const {start,entering,layer}=pair
       // About eight pictures even at 15 Hz. A stopped tram still finishes the change.
       const t=Math.max(0,(now-start)/550)
