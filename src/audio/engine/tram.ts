@@ -527,11 +527,9 @@ export class Tram{
       }
     }
   }
-  /** A hand grip, a lamp glass, a bottle under a seat: something in the car is always loose, and the rail finds it now and then. */
-  private loose(v:number,dt:number){
-    const {luck,motion:{indoor},nature}=this
-    if(!indoor||v<1.5||!luck.chance(dt*(.1+.5*nature.rattle)*v/9))return
-    const strong=luck.between(.05,.3)*(.6+nature.rattle)
+  /** A door strikes its track, as whoever sits beside it sees, and what is loose around it answers. `hard` is from 0 to 1. */
+  rattle(hard:number){
+    const {luck,nature}=this,strong=(.05+.25*hard)*(.6+nature.rattle)
     for(let i=0,at=0,n=2+Math.floor(5*luck.share());i<n;i++)this.shake.add(at+=luck.between(.018,.06),strong*luck.between(.4,1)/(1+.4*i),luck.between(.00025,.0007))
   }
   /** Whoever stands on the platform is as close to the doors as the passengers, and hears them through no wall. In dB. */
@@ -578,7 +576,6 @@ export class Tram{
     this.compressor(body,nature,m,v,dt,lazy)
     this.valves(body,parts,m,v,dt)
     this.grit(parts,m,v,dt)
-    this.loose(v,dt)
     if(!m.indoor){
       this.halt.run(parts[m.far?0:this.halt.part],nature,m,v)
       for(const [part,gate] of this.gates.entries())gate.run(parts[part])

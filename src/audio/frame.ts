@@ -42,6 +42,8 @@ export interface Placed {
   pace?:number
   /** Axles that run over a gap in the rail in this step: how hard, and after how many seconds. */
   knocks?:readonly number[]
+  /** How hard a loose door of the tram around the ears strikes in this step, from 0 to 1. */
+  rattle?:number
   /** A foot that comes down in this step, and how much of a run it is. */
   foot?:number
   ring?:boolean

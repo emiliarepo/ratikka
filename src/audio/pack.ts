@@ -1,6 +1,6 @@
 import {partAt} from './axles.js'
 import {calls} from './engine/nature.js'
-import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
+import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,RATTLE,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
 import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
@@ -211,6 +211,7 @@ export class Packer{
       if(!step||muted)continue
       const {knocks}=sound
       if(knocks)for(let j=0;j<knocks.length;j+=2)this.event(IMPACT,machine,part,knocks[j],knocks[j+1])
+      if(sound.rattle)this.event(RATTLE,machine,sound.rattle)
       if(sound.foot!==undefined)this.event(FOOT,i,packet[o+S.type],sound.foot,.8+.4*this.random())
       if(sound.ring)this.event(BIKE_BELL,i,packet[o+S.type])
     }

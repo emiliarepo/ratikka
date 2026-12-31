@@ -11,9 +11,9 @@ const voice=['id','kind','type','part','machine','x','y','z','gain','cut','indoo
 /** Where each number about one sound stands. */
 export const S=index(voice)
 export const WALL_AT=world.length,VOICE_AT=WALL_AT+WALLS*4,VOICE=voice.length,EVENT_AT=VOICE_AT+VOICES*VOICE,EVENTS=40,EVENT=5
-/** The first number of an event says what it is: an axle over a gap in the rail, a foot that comes down, a bell, or the
- * lever of the cab in its next notch. */
-export const IMPACT=1,FOOT=2,OWN_FOOT=3,TRAM_BELL=4,BIKE_BELL=5,NOTCH=6
+/** The first number of an event says what it is: an axle over a gap in the rail, a foot that comes down, a bell, the
+ * lever of the cab in its next notch, or a door that strikes its track. */
+export const IMPACT=1,FOOT=2,OWN_FOOT=3,TRAM_BELL=4,BIKE_BELL=5,NOTCH=6,RATTLE=7
 /** What burns over the roofs, by the names of the plan of that night. */
 export const fires=['peony','chrysanthemum','willow','palm','ring','crackle','comet','salute','crossette','strobe'] as const
 const shot=['what','kind','x','y','z','calibre','long','gain','cut','delay'] as const

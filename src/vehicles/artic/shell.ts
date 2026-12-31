@@ -165,7 +165,7 @@ export function shell(root: THREE.Group, now: THREE.Group, body: Body, livery: L
     lamps: THREE.Object3D[] = [],
     level = -1,
     near = 1;
-  const settleNow = settling(now, leaves);
+  const settleNow = settling(now, leaves, root);
   function* build(bare: Model): Work<THREE.Group | undefined> {
     const model = withMarks(bare),
       whole = new THREE.Group(),

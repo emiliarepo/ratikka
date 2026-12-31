@@ -38,6 +38,9 @@ export interface CarSpec {
   felt:number
   /** Share of a knock that goes through the springs and shakes the frame of the body. */
   hard:number
+  /** How much the floor trembles, in m/s² for each m/s, and the metres between the lumps in the rail that it answers. */
+  tremble:number
+  lumps:number
 }
 export interface Travel {
   /** Place of the middle of the car on the route and which way its first cab looks. */
@@ -50,8 +53,8 @@ export interface Travel {
 }
 /** The path under the bodies. A route is one. */
 export interface Path {run(s:number):{curvature:number;grade:number}}
-/** Somebody or something that stands on a floor, and feels how it is pushed: m/s² forward, right and up. */
-export interface Load {body:number;along:number;high:number;push(dt:number,forward:number,right:number,up:number):void}
+/** Somebody or something that stands on a floor, and feels how it is pushed: m/s² forward, right and up, and rad/s² to the left. */
+export interface Load {body:number;along:number;high:number;push(dt:number,forward:number,right:number,up:number,tilt:number):void}
 
 const STEP=1/120,TAU=2*Math.PI,GRAVITY=9.81
 /** Natural speeds in rad/s and damping of what the springs carry. */
@@ -69,7 +72,7 @@ class Body{
   vUp=0;vRight=0;vPitch=0;vYaw=0;vRoll=0
   // Forces for each unit of mass, and what the last ones came to.
   aUp=0;aRight=0;aPitch=0;aYaw=0;aRoll=0
-  curve=0;curve0=0;slope=0;slope0=0;crest=0;sharpen=0;jump=0
+  curve=0;curve0=0;slope=0;slope0=0;crest=0;sharpen=0;jump=0;twist=0
   constructor(readonly length:number,readonly at:number){}
   rest(){this.up=this.right=this.pitch=this.yaw=this.roll=this.hop=this.rock=this.vUp=this.vRight=this.vPitch=this.vYaw=this.vRoll=0}
 }
@@ -170,14 +173,14 @@ export class Suspension{
     for(const b of bodies){
       const curve=mix(b.curve0,b.curve,t),aside=v2*curve*spec.felt
       b.aUp=-v2*b.crest
-      b.hop=b.rock=b.jump=0
+      b.hop=b.rock=b.jump=b.twist=0
       b.aRight=-aside
       b.aYaw=v2*b.sharpen+this.forward*curve
       b.aPitch=this.forward*spec.weight*12/(b.length*b.length)
       b.aRoll=ROLL*ROLL*spec.lean*aside
     }
     this.bogies.forEach((g,index)=>{
-      const {under,bounce,speed}=g,{up:u0,right:r0,tilt:t0}=under,rising=speed[0]+speed[1]
+      const {under,bounce,speed}=g,{up:u0,right:r0,tilt:t0}=under,rising=speed[0]+speed[1],tipping=speed[1]-speed[0]
       this.wheels(g,index,h,from,to,v,calm,after)
       this.bed!.shape(to+facing*g.at,under)
       under.up=under.up*rolling
@@ -199,6 +202,7 @@ export class Suspension{
         b.hop+=spec.hard*share*(bounce[0]+bounce[1])/2
         b.rock+=spec.hard*share*(bounce[1]-bounce[0])
         b.jump+=spec.hard*share*(speed[0]+speed[1]-rising)/2/h
+        b.twist+=spec.hard*share*(speed[1]-speed[0]-tipping)/h
       }
     })
     this.join()
@@ -208,11 +212,16 @@ export class Suspension{
       b.vUp+=b.aUp*h;b.vRight+=b.aRight*h;b.vPitch+=b.aPitch*h;b.vYaw+=b.aYaw*h;b.vRoll+=b.aRoll*h
       b.up+=b.vUp*h;b.right+=b.vRight*h;b.pitch+=b.vPitch*h;b.yaw+=b.vYaw*h;b.roll+=b.vRoll*h
     }
+    if(this.loads.size)for(const b of bodies){
+      const s=to+facing*b.at,much=spec.tremble*Math.abs(v)*calm
+      b.jump+=much*this.bed!.grain(s,spec.lumps,0)
+      b.twist+=much*this.bed!.grain(s,spec.lumps,1)
+    }
     for(const load of this.loads){
       const b=bodies[load.body]
       if(!b)continue
       const over=load.high-PIVOT,aside=v2*mix(b.curve0,b.curve,t)*spec.felt
-      load.push(h,this.forward-b.aPitch*over+GRAVITY*b.pitch,aside+b.aRight-b.aRoll*over-b.aYaw*load.along+GRAVITY*b.roll,b.aUp+v2*b.crest+b.jump+b.aPitch*load.along)
+      load.push(h,this.forward-b.aPitch*over+GRAVITY*b.pitch,aside+b.aRight-b.aRoll*over-b.aYaw*load.along+GRAVITY*b.roll,b.aUp+v2*b.crest+b.jump+b.aPitch*load.along,b.twist)
     }
   }
   private get stiffness(){return this.bodies.reduce((sum,b)=>sum+b.length,0)/this.bogies.length}
