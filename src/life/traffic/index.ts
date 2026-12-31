@@ -1881,7 +1881,9 @@ function yieldTo(a:Request,others:readonly Foreign[]){
   a.actor.outside=undefined
   for(const b of others){
     const dx=b.x-p.x,dz=b.z-p.z
-    const radius=reach+p.h+b.h+2+Math.max(b.turn??0,brakingRange(b.speed))
+    // A driver who stands there for this rider can block the path much further on. The rider has to know
+    // before riding into the turn, where neither of the two could go on.
+    const radius=reach+p.h+b.h+2+Math.max(b.turn??0,brakingRange(b.speed),b.waitingFor===a.actor.id?lookahead:0)
     if(dx*dx+dz*dz>radius*radius||Math.abs(b.y-p.y)>=2.6)continue
     // An oncoming rider can turn across the lane before the car passes.
     const dot=p.tx*b.tx+p.tz*b.tz

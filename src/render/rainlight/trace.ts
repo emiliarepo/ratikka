@@ -7,6 +7,7 @@ import {Pass,look,place} from '../gpu/passes.js'
 import {askedWays,mirroring} from '../gpu/marks.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
+import {withYou} from './yourself.js'
 import {LAST,around,coatAround,glassAround,lightAround,lookAround,softAround,sheet,showing,smooth} from './around.js'
 import {noteWay,walkedAt} from './walked.js'
 
@@ -150,7 +151,7 @@ export const lacquerMirror=(p:V3,r:V3,wide:F):V3=>coated(p,r,wide,()=>{
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{
   if(initialLevel.compact)return plain().toVar()
   const image=vec3(0).toVar()
-  If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{image.assign(plain())})
+  If(showing.greaterThan(0).and(near),()=>{image.assign(withYou(glassMirror(p,r),p,r,distance(cameraPosition,p).toVar(),last.texel))}).Else(()=>{image.assign(plain())})
   image.mulAssign(mirroring)
   return image
 }

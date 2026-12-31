@@ -3,6 +3,7 @@ import type {MeshLambertMaterial} from 'three'
 import {abs,cameraPosition,cos,dot,exp,float,floor,fract,length,luminance,materialEmissive,max,min,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
+import {mainsAt} from '../../render/mains.js'
 import {modelled} from '../../render/models.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
@@ -22,15 +23,17 @@ export const HOME=300,SHOP=2200
 const GREY=2.95
 /** A camera that is set for a street of 2500 lux, as on a grey noon in January, sees little of a room with one lamp: the pane mirrors more than comes through.
  * The same power of ten for how bright such a lamp looks, and not for how many burn. */
-const DIM=3.4
+export const DIM=3.4
 /** What a lamp indoors is worth in a picture that is exposed for the street: all of it at night, almost nothing at noon.
  * The street has 80 000 lux in summer sun, 400 as the sun sets and 4 when its afterglow ends. A closed cloud takes four fifths. */
-export function lampShare({sunDir,cloud}:{readonly sunDir:V3;readonly cloud:F},lamps:number|F,grey=GREY){
+export function lampWorth({sunDir,cloud}:{readonly sunDir:V3;readonly cloud:F},lamps:number|F,grey=GREY){
   const up=max(0,sunDir.y),down=max(0,sunDir.y.negate())
   const magnitude=one.sub(exp(up.mul(-9))).mul(2.35).sub(down.mul(20)).add(2.6).sub(smoothstep(.45,1,cloud).mul(.7))
   const lux=initialLevel.sky?min(magnitude,mix(6,grey,smoothstep(.82,.93,cloud))):magnitude
   return one.div(pow(float(10),lux).div(lamps).add(1))
 }
+/** The same where the mains reach, so nothing of it where the current is off. */
+export const lampShare=(u:{readonly sunDir:V3;readonly cloud:F},lamps:number|F,grey=GREY)=>lampWorth(u,lamps,grey).mul(mainsAt(positionWorld.xz)) as unknown as F
 /** How bright the lamp of a room looks from the street, where `lampShare` says whether somebody lights it. */
 export const roomLamp=(u:{readonly sunDir:V3;readonly cloud:F})=>lampShare(u,HOME,DIM)
 /** Share of the street's light on something `metres` behind the glass. A room has a few hundredths of it. */
