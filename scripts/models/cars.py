@@ -44,7 +44,7 @@ STYLES = [
     dict(line=.8, rise=.06, low=.21, climb=.07, p=5.2, narrow=.235, wedge=.065, haunch=.022, hips=.016, spokes=5, twin=True, face='angular', box=True, bar=True, fall=.065, spoiler=.11,
          windows=dict(kick=.17, start=.56, fall=.07, lean=.2), size=dict(back=-.2, roof=-.055, belt=.01, nose=.0, foot=.06, front=.05, w=.015), rake=.06, chin=.52),
     # A van with a short bonnet that runs on into the windscreen, and a face that leans back.
-    dict(line=.66, p=4.3, q=8, size=dict(nose=-.13, foot=-.09), bonnet=1.2, rake=.2, chin=.48, narrow=.15, lean=.02, groove=.005, ledge_=.006, sill=.004, wedge=.0, spokes=0, face='van', mirror='trim', shoulder=.05, fall=.0, ledge=.25, rise=.0, climb=.0),
+    dict(line=.66, p=4.3, q=8, size=dict(nose=-.13, foot=-.09), bonnet=1.2, rake=.2, chin=.48, narrow=.15, lean=.02, soft=.012, bow=.014, flare=.013, lip=.03, wedge=.0, spokes=0, face='van', mirror='trim', shoulder=.05, fall=.0, ledge=.25, rise=.0, climb=.0),
     # The estate of a taxi firm: long flat roof, upright tail, one straight line from end to end.
     dict(line=.85, rise=-.005, low=.22, climb=.02, p=5.4, q=6.4, narrow=.22, wedge=.02, spokes=10, face='blade', fall=.03, lid=.8, spoiler=.06,
          windows=dict(kick=.07, lean=.05, wrap=True), size=dict(front=.0, foot=.05, back=.0, belt=.0, roof=-.04, nose=.0, w=.015), rake=.05, chin=.55),
@@ -211,6 +211,10 @@ class Car:
             return [mix(s.clear, soft, .5), soft-.004, soft+.014, soft+.03, mix(soft, sharp, .5), sharp-.035, sharp-.004, sharp+.012, sharp+.028,
                     mix(sharp+.028, rim, .5), *(rim+k for k in ((-.02, .06, .16, .28, .42, .56, .68) if tall else (0, .025, .055, .085, .12)))]
         lines = [[(u, v) for u, v in zip(points, row)] for row in zip(*(heights(u) for u in points))]
+        if self.van:
+            # The lip round a wheel is narrow, so it needs lines of its own.
+            low = s.clear+.12
+            lines += [self.arch(axle, s.low.u, low, gap) for axle in s.axles for gap in (.014, .03, .06) if a < s.low.u(axle) < b]
         return dict(bends=(across, []), drawn=[line for line in lines if any(min(vs)-.02 < v < max(vs)+.02 for _, v in line)])
 
     # Places on the lower skin.
