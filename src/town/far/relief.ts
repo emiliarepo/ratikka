@@ -28,9 +28,12 @@ export function reliefCity(display:Display,roofs:readonly T.Mesh[],u:Pick<SkyUni
   const m=new NodeMaterial()
   m.side=T.BackSide
   m.lights=false
-  const read=(xz:Node<'vec2'>)=>(texture(map.texture,xz.sub(from).div(span).mul(vec2(1,-1)).add(vec2(0,1))).level(float(0)) as unknown as V4)
+  // Drawn after the ground: the depth of the box says nothing about the houses in it.
+  m.depthTest=m.depthWrite=false
+  const read=(xz:Node<'vec2'>)=>(texture(map.texture,xz.sub(from).div(span)).level(float(0)) as unknown as V4)
   const box=new T.Mesh(new T.BoxGeometry(right-left,TALL,bottom-top).translate((left+right)/2,TALL/2,(top+bottom)/2),m)
   box.frustumCulled=false
+  box.renderOrder=1
   m.fragmentNode=Fn(()=>{
     const ray=positionWorld.sub(cameraPosition).normalize().toVar(),down=ray.y.min(-.0005)
     // From where the ray gets below the tallest roof to the ground.

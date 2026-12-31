@@ -65,6 +65,7 @@ INIT = """async ways=>{
   dots.begin()
   for(const [x,z,,y] of all)dots.add([x,y,z,20,1,1,.72,.42])
   dots.end()
+  dots.mesh.renderOrder=2
   scene.add(dots.mesh)
   let relief
   if(ways.includes('relief')){
