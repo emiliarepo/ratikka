@@ -77,3 +77,31 @@ export const lettering=(text:string,back='#14305c',ink='#ffffff',size=.62):Paint
   c.fillStyle=back;c.fillRect(0,0,w,h)
   c.fillStyle=ink;c.font='600 '+Math.round(h*size)+'px Arial';c.textAlign='center';c.fillText(text,w/2,h*(.5+size*.36),w-20)
 }
+/** The high painting of the eastern restaurant: rock and old pines over a long lake with islands, in our own hand. */
+export const lakeland:Paint=(c,[,,w,h])=>{
+  const d=dice(77),sky=c.createLinearGradient(0,0,0,h*.5)
+  sky.addColorStop(0,'#8fb0bf');sky.addColorStop(.7,'#dfd6b4');sky.addColorStop(1,'#efdba6')
+  c.fillStyle=sky;c.fillRect(0,0,w,h)
+  for(let i=0;i<46;i++){c.fillStyle='rgba(255,247,226,'+(.06+.12*d.next())+')';c.beginPath();c.ellipse(d.next()*w,h*.32*d.next(),w*(.04+.1*d.next()),h*.016,-.05,0,7);c.fill()}
+  const ridge=(y:number,rise:number,ink:string,k:number)=>{
+    c.fillStyle=ink;c.beginPath();c.moveTo(0,h)
+    for(let x=0;x<=w;x+=w/90)c.lineTo(x,y*h-rise*h*(.5+.5*Math.sin(x/w*k+k))-h*.008*d.next())
+    c.lineTo(w,h);c.fill()
+  }
+  ridge(.42,.06,'#8aa3a4',5);ridge(.45,.05,'#6d8b8a',8)
+  c.fillStyle='#b9cbc6';c.fillRect(0,h*.45,w,h*.3)
+  for(let i=0;i<170;i++){c.fillStyle=d.next()<.6?'rgba(240,226,184,.22)':'rgba(70,100,110,.2)';c.fillRect(d.next()*w,h*(.45+.28*d.next()),w*(.02+.09*d.next()),h*.004)}
+  for(let i=0;i<11;i++){
+    const x=w*d.next(),y=h*(.48+.17*d.next()),b=w*(.03+.08*d.next())
+    c.fillStyle='#45614f';c.beginPath();c.ellipse(x,y,b,h*.012,0,Math.PI,0);c.fill()
+    for(let k=-b*.8;k<b*.8;k+=w*.007){const t=h*(.012+.016*d.next());c.beginPath();c.moveTo(x+k,y-t);c.lineTo(x+k+w*.004,y);c.lineTo(x+k-w*.004,y);c.fill()}
+  }
+  ridge(.72,.07,'#4d6b48',4);ridge(.8,.1,'#3a5539',3)
+  // Pale rock in the foreground.
+  for(let i=0;i<60;i++){const x=w*d.next(),y=h*(.84+.18*d.next());c.fillStyle=d.pick(['#b8b0a0','#9d9688','#cfc7b4','#7f7b72']);c.beginPath();c.ellipse(x,y,w*(.03+.06*d.next()),h*(.01+.025*d.next()),-.12,0,7);c.fill()}
+  for(const [x,tall,lean] of [[.09,.78,.02],[.2,.6,-.012],[.83,.7,-.02],[.94,.85,.01]] as const){
+    c.strokeStyle='#8a4f32';c.lineWidth=w*.011;c.beginPath();c.moveTo(x*w,h);c.quadraticCurveTo((x+lean)*w,h*(1-tall/2),(x+lean*2)*w,h*(1-tall));c.stroke()
+    for(let i=0;i<150;i++){const t=.4+.62*d.next(),b=w*.075*(1.25-t);c.fillStyle=d.pick(['#26402c','#34553a','#4b6b41','#1f3325']);c.beginPath();c.ellipse((x+lean*2*t)*w+(d.next()*2-1)*b,h*(1-tall*t)+h*.03*(d.next()-.5),w*.018*(.5+d.next()),h*.009,0,0,7);c.fill()}
+  }
+  for(let i=0;i<900;i++){c.fillStyle=d.next()<.5?'rgba(255,240,200,.05)':'rgba(30,40,30,.06)';c.fillRect(d.next()*w,d.next()*h,w*.03*d.next(),2)}
+}

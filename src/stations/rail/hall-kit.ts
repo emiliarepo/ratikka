@@ -173,6 +173,24 @@ export function dice(seed:number){
 }
 export type Dice=ReturnType<typeof dice>
 
+/** The floor of the great halls: honed slabs of 60 cm with joints as thin as a pencil line, each of its own shade. One repeat is 9.6 m. */
+export function hallStone():Texture{
+  const size=initialLevel.compact?1024:2048,n=16,w=size/n
+  return stationPrint(drawnPicture(size,size,c=>{
+    const {next}=dice(19)
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const t=Math.round(122+22*next()+(next()<.12?-14:0)),x=i*w,y=j*w
+      c.fillStyle=`rgb(${t},${Math.round(t*.965)},${Math.round(t*.91)})`
+      c.fillRect(x,y,w,w)
+      // Veins and clouds stay inside their slab.
+      for(let k=0;k<5;k++){c.fillStyle=next()<.5?'rgba(255,248,235,.045)':'rgba(40,36,30,.05)';const a=w*(.2+.5*next()),b=w*(.1+.3*next());c.fillRect(x+(w-a)*next(),y+(w-b)*next(),a,b)}
+    }
+    for(let i=0;i<(initialLevel.compact?3000:9000);i++){const s=1+next()*1.6;c.fillStyle=next()<.5?'rgba(255,250,238,.17)':'rgba(30,27,24,.2)';c.fillRect(next()*size,next()*size,s,s)}
+    c.fillStyle='rgba(38,34,30,.62)'
+    for(let i=0;i<n;i++){c.fillRect(i*w,0,size/1024*.75,size);c.fillRect(0,i*w,size,size/1024*.75)}
+  }),true)
+}
+
 /** Fine grain that tints a plain surface: plaster with trowel marks, or ground stone with chips. */
 export function grain(kind:'plaster'|'terrazzo'):Texture{
   return stationPrint(drawnPicture(512,512,c=>{

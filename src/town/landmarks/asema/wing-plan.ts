@@ -74,7 +74,7 @@ export const wingGaps:readonly Gap[]=[
   ...[-118.93,-122.46].map((at):Gap=>({along:'u',at,half:1.05,from:-87.6,to:-86.3,head:3,leaves:'oak'})),
   {along:'u',at:-94,half:2.2,from:-95.1,to:-94.1},{along:'u',at:-82.4,half:1.6,from:-95.1,to:-94.1},
   {along:'u',at:-112.1,half:1.25,from:-95.1,to:-94.1},{along:'u',at:-147.3,half:1.4,from:-95.1,to:-94.1},
-  {along:'u',at:-86.4,half:1.5,from:-91.25,to:-90.2},{along:'u',at:-97.3,half:1.4,from:-90.95,to:-90.7},
+  {along:'u',at:-86.4,half:1.5,from:-91.25,to:-90.2},{along:'u',at:-97.3,half:1.4,from:-91.25,to:-90.5},
   {along:'u',at:-103.2,half:1.5,from:-91.25,to:-90.2},{along:'u',at:-136,half:1.6,from:-91.25,to:-90.2}
 ]
 export const wingDoors:readonly HallDoor[]=[

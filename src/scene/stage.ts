@@ -173,7 +173,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
-  exposed?:CinemaFrame['exposed']; cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; roofed?:CinemaFrame['roofed']; carriage?:CinemaFrame['carriage']; tracking?:boolean; hours?:boolean
+  exposed?:CinemaFrame['exposed']; cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; roofed?:CinemaFrame['roofed']; inHall?:number; carriage?:CinemaFrame['carriage']; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   /** Whether houses hide who stands here. */ covered?(x:number,y:number,z:number):boolean
   contactHeight(p:{x:number; y:number; z:number}):number
@@ -555,6 +555,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     /** The car that the eye sits in. */
     carriage:undefined as CinemaFrame['carriage'],
     roofed:undefined as CinemaFrame['roofed'],
+    inHall:0,
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -1521,11 +1522,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     else if(onBoard==='sealed'||onBoard==='hidden'){below=1;rested=true}
     ctx.below=below
     // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
-    const near=sheltered(camera.position.x,camera.position.z,camera.position.y)?1:metroEye&&metroNetwork?metroNetwork.platform:0
+    const inHall=sheltered(camera.position.x,camera.position.z,camera.position.y),near=inHall?1:metroEye&&metroNetwork?metroNetwork.platform:0
     const cut=settled.distanceTo(camera.position)>40
     platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
+    ctx.inHall+=(Number(inHall)-ctx.inHall)*(cut?1:1-Math.exp(-3*dt))
     if(below>.99)tunnelLamps(camera.position,forward,platform)
     const overhead=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     roof+=(overhead-roof)*(cut?1:1-Math.exp(-3*dt))

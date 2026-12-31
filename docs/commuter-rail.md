@@ -173,17 +173,26 @@ Checked on 22 December 2026.
 
 ### Central halls
 
-One plan, `hall-plan.ts`, holds every room, door, kiosk and screen. The drawing, the walkers, the travellers, the rain and the sound all read it, so a wall moves for all of them at once. The model is built in small steps from 240 m away and drawn within 120 m.
+One plan holds every room, door, kiosk and screen: `hall-plan.ts`, with the west wing in `wing-plan.ts`. The drawing, the walkers, the travellers, the rain and the sound all read it, so a wall moves for all of them at once. It shows the station after the renovation that ended in June 2026.
+
+| Part | Drawn in | Built from, drawn within |
+| --- | --- | --- |
+| Entrance hall, long hall, west and east ends | `central-hall.ts` | 240 m, 120 m |
+| The two restaurants beside the entrance hall | `hall-dining.ts` | with the halls, and shown to somebody who is near the halls |
+| West wing: Postihalli, the gateway, the hallway and its rooms, west hall, north hall | `west-wing.ts` | 170 m, 75 m. Lit panes stand in its windows farther away |
+
+`hall-furniture.ts` holds the furniture, `hall-art.ts` the pictures and `hall-kit.ts` the walls and the baked light. The lamps of the wing and of the restaurants are left in the colours of the walls once (`lightUp`), so they cost phones nothing. The underpass and its stairs in the north hall belong to the tunnels: the plan leaves `underpassWay` open and hands people over at its south edge.
 
 | | |
 | --- | --- |
 | From maps | Outline, street doors, and the three lobbies: OpenStreetMap ([ODbL](https://www.openstreetmap.org/copyright)) and the city model of the building. |
-| From the owner | [Advertising screens](https://paarautatieasema.fi/info/mainonta), four over the doors to the platforms, two on each side of the departure board. [Ways without steps](https://paarautatieasema.fi/info/esteettomyys). |
-| From photographs | The vault with its ribs, the arched windows, ring lamps, tiles, kiosks, brick piers, beams and red granite lines: [seat61.com](https://www.seat61.com/stations/helsinki.htm), [Bauer Media Outdoor](https://www.bauermediaoutdoor.fi/en/resources/tuotantotiedot/the-grand-central) and [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Interior_of_Helsinki_Central_railway_station) (CC BY, CC BY-SA and CC0). They were looked at only. No photograph is in the game. |
-| Fitted to photographs | The stairwell of exit J and the row of main doors. The camera of four photographs from 2020 to 2025 was solved from the door row and the arch. The well lies on the middle line of the hall, 6.05 m from the doors, 11.7 m long and 7 m wide inside its parapet. The stairs are in the middle with one escalator on each side. OpenStreetMap draws the stairs 1.25 m to the east of that. The five double doors are equal, and the second and fourth stand open in the game. The [photographs](sources.md#halls-of-helsinki-central) are listed with their licences. |
+| From the owner | [Advertising screens](https://paarautatieasema.fi/info/mainonta) over the doors to the platforms. [Ways without steps](https://paarautatieasema.fi/info/esteettomyys). The [letting plan](https://paarautatieasema.fi/toimitilat) of the west wing gives its walls and doors between the gateway and the north hall. |
+| From photographs | The vault with its ribs, the arched windows, ring lamps, tiles, beams, the dark band with the board, the shops under bronze, the glass lobbies, the arches to the restaurants. They were looked at only. No photograph is in the game. [The list](sources.md#halls-of-helsinki-central) has their licences. |
+| Fitted to photographs | The stairwell of exit J and the row of main doors. The camera of four photographs from 2020 to 2025 was solved from the door row and the arch. The well lies on the middle line of the hall, 6.05 m from the doors, 11.7 m long and 7 m wide inside its parapet. The stairs are in the middle with one escalator on each side. OpenStreetMap draws the stairs 1.25 m to the east of that. The five double doors are equal, and the second and fourth stand open in the game. |
 | Colours of the floor and stairs | The dark grey floor, the bluish steps and the dark bronze escalator sides follow the photographs in neutral light, April 2020 and May 2022. The shine of the window and the lamps is worked out in the floor's own material (`stoneGloss`), without another pass. |
-| Estimated | Heights inside, widths of the kiosks, the size of the screens (9.9 by 2.38 m, the shape of the wide pictures) and the slopes at the two ends, which join the street levels of the city model. |
-| Invented | Names and goods of the shops. The restaurant and the ticket hall beside the entrance hall are lit but closed. The shopping passage ends round its first corner. |
+| Estimated | Heights inside, sizes of the kiosks, restaurants and screens, the walls between the long hall and the gateway, and the slopes at the ends. The doors of the north hall follow the bays of the front and lie about a metre off the map. |
+| Moved | Toilets, lockers and lost property are in the basement of the real station. Here they stand on the ground floor, beside the real way down. The travel desk stands in the former service point, which is empty until spring 2027. The car hire desk is in the wing; its room is a guess. |
+| Invented | Names, goods and pictures of all shops, restaurants, the museum and the pharmacy. The painting in the eastern restaurant is our own and only recalls the kind of landscape that hangs there. |
 
 ### Ilmala depot
 

@@ -16,9 +16,11 @@ import {initialLevel} from '../../render/levels.js'
 import {roomLight} from '../../render/room-light.js'
 import {stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
 import {wideShow} from '../../town/adverts/wide-show.js'
-import {slabs,stationPrint} from './slabs.js'
+import {stationPrint} from './slabs.js'
 import * as has from './hall-furniture.js'
-import {Printed,at,fit,yard,type Box,type Facing} from './hall-kit.js'
+import {diningRooms} from './hall-dining.js'
+import {list,mural,poster} from './hall-art.js'
+import {Printed,at,fit,hallStone,sheetOf,yard,type Box,type Facing} from './hall-kit.js'
 import {westWing} from './west-wing.js'
 import {StationBatch,glowing} from './station-batch.js'
 
@@ -31,9 +33,9 @@ const SPRING=12.6,RISE=10,LONG=14.2,WEST=17.5,EAST=9.2,ARCH=9,LOBBY=7.6,TILE=9.6
 // Trades are ours. The real shops change, and their names are trademarks.
 const counters=[['LOUNASBAARI · LUNCHBAR','#f0cf8c',0x7b4a2c],['KIOSKI · KIOSK','#f6d85c',0x4d6f55]] as const
 const NORTH:readonly (readonly [string,Trade,number])[]=[['Kukka ennen lähtöä','flowers',0x4d7a52],['Lehti ja evästauko','kiosk',0xb8382f],['Kahvila Lähtölaituri','cafe',0x5a3b2a],
-  ['Pullapysäkki','bakery',0xa8662f],['Matkalukemista','phones',0x35577d],['Eväskori','grocer',0x3f7a48]]
+  ['Pullapysäkki','bakery',0xa8662f],['Matkalukemista','grocer',0x35577d],['Eväskori','juice',0x3f7a48]]
 const SOUTH:Record<number,readonly [string,Trade,number]>={0:['Mehuasema','juice',0xc97a26],1:['Karkkivaunu','sweets',0x8a3560],2:['Lämmin sämpylä','bakery',0x7a4a2c],
-  3:['Nuudeliraide','sushi',0x8c3a2c],4:['Hajuvesi ja huivi','beauty',0x5c4a63],5:['Kahvi mukaan','cafe',0x3d5a4c]}
+  3:['Nuudeliraide','sushi',0x8c3a2c],4:['Hajuvesi ja huivi','beauty',0x5c4a63],5:['Kahvi mukaan','bakery',0x3d5a4c]}
 const signs=['←  WC · Lokerot · Lockers      ↑  Trains  1–19','↑  Raiteet · Spår  10–19','↑  Raiteet · Spår  5–9','↑  Raiteet · Spår  1–4',
   '←  Asema-aukio · Stationsplatsen','Rautatientori · Järnvägstorget  →','↑  Kaivokatu · Brunnsgatan   Metro  ↓','Kauppakuja · Butiksgränden',
   'Ravintola Hidas Juna','Ravintola Vaaran Laella'] as const
@@ -90,10 +92,10 @@ const SOFT=.15
 
 /** The entrance hall and the long hall of Helsinki Central with their kiosks, signs and lobbies. */
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
-  const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),disposables:{dispose():void}[]=[]
+  const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),tables=new StationBatch(),disposables:{dispose():void}[]=[]
   let job:Steps|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
-  let reflected:Group['children']=[]
+  let reflected:Group['children']=[],restaurants:Group|undefined
   disposables.push(pane)
   const platforms=terminalPlatforms(routes as Parameters<typeof terminalPlatforms>[0])
 
@@ -167,13 +169,13 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     pave(floor,rooms.arch)
     pave(floor,rooms.long)
     pave(floor,{...rooms.east,u1:6.15})
-    pave(red,{...rooms.west,u0:-103.96},0x84483d)
+    pave(floor,{...rooms.west,u0:-103.96},0xff9c91)
     for(const u of lobbies)pave(red,{u0:u-lobby.half,u1:u+lobby.half,v0:lobby.front-.2,v1:lobby.back},mat)
     // Lines of red granite divide the grey stone. Grey bands cross the red terrazzo of the west end.
     // A grid of red-brown terrazzo lies between the slabs of the long hall.
     const long=rooms.long
-    for(let u=long.u0+.05;u<long.u1;u+=2.4)pave(red,{u0:u,u1:u+.2,v0:long.v0,v1:long.v1},0x6a4236,.006)
-    for(let v=long.v0+1.2;v<long.v1;v+=2.4)pave(red,{u0:long.u0,u1:long.u1,v0:v,v1:v+.2},0x6a4236,.007)
+    for(let u=long.u0+.05;u<long.u1;u+=2.4)pave(red,{u0:u-.06,u1:u+.06,v0:long.v0,v1:long.v1},0x6a4236,.006)
+    for(let v=long.v0+1.4;v<long.v1;v+=2.4)pave(red,{u0:long.u0,u1:long.u1,v0:v-.06,v1:v+.06},0x6a4236,.007)
     for(const v of [-15.6,-34.6])pave(red,{u0:hall.u0+1,u1:hall.u1-1,v0:v-.11,v1:v+.11},granite,.008)
     for(const u of [-52.6,-42.4])pave(red,{u0:u-.11,u1:u+.11,v0:-34.49,v1:-15.71},granite,.008)
     for(let i=0;i<6;i++){
@@ -459,6 +461,10 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
     sign(4,west.u0+.2,centre,7.45,5,'east')
     wall(west.u0,west.v0,west.u1,west.v0,3.8,WEST,plaster,[{from:passage.u0-west.u0,to:passage.u1-west.u0,low:3.8,high:8.35}])
+    // A frame of oak round the way into the hallway.
+    pave(red,{u0:passage.u0,u1:passage.u1,v0:west.v0-.12,v1:west.v0+.12},0x5a4a3a,.005)
+    box((passage.u0+passage.u1)/2,west.v0,8.36,passage.u1-passage.u0+.3,.34,.16,wood)
+    for(const u of [passage.u0-.06,passage.u1+.06])box(u,west.v0,(F+8.3)/2,.12,.34,8.3-F,wood)
     wall(west.u0,west.v1,west.u1,west.v1,3.8,WEST,plaster)
     for(const [a,b,v,s] of [[west.u0,passage.u0,west.v0,1],[passage.u1,west.u1,west.v0,1],[west.u0,west.u1,west.v1,-1]] as const)
       box((a+b)/2,v+s*.04,4.95,b-a,.08,2,tile)
@@ -498,6 +504,17 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       m.glow.post(at(u,centre,11.5),.2,.5,glowing,.5,12)
       lamp(u,centre,11.3,17,100)
     }
+    // The west end is a room to wait in: benches, heaters, timetables, plants, and pictures between the pilasters.
+    const pictures=sheetOf([mural(5),mural(6),list('Lähtevät · Avgående · Departures','#14305c',17,8),poster(['Lounas on katettu','juna ei odota'],'#5a2f22','#f3d9a0',6)],2,initialLevel.compact?1024:2048,initialLevel.compact?192:384)
+    const wallArt=new Printed(),art=(i:number,u:number,v:number,h:number,w:number,t:number,facing:Facing)=>{
+      const s=facing==='south'?1:-1
+      box(u,v+s*.09,h,w+.16,.1,t+.16,wood);pictures.hang(wallArt,i,u,v+s*.15,h,w,t,facing)
+    }
+    art(0,-100.1,west.v0,7.55,4.4,2.3,'south');art(1,-89.4,west.v1,7.55,4.4,2.3,'north');art(2,-87.6,west.v0,5.85,2.6,1.5,'south');art(3,-102,west.v1,6.9,1.5,1.05,'north')
+    has.hallBench(fit(m,-100.1,west.v0+.6,floorHeight(-100.1),'south'),3.6,41);has.hallBench(fit(m,-89.4,west.v1-.6,F,'north'),3.6,42)
+    has.radiator(fit(m,-96.7,west.v0+.16,floorHeight(-96.7),'south'),1.4);has.radiator(fit(m,-86.1,west.v1-.16,F,'north'),1.4)
+    has.plant(fit(m,-102.8,west.v0+.7,floorHeight(-102.8)),2.2,43);has.plant(fit(m,-83.3,west.v1-.7,F),2.3,44);has.bin(fit(m,-85.2,west.v0+.36,F,'south'),'sorted')
+    for(const [v,s] of [[west.v0,1],[west.v1,-1]] as const)for(const u of [-97.2,-86.1])if(s<0||u< -96){box(u,v+s*.34,7.1,.34,.2,.62,steel);box(u,v+s*.36,7.1,.28,.18,.52,glowing,m.glow)}
     sign(7,(passage.u0+passage.u1)/2,west.v0+.12,8.75,4,'south')
     yield
 
@@ -536,12 +553,6 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     yield
 
     // ---- Kiosks, counters, benches and ticket machines
-    const goods=(u:number,v:number,h:number,w:number,colour:number,seed:number)=>{
-      for(let k=0;k<Math.floor(w/.6);k++){
-        const t=.16+.2*((k*7+seed*3)%5)/4
-        box(u-w/2+.3+k*.6,v,h+t/2,.42,.24,t,[colour,0xe8dcc0,0xc25b45,0x5d8d9c,0xd9b04c][(k*3+seed)%5])
-      }
-    }
     const kiosks=shopRooms(F,3.45,!initialLevel.compact,2.55,0x4a3a28),frames=new Panels(q=>q)
     const place=(u:number,v:number)=>{const {x,z}=hallWorld(u,v);return [x,z] as const}
     function draw({kind,u0,u1,v0,v1,name=0}:Stall,seed:number){
@@ -566,12 +577,14 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
         for(let i=0;i<(corner?2:3);i++)edge(ring[i],ring[i+1])
         box(u,v,h+3.5,w,d,.1,corner?wood:steel)
       }else if(kind==='counter'){
-        hard(u,v,h+.53,w,d,1.06,oak)
-        box(u,v,h+1.09,w+.12,d+.12,.07,0xd8d2c4)
-        goods(u,v-.1,h+1.13,w-.6,colour,seed)
+        const f=fit(m,u,v-.35,h,'north'),back=fit(m,u,v1+(u<middle?.05:.55),h,'north')
+        has.counter(f,w,{ink:colour});has.foodCase(f,-w/4,1.02,w*.38,seed);has.espresso(back,w/2-.8,1,.36)
+        back.hard.box(0,0,.3,w,1,.5,colour);has.shelves(back,w-.1,[1.05,1.5,1.95],[colour,0xe9e2d2,0xb98a56,0xc25b45,0x5d8d9c,0xd9b04c],seed,wood)
+        for(let k=0;k<Math.floor(w/1.4);k++)has.pendant(f,-w/2+.9+k*1.4,0,3.6,2.25,0x2a2521)
+        for(let k=0;k<3;k++)has.stool(f,-w/2+.5+k*.8,.8,colour)
         box(u,v1-.1,h+2.9,w,.16,.7,steel)
         picture(u,v1-.2,h+2.9,5,.47,'north',shopCell(name-6))
-        box(u,v1-.2,h+2.45,w-.6,.1,.05,glowing,m.glow)
+        for(const x of [-w/2+.2,w/2-.2])box(u+x,v1-.1,h+1.7,.1,.16,3.4,steel)
       }else if(kind==='bench'){
         if(!inWing(u,v))has.hallBench(fit(m,u,v,h,u<middle?'east':'west'),d,seed)
       }
@@ -593,8 +606,12 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     disposables.push(...closed.map(dispose=>({dispose})))
     yield
 
+    restaurants=yield* diningRooms(tables,light,lit,disposables)
+    root.add(restaurants)
+    yield
+
     // ---- One mesh of each kind
-    const stone=slabs('#756f64',(i,j)=>129+(i*5+j*3)%7*2,false,9),ribs=ribbed()
+    const stone=hallStone(),ribs=ribbed()
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
     const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,passage:ARCH,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
@@ -602,9 +619,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const lighting=initialLevel.stations==='high'?vaultedLight(plan,[ox,oz]):undefined,gloss=stoneGloss(plan)
     const paved=roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)})
     const plain=roomLight(paint(),40,.56,3,.2,lighting),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting)
-    const ink=new MeshBasicMaterial({map:text.map}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
+    const ink=new MeshBasicMaterial({map:text.map}),hung=new MeshBasicMaterial({map:pictures.map,color:0xd9d2c6}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
     const clear=paint({transparent:true,opacity:.16,depthWrite:false})
-    disposables.push(stone,ribs,plain,paved,dressed,ink,lamplit,clear,text.map,show)
+    disposables.push(stone,ribs,plain,paved,dressed,ink,hung,lamplit,clear,text.map,pictures.map,show)
     const mesh=yield* m.meshing(plain,'Asemahallit')
     if(mesh)root.add(mesh)
     red.add(root,plain,'Asemahallien graniitti')
@@ -623,6 +640,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     light.add(root,pane,'Asemahallien ikkunat')
     shine.add(root,lamplit,'Asemahallien valaistut lasit')
     print.hang(root,ink,'Asemahallien kyltit')
+    wallArt.hang(root,hung,'Asemahallien kuvat')
     adverts.hang(root,show.material,'Asemahallin mainosnäytöt')
     glass.add(root,clear,'Tuulikaappien lasit')
     m.glow.add(root,lit,'Asemahallien valaisimet')
@@ -656,7 +674,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       const {u,v}=hallLocal(eye.x,eye.z)
       if(inWing(u,v))return sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)&&v> -163.3?wing.floor:null
       if(!ready||!root.visible)return null
-      return floorHeight(u)===F&&sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)?{floor:F,objects:reflected}:null
+      return u<rooms.long.u1&&sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)?{floor:floorHeight(u),objects:reflected}:null
     },
     contact(from:Point,x:number,z:number){
       const to=hallLocal(x,z)
@@ -667,7 +685,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       const h=hallFloorAt(to.u,to.v)
       if(h!==undefined&&Math.abs(h-from[1])<.41){
         ;(inside?wing:{complete}).complete()
-        return (inside?wing:m).solid.stops(from,x,z)?false:h
+        return (inside?[wing]:[m,tables]).some(({solid})=>solid.stops(from,x,z))?false:h
       }
       const was=hallLocal(from[0],from[2]),stood=hallFloorAt(was.u,was.v)
       if(stood!==undefined&&Math.abs(stood-from[1])<.1&&!outdoors(was.u,was.v))return false
@@ -678,7 +696,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       if(h===undefined||Math.abs(h-y)>.6)return null
       const inside=inWing(u,v)
       ;(inside?wing:{complete}).complete()
-      return {x,y:h,z,blocked:(inside?wing:m).solid.meets(x,z,h),kind:'passage',id:'n256259546',object:yard}
+      return {x,y:h,z,blocked:(inside?[wing]:[m,tables]).some(({solid})=>solid.meets(x,z,h)),kind:'passage',id:'n256259546',object:yard}
     },
     update(eye:{x:number;z:number},clock:number|undefined,night:number,departures?:Departures){
       const d=away(eye.x,eye.z),{u,v}=hallLocal(eye.x,eye.z),until=performance.now()+STEP
@@ -688,6 +706,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
         else advance(until)
       }
       root.visible=d<SEEN
+      if(restaurants)restaurants.visible=u> -92&&u< -5&&v> -56&&v<14
       if(!ready||!root.visible)return
       pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?2.7:1.4)*(1-night))
       show?.update(clock??43200,night)

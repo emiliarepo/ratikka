@@ -34,6 +34,9 @@ function highWindow(x:Node<'float'>,y:Node<'float'>,bays:HallGloss['clerestory']
   return smoothstep(blur.negate(),blur,border).oneMinus().mul(mix(bars,1,smoothstep(.04,.23,blur)))
 }
 
+/** How far a surface turns to the arched window in the west end. */
+const facingWest=(axis:readonly [number,number])=>turned(axis,normalWorldGeometry).x.mul(-.4).add(.6)
+
 /** Light entering the arched window is clipped by the actual head, sill and
  * glazing bars. Use the same projection on plaster, furnishings and stone. */
 export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,clerestory,passage}:HallGloss,origin:readonly [number,number]):Shape{
@@ -116,6 +119,10 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
       .mul(mix(.37,1,facingWindow)).mul(upward.oneMinus()).mul(sky)
       .mul(across.add(daylight.mul(view)).min(1)).mul(contact)
     indirectDiffuse.mulAssign(diffuse.add(spill).add(bounced).add(returnLight).mul(mix(1,foot,across)))
+    // The two ends of the long hall have a window or a row of lamps of their own.
+    const west=smoothstep(long.u0-.35,long.u0+.05,point.x).oneMinus(),east=smoothstep(long.u1-.05,long.u1+.35,point.x)
+    const glow=sky.mul(vec3(.5,.55,.62)).mul(exp(point.x.sub(rooms.west.u0).max(0).mul(-.045))).mul(facingWest(axis)).add(vec3(.52,.42,.3))
+    indirectDiffuse.addAssign(diffuseColor.rgb.mul(glow.mul(west).add(vec3(.5,.4,.28).mul(east))).mul(skirting))
     const low=smoothstep(.12,.6,light.y).oneMinus()
     directDiffuse.addAssign(diffuseColor.rgb.mul(mix(vec3(6.8,4.7,2.52),vec3(19,11,4.7),low)).mul(sun))
   }
@@ -199,7 +206,7 @@ export function polishedStone(stone:Texture,level:number){
   const blur=down.oneMinus().mul(1.7).add(1.85).sub(polish)
   const reflected=seenIn(hall,vec3(0),positionWorld,undefined,blur)
   const fresnel=down.oneMinus().pow(3).mul(.32).add(.13)
-  return reflected.mul(fresnel).mul(polish).mul(smoothstep(.02,.1,positionWorld.y.sub(level).abs()).oneMinus())
+  return reflected.mul(fresnel).mul(polish).mul(smoothstep(.1,.3,positionWorld.y.sub(level).abs()).oneMinus())
 }
 
 /** Light on coats and faces under the station roof, in the same frame as the windows. */

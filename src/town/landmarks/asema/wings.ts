@@ -265,7 +265,9 @@ export function wings(g: ReturnType<typeof atelier>){
       for(let j=0;j<n;j++)dormer(at-w*.5+(j+.5)*w/n,14.84,.17,1.05)
     }
     const windows=open?squareBays.map(v=>[x(v),1.42,base+.29,base+2.67] as const):[]
-    row(-166.7,-121.1,11,windows.filter(o=>o[0]<x(-121)))
+    // Nine bays of 4.145 m, and a strip of plain wall up to the porch.
+    row(-166.7,-129.39,9,windows.filter(o=>o[0]<x(-121)))
+    block(x(-128.99),.82,1.1,14.56,.2,-.54,0xeac6a5)
     row(-108.5,-78,7,windows.filter(o=>o[0]>x(-109)))
     // The stairs to the upper floors: plain granite, a door, two slits of glass and a plaster panel between them.
     const stairs=x(-75.22)

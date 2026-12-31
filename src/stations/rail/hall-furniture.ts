@@ -231,6 +231,9 @@ export function machine(f:Fit,ink:number,kind:'tickets'|'photo'|'drinks'|'number
     }else{
       f.hard.box(0,0,0,.72,1.86,.42,ink)
       f.soft.box(0,.02,.2,.74,.1,.05,iron);f.glow.box(0,1.1,.214,.42,.3,.012,kind==='cash'?0x8fc3dd:0xbfe3ea)
+      // The page that waits for the next customer.
+      f.soft.box(0,1.335,.222,.4,.05,.004,ink)
+      for(let k=0;k<6;k++)f.soft.box(k%2?.098:-.098,1.13+Math.floor(k/2)*.065,.222,.18,.05,.004,[0x2f64a5,0x2f64a5,0x6b8fb5,0x6b8fb5,0xe5a62b,0x6b8fb5][k])
       f.soft.box(0,1.45,.213,.58,.26,.008,kind==='cash'?0x14305c:0x1c5a3c)
       f.soft.box(.12,.88,.225,.2,.13,.04,0x55595b);f.soft.box(-.17,.9,.225,.1,.1,.05,iron);f.soft.box(0,.55,.216,.4,.14,.015,0x101213)
     }
@@ -281,7 +284,7 @@ export function banquette(f:Fit,length:number,ink:number,seed:number){
     for(let i=0;i<n;i++){
       const x=-length/2+(i+.5)*w,c=near(ink,d,.06)
       f.hard.box(x,.3,.03,w-.012,.15,.54,c)
-      f.hard.beam([x,.45,-.22],[x,1.02,-.27],w-.012,.1,c)
+      f.hard.beam([x,.45,-.2],[x,1.02,-.29],w-.012,.1,c)
     }
     f.hard.box(0,1.03,-.27,length,.04,.12,oakDark)
   })

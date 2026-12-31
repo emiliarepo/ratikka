@@ -81,8 +81,8 @@ export function* asemaSteps(openPublicHall=false){
     for(const [l,r,{u0,u1}] of [[-a,sides[0],rooms.westDining],[sides[1],a,rooms.eastDining]] as const){
       const x0=u0+47.5-.3,x1=u1+47.5+.3
       block((l+r)/2,r-l,15.1,15.59,-.78,-24.76,stone,true)
-      block((l+x0)/2,x0-l,1.35,15.1,-.78,-24.76,stone,true)
-      if(r-x1>.6)block((r+x1)/2,r-x1,1.35,15.1,-.78,-24.76,stone,true)
+      if(x0-l>1.2)block((l+x0)/2,x0-l,1.35,15.1,-.78,-24.76,stone,true)
+      if(r-x1>1.2)block((r+x1)/2,r-x1,1.35,15.1,-.78,-24.76,stone,true)
       block((x0+x1)/2,x1-x0,1.35,4.1,-.78,-24.76,stone,true)
       for(const z of [-.78,-24.76])panel((x0+x1)/2,x1-x0,4.1,15.1,z,stone)
     }
