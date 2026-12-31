@@ -94,7 +94,9 @@ function worn(view:V3):V3{
     const n=normalize(vec3(pane.y.mul(p.x).mul(-2),pane.x.negate(),1)).toVar(),ray=reflect(view,n).toVar()
     const gives=one.sub(abs(dot(view,n)).min(1)).pow(5).mul(.92).add(.08).mul(night).toVar()
     const driver=driverSeen(p,ray).toVar()
-    light.addAssign(saloonSeen(p,ray).mul(driver.x.oneMinus()).mul(.9).add(driver.yzw).mul(gives))
+    // Dirt on two panes takes the edge off the lamps, or their row would stand in the dark sky as a hard wedge.
+    const saloon=saloonSeen(p,ray).toVar()
+    light.addAssign(saloon.div(saloon.mul(2.2).add(1)).mul(driver.x.oneMinus()).add(driver.yzw).mul(gives))
     light.addAssign(vec3(.5,.42,.36).mul(smoothstep(.062,.034,pastArm(p,ray))).mul(gives).mul(.4))
   })
   return light

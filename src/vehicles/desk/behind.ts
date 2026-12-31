@@ -25,7 +25,7 @@ const houses=Fn(([at]:[Node<'vec3'>])=>{
 export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
   const d=way.add(step(vec3(0),way).mul(2).sub(1).mul(1e-4)).toVar(),wall=from.add(d.mul(float(1.68).sub(from.z).div(d.z.max(.05)))).toVar(),edge=float(.006)
   // Three panes with their posts between them.
-  const glazing=under(wall.y.sub(1.98),edge).mul(under(float(2.9).sub(wall.y),edge)).mul(under(wall.x.add(1.03),edge)).mul(under(float(.565).sub(wall.x),edge)).mul(under(abs(wall.x.sub(.17)).sub(.02),edge)).toVar()
+  const glazing=under(wall.y.sub(1.98),edge).mul(smoothstep(2.93,2.72,wall.y)).mul(under(wall.x.add(1.03),edge)).mul(under(float(.565).sub(wall.x),edge)).mul(under(abs(wall.x.sub(.17)).sub(.02),edge)).toVar()
   const side=select(d.x.greaterThan(0),float(1.06),float(-1.06)).toVar(),across=side.sub(from.x).div(d.x).toVar()
   const up=select(d.y.greaterThan(0),float(2.97),float(.91)).sub(from.y).div(d.y).toVar(),end=float(13).sub(from.z).div(d.z.max(.05)).toVar()
   const far=min(across,min(up,end)).toVar(),q=from.add(d.mul(far)).toVar(),soft=far.mul(.0042).add(.003).toVar()
@@ -36,7 +36,7 @@ export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
     room.assign(mix(vec3(.4,.39,.33).mul(light).mul(q.y.sub(.9).mul(.3).add(.3)),houses(modelWorldMatrix.mul(vec4(beyond,1)).xyz),pane))
   }).ElseIf(far.equal(up),()=>{
     If(d.y.greaterThan(0),()=>{
-      const tube=under(float(.075).sub(abs(q.x)),soft).mul(under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.02),soft)),joint=under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.008),soft)
+      const tube=smoothstep(.13,.03,abs(q.x)).mul(under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.05),soft)),joint=under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.008),soft)
       room.assign(vec3(.46,.45,.39).mul(light).mul(joint.mul(.4).add(.6)).mul(exp(abs(q.x).mul(-.7))).add(lamp.mul(tube.mul(1.3).add(exp(abs(q.x).mul(-7)).mul(.3)))))
     }).Else(()=>{room.assign(vec3(.06,.062,.06).mul(light).add(lamp.mul(.1).mul(smoothstep(.4,0,abs(q.x)))))})
   })
