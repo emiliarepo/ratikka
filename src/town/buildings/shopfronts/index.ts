@@ -19,7 +19,7 @@ import {closedShops,type SkyUniforms} from '../../../render/weather.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 import {createFitter,quarry,shifting,type Fitter,type createUnits} from '../residential/units.js'
 import {ageOf,type Age} from '../residential/sashes.js'
-import {HEAD,fitOut,houseDoor,type Cut,type Place} from './fitout.js'
+import {HEAD,fitOut,freeSpot,houseDoor,type Cut,type Place,type Taken} from './fitout.js'
 import {masonryLight} from '../facade.js'
 import {evening} from '../masonry.js'
 import {addLamplight} from '../../../render/lamplight.js'
@@ -287,20 +287,29 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         const pick=(address*7+seed*13+i*29+section*17)%60,{posters,hours,sale,cards,line}=atlas.notes,room=bay-.2
         // The hours hang beside the door, and the door itself has room for one note.
         const entrance=i===real?.entry,edge=seed%2?count-1:0,hoursAt=edge===real?.entry?edge+(seed%2?-1:1):edge
+        // Paper never hides a figure, nor other paper.
+        const taken:Taken[]=(real?.figures??[]).map(([middle,half])=>[x+middle,half])
+        const hang=(at:number,h:number,note:Note)=>{
+          const spot=freeSpot(at,u-room/2,u+room/2,note.w/2,taken)
+          if(spot===undefined)return
+          tape(spot,h,note)
+          taken.push([spot,note.w/2])
+        }
         if(i===hoursAt){
-          const side=seed%2?1:-1
-          tape(u+side*(room/2-.16),1.62,hours)
-          tape(u+side*(room/2-.16),1.4,cards)
+          const at=u+(seed%2?1:-1)*(room/2-.16)
+          tape(at,1.62,hours)
+          tape(at,1.4,cards)
+          taken.push([at,.12])
         }
         if(room>.8&&pick%5<1&&!food&&!entrance){
           const side=pick%2?1:-1,at=u+side*(room/2-.3),first=posters[pick%posters.length]
-          if(i===hoursAt)tape(u,1.5,first)
+          if(i===hoursAt)hang(u,1.5,first)
           else{
-            tape(at,1.35+pick%4*.08,first)
-            if(room>1.5&&pick%3===0)tape(at-side*.47,1.35+pick%4*.08+pick%7*.006,posters[(pick+2)%posters.length])
+            hang(at,1.35+pick%4*.08,first)
+            if(room>1.5&&pick%3===0)hang(at-side*.47,1.35+pick%4*.08+pick%7*.006,posters[(pick+2)%posters.length])
           }
         }
-        if(goods==='clothes'&&pick%4===1&&room>1&&!entrance)tape(u,1.95,sale)
+        if(goods==='clothes'&&pick%4===1&&room>1&&!entrance)hang(u,1.95,sale)
         if(i===Math.floor((count-1)/2)&&room>1&&address%3)tape(u,food?1.02:2.06,line(kind),Math.min(1.7,room-.12))
         if(real)continue
         box(u,y+2.28+rise,.157,bay,.057,.06,frame)

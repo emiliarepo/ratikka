@@ -54,9 +54,18 @@ export interface Place {middle:Vector3;reach:number;back?:number}
  * and which of the parts between them is the door. */
 export interface Cut {coat:Color;cuts:readonly number[];entry?:number}
 
+/** Something `half` wide to each side of its middle, along the wall. */
+export type Taken=readonly [middle:number,half:number]
+/** The place nearest to `wanted` between `low` and `high` where paper on the glass hides nothing of `taken`, if there is one. */
+export function freeSpot(wanted:number,low:number,high:number,half:number,taken:readonly Taken[]){
+  const free=(at:number)=>at-half>=low-1e-6&&at+half<=high+1e-6&&taken.every(([middle,wide])=>Math.abs(at-middle)>=wide+half-1e-6)
+  return [wanted,low+half,high-half,...taken.flatMap(([middle,wide])=>[middle-wide-half,middle+wide+half])].filter(free)
+    .sort((a,b)=>Math.abs(a-wanted)-Math.abs(b-wanted))[0] as number|undefined
+}
+
 /** Puts a real front on a shop: frames, glass and a door in the opening, a stage with goods and lamps behind the glass. The room
  * that the panes paint moves to the back of the stage. */
-export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,build:{sign,porch},door:entry,shuts,look,chance,depth,stone}:ShopFront):Place&Cut&{back?:number;porch:number}{
+export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,build:{sign,porch},door:entry,shuts,look,chance,depth,stone}:ShopFront):Place&Cut&{back?:number;porch:number;figures:readonly Taken[]}{
   // A narrow shop has a shallow stage, or whoever comes along the street sees only its side wall.
   const deep=Math.min(1,Math.max(.6,width*.25)/DEEP),out=GLASS*(deep-1)
   const style=timber?'timber':'metal',coat=timber?new Color(paint):metals[seed%metals.length],canvas=new Color(paint)
@@ -89,6 +98,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
   // Goods in a few groups with room between them, as a window dresser sets them: something tall, something low a little in front, and a price.
   // One group is of the season.
   const groups=Math.max(1,Math.round(rest/2.5)),span=rest/groups,festive=groups>1?seed%groups:-1,dice=(k:number)=>(seed*7+k*13)%11/10-.5
+  const figures:Taken[]=[]
   const low=trade===TRADES.indexOf('clothes')&&kind!=='shoes'
   for(let i=0;i<groups;i++){
     const u=from+(i+.5)*span+dice(i)*Math.max(0,span-1.9)*.5,dye=(seed*3+i*5)%cloths.length,goods=cloths[dye],size={wide:Math.min(1,span/1.9),deep:Math.min(deep,span/1.9)}
@@ -99,8 +109,13 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
     const ware=low?'bust':own[(seed+i)%own.length]
     put(ware,u,floor,[1,1],{trim:goods,...size})
     if(low){
+      figures.push([u,.3])
       const other=(seed+i*3+2)%cloths.length
-      if(span>1.8)put('bust',u-Math.min(.8,span/2-.28),floor,[1,1],{trim:cloths[other===dye?(other+1)%cloths.length:other],wide:.94,deep:deep*.8})
+      const beside=u-Math.min(.8,span/2-.28)
+      if(span>1.8){
+        figures.push([beside,.3])
+        put('bust',beside,floor,[1,1],{trim:cloths[other===dye?(other+1)%cloths.length:other],wide:.94,deep:deep*.8})
+      }
       put('block',u+.56,floor,[1,1],{trim:cloths[(seed+i+4)%cloths.length],...size})
     }
     if(ware==='table')put('pendant',u+.1,HEAD,[1,1])
@@ -121,7 +136,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
       fit(part,[px+dz*behind,py,pz-dx*behind,ax,az],size,{...shop,...more,about:X,away:Z,wall:[-dz,dx],bay:[look.light+8*look.night+32+(way==='out'||way==='in'?0:64)+128*hue,shuts,0,0]})
     },{trade,kind,seed,chance,width,from:shopEnd,to,door:entry?.side??0})
   }
-  return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH,back:to?undefined:shopEnd+.08,coat,cuts,entry:door?left?0:n:undefined,porch:recess}
+  return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH,back:to?undefined:shopEnd+.08,coat,cuts,entry:door?left?0:n:undefined,porch:recess,figures}
 }
 /** The street door of a house between its shops, with its frame and its lamp. */
 export function houseDoor({fit}:Fitter,{age,seed}:{age:Age;seed:number},spot:ShopFront['spot']):Place{

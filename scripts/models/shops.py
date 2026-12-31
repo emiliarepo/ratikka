@@ -439,6 +439,9 @@ def pendant(detail=2):
     return s
 
 
+around = insides.around
+
+
 def shapes():
     parts = {}
     for kind in SILL:
