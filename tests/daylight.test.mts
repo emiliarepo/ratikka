@@ -28,6 +28,8 @@ test('at noon in January clouds are white and the pale air lies low, and a sunse
   // Photographs of Helsinki in January have 203 214 220. The sun itself is still golden.
   assert.ok(heap.b/heap.r>.6&&heap.r>=heap.b)
   assert.ok(at(2).heap.b/at(2).heap.r<.35)
+  // A midsummer evening at half past nine has the sun 6 degrees up and keeps its peach clouds.
+  assert.ok(at(5.8).heap.b/at(5.8).heap.r<.35)
   assert.equal(sheer(9),1)
   assert.equal(sheer(2),0)
 })
