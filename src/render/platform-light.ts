@@ -72,7 +72,7 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
   const p=positionWorld.sub(origin).mul(scale).toVar()
   const weights=max(vec4(1).sub(abs(vec4(p.y).sub(vec4(-2,-1,0,1)))),0).toVar()
   // The few lamps on batteries leave a tenth of the light.
-  const left=mix(.1,1,mainsAt(positionWorld.xz))
+  const left=initialLevel.detail<2?float(1):mix(.1,1,mainsAt(positionWorld.xz))
   const pool=dot(image.sample(p.xz),weights).mul(left).toVar()
   // Cool skylight between the warm pools, without recolouring the daytime slabs.
   const shade=mix(vec3(1),mix(vec3(.56,.64,.78),vec3(.95),pool),night)

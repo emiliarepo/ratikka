@@ -1,5 +1,6 @@
 import type {Node} from 'three/webgpu'
 import {Fn,exp,float,fract,max,mix,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {initialLevel} from '../../render/levels.js'
 import {backFor,darkFor} from '../../render/mains.js'
 
 type F=Node<'float'>
@@ -35,4 +36,4 @@ export function stutter(seed:F,back:F):F{
   return smoothstep(0,.18,t).mul(dip(.5).mul(.75).oneMinus()).mul(dip(1.15).mul(.55).mul(twice).oneMinus()) as unknown as F
 }
 /** The same for a shop at a place in metres of the city. */
-export const comesBack=(seed:F,place:V2)=>Fn(()=>stutter(seed,backFor(place)))() as unknown as F
+export const comesBack=(seed:F,place:V2)=>(initialLevel.detail<2?one:Fn(()=>stutter(seed,backFor(place)))()) as unknown as F

@@ -1,3 +1,4 @@
+import {standing} from '../years/cut.js'
 import {DoubleSide} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
@@ -40,6 +41,8 @@ const tilt=property('vec3','woodTilt')
 /** A grown tree, from the trunk to the last twig, with its leaves or needles and the snow that lies on it. With `close` every leaf stands
  * for itself, and without it one card shows all leaves of a shoot. */
 export class WoodMaterial extends SheenMaterial {
+  /** While years go by, it grows and is never cut. See years/cut.ts. */
+  readonly grows=true
   readonly dry=true
   /** The trunk is solid. */
   readonly translucent=step(.5,varyingProperty('float','woodNeedle'))
@@ -49,7 +52,7 @@ export class WoodMaterial extends SheenMaterial {
     const u=_u,facing=varyingProperty('vec3','woodNormal'),lay=varyingProperty('vec4','woodLay'),kind=varyingProperty('vec2','woodKind')
     const body=varyingProperty('vec4','woodBody'),needle=varyingProperty('float','woodNeedle'),blade=varyingProperty('vec4','woodBlade'),crown=varyingProperty('vec4','woodCrown')
     this.positionNode=Fn(()=>{
-      const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,own=referenceAttribute('instanceColor','vec3') as unknown as V3
+      const matrix=standing,own=referenceAttribute('instanceColor','vec3') as unknown as V3
       const grain=attribute<'vec4'>('grain','vec4').mul(vec4(...GRAIN)).toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar()
       instanceColor.assign(vec3(1))
       // A copy that only throws a shadow has -1 for its green. One for panes has its green taken from that, and both look as if they stood far away.
