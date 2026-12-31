@@ -1135,14 +1135,16 @@ test('whoever holds up a tram drives on along its tracks as far as the next junc
   const route=line('1-0',[[-600,1.675],[800,1.675]],[0,1400])
   const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route}),focus={x:0,z:0}
   streets.advance(.1,[],focus,at)
-  assert.ok(flow.accept(32,2,'car',880,0))
+  // The lane from the south to the first junction.
+  const side=([...flow['lanes']] as [number,number][]).find(([,k])=>{const p=flow['links'].first[k];return Math.abs(flow['links'].x[p])<9&&flow['links'].z[p]< -300&&flow['links'].z[p+flow['links'].count[k]]> -30})!
+  assert.ok(flow.accept(side[0]*2,2,'car',flow['links'].length[side[1]]-20,0))
   const i=flow['id'].indexOf(2),k=flow['cars'].link[i]
   // The turn into the street with the tracks, where somebody stands beyond the next junction.
-  const turn=flow['turns'][k].find(t=>{const b=flow['goal'][t],p=flow['links'].first[b];return flow['zones'][b].some(z=>z.along)&&flow['links'].x[p+flow['links'].count[b]]>200})!
+  const turn=flow['turns'][k].find((t:number)=>{const b=flow['goal'][t],p=flow['links'].first[b];return flow['zones'][b].some((z:{along:boolean})=>z.along)&&flow['links'].x[p+flow['links'].count[b]]>200})!
   assert.ok(turn>=0)
-  const next=flow['goal'][turn],after=flow['turns'][next].map(t=>flow['goal'][t]).filter(b=>flow['zones'][b].some(z=>z.along))
+  const next=flow['goal'][turn],after=flow['turns'][next].map((t:number)=>flow['goal'][t]).filter((b:number)=>flow['zones'][b].some((z:{along:boolean})=>z.along))
   assert.equal(after.length,1)
-  assert.ok(flow.accept(flow['owner'][after[0]],3,'car',300,0))
+  assert.ok(flow.accept(flow['owner'][after[0]]*2,3,'car',300,0))
   const passes=(holds:boolean)=>{
     flow['heads'].clear();flow['drop'](i)
     if(holds)flow['heads'].add(i)
