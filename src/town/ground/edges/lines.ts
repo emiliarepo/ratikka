@@ -417,6 +417,10 @@ function closeGaps(x:Float64Array,z:Float64Array,kinds:Uint8Array,tip:number){
   for(let i=from+1;i<=to;i++){const long=Math.hypot(x[i]-x[i-1],z[i]-z[i-1]);all+=long;if(kinds[i])stones+=long}
   if(from===tip||to===tip||all<2||stones<all*.4)return false
   for(let i=from+1;i<to;i++)if(kinds[i]===NOTHING)kinds[i]=kinds[i-1]===MAPPED?LOWERED:kinds[i-1]
+  // A tip is so narrow that the road beyond it is near, as beside a flush strip. It has stones where the sides that lead to it have them.
+  const past=(i:number,step:number)=>{for(let gone=0;kinds[i]===LEVEL&&gone<3;i+=step)gone+=Math.hypot(x[i+step]-x[i],z[i+step]-z[i]);return i}
+  const first=past(from,-1),last=past(to,1),stone=(i:number)=>kinds[i]===LOWERED||kinds[i]===RAISED||kinds[i]===MAPPED
+  if(stone(first)&&stone(last))for(let i=first+1;i<last;i++)if(kinds[i]===LEVEL)kinds[i]=RAISED
   return true
 }
 /** An island keeps cars away with a raised end, and is low only where people walk through it. One with too little room before the crossing stays flat. */

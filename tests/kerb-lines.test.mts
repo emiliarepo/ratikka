@@ -209,6 +209,19 @@ test('an island ends in a half circle that stands high and comes down to the cro
   }
   assert.ok(round>12&&passage>6)
 })
+test('a pointed island has stones all round its tip, though the road beyond is near',()=>{
+  for(const [degrees,half,wider] of [[15,0,.45],[24,0,.3],[35,.35,.2],[45,.5,.1]]){
+    const c=Math.cos(degrees*Math.PI/180),s=Math.sin(degrees*Math.PI/180)
+    const {kerbs,kinds}=trace(tile((x,z)=>{
+      const along=(x-60)*c+(z-60)*s,aside=Math.abs((z-60)*c-(x-60)*s)
+      return along>0&&along<50&&aside<Math.min(1.2,half+wider*along)?SLABS:ROAD
+    }))
+    const k=kerbs.findIndex(line=>line.tips?.some(([x,z])=>Math.hypot(x-60,z-60)<3)),{x,z}=kerbs[k]
+    const tip=[...x.keys()].filter(i=>Math.hypot(x[i]-60,z[i]-60)<2)
+    assert.ok(tip.length>8)
+    for(const i of tip)assert.equal(kinds[k][i],RAISED,`${degrees} degrees: ${x[i]}, ${z[i]}`)
+  }
+})
 test('an island with little room before the crossing stays flat to its end',()=>{
   const {kerbs,kinds,highs}=trace(refuge(1)),k=kerbs.findIndex(line=>line.tips?.some(([x])=>x<62)),high=rowHeights(kerbs[k],kinds[k],highs[k])
   assert.ok(kerbs[k].x.every((x,i)=>x>63||high[i]<LOW+.01))
