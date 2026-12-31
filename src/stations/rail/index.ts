@@ -46,7 +46,7 @@ import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
 import {SOAKS} from '../../render/soak.js'
-import {inRain,ROOFED,underSky,type Covered} from './exposure.js'
+import {depthMark,inRain,underSky,type Depth} from './exposure.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,Float32BufferAttribute,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
 import {shelter,underCanopy,type Canopy} from './canopy.js'
 import {advertCases,posterLight} from './advert-cases.js'
@@ -65,7 +65,7 @@ import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {Points} from '../../core/survey.js'
 import {underDecks} from '../../core/decks.js'
-import {eyeAt,tunnelSight,underRoof} from '../../core/tunnel-sight.js'
+import {eyeAt,depthUnder,tunnelSight} from '../../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
 
@@ -209,7 +209,7 @@ function* segments({runs}:Section):Generator<Segment,void>{
 
 // Build the ballast and the distant rails separately from the masts, sleepers
 // and close rails. The latter account for most of the yard's geometry.
-function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,oil:(x:number,z:number)=>number,covered:Covered){
+function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,oil:(x:number,z:number)=>number,depth:Depth){
   const base=new Batch(),far=new Batch(),places:Lay=[]
   for(const {a,b,track,s,n} of segments(row)){
     if(fine())layStones(base,places,a,b,track,s,n,oil)
@@ -228,14 +228,14 @@ function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,
   for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)-x0)/one,(p.getZ(i)-z0)/one)
   if(fine())g.setAttribute('lay',new Float32BufferAttribute(places,3))
   g.setAttribute('uv',uv)
-  if(!initialLevel.compact)underSky(g,covered)
+  if(!initialLevel.compact)underSky(g,depth)
   row.bed=bed
   row.distant=distant
   row.sphere=g.boundingSphere
   return {bed,distant}
 }
 
-function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BufferGeometry,tiePaint:Material,steel:Material|undefined,free:(x:number,z:number)=>boolean,covered:Covered):Work<void>{
+function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BufferGeometry,tiePaint:Material,steel:Material|undefined,free:(x:number,z:number)=>boolean,depth:Depth):Work<void>{
   const detail=new Batch(),rails=steel?new Batch():detail,ties:Tie[]=[]
   for(const {a,b,n,track,s:from,depot,next,electrified} of segments(row)){
     const joints=jointsAlong(track,from,n)
@@ -274,9 +274,9 @@ function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:Bu
   row.near=plainPiece(detail.add(root,mat,'Raiteet ja vaihteet'))
   if(steel){
     row.steel=rails.add(root,steel,'Kiskoteräs')
-    if(row.steel)underSky(row.steel.geometry,covered)
+    if(row.steel)underSky(row.steel.geometry,depth)
   }
-  row.sleepers=sleepers(ties,tieShape,tiePaint,covered)
+  row.sleepers=sleepers(ties,tieShape,tiePaint,depth)
   root.add(row.sleepers)
 }
 
@@ -288,7 +288,7 @@ function release(row:Section,key:'bed'|'distant'|'near'|'sleepers'|'steel'){
   row[key]=null
 }
 
-function sleepers(ties:readonly Tie[],geometry:BufferGeometry,mat:Material,covered:Covered){
+function sleepers(ties:readonly Tie[],geometry:BufferGeometry,mat:Material,depth:Depth){
   const mesh=new InstancedMesh(geometry,mat,ties.length)
   const matrix=new Matrix4(),size=new Vector3(),timber=new Color(0x73635a),cement=new Color(0xa69b8c),tint=new Color()
   mesh.name='Ratapölkyt'
@@ -300,7 +300,7 @@ function sleepers(ties:readonly Tie[],geometry:BufferGeometry,mat:Material,cover
     tint.copy(wood?timber:cement)
     // Each was cast in another batch and has lain there for another time.
     if(fine())tint.multiplyScalar(.82+.36*hash(977,i))
-    if(!initialLevel.compact&&covered({x,y,z}))tint.addScalar(ROOFED)
+    if(!initialLevel.compact)tint.addScalar(depthMark(depth({x,y,z})))
     mesh.setColorAt(i,tint)
   }
   if(initialLevel.compact)packCopies(mesh)
@@ -925,13 +925,13 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   decks.forEach(covers)
   for(const batch of structures)batch.clear()
   const tieShape=fine()?sleeperShape():new BoxGeometry(2.6,.14,.236),tiePaint=fine()?sleeperPaint():inRain(paint({vertexColors:false}),SOAKS.concrete)
-  const stands=platformsBeside(data.islands),covered=underRoof(trainTunnels(paths))
+  const stands=platformsBeside(data.islands),depth=depthUnder(trainTunnels(paths))
   const oil=(x:number,z:number)=>stands(x,z,3.4)?1:0,free=(x:number,z:number)=>!stands(x,z,1.1)
-  const nearTrack=fine()?new NearTrack(root,oil,covered):undefined
+  const nearTrack=fine()?new NearTrack(root,oil,depth):undefined
   if(!stream)layFor(Infinity)
   if(!stream)for(const row of parts.values()){
-    const {distant}=ballast(row,root,gravel,mat,oil,covered)
-    finish(closeTracks(row,root,mat,tieShape,tiePaint,steel,free,covered))
+    const {distant}=ballast(row,root,gravel,mat,oil,depth)
+    finish(closeTracks(row,root,mat,tieShape,tiePaint,steel,free,depth))
     distant.visible=false
   }
   // Terrain and walking queries can precede the camera (including on restore).
@@ -1243,11 +1243,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       }
       if(!row.bed){
         if(d>SEEN||waits(d))continue
-        ballast(row,root,gravel,mat,oil,covered)
+        ballast(row,root,gravel,mat,oil,depth)
       }
       if(d<255&&!row.near){
         // Drawn from 185 m, so there is time to build it over several frames.
-        const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint,steel,free,covered)
+        const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint,steel,free,depth)
         while(row.work&&(d<195||performance.now()<end))if(work.next().done)row.work=undefined
         if(row.work)unfinished=true
         else nearTrack?.stale()
