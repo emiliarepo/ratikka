@@ -425,7 +425,7 @@ const posterGlow=(x:number,strength=.75,reach=.52)=>{
 
 export function createMappedCentralBank(quality:'light'|'high',enclosed=false,streetSides?:ReadonlySet<CompassSide>,openNorthBalcony=false,upperBacking=true){
   const through=openNorthBalcony&&!!streetSides?.has('A')&&streetSides.has('B')
-  const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4,skirt:'metal',glow:enclosed?posterGlow:undefined,shaft:enclosed?shaftOf(tunnelRoof(through)):undefined})
+  const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4,skirt:'metal',edges:false,glow:enclosed?posterGlow:undefined,shaft:enclosed?shaftOf(tunnelRoof(through)):undefined})
   group.name='Rautatientori · mapped main escalators'
   bank.group.position.set(...centralBankFoot)
   bank.group.rotation.y=Math.atan2(-tz,tx)

@@ -390,6 +390,18 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     return {daylight,cover}
   }
+  /** How far the roof of a stop of the Metro covers a place, for every eye, also one that follows a tram or a film. */
+  function roofOver(eye:T.Vector3){
+    const {route}=journey,{corridorSections}=route.direction
+    for(const {s} of route.stops){
+      const p=route.pose(s),x=eye.x-p.x,z=eye.z-p.z
+      if(x*x+z*z>160*160)continue
+      const deep=T.MathUtils.smoothstep(stage.city.cover(eye),6,12)
+      const along=s+x*p.tx+z*p.tz,beside=Math.abs(z*p.tx-x*p.tz)
+      return Math.max(deep,Number(beside<26&&eye.y>p.y-1&&eye.y<p.y+5&&!!corridorSections?.some(c=>c.kind==='covered'&&c.fromS<=along&&along<=c.toS)))
+    }
+    return 0
+  }
   /** Returns false, and leaves the last picture up, when a station ahead is not ready to be seen. */
   function render(display:Display,dt:number,paused:boolean){
     const j=journey,step=paused?0:dt
@@ -416,7 +428,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
-    network.roofed=hall?0:cover
+    network.roofed=hall?0:Math.max(cover,roofOver(eye))
     if(own){
       const {route}=j,{surface}=route.direction,at=own.frame.s,pose=route.pose(at),along=at+(eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz
       track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
@@ -528,7 +540,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
     passages.update({clock:j.clock,hour:stage.ctx.hour,eye,camera,walker:j.walking?j.person:null,season:settings.season},people)
-    people.finish(j.walking&&!aboard)
+    people.finish(eye)
     approach.work()
   }
   function silence(){
@@ -569,6 +581,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of near)car.riders?.update(car.model,clock,people,eye,settings.season)
     exchange.update(clock,eye,near,settings.season)
     wheels.update(clock,eye,near,settings.season)
+    network.roofed=roofOver(eye)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
   }
   function sealedStart(){
