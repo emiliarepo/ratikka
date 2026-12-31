@@ -236,6 +236,7 @@ export class Engine{
         motion.snow=now[W.snow]
         motion.far=now[o+S.amount]>0
         motion.indoor=now[o+S.indoor]>0
+        motion.cab=motion.indoor&&now[W.inside]>1.5
         motion.rests=motion.indoor&&now[W.hush]>0
       }
       if(part===0||part===1||part===2){
