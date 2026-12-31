@@ -260,12 +260,24 @@ export function plasterPaint(rows:readonly Front[]){
   return chosen
 }
 const clay=[0x966353,0xbca38d,0xd1bca2,0xb08468,0x8f6557,0xd9c4a0]
+// The tones above were chosen for a photograph of red clay that is laid over them. Ultra draws each brick itself and needs the colour of the
+// brick: half of the houses red to brown, as in the streets of the city, and half buff.
+const burnt=[0x8c5340,0xbf9f7f,0xd1bca2,0x96604a,0x774b3d,0xd9c4a0]
+/** Fired clay as it looks from the pavement. From the air even red brick is a pale pink beige, and a grey one is greenish. The redder the
+ * sample, the nearer it comes to a real red-brown brick. The rest stays buff or the warm grey of sand-lime brick. */
+export function firedClay(c:T.Color,own:number){
+  c.setRGB(c.r+1e-3,c.g+1e-3,c.b+1e-3)
+  const grey=.2126*c.r+.7152*c.g+.0722*c.b,red=T.MathUtils.smoothstep(c.r/c.g,1.12,1.5)
+  const g=1/Math.max(c.r/c.g,1.03+.03*own,Math.min((c.r/c.g)**(1+2*red),2.3+.5*own)),b=g/Math.max(c.g/c.b,1.12+.48*Math.sqrt(red))
+  return c.setRGB(1,g,b).multiplyScalar(T.MathUtils.lerp(grey,Math.min(grey,.105+.05*own),red)/(.2126+.7152*g+.0722*b))
+}
 const cutStone=[0xbab9af,0xe3d7c6,0x9ca5a6,0xb49588]
 /** The coat of a wall as it looks after years in the street. A picture from the air is pale and greenish, and beside a photograph from the
  * pavement every house would be the same grey. So Ultra gives a wall back the warmth of its lime, a bit more or less of it from house to house.
  * Soot shows on a pale wall and hardly on a dark one. */
 function lived(b:BuildingFinish,hex:number){
-  const own=(n:number)=>hash(b.seed*31+n)/2**32,c=color.setHex(hex),measured=b.colour?.[0]!=null&&!bareBrick(b)
+  const own=(n:number)=>hash(b.seed*31+n)/2**32,c=color.setHex(hex),sampled=b.colour?.[0]!=null,measured=sampled&&!bareBrick(b)
+  if(sampled&&!measured)firedClay(c,own(1))
   if(measured)c.setRGB(c.r*(1.06+.05*own(1)),c.g*(.97-.04*own(2)),c.b*(.93-.07*own(3)))
   const grey=.2126*c.r+.7152*c.g+.0722*c.b,more=measured?1+.5*own(4):1,value=(.84+.17*own(5))*(1-Math.min(.2,.6*grey)),part=(v:number)=>Math.max(0,grey+(v-grey)*more)*value
   return c.setRGB(part(c.r),part(c.g),part(c.b)).getHex()
@@ -286,7 +298,7 @@ function mapped(b:BuildingFinish & Finish & {landmark?:string|null},plaster?:num
   if(finish==='modern')return gradeSwatch(b,0xeeede7)
   const k=finish??b.kind
   if(!finish&&!b.landmark&&ordinary(b)&&b.colour?.[0]==null){
-    const tones=bareBrick(b)?clay:b.facade==='stone'?cutStone:
+    const tones=bareBrick(b)?modelled()?burnt:clay:b.facade==='stone'?cutStone:
       k==='jugend'||k==='classic'||k==='functional'?paints:null
     if(tones===paints)return plaster??paint(b.seed)
     if(tones)return tones[hash(b.seed)%tones.length]
