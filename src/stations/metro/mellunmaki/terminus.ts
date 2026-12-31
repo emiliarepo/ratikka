@@ -25,9 +25,12 @@ function radishes(solid:Batch,l:number,r:number,y:number,top:number,z:number,sid
   }
 }
 
+/** Every fifteen metres or so a ribbed panel carries the name of the station, for those who look out of the train. */
+export const named=(x:number)=>[7,10].includes((Math.round(x/2.5)+36)%12)
+
 /** One bay of the wall from `x` on, `w` wide. */
 export function wallBay(solid:Batch,glass:Batch,x:number,w:number,top:number,at:number,side:number){
-  const i=Math.round(x/2.5),kind=[8,9].includes((i+36)%12)||top<2.2?'steel':(i+36)%12===7||(i+36)%12===10?'ribbed':'window'
+  const i=Math.round(x/2.5),kind=[8,9].includes((i+36)%12)||top<2.2?'steel':named(x)?'ribbed':'window'
   const z=side*at,face=side*(at-sillDepth/2),end=x+w,height=kind==='steel'?top:sill
   // Brown steel, in sheets that have not all rusted alike.
   for(let k=0;k<2;k++){

@@ -14,7 +14,7 @@ import {branchClearance} from './clearance.js'
 import {stationInterior} from '../../parts/access/street-portal.js'
 import {stationWalk} from './walk.js'
 import {mural} from './mural.js'
-import {lampRow,sill,sillDepth,wallBay} from './terminus.js'
+import {lampRow,named,sill,sillDepth,wallBay} from './terminus.js'
 import {layDust,layStains} from '../../parts/platforms/stains.js'
 import {hallStrip} from '../../parts/platforms/wayfinding.js'
 import {metalCeiling} from './kontula-ceiling.js'
@@ -106,7 +106,15 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       const glazed=mylly||terminal&&side<0
       // The B hall floor crosses the platform walls below their usual top.
       const top=terminal&&upper.some(b=>x+w>b.l-.3&&x<b.r+.3)?upper[0].h-.24:4
-      if(old){wallBay(solid,windows,x,w,top,half+3.76,side);continue}
+      if(old){
+        wallBay(solid,windows,x,w,top,half+3.76,side)
+        if(named(x)&&top>3&&w>2.4){
+          const v=side*(half+3.69)
+          box(mid,1.33,side*(half+3.705),2.36,.54,.02,0x15171a)
+          boards.face([mid+side*1.15,1.36,v],[mid-side*1.15,1.36,v],.48,'')
+        }
+        continue
+      }
       if(glazed)windows.box(mid,-.9,z,w,Math.min(4.92,top+.9),.06,glass)
       else box(mid,-1,z,w,top+1,.12,terminal?ultra?0x503427:0x916a50:ultra?0x1b1e27:0x313336)
       box(x,-1,z,.1,top+1,.14,steel)
@@ -127,7 +135,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
     }
     if(old){
       lampRow(solid,length,side*(half+.05),roof-.62)
-      for(let x=14;x<length-6;x+=36)if(!banks.some(b=>x+2>Math.min(b.x,b.end,b.lift)-1&&x-2<Math.max(b.x,b.end,b.lift)+1)){
+      for(let x=14;x<length-6;x+=24)if(!banks.some(b=>x+2>Math.min(b.x,b.end,b.lift)-1&&x-2<Math.max(b.x,b.end,b.lift)+1)){
         const z=side*1.75
         box(x,2.42,z,3.5,.74,.1,0x15171a)
         for(const u of [-1.4,-.5,.5,1.4])box(x+u,3.16,z,.03,roof-3.3,.03,0x15171a)
