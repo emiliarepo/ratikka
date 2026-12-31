@@ -1846,7 +1846,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const indoors=roofed(p),dry=indoors||(ctx.below??0)>.5
     const place={...loud,...ctx,...dry&&{weather:'clouds' as const,wind:0},doors:t?.doors??0,fall:(ctx.turning?.fall??1)*(1+1.6*(ctx.storm?.pour??0)),
       view:walking?'walk' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
-    sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:indoors,
+    sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:underTracks(p.x,p.z,p.y)?'passage':indoors,
       work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
       rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
       lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})

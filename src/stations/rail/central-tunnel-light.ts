@@ -1,6 +1,7 @@
 import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RedFormat,Vector4} from 'three'
 import {EAST,WEST,FLOOR,DECK,flights,garage,garageFront,kerb,rooms,wallAway,within,type Spot} from './central-tunnel-plan.js'
 import type {Glints} from './central-tunnel-finish.js'
+import type {Work} from './ground-cuts.js'
 
 export interface TunnelLamp {u:number,v:number,h:number,power:number
   /** A round light in the ceiling, or the way of a long one with its length and width. */
@@ -89,9 +90,11 @@ export function stairLight(h:number,nh:number):[lamp:number,sky:number]{
 
 const AREA=[WEST-2,-273,168,92] as const,PER=6
 /** A picture of the lamps in the ceiling, for their image in tiles and wet pavers. */
-export function lampImage(axis:readonly [number,number]):Glints{
+export function* lampImage(axis:readonly [number,number]):Work<Glints>{
   const w=AREA[2]*PER,h=AREA[3]*PER,pixels=new Uint8Array(w*h)
-  for(const {u,v,long} of lamps){
+  yield
+  for(const [n,{u,v,long}] of lamps.entries()){
+    if(n%60===59)yield
     const [du,dv,length,width]=long??[1,0,.22,.22],r=Math.hypot(length,width)/2+.2
     for(let j=Math.floor((v-r-AREA[1])*PER);j<=(v+r-AREA[1])*PER;j++)for(let i=Math.floor((u-r-AREA[0])*PER);i<=(u+r-AREA[0])*PER;i++){
       if(i<0||j<0||i>=w||j>=h)continue

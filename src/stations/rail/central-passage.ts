@@ -70,17 +70,22 @@ export function* centralPassage(root:Group,m:StationBatch,night?:SkyUniforms['ni
   const maps:Partial<Record<keyof typeof paintings,Texture>>={}
   for(const kind of ['tiles','pavers','slats','stone','lane'] as const)made.push(maps[kind]=yield* paintings[kind]())
   yield
-  const glints=initialLevel.compact?undefined:lampImage([c,s])
+  const glints=initialLevel.compact?undefined:yield* lampImage([c,s])
   if(glints)made.push(glints.map)
   yield
   const triangles=[...Object.values(shell),out.lane,out.stone].reduce((n,f)=>n+f.triangles,kit.i.length/3)
   shell.tiles.add(deep,tunnelPaint(maps.tiles??null,night,glints,1.15,1.2),'Alikulun kaakelit')
+  yield
   shell.pavers.add(deep,tunnelPaint(maps.pavers??null,night,glints,.3,2,true),'Alikulun lattia')
+  yield
   shell.slats.add(deep,tunnelPaint(maps.slats??null,night),'Tunneleiden katto')
   yield
   shell.stone.add(deep,tunnelPaint(maps.stone??null,night,glints,.22,2.4),'Kaisantunnelin seinät')
+  yield
   shell.lane.add(deep,tunnelPaint(maps.lane??null,night,glints,.25,2.2,true),'Kaisantunnelin lattia')
+  yield
   shell.plain.add(deep,tunnelPaint(null,undefined),'Tunneleiden valot')
+  yield
   const dust=shadeMap()
   made.push(dust)
   shell.shade.add(deep,new MeshBasicMaterial({map:dust,color:0,transparent:true,opacity:.42,depthWrite:false}),'Tunneleiden varjot')
