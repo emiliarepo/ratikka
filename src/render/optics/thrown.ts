@@ -26,8 +26,9 @@ const TEXEL=2*HALF/TEXELS
 const MOST=2400,RIM=1.7
 /** Depth is kept above zero, and below it on the rim. */
 const LIFTED=40
-/** Metres that the eye goes before the maps are drawn anew, and how far the sun turns. */
-const MOVED=6,TURNED=.0015
+/** Metres that the eye goes before the maps are drawn anew, and how far the sun turns. After `OLD` pictures they are too, as houses and their windows
+ * also arrive while the game stands still. */
+const MOVED=6,TURNED=.0015,OLD=60
 /** Fronts count as one as long as they look the same way within this cosine. */
 const ALIKE=Math.cos(4*Math.PI/180)
 
@@ -140,7 +141,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
   Object.assign(pass.material,{transparent:true,blendSrc:T.DstColorFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
 
   const last=new T.Vector3(Infinity),was=new T.Vector3(),clear=new T.Color(),spot=new T.Vector3()
-  let count=0,drawn=false,age=0
+  let count=0,drawn=false,age=0,whole=false
   /** Write the panes of one front, the farthest along the light first, as the nearest counts. */
   function write(way:typeof ways[number],i:number,list:readonly Hung[]){
     const {d,a,b,origin,front}=way
@@ -166,14 +167,13 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
     /** Choose the fronts and draw their panes, if the eye or the sun has moved on. */
     update(eye:T.Vector3,seconds:number,on:boolean){
       const {sunDir,sunBright}=sky,up=sunDir.value.y,power=on&&planted.value?sunBright.value*T.MathUtils.smoothstep(up,.01,.05):0
-      age+=seconds
       for(const way of ways)if(!way.front)way.share.value=0
       if(power<.02){
         for(const way of ways){way.share.value=0;way.front=undefined}
         last.setScalar(Infinity)
         return
       }
-      const again=last.distanceTo(eye)>MOVED||was.distanceTo(sunDir.value)>TURNED||age>3
+      const again=last.distanceTo(eye)>MOVED||was.distanceTo(sunDir.value)>TURNED||++age>OLD||!whole,first=last.x===Infinity
       if(again){
         const found=frontsInSun(panes(),eye,sunDir.value),same=(way:typeof ways[number],front:{x:number;z:number})=>!!way.front&&way.front.x*front.x+way.front.z*front.z>ALIKE
         last.copy(eye)
@@ -210,10 +210,13 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
         display.getClearColor(clear)
         display.setClearColor(0,0)
         map.setSize(WAYS*TEXELS,TEXELS)
+        // What waits for its shader is left out of a picture. An empty map would stay for as long as the eye stands still.
+        const {missed}=display
         try{
           display.autoClear=true
           display.setRenderTarget(map)
           display.render(scene,camera)
+          whole=display.missed===missed
         }finally{
           display.autoClear=autoClear
           display.setClearColor(clear,alpha)
@@ -221,17 +224,20 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
       }
       const found=ways.map(way=>way.front?thrownShare(way.front.x*sun.value.x+way.front.z*sun.value.z)*power:0)
       // A new front comes in within a second, so no patch springs up.
-      ways.forEach((way,i)=>{way.share.value+=Math.sign(found[i]-way.share.value)*Math.min(Math.abs(found[i]-way.share.value),seconds*.25)})
+      ways.forEach((way,i)=>{way.share.value+=Math.sign(found[i]-way.share.value)*Math.min(Math.abs(found[i]-way.share.value),first?1:seconds*.25)})
     },
     /** Lay the light onto the picture in `target`. Once in the first picture too, or its shader would be built during a ride. */
     draw(target:T.RenderTarget){
       if(drawn&&!ways.some(way=>way.share.value>.001))return
-      drawn=true
-      const {autoClear}=display
+      const {autoClear,missed}=display
       display.autoClear=false
-      try{pass.draw(display,target)}
+      try{
+        pass.draw(display,target)
+        drawn=display.missed===missed
+      }
       finally{display.autoClear=autoClear}
     },
     dispose(){map.dispose();geometry.dispose();plane.dispose();material.dispose();pass.dispose()},
+    get count(){return count},
     ways,map}
 }

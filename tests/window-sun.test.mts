@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4,Vector3} from 'three'
 import {frontsInSun,type Hung} from '../web/render/optics/thrown.js'
-import {CAR,LIME,PUB,TRAIN,TRAM,lookOf} from '../web/render/rainlight/passers.js'
+import {CAR,PUB,TRAIN,TRAM,lookOf} from '../web/render/rainlight/passers.js'
 
 /** A window of `w` by `h` metres that looks along `angle`, counted from the way of z. */
 const hung=(x:number,y:number,z:number,angle:number,part='window-classic',w=1.3,h=1.8):Hung=>
@@ -29,6 +29,6 @@ test('doors, balconies and windows a long way off throw nothing',()=>{
 })
 
 test('a pane tells a tram from a train, the pub and a car',()=>{
-  assert.deepEqual([undefined,'x34','sparakoff','sm5'].map(lookOf),[TRAM,LIME,PUB,TRAIN])
-  assert.ok(![TRAM,LIME,PUB,TRAIN].includes(CAR))
+  assert.deepEqual([undefined,'x34','sparakoff','sm5'].map(lookOf),[TRAM,TRAM,PUB,TRAIN])
+  assert.ok(![TRAM,PUB,TRAIN].includes(CAR))
 })

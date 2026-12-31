@@ -9,9 +9,9 @@ type V3=Node<'vec3'>
 const MOST=32
 const rows=Array.from({length:MOST*3},()=>new Vector4()),count=number()
 const boxes=uniformArray(rows,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
-/** What the side of a vehicle looks like: a tram of the city, one with lime green, the pub, a white train, a car, or something tall. */
-export const TRAM=0,LIME=1,PUB=2,TRAIN=3,CAR=4,TALL=5
-export const lookOf=(stock:string|undefined)=>!stock?TRAM:stock==='sparakoff'?PUB:stock==='x34'?LIME:stock.startsWith('sm')?TRAIN:TRAM
+/** What the side of a vehicle looks like: a tram of the city, the pub, a white train, a car, or something tall. */
+export const TRAM=0,PUB=2,TRAIN=3,CAR=4,TALL=5
+export const lookOf=(stock:string|undefined)=>!stock?TRAM:stock==='sparakoff'?PUB:stock.startsWith('sm')?TRAIN:TRAM
 let used=0
 export const noPassers=()=>{used=count.value=0}
 /** A vehicle that stands or drives at `at`, half its width and length, and its lower and upper end in metres. `own` tells cars of many colours apart. */
@@ -47,7 +47,7 @@ export function sideOf(which:F,q:V3){
   const is=(n:number)=>abs(kind.sub(n)).lessThan(.5),rail=kind.lessThan(TRAIN+.5)
   const roof=d.y.greaterThan(c.x.sub(.02)),end=abs(z).sub(a.w).greaterThan(abs(x).sub(b.w)).toVar()
   const normal=select(roof,vec3(0,1,0),select(end,vec3(b.x,0,b.z).mul(sign(z)),vec3(b.z,0,b.x.negate()).mul(sign(x)))).toVar()
-  const lower=select(is(PUB),vec3(.36,.02,.015),select(is(TRAIN),vec3(.6,.6,.62),vec3(0,.21,.09))),belt=select(is(PUB),vec3(.5,.04,.02),select(is(LIME),vec3(.33,.55,.05),select(is(TRAIN),vec3(.2,.05,.3),vec3(.95,.55,.03))))
+  const lower=select(is(PUB),vec3(.36,.02,.015),select(is(TRAIN),vec3(.6,.6,.62),vec3(0,.21,.09))),belt=select(is(PUB),vec3(.5,.04,.02),select(is(TRAIN),vec3(.2,.05,.3),vec3(.95,.55,.03)))
   const tram=mix(mix(lower,belt,smoothstep(2.68,2.74,rise)),vec3(.62,.64,.62),smoothstep(2.95,3.0,rise))
   const hue=c.z,coat=mix(vec3(.5,.51,.52),mix(vec3(.05,.055,.06),mix(vec3(.3,.03,.025),vec3(.04,.09,.2),smoothstep(.85,.86,hue)),smoothstep(.7,.71,hue)),smoothstep(.4,.41,hue))
   const paint=select(rail,tram,mix(coat,vec3(.03),smoothstep(.34,.3,rise)))

@@ -16,7 +16,7 @@ export const planted=number(),sunbeam=colour(),indoors=number()
 /** The sky of the stage, whose picture has the clouds of the moment. */
 export const above:{sky?:SkyUniforms}={}
 /** Metres that a mirrored ray goes among the triangles, and how far, in metres, what a view shows may stand from them. Crowns are only lumps there. */
-const LONGEST=150,ALIKE=.6,CROWN=5
+const LONGEST=150,ALIKE=.6,CROWN=5,PASSER=.35
 /** The light of the street and of the sun on a place `q` that faces `n`. */
 const falling=(q:V3,n:V3):V3=>{
   const around=lightFrom(q.add(n.mul(.6)),n).toVar(),sun=max(0,dot(n,tones.sunDir)).toVar()
@@ -39,20 +39,24 @@ const ownLook=(q:V3,n:V3,paint:Node<'vec4'>):V3=>{
  * where nobody knows. */
 export const streetMet=Fn(([p,r,wide]:[V3,V3,F])=>{
   const map=around,out=vec4(0).toVar()
+  /** What the views show of the place `q`, if one holds it to within `near` metres, or else its `own` look. */
+  const shown=(q:V3,near:F,own:()=>V3)=>{
+    const far=length(q.sub(aroundEye)).toVar(),view=viewOf(q).toVar(),loose=near.add(far.mul(.01)).toVar()
+    const off=abs(far.sub(far.div(view.z.mul(smooth(map,view.xy).a).max(1e-4)))),seen=smoothstep(loose,loose.mul(2),off).oneMinus().toVar(),light=vec3(0).toVar()
+    If(seen.lessThan(1),()=>{light.assign(own())})
+    If(seen.greaterThan(0),()=>{light.assign(mix(light,curvedAt(map,q,spread(q,p,wide).max(1.4)),seen))})
+    return light
+  }
   If(planted.greaterThan(.5),()=>{
     const {strike,shapeAt}=cityTree(),{metres,found}=strike(p,r,float(LONGEST),float(.5)),passer=passerOn(p,r,metres).toVar()
     If(passer.y.greaterThan(-.5),()=>{
-      // A view is some pictures old, and a tram has driven on since. So its side is painted here, where it is now.
+      // A view is some pictures old, and a tram has driven on since. Where it has, its side is painted here.
       const q=p.add(r.mul(passer.x)).toVar(),{paint,normal,rail}=sideOf(passer.y,q),light=paint.rgb.mul(falling(q,normal)).toVar()
       const pane=skyAt(tones,normal.add(vec3(0,.3,0)).normalize()).mul(.16).add(vec3(.9,.72,.48).mul(indoors).mul(select(rail,1,0)))
-      out.assign(vec4(mix(light,pane,paint.w),1))
+      out.assign(vec4(shown(q,float(PASSER),()=>mix(light,pane,paint.w)),1))
     }).ElseIf(found.greaterThanEqual(0),()=>{
-      const q=p.add(r.mul(metres)).toVar(),{normal,paint}=shapeAt(found,r),far=length(q.sub(aroundEye)).toVar(),view=viewOf(q).toVar()
-      const off=abs(far.sub(far.div(view.z.mul(smooth(map,view.xy).a).max(1e-4)))).toVar(),loose=select(paint.w.lessThan(LEAF+.5),CROWN,ALIKE).add(far.mul(.01))
-      const seen=smoothstep(loose,loose.mul(2),off).oneMinus().toVar(),light=vec3(0).toVar()
-      If(seen.lessThan(1),()=>{light.assign(ownLook(q,normal,paint))})
-      If(seen.greaterThan(0),()=>{light.assign(mix(light,curvedAt(map,q,spread(q,p,wide).max(1.4)),seen))})
-      out.assign(vec4(light,1))
+      const q=p.add(r.mul(metres)).toVar(),{normal,paint}=shapeAt(found,r)
+      out.assign(vec4(shown(q,select(paint.w.lessThan(LEAF+.5),CROWN,ALIKE),()=>ownLook(q,normal,paint)),1))
     }).Else(()=>{
       // Past the last triangles stand houses that the views show, and above them the sky.
       const q=p.add(r.mul(LONGEST)).toVar(),view=viewOf(q),far=smooth(map,view.xy).a.toVar(),open=smoothstep(1/LONGEST*.8,1/LONGEST*1.4,far).toVar()
