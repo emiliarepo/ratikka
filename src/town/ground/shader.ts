@@ -327,6 +327,8 @@ export function createGround(u:GroundUniforms){
     const swept=cleared?untouched():undefined
     if(swept)If(u.snow.greaterThan(0).and(paved),()=>{
       sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),sun:u.sunDir})
+      // The film lifts whatever lies below a lamp, and dirty slush would come out white.
+      if(initialLevel.passes===3)for(const tone of [swept.tone,swept.clean])tone.mulAssign(u.night.mul(swept.dirt).mul(-.34).add(1))
       // From here on bare stone is as bare as in autumn, with its own joints, water and mirrors.
       look.cover.assign(swept.cover.mul(u.snow))
       // Stones that will come through the rim are soaked, and what follows has to know that before it knows the stones.
@@ -1375,15 +1377,25 @@ export function createGround(u:GroundUniforms){
     const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.clearDay.mul(.7)).max(known)),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
-      // Crystals of 3 mm. Further off one stands for as many as share some twenty pixels, so a glint is a point as fine as the picture at any
-      // distance. Each flashes only from its own direction and twinkles as the eye moves, nearly all of them faintly. The shade has none.
-      const turned=east.x.mul(south.y).sub(east.y.mul(south.x)).toVar(),area=max(abs(turned),1e-9).toVar()
-      const fine=exp2(floor(log2(area.mul(20).sqrt().reciprocal().min(330)))).toVar(),crystal=world.xz.mul(fine).toVar(),own=floor(crystal).toVar()
-      const seed=chance(own).toVar(),off=crystal.sub(own).sub(fract(vec2(seed.mul(37),seed.mul(91))).mul(.6).add(.2)).div(fine).toVar()
-      const points=vec2(off.x.mul(south.y).sub(off.y.mul(south.x)),off.y.mul(east.x).sub(off.x.mul(east.y))).div(area)
-      const spark=one.sub(smoothstep(.35,1,length(points))).mul(smoothstep(.8,1,fract(seed.mul(61).add(dot(view,vec3(17,9,23)))))).mul(fract(seed.mul(173)).pow(6).mul(2.6).add(.06))
-      const shine=sun.mul(sunny).add(light.directDiffuse.mul(underLamps.snow).mul(3))
-      added.addAssign(shine.mul(spark).mul(lies).mul(one.sub(look.wetness.mul(.8))).mul(one.sub(smoothstep(12,34,distance(world,cameraPosition)))))
+      if(initialLevel.passes===3){
+        // Crystals of 3 mm. Further off one stands for as many as share some twenty pixels, so a glint is a point as fine as the picture at any
+        // distance. Each flashes only from its own direction and twinkles as the eye moves, nearly all of them faintly. The shade has none.
+        const turned=east.x.mul(south.y).sub(east.y.mul(south.x)).toVar(),area=max(abs(turned),1e-9).toVar()
+        const fine=exp2(floor(log2(area.mul(20).sqrt().reciprocal().min(330)))).toVar(),crystal=world.xz.mul(fine).toVar(),own=floor(crystal).toVar()
+        const seed=chance(own).toVar(),off=crystal.sub(own).sub(fract(vec2(seed.mul(37),seed.mul(91))).mul(.6).add(.2)).div(fine).toVar()
+        const points=vec2(off.x.mul(south.y).sub(off.y.mul(south.x)),off.y.mul(east.x).sub(off.x.mul(east.y))).div(area)
+        const spark=one.sub(smoothstep(.35,1,length(points))).mul(smoothstep(.8,1,fract(seed.mul(61).add(dot(view,vec3(17,9,23)))))).mul(fract(seed.mul(173)).pow(6).mul(2.6).add(.06))
+        const shine=sun.mul(sunny).add(light.directDiffuse.mul(underLamps.snow).mul(3))
+        added.addAssign(shine.mul(spark).mul(lies).mul(one.sub(look.wetness.mul(.8))).mul(one.sub(smoothstep(12,34,distance(world,cameraPosition)))))
+      }else{
+        // Single crystals, smaller than a pixel beyond a few metres. Each one
+        // flashes only from its own direction, so they twinkle as the eye moves.
+        const crystal=world.xz.mul(31).toVar(),own=floor(crystal).toVar(),wide=metre.mul(31)
+        const seed=chance(own).toVar(),facet=fract(seed.mul(61).add(dot(view,vec3(17,9,23))))
+        const spark=one.sub(smoothstep(.12,.42,length(crystal.sub(own).sub(.5)))).mul(smoothstep(.918,.99,seed)).mul(smoothstep(.86,1,facet))
+        const shine=sun.mul(1.45).add(skyMid.mul(.61)).add(light.directDiffuse.mul(underLamps.snow).mul(5))
+        added.addAssign(shine.mul(spark).mul(lies).mul(one.sub(smoothstep(.35,1.1,max(wide.x,wide.y)))))
+      }
     })
     light.directSpecular.addAssign(added)
     If(look.soaked.greaterThan(0),()=>{
@@ -1439,7 +1451,7 @@ export function createGround(u:GroundUniforms){
   const bentNormal=Fn(()=>{
     const n=normalize(cameraViewMatrix.transformDirection(rockLook.normal)),flat=normalize(normalViewGeometry).toVar()
     // Relief comes from the fine pavement joints or a scanned stone.
-    If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz.mul(initialLevel.passes===3?look.snow.mul(-.85).add(1):1))))})
+    If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(initialLevel.passes===3?cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz.mul(look.snow.mul(-.85).add(1)):cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
     return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
   const sunHere=(shadow:Node<'vec3'>)=>Fn(()=>{
