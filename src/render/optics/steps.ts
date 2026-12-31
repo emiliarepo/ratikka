@@ -309,7 +309,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         // A vertical panel sees half the sky and half the street.
         const fill=luminance(u.skyFill.add(u.groundFill)).mul(.5)
         const sun=u.sunEye.mul(luminance(u.beam).div(max(.001,fill))).toVar()
-        beside.assign(bodies.open(p,n,sun,contrast))
+        // On a clear day the sky is all that lights the shade of a tram, and grass beside a train was nearly black.
+        beside.assign(bodies.open(p,n,sun,contrast.sub(sky.daylit.mul(.5))))
         open.assign(min(open,beside))
       }
       light.mulAssign(mix(1.7,1,night))
