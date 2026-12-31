@@ -1,5 +1,5 @@
 import type { Node } from 'three/webgpu';
-import { abs, cameraPosition, cameraWorldMatrix, clamp, cross, dot, float, floor, fract, max, min, mix, normalize, positionWorld, pow, reflect, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, cameraPosition, cameraWorldMatrix, clamp, cross, dot, float, fract, max, min, mix, normalize, positionWorld, pow, reflect, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Object3D } from 'three';
 import { grain } from '../../render/gpu/grain.js';
 import { around } from '../../render/rainlight/around.js';
@@ -39,6 +39,7 @@ interface Coat {
   /** How the surface faces, for the eye. */
   normal: V3;
   p: V3; along: F;
+  /** The number of the sheet, or 0 where the shapes do not tell. */
   panel: F;
   /** 1 on the old tram. Its sheets have more dents, and hang less straight. */
   aged: F;
@@ -49,7 +50,9 @@ interface Coat {
  * mirrors wobbles, jumps at each joint, and draws out into a line along the shoulders. */
 export function bentRay({ normal, p, along, panel, aged, run }: Coat) {
   const face = normalize(cameraWorldMatrix.mul(vec4(normal, 0)).xyz).toVar(), eye = normalize(positionWorld.sub(cameraPosition)).toVar();
-  const luck = (n: number) => fract(sin(panel.mul(12.9898).add(n)).mul(43758.5453)).sub(0.5);
+  // Where no joint is known, a wall turns slowly from one place to the next. A jump there would tear what it mirrors in the middle of a sheet.
+  const known = step(0.5, panel).toVar();
+  const luck = (n: number) => mix(grain(vec2(along.mul(0.8), n)), fract(sin(panel.mul(12.9898).add(n)).mul(43758.5453)), known).sub(0.5);
   const at = vec2(along, p.y).add(panel.mul(3.7)).toVar();
   const broad = vec2(grain(at.mul(vec2(1.7, 2.1))), grain(at.mul(vec2(1.9, 1.6)).add(31))).sub(0.5).mul(aged.mul(0.03).add(0.034));
   const fine = vec2(grain(at.mul(vec2(7, 9))), grain(at.mul(vec2(8, 7)).add(17))).sub(0.5).mul(0.007);
@@ -97,5 +100,3 @@ export const sunIn = (ray: V3, lit: F) => {
 };
 /** Where a drop that ran down here has come from: the wind of the ride drags it back. */
 export const dragged = (along: F, y: F, side: F, drag: F) => along.sub(float(2.9).sub(y).mul(drag).mul(side));
-/** Panels that the shapes in the code do not number. */
-export const evenPanel = (z: F) => floor(z.div(1.53)).add(40);

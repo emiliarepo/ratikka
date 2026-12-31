@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,luminance,cameraPosition,clamp,diffuseColor,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,select,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
+import {cleared} from '../../../render/winter-day.js'
 import {grey} from '../../../render/overcast.js'
 import {steelReflection} from '../../../render/rainlight/shaders.js'
 import {showing} from '../../../render/rainlight/around.js'
@@ -105,6 +106,8 @@ function createFinish(){
   const noise=grain(),wet=number(),snowCover=number(),fallen=number(),seen=texture(noise)
   /** Dry steel under a closed sky is dull. It has no sun to shine in, and only along the ground does it show the sky. */
   const dull=initialLevel.compact?float(0):grey.mul(one.sub(wet))
+  /** Without the reflections of Ultra a head of pure metal is black between white snow. There frost dulls it, and one line keeps it as bright as five. */
+  const plain=!initialLevel.compact&&!cleared
   const gloss=property('float','railGloss')
   const ribbon=property('float','railRibbon')
   const paint=Fn(()=>{
@@ -125,13 +128,15 @@ function createFinish(){
       const score=seen.sample(vec2(x.mul(.42),s.mul(2.7)).div(128)).r
       // Wheels keep a line of the head bright, 1 to 2 cm wide. Beside it the steel is dull, and rust starts at the edges. Where hardly a tram
       // comes, the whole head is brown.
-      const use=place.b.add(1.4).mul(2.5).clamp().toVar(),ragged=rust.sub(.5).mul(5),kept=initialLevel.compact?null:smoothstep(.1,.3,use).toVar()
+      const use=place.b.add(1.4).mul(2.5).clamp().toVar(),busy=plain?max(use,snowCover.mul(.7)):use,ragged=rust.sub(.5).mul(5),kept=initialLevel.compact?null:smoothstep(.1,.3,use).toVar()
       // No tram runs quite like the last, so the line wavers by a few millimetres and has soft edges.
       const swing=(row:number,often:number)=>seen.sample(vec2(row,s.mul(often)).div(128)).r.sub(.5)
       const mid=kept?swing(17.5,1.1).mul(9).add(swing(63.5,5.3).mul(4)).toVar():ragged,wide=kept?swing(101.5,2.9).mul(5).toVar():ragged
       const soft=(left:F,right:F)=>{const blur=max(width,4);return clamp(min(x.add(blur.mul(.5)),right).sub(max(x.sub(blur.mul(.5)),left)).div(blur),0,1)}
-      const band=(kept?soft(mid.sub(wide).sub(use.mul(6)).add(526),mid.add(wide).add(use.mul(10)).add(532)).mul(kept)
-        :strip(ragged.sub(use.mul(5)).add(519),ragged.mul(.6).add(use.mul(8)).add(540))).toVar()
+      const shine=(kept?soft(mid.sub(wide).sub(use.mul(6)).add(526),mid.add(wide).add(use.mul(10)).add(532)).mul(kept)
+        :strip(ragged.sub(use.mul(5)).add(519),ragged.mul(.6).add(use.mul(8)).add(540)))
+      // In winter sand and ice scour the head from edge to edge.
+      const band=(kept?mix(shine,soft(swing(101.5,2.9).mul(3).add(513),swing(17.5,1.1).mul(4).add(554)).mul(kept),snowCover.mul(plain?smoothstep(.1,.3,use):smoothstep(.2,.6,use)).mul(.85)):shine).toVar()
       const crown=strip(510,559).toVar(),lip=strip(446,468).toVar(),bevel=strip(500,567).sub(crown)
       // Sealing compound laps over the ballast shoulder in a ragged bead.
       // Measure from either pavement edge, keeping all wear off the running crown.
@@ -145,7 +150,7 @@ function createFinish(){
       const sweep=one.sub(smoothstep(6,25,abs(x.sub(532).add(rust.sub(.5).mul(6)).add(facing.mul(4)))))
       const detail=one.sub(smoothstep(4,14,width)).toVar(),wear=mix(.53,sweep,detail)
       const steel=mix(ink(INK.steel[0]),ink(INK.steel[1]),wear)
-        .mul(detail.mul(score.sub(.5).mul(initialLevel.compact?.12:.3).add(rust.sub(.5).mul(.10)).add(one.sub(facing).mul(.08))).add(1)).mul(mix(1,.42,dull))
+        .mul(detail.mul(score.sub(.5).mul(initialLevel.compact?.12:.3).add(rust.sub(.5).mul(.10)).add(one.sub(facing).mul(.08))).add(1)).mul(mix(1,.42,kept?dull.mul(snowCover.mul(-.5).add(1)):dull)).mul(kept?snowCover.mul(plain?.6:.3).add(1):one)
       const oxide=mix(ink(INK.oxide[0]),ink(INK.oxide[1]),rust).mul(grit.mul(.62).add(.69)).toVar()
       const groove=one.sub(smoothstep(0,width.add(5),abs(border))).mul(detail).toVar()
       const grain=grit.mul(.86).add(.57)
@@ -172,7 +177,7 @@ function createFinish(){
       // The head is a little round, so in the wet only its ridge catches the eye, and mud breaks that line every few metres.
       const clean=initialLevel.compact?null:mix(1,smoothstep(.42,.6,seen.sample(vec2(x.mul(.01),s.mul(.4)).div(128)).r.mul(.6).add(rust.mul(.25)).add(score.mul(.15))),wet.mul(.9)).toVar()
       const mud=vec3(.052,.041,.032).mul(grain)
-      part(clean?mix(mud,steel.mul(mix(.62,1,use)),clean):steel.mul(mix(.62,1,use)),band)
+      part(clean?mix(mud,steel.mul(mix(.62,1,busy)),clean):steel.mul(mix(.62,1,busy)),band)
       const brown=mix(ink(INK.head[0]),ink(INK.head[1]),rust.mul(.6).add(grit.mul(.4))),beside=crown.sub(band).max(0).toVar()
       part(kept?mix(brown,vec3(.038,.036,.034).mul(score.mul(.5).add(.75)),smoothstep(11,24,abs(x.sub(532).sub(mid))).oneMinus().mul(kept).mul(.85)):brown,beside)
       part(ink(INK.rim),strip(506,510).mul(detail))
@@ -182,7 +187,6 @@ function createFinish(){
         // Brushes and flanges leave grey slush in the groove and crumbs of snow beside the rail. Even strips of snow would look like steel.
         const crumbs=seen.sample(vec2(x.mul(.09),s.mul(9)).div(128)).r.mul(.65).add(grit.mul(.35)).toVar(),slush=mix(vec3(.07,.07,.074),vec3(.27,.28,.3),crumbs)
         colour.assign(mix(colour,slush,snowCover.mul(strip(470,498)).mul(smoothstep(.36,.56,crumbs)).mul(.85)))
-        colour.assign(mix(colour,vec3(.42,.44,.47),snowCover.mul(shoulder).mul(smoothstep(.62,.74,crumbs)).mul(.6)))
       // Snow stays beside the head, broken where shoes and sand reach it.
       }else colour.assign(mix(colour,vec3(.5,.53,.57),snowCover.mul(contact.add(seal)).mul(smoothstep(.16,.62,rust).mul(.86))))
       // Even at a grazing angle the running face catches a ribbon of
@@ -191,7 +195,7 @@ function createFinish(){
       // distance where the scratches and the normal map disappear.
       const scuffed=smoothstep(.25,.75,score.mul(.7).add(rust.mul(.15)).add(grit.mul(.15))).mul(.5).add(.14)
       const line=kept?soft(mid.add(526),mid.add(536)):one
-      if(clean&&kept)ribbon.assign(mix(band.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)).mul(mix(1,line.mul(.8).add(.2),dull)).mul(scuffed).add(beside.mul(.06)),line.mul(clean),wet).mul(mix(.45,1,use)).mul(kept))
+      if(clean&&kept)ribbon.assign(mix(band.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)).mul(mix(1,line.mul(.8).add(.2),dull)).mul(scuffed).add(beside.mul(.06)),line.mul(clean),wet).mul(mix(.45,1,busy)).mul(kept).mul(snowCover.mul(one.sub(wet)).mul(.9).add(1)))
       if(initialLevel.passes===3)If(wet.greaterThan(.3),()=>{
         // Rain breaks the shine of the head. It fills the groove, runs along it, and only here and there catches the sky.
         const flow=seen.sample(vec2(x.mul(.11).add(rust.mul(3)),s.mul(1.3).sub(rainClock.mul(.62))).div(128)).r.toVar(),glint=smoothstep(.5,.78,flow).mul(.3).add(.05)
@@ -201,6 +205,12 @@ function createFinish(){
       })
       const far=ink(INK.far[0]).add(ink(INK.far[1]).mul(crown)).add(ink(INK.far[2]).mul(band).mul(mix(1,.42,dull)))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
+      if(kept){
+        // Snow comes up to the head and over the lip of the groove. Wheels press it, so it is wet and dirty there, and it breaks off in crumbs.
+        const torn=rust.sub(.5).mul(13).add(grit.sub(.5).mul(7)).toVar(),lies=soft(float(420),torn.add(plain?469:463)).add(soft(torn.negate().add(plain?562:566),float(603))).min(1).mul(snowCover).toVar()
+        const near=smoothstep(4,34,edge.sub(torn.mul(.5))),snow=mix(vec3(.68,.69,.71),vec3(.27,.265,.26),near).mul(grit.mul(.24).add(.88))
+        colour.assign(mix(colour,snow,lies.mul(.94)))
+      }
       gloss.assign((clean?band.mul(clean):band).mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
     })
     return colour
@@ -213,7 +223,7 @@ function createFinish(){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)
       // In the sun or in the wet a line shines from most sides. Dry in the shade it is a cool grey, and bright only where it shows the low sky ahead.
-      const lit=max(wet,smoothstep(.03,.25,luminance(light.directDiffuse).div(luminance(diffuseColor.rgb).max(.01)))).toVar()
+      const lit=max(max(wet,snowCover.mul(.55)),smoothstep(.03,.25,luminance(light.directDiffuse).div(luminance(diffuseColor.rgb).max(.01)))).toVar()
       const glancing=smoothstep(.04,mix(.34,.57,lit),ray.y).oneMinus()
       // Fine scratches scatter the sky, so the steel shines pale and never as blue as the sky itself.
       const seen=steelReflection(ray),pale=mix(seen,luminance(seen).mul(vec3(1.03,1,.95)),.74)
@@ -223,7 +233,7 @@ function createFinish(){
     }
   })
   // The steel of porcelain(), whose vertex colours hold millimetres here.
-  Object.assign(material,{side:T.DoubleSide,roughnessNode:mix(.82,.26,gloss.mul(2).clamp()),metalnessNode:gloss.mul(2).clamp(),colorNode:paint})
+  Object.assign(material,{side:T.DoubleSide,roughnessNode:mix(.82,.26,gloss.mul(2).clamp()),metalnessNode:plain?gloss.mul(2).clamp().mul(snowCover.mul(-.65).add(1)):gloss.mul(2).clamp(),colorNode:paint})
   steady(material)
   material.addEventListener('dispose',()=>noise.dispose())
   return {material,update(ctx:{weather:string,wet?:number,season:string}){

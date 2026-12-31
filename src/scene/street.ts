@@ -25,7 +25,7 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -34,7 +34,8 @@ import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Ver
 import type {Hold} from '../render/hold.js'
 import {hangingLamp,hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {createSwinging,type Hung} from '../town/streets/swing.js'
-import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
+import {needsWipers} from '../core/rounds.js'
+import {carRain,falling,muddy,roofSnow,wiperClock} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
 import {lampTint} from '../town/streets/lamp-colour.js'
@@ -63,6 +64,7 @@ import {createWildlife,type WildlifeThreat} from '../life/wildlife/index.js'
 import type {Line} from '../life/wildlife/tracks.js'
 import type {Streets} from '../life/traffic/flow/streets.js'
 import {createFleet} from '../life/traffic/flow/fleet.js'
+import {underfoot} from '../life/traffic/flow/underfoot.js'
 import {createVaihto} from '../life/tripla/index.js'
 import {unitId,unitsOf} from '../vehicles/commuter/coupling.js'
 import {createWaiting} from '../stations/rail/waiting.js'
@@ -544,7 +546,7 @@ export class Neighbours{
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
     this.movers=movers(paths.platforms,routes,city.ground)
-    this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true)
+    this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true,initialLevel.compact?undefined:underfoot(city.ground.tiles,routes))
     this.group.add(this.fleet.group,this.lamps.mesh)
     this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)
@@ -635,7 +637,12 @@ export class Neighbours{
     // Only snow ploughs and the car under a blanket of snow have bodies of their own.
     const own=cars.filter(a=>a.plough)
     roofSnow.value=ctx.season==='winter'?1:0
+    // It builds up from September, and is worst in November.
+    muddy.value=ctx.season==='autumn'?T.MathUtils.clamp(((ctx.date?.getMonth()??10)-7)/3,0,1):0
     carRain.value=ctx.season==='winter'?0:ctx.wet??(ctx.weather==='rain'?1:0)
+    falling.value=needsWipers(ctx.weather)?1:0
+    // A shader keeps no more than seven figures, and the hour would leave the blades hundredths of a second.
+    wiperClock.value=clock%1200
     this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
     for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()

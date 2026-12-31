@@ -1,22 +1,22 @@
-import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {MeshStandardNodeMaterial,type Node} from 'three/webgpu'
 import {skyLight} from '../web/render/sky-light.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {float} from 'three/tsl'
+import {float,length,step,vec2,vec3,vec4} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {LampLighting,Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
 import {Surroundings} from '../web/render/gpu/surroundings.js'
-import {Pass,depthOf,lightMap,passPicture,pictureNode,scenePicture} from '../web/render/gpu/passes.js'
+import {Pass,depthOf,lightMap,looksAround,passPicture,pictureNode,scenePicture} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 import {along,over,road,roadLight,softPool,streetPool} from '../web/render/gpu/street-pool.js'
 import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace,farthestOf} from '../web/render/optics/space.js'
-import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
+import {createSteps,opticsUniforms,stepSizes,underCloud} from '../web/render/optics/steps.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
 import {valueOf} from './tsl-value.mjs'
@@ -145,6 +145,45 @@ for(const [name,step] of [['High',2],['Ultra',3]] as const)test(`on ${name} ever
     // Three once took the rest of this loop for dead code, and the streets were without lines for a day.
     assert.match(loop.slice(end,end+400),/^break;[\s}]*nodeVar\d+ = .*4864[\s\S]*textureLoad/,'after the end of the list comes the light of a lamp')
   }finally{startGraphics(before)}
+})
+
+test('the sun between leaves is one soft fleck for the ground and for the last picture',async()=>{
+  // A hole 6 cm wide, 10 m up: its edge spreads by almost 5 cm. The map is 100 m wide.
+  const hole=.03/100,ring=vec2(.0465/100),sun={depth:()=>float(0),pixels:vec2(4096),way:1,compare:(at:Node<'vec2'>)=>step(length(at.sub(.5)),hole) as unknown as Node<'float'>}
+  const share=(beside:number)=>{
+    let sum=0
+    for(let i=0;i<48;i++)sum+=valueOf(looksAround(sun,vec3(.5+beside/100,.5,0),vec2(0),undefined,float(i*Math.PI/24)).lit(ring,0,9,9).div(9))[0]/48
+    return sum
+  }
+  const middle=share(0),rim=share(.05)
+  assert.ok(middle>.2&&middle<.7,'the middle has a part of the sun, not all: '+middle)
+  assert.ok(rim>.05&&rim<middle,'and beside the hole is some of it, but less: '+rim)
+  // One sharp look says all and nothing there, so a cloud took too much from the middle and nothing from the rim.
+  const {display,shaders,reset}=await makeDisplay(),before=levels.indexOf(initialLevel)
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over','smoke','marks']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over'|'smoke'|'marks',T.Texture>
+  const compares=(level:number)=>{
+    startGraphics(level)
+    try{
+      const {sky,grains}=fakeSky(),range=passPicture({type:T.FloatType,format:T.RedFormat}),map=pictureNode(lightMap(display).depthTexture),target=passPicture()
+      const steps=createSteps(createSpace(passPicture().texture,range.texture),sky,opticsUniforms(),cinemaUniforms(),stepSizes(),()=>vec4(0,0,0,1),{...maps,sun:map,distantSun:map,sunDepth:map},grains)
+      target.setSize(64,64)
+      reset()
+      display.beginFrame()
+      new Pass('Light with soft sun '+level,steps.composite(6,false,true,'light')).draw(display,target)
+      return (shaders[shaders.length-1].match(/textureSampleCompare\w*\(/g)??[]).length
+    }finally{startGraphics(before)}
+  }
+  const [balanced,high,ultra]=[3,4,5].map(compares)
+  assert.ok(high>=balanced+5&&ultra>high,`on High and Ultra the last picture asks as the ground does: ${balanced}, ${high}, ${ultra}`)
+})
+
+test('a cloud takes the warm light of the sun and leaves the blue of the sky',()=>{
+  const lum=([r,g,b]:number[])=>r*.2126+g*.7152+b*.0722,fill=[.8,1,1.4],beam=[3,2.6,1.9]
+  const share=lum(beam)/(lum(beam)+lum(fill)),lit=fill.map((x,i)=>x+beam[i])
+  const after=(hidden:number)=>valueOf(underCloud(float(hidden),float(share),vec3(...fill as [number,number,number]),vec3(...beam as [number,number,number]))).map((x,i)=>x*lit[i])
+  after(share).forEach((x,i)=>assert.ok(Math.abs(x-fill[i])<1e-6,'a thick cloud leaves the light of the sky'))
+  assert.ok(Math.abs(lum(after(share/2))-lum(lit)*(1-share/2))<1e-6,'a thin one takes as much light as before')
 })
 
 test('mist skips its 3D compute dispatch when scattering and low mist are both zero',async()=>{

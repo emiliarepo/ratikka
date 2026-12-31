@@ -140,7 +140,7 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       const since=wipe.x.sub(h.w.mul(FILL)),land=smoothstep(0,.05,since).mul(exp(since.max(0).mul(-15)).mul(.55).add(1)).toVar()
       const life=fract(beat).toVar(),grow=smoothstep(0,.6,life).mul(.75).add(.25).mul(one.sub(smoothstep(.96,1,life)))
       // Fine beads are all that the film leaves. A drop that has just landed is small, and grows until the blade is back.
-      if(fine&&!misted)land.mulAssign(mix(smoothstep(0,1.5,since).mul(.6).add(.4),1,near))
+      if(fine&&!misted)land.mulAssign(mix(smoothstep(0,FILL,since).mul(.65).add(.35),1,near))
       const film=misted?smoothstep(0,.12,wipe.x.sub(h.w.mul(.3).add(.12))).mul(smoothstep(.75,1.9,wipe.x.add(h.x.mul(.4))).oneMinus()).mul(.13):undefined
       const size=own.mul(own).mul(own).mul(mix(mix(.24,.5,wet),.25,near)).add(mix(mix(.13,.17,wet),.125,near)).mul(mix(land,grow,wet)).mul(step(h.z,wetGlass.mul(share))).mul(eaten).mul(joined?1:.8).toVar()
       if(film)size.assign(max(size,film.mul(own.mul(.6).add(.7)).mul(step(h.y,wetGlass.mul(.9))).mul(wet.oneMinus()).mul(eaten)))
@@ -248,9 +248,11 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
 }
 
 /** Is this the wiper before the driver? `p` is seen from the eye. It lies close before the glass, which bulges towards the street, and between the pillars. */
-export const onWiper=(p:V3,{blade,pane,carLocal}:CinemaUniforms)=>{
+export const onWiper=(p:V3,cinema:CinemaUniforms)=>cinema.blade.x.lessThan(cinema.blade.y).and(wiperAt(p,cinema))
+/** Is it part of a wiper, moving or not? */
+export const wiperAt=(p:V3,{blade,pane,carLocal}:CinemaUniforms)=>{
   const q=carLocal.mul(vec4(p,1)).xyz.toVar(),before=pane.x.add(pane.y.mul(q.y.sub(.97))).sub(q.z).toVar()
-  return blade.w.greaterThan(.5).and(blade.x.lessThan(blade.y)).and(p.z.greaterThan(-3)).and(abs(q.x).lessThan(1)).and(before.lessThan(.09)).and(before.greaterThan(q.x.mul(q.x).mul(-.22).sub(.01)))
+  return blade.w.greaterThan(.5).and(p.z.greaterThan(-3)).and(abs(q.x).lessThan(1)).and(before.lessThan(.09)).and(before.greaterThan(q.x.mul(q.x).mul(-.22).sub(.01)))
 }
 
 /** Is a place part of the tram that the eye rides in? `away` is how far it is. The driver only sees the cab. */

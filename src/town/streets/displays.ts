@@ -9,6 +9,8 @@ import {bring,geometryOf,type Model,type Shape} from '../../render/models.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {blow,wind,yields} from '../../render/wind.js'
 import {carRain,roofSnow} from '../../vehicles/cars/paintwork.js'
+import type {Loose} from '../../render/loose.js'
+import {cleared} from '../../render/winter-day.js'
 import type {Site} from '../buildings/shopfronts/pavement.js'
 import {dice} from './clutter/draw.js'
 import {boardOf,leaning,menus,written,type Board,type Menu} from './clutter/greens.js'
@@ -286,11 +288,14 @@ const thin:ReadonlySet<Part>=new Set<Part>(['hanger','card','cup','lantern'])
 /** How many of one part there is room for. */
 const ROOM:Partial<Record<Part,number>>={hanger:640,crate:320}
 const COMMON=256
+/** What stands still and has a top on which snow can lie. */
+const holds:ReadonlySet<Part>=new Set<Part>(['board','table','chair','crate','pot'])
 
 /** The displays near the eye, drawn once for each part and step of detail. `arrived` is told when the shapes are there. */
 export function createDisplays(parent:Group,sky:Pick<SkyUniforms,'t'>,arrived:()=>void){
   const known=new WeakMap<Site,{season:string;pieces:readonly Piece[]}>(),spot=new Matrix4(),tint=new Color()
   let pools:Map<string,InstancedMesh>|undefined
+  const bodies=new Map<Part,BufferGeometry>(),snowy=new Map<Site,Loose>()
   const keyOf=(part:Part,step:number|'shadow',text='')=>part+' '+step+' '+text
   function* build({parts,materials}:Model):Steps<Group|undefined>{
     const group=new Group(),material=finished(sky),made=new Map<string,InstancedMesh>()
@@ -321,6 +326,7 @@ export function createDisplays(parent:Group,sky:Pick<SkyUniforms,'t'>,arrived:()
     }
     for(const [name,shapes] of parts){
       const part=name as Part,room=ROOM[part]??COMMON
+      if(cleared&&holds.has(part))bodies.set(part,geometryOf(shapes[Math.min(1,shapes.length-1)]))
       for(const [step,shape] of shapes.entries()){
         pool(keyOf(part,step),shapeOf(shape,materials),room,false)
         yield
@@ -354,13 +360,23 @@ export function createDisplays(parent:Group,sky:Pick<SkyUniforms,'t'>,arrived:()
     leave,
     begin(){if(shown)for(const mesh of pools!.values())mesh.count=0},
     /** Whether the display stands here, so that the simple shape of the other steps does not. */
-    show(site:Site,season:string,at:Matrix4,far:number){
+    show(site:Site,season:string,at:Matrix4,far:number,whole=true){
       if(!shown)return false
       let own=known.get(site)
       if(own?.season!==season){
         const pieces=display(site,season)
         if(!pieces)return false
         known.set(site,own={season,pieces})
+      }
+      if(cleared&&season==='winter'){
+        if(!whole)snowy.delete(site)
+        else if(!snowy.has(site)){
+          const tops=own!.pieces.flatMap(({part,at:place})=>{
+            const geometry=bodies.get(part)
+            return geometry?[{geometry,matrix:new Matrix4().multiplyMatrices(at,place)}]:[]
+          })
+          if(tops.length)snowy.set(site,{x:site.x,z:site.z,most:.07,sources:()=>tops})
+        }
       }
       const step=far<STEPS[0]?0:far<STEPS[1]?1:2
       own!.pieces.forEach(({part,at:place,dye,text,weave=0,last},i)=>{
@@ -372,6 +388,10 @@ export function createDisplays(parent:Group,sky:Pick<SkyUniforms,'t'>,arrived:()
       })
       return true
     },
+    /** A shop has taken this in. */
+    gone(site:Site){snowy.delete(site)},
+    /** What stands here and can carry snow. */
+    get snowy():Iterable<Loose>{return snowy.values()},
     end(){
       if(!shown)return
       for(const mesh of pools!.values()){

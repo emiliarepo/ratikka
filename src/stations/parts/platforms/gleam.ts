@@ -3,7 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,abs,cameraPosition,dot,float,fract,length,max,mix,positionWorld,sign,smoothstep,modelWorldMatrixInverse,positionLocal,select,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {dress,painted} from '../../../render/dress.js'
-import {steady,triple} from '../../../render/gpu/nodes.js'
+import {number,steady,triple} from '../../../render/gpu/nodes.js'
 
 /** What a finish of floor, wall or ceiling can start from. */
 export interface Sight {
@@ -25,9 +25,15 @@ export const fromEye=()=>positionLocal.sub(modelWorldMatrixInverse.mul(vec4(came
 /** Change a value only where `when` holds. */
 export const within=<T>(when:Node<'bool'>,value:Node<T>,change:(value:Node<T>)=>Node<T>):Node<T>=>select(when,change(value),value)
 
-export function gleam(material:MeshBasicMaterial,axis:readonly number[],finish:Finish){
+/** One while the picture for a polished floor is drawn. The lamps are as bright there as real ones, so that they leave long
+ * streaks in the stone. Everywhere else the picture could not show the difference. */
+export const mirroring=number()
+/** The face of a lamp, `shown` as bright as the eye sees it. */
+export const lampFace=(shown:Node<'vec3'>)=>initialLevel.reflections?shown.mul(mirroring.mul(5).add(1)):shown
+
+export function gleam(material:MeshBasicMaterial,axis:readonly number[],finish:Finish,plain=painted){
   const {map}=material
-  if(map)steady(dress(material,{colorNode:Fn(()=>finish({place:uv(),eyeRay:varying(turned(axis,fromEye())),map,plain:painted}))() as Node<'vec3'>}))
+  if(map)steady(dress(material,{colorNode:Fn(()=>finish({place:uv(),eyeRay:varying(turned(axis,fromEye())),map,plain}))() as Node<'vec3'>}))
 }
 
 /** The first and last car centres of the closest train on either track.

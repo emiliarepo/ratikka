@@ -6,7 +6,7 @@ import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
-import {LAST,around,coatAround,glassAround,lightAround,lookAround,sheet,showing,smooth} from './around.js'
+import {LAST,around,coatAround,glassAround,lightAround,lookAround,softAround,sheet,showing,smooth} from './around.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -77,12 +77,18 @@ const NEAR=26
 const glass=glassAround(around)
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
 export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=coatAround(around)
+/** Metres to the eye within which lacquer needs smooth edges. */
+const CLOSE=9
 const coat=lookAround(around)
 /** What new lacquer at `p` shows along `r`: the street itself, a little soft. It takes the looks of a pane without the search for people and posts
  * before it and without its smooth texels, as those cost twice as much and a coat hides them. Where nobody knows what it sees, it is as soft as old paint. */
 export const lacquerMirror=(p:V3,r:V3,wide:F):V3=>{
   const found=coat(p,r).toVar(),image=vec3(0).toVar(),lost=smoothstep(.02,.09,found.y).toVar()
-  If(lost.lessThan(1),()=>{image.assign(lightAround(around,p.add(r.mul(found.x)),p,found.y,wide))})
+  // Within some metres of the eye a texel covers many pixels, and slanted edges would come in stairs.
+  If(lost.lessThan(1),()=>{
+    const there=p.add(r.mul(found.x)).toVar()
+    If(distance(cameraPosition,p).lessThan(CLOSE),()=>{image.assign(softAround(around,there,p,found.y,wide))}).Else(()=>{image.assign(lightAround(around,there,p,found.y,wide))})
+  })
   If(lost.greaterThan(0),()=>{image.assign(mix(image,paintMirror(p,r,wide.max(.02)),lost))})
   return image
 }

@@ -18,13 +18,14 @@ import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChan
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
-import {outputMode} from './marks.js'
-import {editionOf} from './nodes.js'
+import {drawnKey,outputMode} from './marks.js'
+import {also,editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
+import './slender.js'
 import {nearView} from './precise.js'
 import {staticBoundsOf,staticLayerOf,syncStaticLayer,type StaticEntry,type StaticLayer} from './still.js'
 
@@ -69,7 +70,7 @@ interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node
 interface Internals {_geometries:{has(shape:BufferGeometry):boolean;initGeometry(shape:BufferGeometry):void}
   _attributes:{get(of:object):{version?:number};update(of:object,kind:number):void};_precompilationState:object|null;_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(map:Texture,...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getCustomProgramCacheKey(material:Material,scene:Scene):string|number;getOutputNode(picture:Texture):Node};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(map:Texture,...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -369,6 +370,8 @@ export class Display extends WebGPURenderer {
   urgent:((shape:Object3D)=>boolean)|undefined
   /** Skip draws while their shaders build. With 'all', even urgent shapes can wait. */
   patient:boolean|'all'=false
+  /** The page has drawn a picture anew that was shown before, such as the speed on a desk, since somebody last set this back. */
+  redrawn=false
   /** Shadows are being drawn. One may come a moment late. */
   casting=false
   /** Must the frame build this now? */
@@ -633,7 +636,7 @@ export class Display extends WebGPURenderer {
         looked.add(monitor)
         monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
       }
-      const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)+(matEpoch.get(own)??0)
+      const need=needsRefresh.call(_nodes,drawn),now=also(also(edition??0,matEpoch.get(own)??0),this.epoch)
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
       return all
@@ -710,7 +713,17 @@ export class Display extends WebGPURenderer {
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
-    _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    const {getCustomProgramCacheKey}=_nodes
+    _nodes.getCustomProgramCacheKey=(material,scene)=>getCustomProgramCacheKey.call(_nodes,material,scene)+drawnKey(material)
+    const send=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    _textures.updateTexture=(map,...rest)=>{
+      const {isDefaultTexture:blank,version}=_textures.has(map)?_textures.get(map):{},done=send(map,...rest)
+      if(map instanceof CanvasTexture&&!blank&&version!==undefined&&version!==map.version)this.redrawn=true
+      // Until a picture has something to show, all that reads it is bound to a blank one. What stands still would keep that, as streets first drawn
+      // by day did with the lamps of the night.
+      if(blank&&!_textures.get(map).isDefaultTexture)this.rebind()
+      return done
+    }
     if(lowMemory&&!backend.gl)this.queue=new FrameQueue(()=>this.drawn())
     if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn(),()=>{this.progress++})
     if(!backend.gl)return
