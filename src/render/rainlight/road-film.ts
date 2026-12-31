@@ -20,8 +20,8 @@ export function closedFilm({polish,speck,patina,sunk,smooth,tar,iron,gutter}:Lie
   return min(1,max(lies.mul(smoothstep(-.0035,-.0005,sunk).mul(.6).add(.4)),max(tar,iron.mul(.8))))
 }
 
-/** Stones to a metre, from single grains to the clumps that they form some metres off. Where one size gets lost in a pixel the next takes over. */
-const STONES=[230,97,37,15] as const
+/** Stones to a metre, small ones and the largest that asphalt has, about a centimetre wide. Clumps of three and seven centimetres lay on the road like torn paper. */
+const STONES=[230,97] as const
 /** The share of the road that `skyPoints` covers, at every distance. */
 export const POINTS=.134
 /** The tops of stones that stand out of the film, where each mirrors a point of the sky. They lie still in the road. `noise` gives a value from 0 to 1 at
