@@ -83,11 +83,15 @@ function needed(name:string,found=new Set<string>()){
   }
   return found
 }
+/** The game comes only when somebody wants it. src/main.ts then asks for all of it at once, instead of file by file. */
+const game=hashed.get('app.js')
 for(const [name,html] of pages){
   const text=html.replace(importMap,'').replace(entry,(_,source:string)=>{
     const output=hashed.get(named(name,source))
     if(output===undefined)throw Error('No bundle for '+source)
-    return [...needed(output)].map(next=>`<link rel="modulepreload" href="${link(name,source,next)}">\n  `).join('')+
+    const own=needed(output),preload=(file:string)=>`<link rel="modulepreload" href="${link(name,source,file)}">\n  `
+    const later=game!==undefined&&named(name,source)==='main.js'?[game,...needed(game)].filter(file=>!own.has(file)):[]
+    return [...own].map(preload).join('')+(later.length?`<template id="game-scripts">\n  ${later.map(preload).join('')}</template>\n  `:'')+
       `<script type="module" src="${link(name,source,output)}"></script>`
   })
   await writeFile(path.join(site,name),text)

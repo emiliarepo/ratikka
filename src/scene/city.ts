@@ -150,8 +150,7 @@ type Active={
 }
 const keys=['terrain','buildings','landmarks','trees','bridges','objects'] as const
 
-export function layer(scene:T.Object3D,name:string){
-  const g=new T.Group()
+export function layer(scene:T.Object3D,name:string,g=new T.Group()){
   g.name=name
   scene.add(g)
   return g
@@ -241,7 +240,7 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
 }
 
 type Foundations=Pick<CityView,'paths'|'piers'|'ground'|'rata'|'replacements'|'east'|'eastTrack'|'eastLining'|
-  'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'>&{expanded:boolean}
+  'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'|'metrosilta'|'junatie'|'pasila'|'redi'|'south'>&{expanded:boolean;landmarks:T.Group}
 
 /** Nothing consumes the city until the same builder has finished all its layers. */
 export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,trees,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
@@ -271,7 +270,38 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,tre
   const bridges=yield* bridgeSteps(paths.bridges,weather)
   const crossings=otherBridges(paths,weather,level.compact)
   const scenery=metro?yield* buildScenery(stations,{metro,ground,quality:level.stations,parts}):[]
-  return {paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
+  let metrosilta:Foundations['metrosilta'],junatie:Foundations['junatie']
+  if(paths.pasila){
+    const {root}=crossings,{snow}=weather.u
+    const added:[()=>void,number][]=[[()=>addVallila(root,paths,snow),1850],[()=>addPassageLights(root,paths),1200],[()=>addKanava(root,paths),1850],[()=>addKansi(root,paths),1850]]
+    for(const [add,range] of added){
+      yield
+      const start=root.children.length
+      add()
+      for(let i=start;i<root.children.length;i++)crossings.watch(root.children[i],range)
+    }
+    yield
+    metrosilta=createMetrosilta(root,paths.metrosilta,!!metro?.directions[0].surface,metro?.directions,parts)
+    yield
+    if(ground.junatie){
+      junatie=createJunatie(ground.junatie)
+      root.add(junatie.group)
+    }
+  }
+  const daylight=!!metro?.directions[0].surface,{detail,compact}=level
+  let pasila:Foundations['pasila'],redi:Foundations['redi']
+  if(paths.pasila){
+    yield
+    pasila=createPasilansilta(paths,weather,rata?.openPasila)??undefined
+    if(!pasila)throw Error('Missing compiled Pasila deck')
+    yield
+    redi=createRedi(daylight,parts,compact)
+  }
+  yield
+  const landmarks=new T.Group()
+  const south=createSouth(landmarks,ground,detail,compact,paths.vanhahalli,parts,weather.u.sunDir)
+  yield
+  return {metrosilta,junatie,pasila,redi,south,landmarks,paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
 }
 
 // Each generation takes a snapshot of the desired tile set. Old worker replies
@@ -428,7 +458,7 @@ export class CityView {
     }else this.square=[createAteneum(),createTori()]
     this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes))
     this.ground.terminus=this.terminus
-    const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
+    const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key,key==='landmarks'?base.landmarks:undefined))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])markStaticLayer(layer)
     markNoShadowSubtree(terrain)
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
@@ -442,7 +472,7 @@ export class CityView {
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     // One can walk or ride under parts of these. The rest are solid houses.
     this.terminus.group.userData.open=true
-    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts,weather.u.sunDir)
+    this.south=base.south
     if(mobile&&expanded){
       const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,function*(){
         const model=yield* jokeriSteps(true,key)
@@ -485,12 +515,11 @@ export class CityView {
       }
       if(bridge)this.layers.bridges.add(bridge)
     }
-    if(paths.pasila){
-      this.pasila=createPasilansilta(paths,weather,this.rata?.openPasila)
-      if(!this.pasila)throw Error('Missing compiled Pasila deck')
-      this.ground.pasila=this.pasila
+    const {pasila,redi}=base
+    if(paths.pasila&&pasila&&redi){
+      this.pasila=this.ground.pasila=pasila
       this.ground.rata=this.rata??undefined
-      this.redi=this.ground.redi=createRedi(daylight,parts,mobile)
+      this.redi=this.ground.redi=redi
       const rows=paths.pasila.rows,open=this.rata?.openPasila
       if(mobile){
         const site=this.localModel(-700,-3133,()=>triplaSteps(rows,'render',open))
@@ -502,20 +531,8 @@ export class CityView {
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.redi.group.userData.open=this.tripla.group.userData.open=true
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
-      const watchAdded=(add:()=>void,range:number)=>{
-        const start=this.crossings.root.children.length
-        add()
-        for(let i=start;i<this.crossings.root.children.length;i++)this.crossings.watch(this.crossings.root.children[i],range)
-      }
-      watchAdded(()=>addVallila(this.crossings.root,paths,weather.u.snow),1850)
-      watchAdded(()=>addPassageLights(this.crossings.root,paths),1200)
-      watchAdded(()=>addKanava(this.crossings.root,paths),1850)
-      watchAdded(()=>addKansi(this.crossings.root,paths),1850)
-      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions,parts)
-      if(this.ground.junatie){
-        this.junatie=createJunatie(this.ground.junatie)
-        this.crossings.root.add(this.junatie.group)
-      }
+      this.metrosilta=base.metrosilta
+      this.junatie=base.junatie
       for(const child of this.crossings.root.children){
         if(child instanceof T.Mesh)freezeTree(child)
       }
@@ -982,6 +999,24 @@ export class CityView {
       this.process(12,true)
       await pause()
     }
+  }
+  /** Build the tiles nearest to this place while a page covers the city, a few milliseconds at a time. `rest` waits between
+   * them and says whether to go on. The next place that is asked for takes over. */
+  async approach(p:Heading,rest:()=>Promise<boolean>){
+    this.select(p.x,p.z,p.tx,p.tz,undefined,true)
+    const {generation}=this,near=[...this.desired.values()].filter(r=>r.distance<255)
+    while(near.some(r=>!this.active.has(r.key)&&!this.failed.has(r.key))){
+      if(!await rest()||this.generation!==generation)return
+      this.process(8,true)
+      // The next one is still on its way here.
+      if(!this.job&&!this.busy)await pause(30)
+    }
+    const goes=async()=>await rest()&&this.generation===generation
+    while(await goes()&&!this.terminus.underground(p));
+    await this.rata?.prepareTracks(p,async()=>{if(!await goes())await pause()})
+    if(!await goes())return
+    this.horizon.update(p.x,p.z,this.active,this.lod().coarse,this.mobile,8)
+    while(this.horizon.waiting&&await goes())this.horizon.pump(8,1)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
