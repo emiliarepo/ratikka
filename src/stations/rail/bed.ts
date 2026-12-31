@@ -77,8 +77,8 @@ export const PRINT=1.92
 /** A sleeper of concrete lies on its broad side. Its top slopes at the edges, dips between the rails and falls away at the ends. */
 export function sleeperShape(){
   // Metres along the sleeper, how high its top is there, and half the width of the top and of the foot.
-  const along:readonly (readonly [number,number,number,number])[]=[[-1.3,.03,.085,.125],[-1.255,.062,.1,.142],[-.98,.07,.104,.145],[-.52,.07,.104,.145],[-.36,.048,.088,.125],
-    [.36,.048,.088,.125],[.52,.07,.104,.145],[.98,.07,.104,.145],[1.255,.062,.1,.142],[1.3,.03,.085,.125]]
+  const along:readonly (readonly [number,number,number,number])[]=[[-1.3,.03,.085,.125],[-1.255,.062,.1,.142],[-.98,.07,.104,.145],[-.52,.07,.104,.145],[-.36,.058,.098,.138],
+    [.36,.058,.098,.138],[.52,.07,.104,.145],[.98,.07,.104,.145],[1.255,.062,.1,.142],[1.3,.03,.085,.125]]
   const p:number[]=[],index:number[]=[]
   const face=(...corners:readonly (readonly [number,number,number])[])=>{
     const j=p.length/3
@@ -113,12 +113,12 @@ export function sleeperPaint(){
   const dirt=mix(float(1),.52,smoothstep(.5,.85,spot.mul(.55).add(cloud.mul(.5))))
   // Its foot stands in dust.
   const low=smoothstep(-.02,.055,positionGeometry.y).mul(.45).add(.55)
-  mat.colorNode=mix(vec3(1),vec3(.62,.36,.21),run.add(dust.mul(.25)).min(.85)).mul(dirt).mul(grit.mul(.3).add(.84)).mul(low).mul(surfaceWater.mul(-.42).add(1))
+  mat.colorNode=mix(vec3(1),vec3(.6,.43,.31),run.add(dust.mul(.25)).min(.85)).mul(dirt).mul(grit.mul(.3).add(.84)).mul(low).mul(surfaceWater.mul(-.42).add(1))
   mat.roughnessNode=mix(.93,.4,surfaceWater.mul(cloud.mul(.5).add(.5)))
   return mat
 }
 
-const RUST=0x5b3c2b,DARK=0x3f2c22,HEAD=0xc9c8c3,EDGE=0x6d5a4c,BURNT=0x4a3a35
+const RUST=0x54433a,DARK=0x3b302a,HEAD=0xc9c8c3,EDGE=0x6a5f57,BURNT=0x4a3a35
 /** Half the section of a rail: metres from its middle and below its head. */
 const SECTION:readonly (readonly [number,number,number])[]=[[.075,-.142,RUST],[.072,-.13,RUST],[.012,-.112,RUST],[.009,-.05,DARK],[.036,-.038,RUST],[.036,-.009,EDGE],[.027,0,EDGE]]
 /** One length of rail: foot, web and head, with a bright band where the wheels run. */
@@ -135,8 +135,8 @@ export function railMark(m:Batch,p:LinePose,{kind,rail}:RailMark){
   for(const side of rail?[rail]:[-1,1]){
     const r=side*.762
     if(kind==='weld'){
-      m.axis(p,r,-.088,0,.034,.075,.035,0x7a5138)
-      m.axis(p,r,-.128,0,.158,.02,.04,0x7a5138)
+      m.axis(p,r,-.088,0,.034,.075,.035,0x6e5748)
+      m.axis(p,r,-.128,0,.158,.02,.04,0x6e5748)
       for(const u of [-1,1])m.stripe(at(p,-.07),at(p,.07),r+u*.0365,r+u*.0365,-.004,BURNT,-.04)
       m.stripe(at(p,-.035),at(p,.035),r-.028,r+.028,.0006,0x8f8a84)
       continue
@@ -173,15 +173,15 @@ export function clipShape(){
     if(g0.index)for(const i of g0.index.array)index.push(i+j)
     g0.dispose()
   }
-  const pad=[.045,.042,.04] as const,iron=[.13,.072,.044] as const,spring=[.17,.085,.048] as const
+  const pad=[.045,.042,.04] as const,iron=[.085,.062,.048] as const,spring=[.105,.07,.05] as const
   box(.19,.008,.165,0,-.004,0,pad)
   for(const s of [-1,1]){
-    box(.045,.036,.07,s*.112,.012,0,iron)
+    box(.034,.028,.055,s*.106,.01,0,iron)
     // The spring goes through the shoulder, bends round and presses on the foot of the rail.
-    box(.017,.017,.13,s*.118,.034,-s*.012,spring)
-    box(.066,.016,.017,s*.09,.034,s*.056,spring,s*.35)
-    box(.017,.017,.1,s*.063,.024,s*.012,spring,s*.12)
-    box(.055,.016,.017,s*.095,.032,-s*.072,spring,-s*.25)
+    box(.013,.013,.105,s*.112,.028,-s*.008,spring)
+    box(.05,.012,.013,s*.09,.027,s*.047,spring,s*.35)
+    box(.013,.013,.078,s*.068,.019,s*.01,spring,s*.12)
+    box(.042,.012,.013,s*.093,.025,-s*.056,spring,-s*.25)
   }
   const g=new BufferGeometry()
   g.setAttribute('position',new Float32BufferAttribute(p,3))

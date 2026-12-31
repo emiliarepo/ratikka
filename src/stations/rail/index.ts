@@ -147,8 +147,8 @@ function trainPaths(routes:unknown){
   return found
 }
 
-/** Only Ultra draws every stone. */
-const fine=initialLevel.passes===3
+/** Only Ultra draws every stone. The level is known only after all files are read. */
+const fine=()=>initialLevel.passes===3
 const iron=0x59483f,head=0xc6c4bd,steel=0x40585c,stone=0x99958c
 const lift=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
 const length=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
@@ -210,10 +210,10 @@ function* segments({runs}:Section):Generator<Segment,void>{
 function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,oil:(x:number,z:number)=>number){
   const base=new Batch(),far=new Batch(),places:Lay=[]
   for(const {a,b,track,s,n} of segments(row)){
-    if(fine)layStones(base,places,a,b,track,s,n,oil)
+    if(fine())layStones(base,places,a,b,track,s,n,oil)
     else     base.stripe(a,b,-1.86,1.86,-.29,0x927f6c)
     for(const s of [-1,1]){
-      if(!fine)base.stripe(a,b,s*1.86,s*2.28,-.29,0x786a5d,-.44)
+      if(!fine())base.stripe(a,b,s*1.86,s*2.28,-.29,0x786a5d,-.44)
       const r=s*.762
       far.stripe(a,b,r-.102,r+.102,0,0x99918a)
     }
@@ -222,9 +222,9 @@ function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,
   if(!bed||!distant)throw new Error('Empty mainline ballast section')
   const g=bed.geometry,p=g.attributes.position,uv=new BufferAttribute(new Float32Array(p.count*2),2)
   // Count from a whole picture near by, because metres from the middle of the city lose their last digits out here.
-  const x0=Math.floor(p.getX(0)/PRINT)*PRINT,z0=Math.floor(p.getZ(0)/PRINT)*PRINT,one=fine?1:PRINT
+  const x0=Math.floor(p.getX(0)/PRINT)*PRINT,z0=Math.floor(p.getZ(0)/PRINT)*PRINT,one=fine()?1:PRINT
   for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)-x0)/one,(p.getZ(i)-z0)/one)
-  if(fine)g.setAttribute('lay',new Float32BufferAttribute(places,3))
+  if(fine())g.setAttribute('lay',new Float32BufferAttribute(places,3))
   g.setAttribute('uv',uv)
   row.bed=bed
   row.distant=distant
@@ -292,7 +292,7 @@ function sleepers(ties:readonly Tie[],geometry:BufferGeometry,mat:Material){
     mesh.setMatrixAt(i,matrix)
     tint.copy(wood?timber:cement)
     // Each was cast in another batch and has lain there for another time.
-    if(fine)tint.multiplyScalar(.82+.36*hash(977,i))
+    if(fine())tint.multiplyScalar(.82+.36*hash(977,i))
     mesh.setColorAt(i,tint)
   }
   if(initialLevel.compact)packCopies(mesh)
@@ -800,7 +800,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       const x=(row.x0+row.x1)/2,z=(row.z0+row.z1)/2
       row.approx={center:{x,z},radius:Math.hypot(x-row.x0,z-row.z0)+5}
     }
-    if(fine)for(const [key,route] of Object.entries(record(routes)?routes:{}))yield* knocks(key,route)
+    if(fine())for(const [key,route] of Object.entries(record(routes)?routes:{}))yield* knocks(key,route)
     // The tracks are laid. Only the wires still ask how far they moved.
     plan={shift:found.shift}
   }
@@ -910,13 +910,13 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   // Light fittings glow brighter as it gets dark. The lamps beside them light the floor.
   const lit=new MeshBasicMaterial({vertexColors:true})
   let lamps:readonly Lamp[]=[]
-  const mat=paint(),print=stonePrint(),gravel=fine?stoneBed():paint({map:print}),fill=paint({map:print}),steel=fine?railPaint():undefined
+  const mat=paint(),print=stonePrint(),gravel=fine()?stoneBed():paint({map:print}),fill=paint({map:print}),steel=fine()?railPaint():undefined
   const decks=structures.map(batch=>plainPiece(batch.add(root,mat,'Sillat ja laiturit'))).filter(mesh=>mesh!==null)
   // People stand dry under rail bridges. Only Ultra knows how much light comes back from the street below, so only there do they cast a shadow.
   const covers=(deck:Mesh)=>{deck.userData.roof=true;deck.castShadow=initialLevel.passes===3}
   decks.forEach(covers)
   for(const batch of structures)batch.clear()
-  const tieShape=fine?sleeperShape():new BoxGeometry(2.6,.14,.236),tiePaint=fine?sleeperPaint():paint({vertexColors:false}),nearTrack=fine?new NearTrack(root):undefined
+  const tieShape=fine()?sleeperShape():new BoxGeometry(2.6,.14,.236),tiePaint=fine()?sleeperPaint():paint({vertexColors:false}),nearTrack=fine()?new NearTrack(root):undefined
   const stands=platformsBeside(data.islands)
   const oil=(x:number,z:number)=>stands(x,z,3.4)?1:0,free=(x:number,z:number)=>!stands(x,z,1.1)
   if(!stream)layFor(Infinity)
