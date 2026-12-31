@@ -254,18 +254,20 @@ export class Route {
   sections(this: Pick<Route, 'pose'>, s: number, lengths: readonly number[]): Section[]{
     // Use end-to-end chords, keeping every articulation coincident on bends.
     let at=s+lengths.reduce((sum,n)=>sum+n,0)*.5
-    let nose=this.pose(at)
+    // Every tram asks for this several times in every frame, so two poses take turns.
+    let spare={} as Pose,nose=this.pose(at,0,{} as Pose)
     const result: Section[]=[]
     for(const len of lengths){
       let step=len,tail=nose
       for(let j=0;j<3;j++){
-        tail=this.pose(at-step)
+        tail=this.pose(at-step,0,spare)
         step+=len-Math.hypot(nose.x-tail.x,nose.y-tail.y,nose.z-tail.z)
       }
       const dx=nose.x-tail.x,dz=nose.z-tail.z
       result.push({x:(nose.x+tail.x)*.5,y:(nose.y+tail.y)*.5,z:(nose.z+tail.z)*.5,
         yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(nose.y-tail.y,Math.hypot(dx,dz))})
       at-=step
+      spare=nose
       nose=tail
     }
     return result
