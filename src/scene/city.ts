@@ -655,6 +655,8 @@ export class CityView {
   raiseSkyline(budget:number){
     if(this.horizon.pump(budget,1))this.layHills()
   }
+  /** Shows or hides the plain houses and hills beyond the skyline. The far city takes their place. */
+  standIn(on:boolean){this.hills.mesh.visible=on}
   /** The plain houses beyond the skyline. From above they stand in until the real ones are there. */
   private layHills(){
     const {coarse,radius}=this.lod()

@@ -19,7 +19,7 @@ const SALOONS=[[1,.52,.13],[.16,.95,.62],[.30,.24,.58],[1,.34,.06],[.03,.42,1]] 
 export const OWN=4
 
 /** A strip of light along a road or a track, seen from afar. It is never thinner than a point of the picture, and pays for that with its strength. */
-function strips(count:number,u:Light){
+function strips(count:number,u:Light,ends:readonly [number,number]=LAND_ENDS){
   const g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3))
   g.setIndex([0,1,2,0,2,3])
@@ -51,7 +51,7 @@ function strips(count:number,u:Light){
         facing:varying(along.dot(eye.div(away)) as unknown as F),
         /** What the air leaves of it. A streak right before the eye would only be a bar across the picture, and one beyond
          * the last land that is drawn would run out over the sea. */
-        clear:varying(exp(thick.mul(thick).negate()).mul(smoothstep(30,150,away)).mul(float(1).sub(smoothstep(...LAND_ENDS,away)))),
+        clear:varying(exp(thick.mul(thick).negate()).mul(smoothstep(30,150,away)).mul(float(1).sub(smoothstep(...ends,away)))),
       }
     },
     /** `lit` is added to the picture, and `cover` hides what is behind. `over` is what rises out of a street. */
@@ -126,8 +126,9 @@ const DRAWN=130,FLASH=17
 /** Roads for `createRoadLight`: from where to where, metres from the start of the road at both ends, and the cars of a day. */
 export interface Lanes {count:number;from:Float32Array;to:Float32Array;flow:Float32Array}
 /** The cars on all roads as a stream of light. No car is known by itself, only how many pass and where to. */
-export function createRoadLight({count,from,to,flow}:Lanes,u:Light){
-  const strip=strips(count,u)
+/** `ends` is where it fades out. */
+export function createRoadLight({count,from,to,flow}:Lanes,u:Light,ends?:readonly [number,number]){
+  const strip=strips(count,u,ends)
   strip.g.setAttribute('begin',new T.InstancedBufferAttribute(from,4))
   strip.g.setAttribute('finish',new T.InstancedBufferAttribute(to,4))
   strip.g.setAttribute('flow',new T.InstancedBufferAttribute(flow,2))

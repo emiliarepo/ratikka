@@ -1460,7 +1460,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           game.snowy=ctx?.weather==='snow'||ctx?.season==='winter'
           game.wetSetts=(ctx?.wet??0)>.16
         }
-        game.advance(dt,inputs)
+        // Whoever looks from above has no hands on the journey.
+        game.advance(dt,lens.bird?.journey??inputs)
         spent.trams=performance.now()-tAdv
         heavyAdvance=spent.trams>2.5
       }
@@ -1487,6 +1488,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.aloft=menu?undefined:nights.step(elapsed,{season:ctx.season,frost:(ctx.spell?.degrees??(ctx.spell?.depth===1?-16:0))<-14?1:0,month:ctx.date?.getMonth()})
     const lapse=lens.bird?.hours
     if(preview)Object.assign(ctx,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)},preview)
+    if(lens.bird?.overlook)ctx.over=lens.bird.overlook
     const melted=frosty.step(elapsed,ctx)
     if(melted!==undefined)ctx.wet=Math.max(wetness(ctx),melted)
     if(midnight.clear&&!menu)ctx.turning=clearSky(ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},midnight.clear)
@@ -1896,7 +1898,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await loadScans(display,note,level.scans)
     if(level.scans!=='none'&&!scanned.value)throw Error('Missing street textures')
   }
-  return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
+  return {get level(){return level},far:{land:far.land,stored},places:()=>city.places,relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,

@@ -6,7 +6,7 @@ import {tell} from '../title.js'
 
 import type {PerspectiveCamera,Vector3} from 'three'
 import type {Session} from '../../travel/session.js'
-import type {Season,Weather} from '../../render/weather.js'
+import type {Overlook,Season,Weather} from '../../render/weather.js'
 import type {createSoundscape} from '../../audio/index.js'
 import type {Lens,LensSettings} from '../../scene/lens.js'
 
@@ -66,6 +66,10 @@ export class Bird extends Flight{
   dismiss:(e:PointerEvent)=>void
   declare lastCruise?:boolean
   declare hours?:Hours
+  /** How the camera sees the city from high above, in the light and the weather of the journey. */
+  declare readonly overlook?:Overlook
+  /** What the hands do on the journey while it goes on without them. */
+  declare readonly journey?:Readonly<{brake?:number}>
 
   constructor(app:BirdPlayer,controls=flightControls(app.settings.touch)){
     super(app.game.pose,app.stage.city.ground,app.settings.fov,app.stage.lens.clearance)
