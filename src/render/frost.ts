@@ -36,7 +36,7 @@ export const STEAMING=.24
 /** The share that steams in this air. The first plumes stand from 5 degrees of frost, and a fresh wind tears them all away. */
 export const steamIn=(air:Air)=>STEAMING*(1-MathUtils.smoothstep(temperature(air),-20,-5))*(1-MathUtils.smoothstep((air.turning??LOOKS[air.weather]).wind,.45,.7))
 /** The same for this picture. */
-export const frost=number(),rime=number(),steaming=number(),icing=number()
+export const frost=number(),rime=number(),steaming=number(),icing=number(),/** How wet falling snow is: 1 near zero, when flakes stick together into large ones, and 0 in deep frost, when they come single, fine and dry. */sticky=number()
 /** What the light pillars over the lamps keep beside something far brighter in the sky, from 0 to 1. */
 export const outshone=number(1)
 /** Looks up the air of this picture. Nothing of it reaches a tunnel or a hall deep `below`. */
@@ -45,6 +45,7 @@ export function freeze(air:Omit<Air,'season'>&{season?:Season;below?:number}){
   frost.value=iceIn(own)*share
   rime.value=rimeIn(own)*share
   icing.value=iceOn(own)*share
+  sticky.value=MathUtils.smoothstep(temperature(own),-10,0)
   steaming.value=steamIn(own)*share
 }
 

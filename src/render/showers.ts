@@ -13,6 +13,7 @@ import type {Sky,SkyTime} from './weather.js'
 import {falling} from './wetness.js'
 import {behindAt,storm} from './storm.js'
 import {blizzard,curtain} from './blizzard.js'
+import {sticky} from './frost.js'
 import {stormy} from './sky.js'
 import {blowAt,wind as breath} from './wind.js'
 import {wintry} from './winter-day.js'
@@ -27,8 +28,9 @@ const HELD=.028,FLAKE=.007,SHUTTER=1/60
 const DRIVEN=.011
 /** The eye looks at things this many metres off. A drop closer than that is out of focus, at the lens by so many metres on top of its own width. */
 const FOCUS=9,OPEN=.0035
-/** Metres across the smallest flake on Ultra, how many times as wide the largest is as a power of e, and what the eye adds to one right before it. */
-const FINE=.005,TEN=2.3,NEARBY=.012
+/** Metres across the smallest flake on Ultra and how many times as wide the largest is as a power of e, each in deep frost and near zero, and what the eye
+ * adds to one right before it. */
+const FINE=[.0036,.0058],TEN=[1.6,2.45],NEARBY=.012
 /** Seconds for which the shutter sees a flake on Ultra, which draws it into a short soft line. */
 const SOFT=.012
 /** Metres behind the edge of a storm at which its first drops fall and its wall of water stands. */
@@ -147,7 +149,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
         })
       })
       // A flake right before the eye is out of focus: wide, soft and faint.
-      const flat=lens?seed.w.mul(seed.w).mul(TEN).exp().mul(FINE).toVar():undefined,haze=lens?max(0,one.sub(range.div(FOCUS))).mul(NEARBY).toVar():undefined
+      const flat=lens?seed.w.mul(seed.w).mul(mix(TEN[0],TEN[1],sticky)).exp().mul(mix(FINE[0],FINE[1],sticky)).toVar():undefined,haze=lens?max(0,one.sub(range.div(FOCUS))).mul(NEARBY).toVar():undefined
       if(flat&&haze){
         // It gives its white to all of the soft disc that the eye makes of it.
         const disc=haze.div(haze.add(flat)).toVar(),old=one.sub(smoothstep(1.6,7,range)).toVar()
