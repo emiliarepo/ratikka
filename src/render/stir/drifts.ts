@@ -41,7 +41,7 @@ const BELLY=[.12,.17] as const
 /** Half the width of a plough's blade, how much snow it leaves, and the width and the most height of the ridge beside it. */
 const BLADE=1.35,LEFT=.018,RIDGE=.75,HIGHEST=.62
 
-export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyUniforms){
+export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'complete'>,u:SkyUniforms){
   const tops=[lightMap(display),lightMap(display)],[floorMap,topMap]=tops,above=new T.OrthographicCamera(SPAN/2,-SPAN/2,SPAN/2,-SPAN/2,0,UP+DOWN)
   // A map of depth holds the far sides of things. This one looks in a mirror, east to the left, which turns them round, so it holds their tops.
   above.up.set(0,0,-1)
@@ -69,7 +69,15 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     return corner.add(wrap(cell.sub(corner))).toVar()
   }
   const look=Fn(()=>{
-    const p=cellOf().add(.5).mul(CELL).toVar(),ground=floorAt(p).toVar(),top=topAt(p).toVar(),own=top.sub(ground).toVar()
+    const p=cellOf().add(.5).mul(CELL).toVar(),ground=floorAt(p).toVar(),top=topAt(p).toVar()
+    // The parapet of a bridge belongs to the bridge, but the snow lies beside it. It is narrow: the ground is lower on both sides.
+    const deck=ground.toVar()
+    for(const wide of [.45,.95])for(const [x,y] of [[1,0],[0,1],[.7,.7],[.7,-.7]] as const){
+      const d=vec2(x*wide,y*wide),beside=max(floorAt(p.add(d)),floorAt(p.sub(d))).toVar()
+      deck.assign(select(beside.lessThan(ground.sub(.4)).and(beside.greaterThan(ground.sub(2.5))),min(deck,beside),deck))
+    }
+    ground.assign(deck)
+    const own=top.sub(ground).toVar()
     // What is low and flat, such as a platform or a step, is ground to the snow.
     If(own.greaterThan(.04).and(own.lessThan(.45)),()=>{
       const even=(x:number,y:number)=>abs(topAt(p.add(vec2(x,y))).sub(top)),most=max(max(even(.4,0),even(-.4,0)),max(even(0,.4),even(0,-.4)))
@@ -256,7 +264,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
   }
   const mesh=new T.Mesh(squares(),steady(material))
   Object.assign(mesh,{name:'Kinokset',frustumCulled:false,matrixAutoUpdate:false,receiveShadow:true,visible:false})
-  let left=0,age=0,last=0,drawn=0
+  let left=0,age=0,last=0,whole=false
   /** Who drove here before the eye came. */
   const earlier:Passer[]=[]
   return {
@@ -271,15 +279,14 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
       mesh.visible=on
       if(!on){known.value=0;last=0;return}
       const leap=!(seconds>=0&&seconds<5)||Math.hypot(at_.x-eye.value.x,at_.z-eye.value.y)>40
-      if(leap)known.value=drawn=0
+      if(leap){known.value=0;whole=false}
       age+=seconds>0?seconds:0
       left=leap?BEAT:left+seconds
       const moved=Math.hypot(at_.x-middle.value.x,at_.z-middle.value.y)>STEP||Math.abs(at_.y+UP-high.value)>12
       corner.value.set(Math.floor(at_.x/CELL)-SIDE/2,Math.floor(at_.z/CELL)-SIDE/2)
       // Streets arrive bit by bit, and whoever parked has gone.
-      if(moved||leap||age>(drawn<4?.15:4)){
+      if(moved||leap||age>4||tops.some(map=>casters.due(map))){
         age=0
-        drawn++
         middle.value.set(Math.round(at_.x/CELL)*CELL,Math.round(at_.z/CELL)*CELL)
         high.value=at_.y+UP
         above.position.set(middle.value.x,high.value,middle.value.y)
@@ -291,11 +298,13 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
           tops[i].setSize(SIDE,SIDE)
           casters.draw(tops[i],above,shapes,shapes)
         }
+        // The first map can lack shapes whose shaders are still being built. What was counted without them counts for nothing.
+        if(!whole){known.value=0;whole=tops.every(map=>casters.complete(map))}
         display.compute(look)
       }else if(corner.value.distanceTo(before.value)>.5)display.compute(look)
       const n=Math.min(MOST,Math.floor(left/BEAT+1e-4))
       if(left>MOST*BEAT)left=n*BEAT
-      const old=n&&drawn>3?earlier.splice(0,BODIES-Math.min(BODIES,bodies.length)):[],press=old.length?[...bodies,...old]:bodies
+      const old=n&&whole?earlier.splice(0,BODIES-Math.min(BODIES,bodies.length)):[],press=old.length?[...bodies,...old]:bodies
       count.value=Math.min(BODIES,press.length)
       for(let i=0;i<count.value;i++){
         const b=press[i]

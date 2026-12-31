@@ -31,7 +31,7 @@ interface City {active:ReadonlyMap<string,Tile>;layers:{bridges:Object3D}}
 export interface Rules {/** The sky that the player has chosen, and whether it is the real one. */weather:string;live:boolean;/** There is no storm now, whatever the lot says. */away:boolean}
 
 /** A snowstorm over the ride. Everything about it comes from one plan, and here the parts of the picture get what they need of it. */
-export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{city,routes,casters,standing}:{city:City;routes:Routes;casters:Pick<Casters,'draw'>;/** What else stands in a street and keeps the wind off. */standing:readonly Object3D[]}){
+export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{city,routes,casters,standing}:{city:City;routes:Routes;casters:Pick<Casters,'draw'|'due'|'complete'>;/** What else stands in a street and keeps the wind off. */standing:readonly Object3D[]}){
   const lots=new BlizzardLots(),near=passersOf(routes,NEAR)
   let plan:BlizzardPlan|undefined,drifts:Drifts|undefined,t=NaN,ridden=0,chosen='',laid=0
   const trod={x:NaN,z:NaN},pose={} as Pose
