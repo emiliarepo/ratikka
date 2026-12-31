@@ -341,8 +341,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         }
       }
       if(own.light&&history){
-        // First all the light on the picture as it was drawn, so that its patterns settle over time with everything else.
         space.image.value=hdr.texture
+        // Mirrors take the city as the views around the eye have it, before lamps light the air. With that light a puddle was paler than the wet
+        // stones beside it, and each wire in it a black bar.
+        kept?.draw(display)
+        // First all the light on the picture as it was drawn, so that its patterns settle over time with everything else.
         shade()
         first?.draw(display,lit)
         ;(icy??own.light).draw(display,lit)
@@ -352,7 +355,6 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // From here on the points are those of the screen, and the lens looks straight ahead.
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
         space.pixel.value.set(1/made.x,1/made.y)
-        kept?.draw(display)
         rain()
       }else{
         // Keep rails, wires and window edges stable through the windscreen.

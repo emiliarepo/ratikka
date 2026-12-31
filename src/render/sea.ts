@@ -409,7 +409,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
-      rough.addAssign(min(s.dFdx().pow(2).add(s.dFdy().pow(2)).mul(.3),.02))
+      rough.addAssign(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02))
       const level=max(length(v.xz),1e-4).toVar(),ahead=v.xz.div(level).toVar(),cot=level.div(max(v.y,.002)).toVar()
       const spread=dot(rough,ahead.mul(ahead)).toVar(),sigma=sqrt(spread).toVar()
       // At a low angle the waves show the faces that lean towards the eye, and hide their backs.
@@ -472,7 +472,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const light=mix(u.shaded,u.open,sunny).toVar(),up=clamp(vUp.div(.3),-1,1).toVar()
       // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest. A low sun glances off and
       // hardly gets in, so the evening sea stays blue beside its golden path.
-      const through=pow(max(dot(sunDir.xz,v.xz.negate()),0),2).mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
+      const through=max(dot(sunDir.xz,v.xz.negate()),0).pow2().mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
       const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
         const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime,light:under.mul(.45) as Node<'vec3'>})

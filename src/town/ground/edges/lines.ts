@@ -1,14 +1,19 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {decodeBase64} from './index.js'
+import {between,cornered,lengthOf,nearestOn,standing,type RunPoint} from './runs.js'
 
 /** Texels in a metre of the picture of lines, and metres to either side of a line within which they know it. */
 export const LINE_SCALE=2,LINE_REACH=.9
 /** Texels along one side of a tile's picture, with one beyond each edge as in the map of materials. */
 export const LINE_SIDE=192*LINE_SCALE+2
-/** What stands on a line. */
-export const NOTHING=0,LOWERED=1,RAISED=2,LEVEL=3
+/** What stands on a line. Along a `MAPPED` one the map brings the stone itself, see streets/roads/stone.ts, and the ground paints none. */
+export const NOTHING=0,LOWERED=1,RAISED=2,LEVEL=3,MAPPED=4
 /** Metres after which the stones of a kerb repeat. */
 export const RUN=32
+/** Metres that a kerb stands above the street, at most. */
+export const MOST=.11
+/** Metres behind the front of a stone of the map where the paving below it begins. The traced line may lie a little off, and no paving may show at the foot. */
+export const BELOW=.06
 
 const ROADS=new Set([7,22,25]),WALKS=new Set([6,10,11,12,23])
 const TRAMWAY=13,KERBSTONE=12,POND=31
@@ -16,11 +21,17 @@ const TRAMWAY=13,KERBSTONE=12,POND=31
 const PITCH=.5,STIFF=3
 /** Metres that a line may leave the surveyed edge. */
 const SLACK=.3
+/** Metres from a kerb of the map within which a traced line is the same kerb. */
+const SAME=.75
+/** Metres of the widest way in for cars whose stones all lie low. */
+const WAY_IN=8
 
 export interface LineTile {
   factor:number;ground:Uint8Array;edges?:string|Uint8Array
   /** The corner in metres, and what the tile says of its crossings. */
   x?:number;z?:number;crosswalks?:unknown;props?:readonly unknown[]
+  /** The kerbs that the map brings itself. */
+  kerbRuns?:unknown
 }
 /** A line in metres from the corner of the tile. The higher class lies to its right as one walks along it. */
 export interface Line {x:Float64Array;z:Float64Array;closed:boolean}
@@ -230,8 +241,87 @@ function crossings({x:left=0,z:top=0,crosswalks,props=[]}:LineTile){
   }
 }
 
+/** Lays a traced line on the kerbs of the map where it is the same kerb, corners and all, so that street and pavement meet below the front of the stone. */
+function onRuns(line:Line,kinds:Uint8Array<ArrayBuffer>,runs:readonly (readonly RunPoint[])[]):{line:Line;kinds:Uint8Array<ArrayBuffer>;highs?:Float32Array}{
+  type Hit={run:readonly RunPoint[];s:number;x:number;z:number;high:number}
+  const {x,z}=line,n=x.length,hits:(Hit|undefined)[]=[]
+  for(let i=0;i<n;i++){
+    const a=Math.max(0,i-1),b=Math.min(n-1,i+1),ox=-(z[b]-z[a]),oz=x[b]-x[a],long=Math.hypot(ox,oz)||1
+    let best=Infinity,hit:Hit|undefined
+    for(const run of runs){
+      const at=nearestOn(run,x[i],z[i])
+      // The other side of a narrow island is another kerb, and of two in a corner it is the one that goes the way of the line.
+      const same=(at.nx*ox+at.nz*oz)/long,cost=at.away+.5*(1-same)
+      if(at.away<SAME&&cost<best&&at.inside&&same>-.2){best=cost;hit={run,s:at.s,x:at.x,z:at.z,high:at.high}}
+    }
+    hits.push(hit)
+  }
+  if(!hits.some(Boolean))return {line,kinds}
+  const px:number[]=[],pz:number[]=[],pk:number[]=[],ph:number[]=[]
+  const put=(u:number,v:number,kind:number,high=0)=>{px.push(u);pz.push(v);pk.push(kind);ph.push(high)}
+  const walk=(run:readonly RunPoint[],from:number,to:number)=>{for(const [u,v,high] of between(run,from,to))put(u,v,MAPPED,high)}
+  const last=(run:readonly RunPoint[],s:number)=>s<lengthOf(run)/2?{at:run[0],s:0}:{at:run[run.length-1],s:lengthOf(run)}
+  const ended=([u,v,high]:RunPoint)=>[u,v,MAPPED,high] as const
+  /** Goes from a place on a run to its end, if that is where the traced line leaves it. */
+  const leave=({run,s}:Hit,u:number,v:number)=>{
+    const end=last(run,s)
+    return Math.hypot(end.at[0]-u,end.at[1]-v)<1.1?end:undefined
+  }
+  for(let i=0;i<n;i++){
+    const hit=hits[i],before=i?hits[i-1]:undefined
+    if(hit){
+      if(!before&&i){
+        const end=leave(hit,x[i-1],z[i-1])
+        // Two points in one place: what stands there changes at once.
+        if(end){put(end.at[0],end.at[1],kinds[i-1]);put(...ended(end.at));walk(hit.run,end.s,hit.s)}
+      }else if(before&&before.run===hit.run)walk(hit.run,before.s,hit.s)
+      else if(before){
+        // Two runs meet in a corner. One of them may go on a little past it, below the other.
+        const ends=[[before.run,hit.run],[hit.run,before.run]].flatMap(([own,other])=>[own[0],own[own.length-1]].map(p=>({p,away:nearestOn(other,p[0],p[1]).away})))
+        const {p:[cx,cz,high],away}=ends.reduce((a,b)=>b.away<a.away?b:a)
+        if(away<SAME){
+          walk(before.run,before.s,nearestOn(before.run,cx,cz).s)
+          put(cx,cz,MAPPED,high)
+          walk(hit.run,nearestOn(hit.run,cx,cz).s,hit.s)
+        }
+      }
+      put(hit.x,hit.z,MAPPED,hit.high)
+    }else{
+      if(before){
+        const end=leave(before,x[i],z[i])
+        if(end){walk(before.run,before.s,end.s);put(...ended(end.at));put(end.at[0],end.at[1],kinds[i])}
+      }
+      put(x[i],z[i],kinds[i])
+    }
+  }
+  // Where the line goes past a corner and comes back the same way, nothing lies between there and back.
+  for(let i=1;i<px.length-1;){
+    const ux=px[i]-px[i-1],uz=pz[i]-pz[i-1],vx=px[i+1]-px[i],vz=pz[i+1]-pz[i],a=Math.hypot(ux,uz),b=Math.hypot(vx,vz)
+    if(pk[i]===MAPPED&&a>1e-6&&b>1e-6&&(ux*vx+uz*vz)/(a*b)<-.5&&Math.abs(ux*vz-uz*vx)/Math.max(a,b)<.12){
+      for(const part of [px,pz,pk,ph])part.splice(i,1)
+      i=Math.max(1,i-1)
+    }else i++
+  }
+  // A run that comes down to the street leaves a way in for cars. The stones that follow lie low there too, or up to there when the way in is wide.
+  const comesDown=(i:number)=>runs.some(run=>[run[0],run[run.length-1]].some(([u,v,high])=>high<.03&&Math.hypot(u-px[i],v-pz[i])<.02))
+  for(let i=0;i<px.length;i++){
+    if(pk[i]===MAPPED)continue
+    let end=i,long=0
+    while(end+1<px.length&&pk[end+1]!==MAPPED){end++;long+=Math.hypot(px[end]-px[end-1],pz[end]-pz[end-1])}
+    const from=i>0&&comesDown(i),to=end<px.length-1&&comesDown(end),whole=from&&to&&long<WAY_IN
+    for(let j=i,s=0;j<=end;j++){
+      if(j>i)s+=Math.hypot(px[j]-px[j-1],pz[j]-pz[j-1])
+      if(pk[j]===RAISED&&(whole||from&&s<1.5||to&&long-s<1.5))pk[j]=LOWERED
+    }
+    i=end
+  }
+  return {line:{x:Float64Array.from(px),z:Float64Array.from(pz),closed:line.closed},kinds:Uint8Array.from(pk),highs:Float32Array.from(ph)}
+}
+
 export interface Traced {
   kerbs:Line[];kinds:Uint8Array[];seams:Line[]
+  /** For each line with a stone from the map, how many metres high that is. */
+  highs:(Float32Array|undefined)[]
   /** The materials as if there were no road, and no crumbs of a single sample. */
   rest:Uint8Array
 }
@@ -264,19 +354,28 @@ export function trace(tile:LineTile):Traced {
     }
     return kind
   })
+  const surveyed=standing(tile),runs=surveyed.map(run=>cornered(run,surveyed,0))
+  const highs:(Float32Array|undefined)[]=[]
+  if(runs.length)for(const [i,line] of kerbs.entries()){
+    const laid=onRuns(line,kinds[i],runs)
+    kerbs[i]=laid.line
+    kinds[i]=laid.kinds
+    highs[i]=laid.highs
+  }
   const rest=withoutCrumbs(withoutRoads(ground,n),n)
   const seams=follow(rest,n,factor,(i,below)=>{
     const j=below?i+n:i+1
     return rest[i]===ground[i]&&rest[j]===ground[j]?crossing((below?down:across)[i],ground[i],ground[j],id=>id):.5
   }).filter(line=>line.x.length>1).map(line=>smooth(line,.5))
-  return {kerbs,kinds,seams,rest}
+  return {kerbs,kinds,highs,seams,rest}
 }
 
 /** Two numbers of 32 bits for each texel near a line, from the lowest bit:
- * the distance (10 bits over twice the reach), the way across it (10 bits of a turn), then for a kerb what stands there (2 bits), the kind of road (2 bits, 0 for no line)
- * and the metres along it (8 bits of a run of stones), and for a seam the materials before and behind it (6 bits each, one more than their number). */
+ * the distance (10 bits over twice the reach), the way across it (10 bits of a turn), then for a kerb what stands there (2 bits), the kind of road (2 bits)
+ * and the metres along it (8 bits of a run of stones), and for a seam the materials before and behind it (6 bits each, one more than their number).
+ * No kind of road means that the map brings the stone. Then the first 2 bits hold the road, and the last 8 how high the stone is, as a share of `MOST`. */
 export function linePicture(tile:LineTile){
-  const {kerbs,kinds,seams,rest}=trace(tile),{factor,ground}=tile,n=factor*192+2,side=LINE_SIDE
+  const {kerbs,kinds,highs,seams,rest}=trace(tile),{factor,ground}=tile,n=factor*192+2,side=LINE_SIDE
   const data=new Uint32Array(side*side*2),nearest=new Float32Array(side*side)
   const sample=(x:number,z:number)=>Math.min(n-1,Math.max(0,Math.floor(x*factor)+1))+n*Math.min(n-1,Math.max(0,Math.floor(z*factor)+1))
   const code=(id:number)=>id===255?POND+1:id===254?0:id+1
@@ -310,7 +409,11 @@ export function linePicture(tile:LineTile){
       const at=[7,22,25].indexOf(ground[sample(x-wx*step,z-wz*step)])
       if(at>=0){road=at+1;break}
     }
-    return kinds[k][t<.5?i:i+1]|road<<2|(Math.floor(s/RUN*256)&255)<<4
+    // Where the map brings the stone, the kind of road takes the place of what stands there, and its own place is empty.
+    const kind=kinds[k][t<.5?i:i+1],high=highs[k]
+    if(kind!==MAPPED||!high)return kind|road<<2|(Math.floor(s/RUN*256)&255)<<4
+    const both=kinds[k][i]===MAPPED&&kinds[k][i+1]===MAPPED
+    return road|Math.round((both?high[i]+(high[i+1]-high[i])*t:high[t<.5?i:i+1])/MOST*255)<<4
   }))
   const kerbed=nearest.map(away=>away<LINE_REACH?1:0)
   nearest.fill(9)

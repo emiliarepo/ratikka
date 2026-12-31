@@ -66,7 +66,7 @@ export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,spac
       const [big,middle,small]=[0,1,2].map(i=>slopesAt(swells,place,i).toVar()) as unknown as [Node<'vec4'>,Node<'vec4'>,Node<'vec4'>]
       const ripples=u.wind.mul(1.6).add(.1).min(1).toVar(),s=big.xy.add(middle.xy).add(small.xy.mul(ripples)).mul(.9).toVar()
       const wide=max(big.zw.sub(big.xy.mul(big.xy)),0).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0)).add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(ripples)).add(.0011)
-        .add(min(s.dFdx().pow(2).add(s.dFdy().pow(2)).mul(.3),.02)).toVar()
+        .add(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02)).toVar()
       const eyeward=normalize(vec3(vFlat.x.negate(),vEye,vFlat.y.negate())).toVar(),lampward=normalize(vec3(vWay.x.mul(vWay.z).sub(vFlat.x),vLamp.x,vWay.y.mul(vWay.z).sub(vFlat.y))).toVar()
       const half=eyeward.add(lampward).toVar(),off=half.xz.div(max(half.y,.01)).add(s).toVar(),fresnel=eyeward.dot(normalize(half)).clamp(0,1).oneMinus().pow(5).mul(.98).add(.02)
       const share=exp(off.mul(off).div(wide).mul(-.75).dot(vec2(1))).mul(float(.0035).div(sqrt(wide.x.mul(wide.y))).min(.8))

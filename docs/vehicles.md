@@ -90,6 +90,20 @@ Check a change with `tests/springs.test.mts`.
 - [`paintwork.ts`](../src/vehicles/cars/paintwork.ts) goes by the shape before it is placed (`positionGeometry`), because an instance has already moved to its street when the material runs. Dirt gathers on the sills, behind the wheels and on the tail. It is dust in summer, slush in rain and salt in winter.
 - `register` in [`plates.ts`](../src/vehicles/cars/plates.ts) hides the plate, the dirt and the place of the axles in the colour of a car. Film from the road lies round those axles, so pass them for a new body. The number starts with a zero, which no real plate does.
 
+### The cars of Ultra
+
+[`scripts/models/cars.py`](../scripts/models/cars.py) cuts eight bodies out of the smooth skins in [`cars_skin.py`](../scripts/models/cars_skin.py). `python3 scripts/models/build.py cars` writes `web/models/cars.bin`. Set `CARS=3` and add `--look DIR photo lines` to look at one of them.
+
+- The sizes come from `coachworks` in `coachwork.ts`, so traffic, parking and lamps keep one source. Build the file again after changing them. `stances` beside it holds the larger wheels and the wider axles of the sculpted bodies. The electric crossover stands on the floor of the tall car, and traffic does not know it apart.
+- `STYLES` gives each body its own shoulder line, windows, lamps, grille, wheels and stance. Its `size` moves the plain sizes by a few centimetres for the eye alone.
+- The file holds one side of a body as `N-half`, and the game mirrors it.
+- [`sculpted.ts`](../src/vehicles/cars/sculpted.ts) makes the shapes ready: the finest within 15 m, a lighter one along the street, and the pressed body until both can be drawn. A moving car is a body, its glass, its wheels and a head. A parked one has its wheels in the body, and a blanket of snow in winter.
+- [`enamel.ts`](../src/vehicles/cars/enamel.ts) paints them. Each point knows its material and how open it lies, so one lacquer serves all of a car. A new material needs a line in `sculpted.ts`.
+- All rows of points in a side run along its two creases. A row that crosses one shows as a dark smudge on a black car.
+- The side of a van is one sheet: a soft bow below a sharp crease and a nearly flat wall above it (`bow`, `soft` and `lip` in its style). Hollows and ledges like those of the other bodies bend the street on such a large panel. `tests/sculpted-cars.test.mts` measures how much the normal sways along the doors of all eight.
+- Paint that looks up mirrors a clean sheet of sky and the sides a darker street. `bodyPaint` in [`lacquer.ts`](../src/render/rainlight/lacquer.ts) does so wherever a shape knows how `open` it is. The dark road under every vehicle is in `optics/bodies.ts`.
+- Lamps shine in their own bowls up to 30 m. `lit` tells each car which. Beyond, the usual glare takes over.
+
 ## Cab and seat views
 
 Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle. Hang everything of the cab on it, the screens too, since a phone hides it from outside.

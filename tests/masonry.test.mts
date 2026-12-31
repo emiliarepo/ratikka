@@ -1,8 +1,9 @@
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {float,property,vec2,vec3} from 'three/tsl'
 import {repeated} from '../web/town/buildings/facade.js'
-import {algae,ashlar,cut,skywards} from '../web/town/buildings/masonry.js'
+import {algae,ashlar,covered,cut,groove,skywards} from '../web/town/buildings/masonry.js'
 import {houseNumber} from '../web/town/buildings/residential/numbers.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -44,4 +45,30 @@ test('algae grow a hand\'s breadth above the wet ground on the north side, and n
   assert.ok(grown(.05)>.9)
   assert.equal(grown(.05,-1),0)
   for(const foot of [.3,1,2,5,9])assert.ok(grown(foot)<.01,`${grown(foot)} at ${foot} m`)
+})
+
+test('a joint ends at whatever is set into the wall, and goes on beside it',()=>{
+  // The middle of a joint in full sun, which lies on the left of a window.
+  const {open,dark,lean}=groove(at('d'),.017,.03,float(1),float(.001)),joint={sun:float(1).sub(dark),tone:vec3(float(1).sub(open.mul(.2))),lean:vec2(0,lean)}
+  const left=covered(joint,at('set')),seen=(d:number,set:number)=>[valueOf(left.sun,{d,set})[0],...valueOf(left.tone,{d,set}),...valueOf(left.lean,{d,set}).map(Math.abs)]
+  const stone=seen(0,0)
+  assert.ok(stone[0]<.2&&stone[1]<.9,stone.join())
+  assert.ok(Math.max(...Array.from({length:40},(_,i)=>seen(i/1000,0).at(-1)!))>.3)
+  for(const d of [-.016,0,.01,.016])assert.deepEqual(seen(d,1),[1,1,1,1,0,0],`on the glass, ${d} m from the middle`)
+})
+
+test('the front keeps every joint in the layer that openings and fittings cover',()=>{
+  const source=readFileSync(new URL('../src/town/buildings/facade.ts',import.meta.url),'utf8').split('\n')
+  let grooves=0
+  for(const [i,row] of source.entries()){
+    const names=[...row.matchAll(/(\w+)=groove\(/g)].map(([,name])=>name)
+    if(!names.length)continue
+    grooves+=names.length
+    const uses=new RegExp(`\\b(${names.join('|')})\\.(dark|lean)\\b`)
+    for(const use of source.slice(i,i+9))if(uses.test(use))assert.match(use,/^\s*joints\?\./,'a joint straight on the wall runs across the windows')
+  }
+  assert.equal(grooves,6)
+  // Glass with its frame, valves, cellar windows, shop boards, balconies, grilles, pipes and ledges.
+  for(const what of ['max(inner,outer)','plate.mul(shown)','round','board','width.mul(','parapet','trim.mul(visible)','radius,aa.x).mul(visible)','face'])
+    assert.ok(source.some(row=>row.includes('joints?.cover(')&&row.includes(what)),what)
 })

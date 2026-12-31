@@ -1,4 +1,5 @@
 import {GREY,SAWN} from '../../ground/stones.js'
+import {standing} from '../../ground/edges/runs.js'
 import {initialLevel} from '../../../render/levels.js'
 import type {Batch,Vertex} from '../../../render/mesh.js'
 import type {Tile} from '../../ground/spatial.js'
@@ -259,24 +260,16 @@ const stones=[1,.94,1.08,.97].map(granite),edge=granite(1.14),back=granite(.75)
 // A run follows the pavement side of the bay. Each triple advances x, z and
 // the height above the local ground, all in centimetres.
 function surveyedKerbs(tile:RoadTile,solid:Sink){
-  if(!Array.isArray(tile.kerbRuns))return
-  for(const row of tile.kerbRuns){
-    if(!Array.isArray(row)||row.length<6||row.length%3||!row.every(Number.isSafeInteger))continue
-    const points:Vertex[]=[]
-    let x=0,z=0,h=0
-    for(let i=0;i<row.length;i+=3){
-      x+=row[i];z+=row[i+1];h+=row[i+2]
-      if(x<0||x>19200||z<0||z>19200||h<1||h>11)break
-      points.push([x*.01,h*.01,z*.01])
-    }
-    if(points.length*3!==row.length)continue
+  // On Ultra they are stones with joints. See stone.ts.
+  if(initialLevel.passes===3)return
+  for(const points of standing(tile)){
     let previous:Vertex[]|undefined
-    for(const [i,[u,height,v]] of points.entries()){
+    for(const [i,[u,v,height]] of points.entries()){
       const a=points[i-1]??points[i],b=points[i+1]??points[i]
-      const length=Math.hypot(b[0]-a[0],b[2]-a[2])
+      const length=Math.hypot(b[0]-a[0],b[1]-a[1])
       if(!length)break
       const at=(d:number,lift:number):Vertex=>{
-        const x=u+d*(a[2]-b[2])/length,z=v+d*(b[0]-a[0])/length
+        const x=u+d*(a[1]-b[1])/length,z=v+d*(b[0]-a[0])/length
         return [tile.x+x,ground(tile,x,z)+lift,tile.z+z]
       }
       const next=[at(-.02,-.02),at(0,height*.78),at(.024,height),at(.2,height),at(.23,-.02)]
