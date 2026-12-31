@@ -6,7 +6,7 @@ import type {Fit} from '../residential/units.js'
 export type Stand=(part:string,along:number,behind:number,size:readonly [width:number,height:number],turn?:Turn,more?:Fit&{up?:number;hue?:number})=>void
 /** To the street, along the wall to either side, or away from the street. */
 export type Turn='out'|'right'|'left'|'in'
-export interface Interior {trade:number;seed:number;chance:number;width:number;
+export interface Interior {trade:number;kind:string;seed:number;chance:number;width:number;
   /** Metres from the glass to where the room starts and to its back wall. */
   from:number;to:number
   /** Which end has the door, if any. */
@@ -17,12 +17,12 @@ const floors=[0x6d4a2c,0x8a7a66,0x4a3424,0x9b8768].map(c=>new Color(c)),tiles=[0
 const TALL=2.72,UNIT=1.2
 
 /** Shelves, counters, tables and lamps of a shop, by its trade. Two shops of one trade get other shelves, another floor and another order. */
-export function furnishRoom(stand:Stand,{trade,seed,chance,width,from,to,door}:Interior){
-  const kind=TRADES[trade]??'clothes',deep=to-from,wide=width-.08,pick=<V>(list:readonly V[],k=0):V=>list[(seed+k)%list.length]
+export function furnishRoom(stand:Stand,{trade,kind:shop,seed,chance,width,from,to,door}:Interior){
+  const kind=shop==='shoes'?'shoes':TRADES[trade]??'clothes',deep=to-from,wide=width-.08,pick=<V>(list:readonly V[],k=0):V=>list[(seed+k)%list.length]
   const tiled=kind==='food'||kind==='pharmacy'||kind==='salon'||kind==='flowers'||kind==='cafe'&&seed%2===0,wood=kind==='pub'?pick(woods.slice(0,2)):kind==='pharmacy'?woods[4]:pick(woods),trim=pick(goods,2)
   stand(tiled?'room-tiles':'room-boards',0,from,[wide,TALL],'out',{deep,coat:tiled?pick(tiles):pick(floors),trim:wallOf(trade,chance)})
   let count=0
-  const more=(k:number)=>({coat:wood,trim:pick(goods,k*3),hue:(seed+k)%4})
+  const more=(k:number,part='')=>({coat:wood,trim:pick(goods,k*3),hue:part==='bench'||part==='stool'?[0,3,1,3][seed%4]:(seed+k)%4})
   /** Parts side by side along a wall, each a little wider or narrower than drawn so that they fill it. */
   function along(parts:readonly string[],length:number,put:(at:number,part:string,wide:number,k:number)=>void){
     const n=Math.max(1,Math.round(length/UNIT))
@@ -32,12 +32,12 @@ export function furnishRoom(stand:Stand,{trade,seed,chance,width,from,to,door}:I
   /** A side wall, from its corner at the back as far as there is room. */
   const side=(end:number,parts:readonly string[],high=2.2,gap=.42,front=.1)=>{
     const length=Math.max(0,deep-gap-front)
-    if(length>.75)along(parts,length,(at,part,w,k)=>stand(part,end*(wide/2-.01),from+front+at,[w,high],end<0?'right':'left',more(k)))
+    if(length>.75)along(parts,length,(at,part,w,k)=>stand(part,end*(wide/2-.01),from+front+at,[w,high],end<0?'right':'left',more(k,part)))
   }
   const turn=door||(seed%2?1:-1),far=-turn
   /** A row across the room, `behind` metres from the glass. */
   const row=(part:string,behind:number,n:number,size:readonly [number,number],step=1.5,shift=0,way:Turn='out')=>{
-    for(let i=0;i<n;i++)stand(part,shift+(i-(n-1)/2)*step,behind,size,way,more(count++))
+    for(let i=0;i<n;i++)stand(part,shift+(i-(n-1)/2)*step,behind,size,way,more(count++,part))
   }
   const lamps=(part:string,rows:number,step:number,up=TALL)=>{
     const n=Math.max(1,Math.round(wide/step))
@@ -67,6 +67,14 @@ export function furnishRoom(stand:Stand,{trade,seed,chance,width,from,to,door}:I
       row('foldtable',middle,Math.min(3,across),[UNIT,.95],1.9)
       if(seed%2)stand('counter',far*(wide/2-1.3),to-1.2,[UNIT,1.34],'out',more(1))
       lamps('downlight',rows+1,.95)
+      break
+    case 'shoes':
+      back(['shelf-shoes'],2.15)
+      side(-1,['shelf-shoes'],2.15)
+      side(1,seed%2?['shelf-shoes']:['picture'],seed%2?2.15:2.4)
+      row('stool',middle,Math.max(2,across),[.4,.77],1.1)
+      stand('counter',far*(wide/2-1.3),to-1.2,[UNIT,1.34],'out',more(1))
+      lamps('downlight',rows+1,1)
       break
     case 'food':
       back(['cooler'],2.2)

@@ -335,6 +335,8 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   way.y.assign(max(way.y,.012))
   If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus())))})
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
+  // Without drops a puddle is a plain mirror: houses and sky stand in it upside down, and no lamp is drawn out.
+  const mirror=env.toVar(),calm=still.mul(tossed.oneMinus()).toVar()
   // A lamp or a lit window is many times as bright as white. It runs out long and softly, is white only near its lamp, and breaks up on the
   // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
   If(underLamps.wet.greaterThan(.01),()=>{
@@ -344,6 +346,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     const beat=u.t.mul(2.5),turn=floor(beat).toVar(),wave=mix(mix(at(turn),at(turn.add(1)),fract(beat)),.5,smoothstep(.15,.5,footprint)).toVar()
     const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(LAMPS).add(1)).add(min(peak,.25)).div(max(peak,.001))
     env.mulAssign(mix(1,less.mul(mix(1,smoothstep(.3,.7,wave).mul(.7).add(.42),smoothstep(.2,.8,peak))),night))
+    env.assign(mix(env,mirror,calm))
   })
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. From the upright side of a kerb it runs off,
   // so there it never lies thick enough to be a mirror.
@@ -365,7 +368,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // Lamps graze the street, and part of their light stays on the water. Wet stone is dark in them too, but never black.
   // Water also takes the grey out of stone and leaves its colour.
   // By night too little light comes out of it for a colour: in photographs wet asphalt between the lamps is nearly black, and red setts are hardly brown.
-  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(dry).div(luminance(dry).max(.004)),film.mul(.4).mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.6)),wet=mix(rich.mul(mix(.94,mix(.5,mix(.43,.26,underLamps.wet),night).sub(pour.mul(.12)).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))),tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)),min(shine,.94)).toVar()
+  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(dry).div(luminance(dry).max(.004)),film.mul(.4).mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.6)),wet=mix(rich.mul(mix(.94,mix(.5,mix(.43,.33,underLamps.wet),night).sub(pour.mul(.12)).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))),tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)),min(shine,.94)).toVar()
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))

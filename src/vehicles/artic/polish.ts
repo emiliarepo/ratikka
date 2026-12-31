@@ -40,16 +40,18 @@ interface Coat {
   normal: V3;
   p: V3; along: F;
   panel: F;
+  /** 1 on the old tram. Its sheets have more dents, and hang less straight. */
+  aged: F;
   /** A river of water at this place: how far aside of its middle, and how much of the place it covers. */
   run: Record<'lean' | 'cover', F>;
 }
 /** Which way lacquer sends the look of the eye. A panel is never quite flat, hangs a little askew, and is round at its edges: so what it
  * mirrors wobbles, jumps at each joint, and draws out into a line along the shoulders. */
-export function bentRay({ normal, p, along, panel, run }: Coat) {
+export function bentRay({ normal, p, along, panel, aged, run }: Coat) {
   const face = normalize(cameraWorldMatrix.mul(vec4(normal, 0)).xyz).toVar(), eye = normalize(positionWorld.sub(cameraPosition)).toVar();
   const luck = (n: number) => fract(sin(panel.mul(12.9898).add(n)).mul(43758.5453)).sub(0.5);
   const at = vec2(along, p.y).add(panel.mul(3.7)).toVar();
-  const broad = vec2(grain(at.mul(vec2(1.7, 2.1))), grain(at.mul(vec2(1.9, 1.6)).add(31))).sub(0.5).mul(0.034);
+  const broad = vec2(grain(at.mul(vec2(1.7, 2.1))), grain(at.mul(vec2(1.9, 1.6)).add(31))).sub(0.5).mul(aged.mul(0.03).add(0.034));
   const fine = vec2(grain(at.mul(vec2(7, 9))), grain(at.mul(vec2(8, 7)).add(17))).sub(0.5).mul(0.007);
   // The film of rain runs down in long folds, which lean to the sides.
   const folds = grain(vec2(along.mul(31), p.y.mul(1.7))).sub(0.5).mul(carRain).mul(0.03);
@@ -58,8 +60,8 @@ export function bentRay({ normal, p, along, panel, run }: Coat) {
   const bulge = low.mul(p.y.sub(0.74).mul(0.21)).add(belt.mul(p.y.sub(2.815).mul(2.4))).add(low.mul(smoothstep(0.98, 1.139, p.y).pow2().mul(0.5)));
   const upright = smoothstep(0.5, 0.2, abs(face.y)).toVar();
   const aside = normalize(cross(vec3(0, 1, 0), face).add(vec3(1e-4, 0, 0)));
-  const bent = normalize(face.add(aside.mul(broad.x.add(fine.x).add(folds).add(luck(1).mul(0.03)).add(run.lean.mul(run.cover).mul(0.3))).mul(upright))
-    .add(vec3(0, 1, 0).mul(broad.y.add(fine.y).add(luck(5).mul(0.03)).add(bulge)).mul(upright))).toVar();
+  const bent = normalize(face.add(aside.mul(broad.x.add(fine.x).add(folds).add(luck(1).mul(aged.mul(0.03).add(0.03))).add(run.lean.mul(run.cover).mul(0.3))).mul(upright))
+    .add(vec3(0, 1, 0).mul(broad.y.add(fine.y).add(luck(5).mul(aged.mul(0.02).add(0.03))).add(bulge)).mul(upright))).toVar();
   const facing = clamp(dot(eye, face).negate(), 0, 1).toVar();
   return { ray: normalize(reflect(eye, bent)).toVar(), facing };
 }
@@ -80,6 +82,13 @@ export function lines(ray: V3, height: F, along: F) {
 }
 /** What wet lacquer keeps of its own colour at night. The lamps stand above it, so the low panels get less and less of their light. */
 export const wetNight = (y: F, dark: F) => mix(1, smoothstep(0.25, 1.25, y).mul(0.34).add(0.42), dark.mul(carRain.mul(0.6).add(0.4)));
+
+/** By day the tones of the picture lift a deep green far more than the yellow and white beside it. This takes the livery greens back to what
+ * photographs show beside the yellow of the same tram, where it keeps the share `kept` of its light. The pale dots on the windows and the turquoise of line 15 are no such green. */
+export const deepened = (rgb: V3, daylight: F, kept: F) => {
+  const most = rgb.y.max(0.001), green = smoothstep(0.12, 0.05, rgb.x.div(most)).mul(smoothstep(0.75, 0.6, rgb.z.div(most))).mul(step(0.02, rgb.y));
+  return mix(1, kept, green.mul(daylight));
+};
 
 /** The sun in the clear coat: a small bright core with a soft shine around it. `lit` is how much of the sun gets here. */
 export const sunIn = (ray: V3, lit: F) => {

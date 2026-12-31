@@ -67,6 +67,7 @@ test('the front keeps every joint in the layer that openings and fittings cover'
     const uses=new RegExp(`\\b(${names.join('|')})\\.(dark|lean)\\b`)
     for(const use of source.slice(i,i+9))if(uses.test(use))assert.match(use,/^\s*joints\?\./,'a joint straight on the wall runs across the windows')
   }
+  // The two last ones lie between the tiles of a blind gable.
   assert.equal(grooves,8)
   // Glass with its frame, valves, cellar windows, shop boards, balconies, grilles, pipes and ledges.
   for(const what of ['max(inner,outer)','plate.mul(shown)','round','board','width.mul(','parapet','trim.mul(visible)','radius,aa.x).mul(visible)','face'])

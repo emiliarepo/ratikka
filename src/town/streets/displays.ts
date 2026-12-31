@@ -162,16 +162,25 @@ function finished({t}:Pick<SkyUniforms,'t'>){
   const cloth=when(CLOTH).toVar(),thin=when(LEAF).toVar(),post=when(POST).toVar(),wood=when(WOOD).add(post).toVar(),clay=when(CLAY).toVar(),paint=when(PAINT).toVar()
   // The whole part says how the cloth is woven, and below 0 its neighbours leave its side in the light.
   const weave=floor(abs(dye.w)).toVar(),woven=(k:number)=>select(abs(weave.sub(k)).lessThan(.5),cloth,float(0)) as F
+  // A point is made of one thing only, so all of them share two noises, each at a place of its own. The shader is built
+  // four times as fast as with one noise for each.
+  const at=(places:readonly (readonly [Node<'bool'>,V3])[])=>mx_noise_float(places.reduce<V3>((rest,[here,place])=>select(here,place,rest) as V3,vec3(0))).toVar()
+  const sewn=(k:number)=>is(CLOTH).and(abs(weave.sub(k)).lessThan(.5)),seated=(x:number,y=x,z=x)=>seat.mul(vec3(x,y,z)) as V3
+  // The grain runs along a board, and up a post.
+  const coarse=at([[sewn(PRINT),vec3(floor(vec2(p.z,p.y).mul(34)),chance.mul(9))],[sewn(YARN),seated(90,900,420)],[is(WOOD),seated(7,230,7)],[is(POST),seated(160,6,160)],
+    [is(CLAY),seated(46,13,46)],[is(PAINT),seated(31)],[is(FRUIT),seated(14)],[is(ZINC),seated(38,17,38)],[is(EARTH),seated(130)],
+    [is(SLATE),vec3(p.z.mul(4).add(p.y.mul(3)),p.y.mul(9),chance.mul(9))],[is(CHALK),seated(420)]])
+  const dense=at([[sewn(YARN),seated(60,90,60)],[is(WOOD),seated(2.1,69,2.1)],[is(POST),seated(48,1.8,48)],[is(FRUIT),seated(330)],
+    [is(SLATE),vec3(p.z.mul(9),p.y.mul(60).add(p.z.mul(22)),chance)]])
   const wave=(at:F)=>abs(fract(at).sub(.5)).mul(2),lines=(at:F,wide:number)=>smoothstep(wide,wide+.08,wave(at)).oneMinus()
   const broad=lines(p.y.mul(24),.42).mul(woven(BROAD)),thin1=lines(p.z.mul(70),.2).mul(woven(THIN)).mul(near.mul(.6).add(.25))
   const check=lines(p.z.mul(17),.4).add(lines(p.y.mul(17),.4)).mul(.32).mul(woven(CHECK))
-  const cell=vec2(p.z,p.y).mul(34).toVar(),lot=mx_noise_float(vec3(floor(cell),chance.mul(9))).toVar()
+  const cell=vec2(p.z,p.y).mul(34).toVar(),lot=coarse
   const print=smoothstep(.16,.3,length(fract(cell).sub(.5).add(lot.mul(.2)))).oneMinus().mul(step(-.12,lot)).mul(woven(PRINT)).mul(near.mul(.6).add(.4))
-  const yarn=mx_noise_float(seat.mul(vec3(90,900,420))).mul(near).add(mx_noise_float(seat.mul(vec3(60,90,60))).mul(.4)).mul(.3).mul(woven(YARN))
+  const yarn=coarse.mul(near).add(dense.mul(.4)).mul(.3).mul(woven(YARN))
   const ribs=wave(p.z.mul(95)).sub(.5).mul(.5).mul(near).mul(woven(RIBS))
   const threads=sin(p.y.mul(2600)).mul(sin(p.z.add(p.x).mul(2600))).mul(near).mul(.05).mul(cloth)
-  // The grain runs along a board, and up a post.
-  const along=mix(vec3(7,230,7),vec3(160,6,160),post).toVar(),grain=mx_noise_float(seat.mul(along)).mul(.5).add(mx_noise_float(seat.mul(along.mul(.3))).mul(.5)).toVar()
+  const grain=coarse.add(dense).mul(.5)
   const base=ink.rgb.pow(2.2).mul(mix(vec3(1),dye.rgb,dyed)).toVar()
   // What is woven into dark cloth is pale, and into pale cloth dark.
   const second=mix(vec3(.72,.7,.64),vec3(.035,.045,.075),step(.22,base.g)),other=mix(second,vec3(.62,.3,.24),woven(PRINT).mul(step(.1,lot)))
@@ -179,16 +188,16 @@ function finished({t}:Pick<SkyUniforms,'t'>){
   // Clothes keep the light from each other, and their middle hangs in the dark.
   const between=mix(float(.38),float(1),smoothstep(.02,.2,abs(p.z))),deep=mix(float(1),between,cloth.mul(step(0,dye.w)))
   // Water that seeps through the pot leaves a pale bloom of lime, most of it below the rim and at the foot.
-  const lime=smoothstep(.1,1,blotch.mul(.55).add(mx_noise_float(seat.mul(vec3(46,13,46))).mul(.45)).add(smoothstep(.13,0,p.y).mul(.55)).add(smoothstep(.19,.27,p.y).mul(.3))).mul(clay).toVar()
+  const lime=smoothstep(.1,1,blotch.mul(.55).add(coarse.mul(.45)).add(smoothstep(.13,0,p.y).mul(.55)).add(smoothstep(.19,.27,p.y).mul(.3))).mul(clay).toVar()
   // Paint goes first where hands and feet are, and never all along an edge.
-  const chipped=smoothstep(1.2,1.38,wear.add(mx_noise_float(seat.mul(31)).mul(.75)).add(fine.mul(.22))).mul(paint).toVar()
-  const fruits=when(FRUIT).toVar(),ripe=mx_noise_float(seat.mul(14)).mul(fruits),freckles=smoothstep(.45,.7,mx_noise_float(seat.mul(330))).mul(fruits).mul(near)
-  const spangle=mx_noise_float(seat.mul(vec3(38,17,38))).mul(when(ZINC))
-  const crumbs=mx_noise_float(seat.mul(130)).mul(when(EARTH))
+  const chipped=smoothstep(1.2,1.38,wear.add(coarse.mul(.75)).add(fine.mul(.22))).mul(paint).toVar()
+  const fruits=when(FRUIT).toVar(),ripe=coarse.mul(fruits),freckles=smoothstep(.45,.7,dense).mul(fruits).mul(near)
+  const spangle=coarse.mul(when(ZINC))
+  const crumbs=coarse.mul(when(EARTH))
   const rust=mix(vec3(.16,.065,.03),vec3(.27,.27,.26),smoothstep(-.1,.35,fine.add(blotch)))
   // The old menu was wiped away with a sleeve, and its dust stayed. Chalk only catches on the high points of the slate.
-  const smear=smoothstep(-.25,.7,mx_noise_float(vec3(p.z.mul(4).add(p.y.mul(3)),p.y.mul(9),chance.mul(9))).add(mx_noise_float(vec3(p.z.mul(9),p.y.mul(60).add(p.z.mul(22)),chance)).mul(.35))).mul(when(SLATE))
-  const holds=smoothstep(-.5,-.05,mx_noise_float(seat.mul(420)).mul(near)).mul(.75).add(.25)
+  const smear=smoothstep(-.25,.7,coarse.add(dense.mul(.35))).mul(when(SLATE))
+  const holds=smoothstep(-.5,-.05,coarse.mul(near)).mul(.75).add(.25)
   let colour=mix(base,cloths,cloth).mul(grain.mul(wood).mul(.42).add(spangle.mul(.16)).add(crumbs.mul(.55)).add(ripe.mul(.3)).add(freckles.mul(.18)).add(1)).mul(blotch.mul(thin).mul(.3).add(1)) as V3
   colour=mix(colour,colour.mul(vec3(1,2.1,.9)),smoothstep(.1,.55,ripe).mul(.7)) as V3
   colour=mix(mix(colour,vec3(.62,.55,.47),lime.mul(.42)),rust,chipped) as V3

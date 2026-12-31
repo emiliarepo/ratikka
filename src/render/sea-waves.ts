@@ -35,7 +35,7 @@ const LASTS=[3,1.6,.5] as const
  * of the sea is white in a wind of 10 m/s, and a tenth in one of 15. */
 const BREAKS=[.785,.61,.52] as const
 /** Metres a second over the sea for a `strength` of the one wind of the city. */
-export const breeze=(strength:F)=>strength.mul(8.2).add(1).min(17).mul(lull.mul(-.62).add(1)) as unknown as F
+export const breeze=(strength:F)=>strength.mul(8.2).add(1).min(17).mul(lull.mul(-.5).add(1)) as unknown as F
 
 const times=(a:V2,b:V2)=>vec2(a.x.mul(b.x).sub(a.y.mul(b.y)),a.x.mul(b.y).add(a.y.mul(b.x)))
 /** `a` turned by a quarter: i times a. */
