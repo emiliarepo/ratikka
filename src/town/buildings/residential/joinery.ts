@@ -226,7 +226,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       const seen=own.mul(beam).mul(mix(open.x.mul(open.x),open.x.mul(.65).add(.35),lit.z)).toVar(),within=mod(floor(bay.x.div(32)),2),row=shop.at(floor(bay.y)).toVar()
       const light=LIGHTS.slice(1).reduce<V3>((all,rgb,i)=>select(mod(bay.x,8).equal(i+1),vec3(...rgb),all),vec3(...LIGHTS[0])).toVar()
       // After closing time only some of the lamps burn. A single one leaves a cone of light on what stands below it.
-      const off=abs(along.x.sub(fract(bay.y).sub(.5).mul(LONE))),wide=float(2.72).sub(along.y).mul(.24).add(.3),cone=exp(off.div(wide).pow(2).negate())
+      const off=abs(along.x.sub(fract(bay.y).sub(.5).mul(LONE))),wide=float(2.72).sub(along.y).mul(.24).add(.3),cone=exp(off.div(wide).pow2().negate())
       const single=step(1.5,row.w),trading=mix(row.x.mul(mix(1,select(flags.w.greaterThan(.2),step(off,.35),cone),single)),row.y,within)
       // White goods under a lamp keep their shape. Half the strength of the lamps still shows beside a street in the shade.
       const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3)

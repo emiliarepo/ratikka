@@ -21,8 +21,8 @@ export function headBob(gait:Gait,bearing:number,reduced:boolean,scale=1,breathi
     // Over the foot that stands.
     side:scale*(late-Math.sin(p)*e*mix(.013,.016,run)*gait.uneven(4)+weight*.007),
     ahead:scale*ahead,
-    pitch:scale*(-Math.cos(2*p-.35)*e*mix(.0022,.0035,run)*gait.uneven(3)-clamp(ahead*.32,-.022,.022)+sigh*tired*.004-gait.wary*.045),
-    roll:scale*(Math.sin(p)*e*mix(.0035,.005,run)*gait.uneven(4)-aside*.012-clamp(late*.25,-.02,.02)-weight*.0016),
+    pitch:scale*(-Math.cos(2*p-.35)*e*mix(.0045,.0065,run)*gait.uneven(3)-clamp(ahead*.32,-.022,.022)+sigh*tired*.004-gait.wary*.045),
+    roll:scale*(Math.sin(p)*e*mix(.006,.0085,run)*gait.uneven(4)-aside*.012-clamp(late*.25,-.02,.02)-weight*.0016),
     fov:scale*run*3.2,
   }
 }

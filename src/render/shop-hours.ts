@@ -23,7 +23,7 @@ const HABITS={
   service:{opens:9.5,shuts:[17,19.6],nights:[['full',21.4,'lamp',21.4],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0],['back',22.4,'dark',0],['full',22.1,'dark',22.1],['lamp',23.4,'dark',0],['back',23.2,'dark',23.2]]},
   workshop:{opens:8,shuts:[16.5,18],nights:[['dark',DAWN,'dark',0],['back',DAWN,'back',0],['lamp',24,'dark',0],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0]]},
   // A café has nothing on show, so a lit window means a light in the room.
-  cafe:{opens:7.7,shuts:[17,20.4],nights:[['lamp',26,'dark',0],['back',23.5,'lamp',23.5],['dark',DAWN,'dark',0],['back',22.8,'dark',22.8],['back',24,'dark',24]]},
+  cafe:{opens:7.7,shuts:[18.3,22],nights:[['lamp',26,'dark',0],['back',DAWN,'back',DAWN],['dark',DAWN,'dark',0],['back',22.8,'dark',22.8],['back',24,'dark',24]]},
   // They still clean for an hour after the last guest.
   restaurant:{opens:11,shuts:[21.7,24],nights:[['back',25,'dark',0],['back',25.5,'dark',25.5],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0],['back',DAWN,'back',0],['back',24.6,'dark',24.6]]},
   quick:{opens:10.4,shuts:[21.5,26.5],nights:[['back',27.2,'dark',0],['back',27.5,'dark',27.5],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0]]},

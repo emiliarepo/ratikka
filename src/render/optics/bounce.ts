@@ -48,6 +48,9 @@ const OPEN=1.25
 /** In a street without lamps the eye of Ultra opens this many times further. It goes by the picture, in powers of two of its light: at the
  * first number there is no lamp, and at the second a street is lit. The light of the grid does not tell the two apart, as both have the same sky. */
 const DARK_STREET=2,UNLIT=-7,LAMPLIT=-4.7
+/** How far that eye opens below a bridge, before WIDER. The street outside stays in the picture, and a camera exposes for some of it. Fully
+ * open, the sunlit road there was white and the underside of the deck pale grey. */
+const BELOW=.68
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -294,7 +297,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         white.assign(whiteIn(seen.rgb.div(max(seen.w,.05)),mix(...WHITE,lies).mul(sky.u.daylit).mul(sky.u.traced).mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())))
         wider.subAssign(lies.mul(GLARE))
       }
-      const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon)))
+      const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,mix(1.1,BELOW,sky.u.decked)).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon)))
       wanted.assign(mix(wanted,taken,sky.u.daylit.mul(step(1,sum.y))))
     })
     if(initialLevel.passes===3)If(night.greaterThan(0).and(sky.u.daylit.lessThanEqual(0)),()=>{

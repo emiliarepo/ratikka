@@ -57,7 +57,7 @@ export function shopPane(drawing:V3,ink:Node<'float'>,hours:Hours,sky?:SkyUnifor
     return day.mul(clear).add(vec3(.52,.49,.43).mul(dust))
   })()
   // The cone of a single lamp is as bright in its middle as a whole window that stays lit.
-  const cone=initialLevel.compact?one:select(row.w.greaterThan(-.5),exp(place.x.sub(row.w).div(.95).pow(2).negate()).mul(3.4),1)
+  const cone=initialLevel.compact?one:select(row.w.greaterThan(-.5),exp(place.x.sub(row.w).div(.95).pow2().negate()).mul(3.4),1)
   // The lamps burn all day. Beside a sunny street they hardly count, and at night their dark corners stay dark.
   const burning=(materialEmissive as unknown as V3).mul(lamps.mul(lamps.mul(2).add(.25))).mul(tint).mul(clear).mul(row.z).mul(cone).mul(lampShare(sky??{sunDir:tones.sunDir,cloud:float(0)},SHOP))
   const mirror=Fn(()=>{
