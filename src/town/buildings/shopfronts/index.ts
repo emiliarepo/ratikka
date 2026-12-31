@@ -15,7 +15,7 @@ import {addressOf,awningOf,AWNING,displayPanels,eatery,frontLights,shopDoor,shop
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
-import {PLANS,createHours,guarded} from '../../../render/shop-hours.js'
+import {PLANS,createHours,guarded,lampAt} from '../../../render/shop-hours.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 import {createFitter,quarry,shifting,type Fitter,type createUnits} from '../residential/units.js'
@@ -246,12 +246,13 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const {timber}=build
     const span=(initialLevel.compact?2.5:timber?2.28:3.26)*(.87+address%7*.045)
     const left=x-w/2
-    const panes=Math.max(1,Math.round(w/span)),own=frontLights(row,shop),lit=look.plan+PLANS*look.light
+    const panes=Math.max(1,Math.round(w/span)),own=frontLights(row,shop),light=PLANS*look.light
     plan=look.plan
     lights.push(...own)
     const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count:panes,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,build,stone:quarry(house?.seed??address%997),look,grille:guarded(kind,Number(shop.id.slice(1))),chance:code%1,
       depth:(from,to)=>free?.([-1,1].flatMap(s=>[from,to].map(d=>{const [px,,pz]=pt(x+s*(w/2-.03),0,-d);return [px,pz] as const})))??false,
       door:shopDoor(row,shop),spot:(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]}):undefined
+    const lit=light+(real?.plan??lampAt(look.plan,(seed/4-.5)*w*.6))
     const cuts=real?.cuts.map(u=>x+u)??Array.from({length:panes+1},(_,i)=>left+i*w/panes),count=cuts.length-1
     const frame=timber?0x49332b:iron
     // Letters without a ground need a model behind them. Elsewhere they get a narrow board.
@@ -477,14 +478,17 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     :dress(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),place?{positionNode:place}:{}))
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
-  const hours=units?.hours??createHours(),pane=shopPane(sheetColour,drawing.a,hours,sky,shift?.real)
+  /** Whether a name goes out by the plan of its shop. */
+  const switches=!initialLevel.compact,hours=units?.hours??createHours(),pane=shopPane(sheetColour,drawing.a,hours,sky,shift?.real)
+  // One node for all sheets, or each tile gets a shader of its own.
+  const named=switches?inkGlow.mul(varying(mod(hours.at(attribute<'float'>('plan','float')).w,2))):inkGlow
   function material(map:T.CanvasTexture,glass:boolean){
     const print=new PrintMaterial(map)
     print.emissive.setHex(0xffe6c1)
     print.emissiveIntensity=intensity
     if(shift)print.positionNode=shift.place
     print.colorNode=glass?pane.colour:sheetColour
-    print.emissiveNode=glass?pane.glow:units?inkGlow.mul(varying(mod(hours.at(attribute<'float'>('plan','float')).w,2))):inkGlow
+    print.emissiveNode=glass?pane.glow:named
     // Like the station signs, mark opaque type above the coverage
     // range in HDR. The windows still take the motion of the street.
     if(glass)print.maskNode=shift?pane.there.and(shift.kept.or(shift.moves)):pane.there
@@ -545,7 +549,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
       const map=labels.draw(i),sign=material(map,false)
       shareShaders(sign,print)
       signs.set(sign,map)
-      const mesh=page.mesh(sign,false,!!units)
+      const mesh=page.mesh(sign,false,switches)
       if(mesh)meshes.push(mesh)
       return sign
     })

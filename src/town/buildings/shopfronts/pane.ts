@@ -1,8 +1,8 @@
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,length,materialEmissive,max,mix,mod,normalWorldGeometry,positionWorld,property,select,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,cameraPosition,dot,exp,float,floor,fract,fwidth,length,materialEmissive,max,mix,mod,normalWorldGeometry,positionWorld,property,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {shopGlazing,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
-import {PLANS,isOpen,type Hours} from '../../../render/shop-hours.js'
+import {LONE,PLANS,isOpen,type Hours} from '../../../render/shop-hours.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {initialLevel} from '../../../render/levels.js'
@@ -27,9 +27,12 @@ export const shopMirror=(ray:V3,n:V3,bend:ReturnType<typeof lean>)=>
 /** The glass of a fitted shop front. With `real` at 1 there are real panes in front, and this is only the room behind. `drawing` is the painted room that takes over far off, `hours` what burns in each shop. */
 export function shopPane(drawing:V3,ink:Node<'float'>,hours:Hours,sky?:SkyUniforms,real?:Node<'float'>){
   // `plan` is that of its shop, and as many more as there are plans for each number of its light.
-  const both=attribute<'float'>('plan','float'),light=floor(both.add(.01).div(PLANS)),row=varying(hours.at(both.sub(light.mul(PLANS)))) as unknown as Node<'vec4'>
+  const both=attribute<'float'>('plan','float'),light=floor(both.add(.01).div(PLANS)),own=both.sub(light.mul(PLANS)),plan=floor(own.add(1e-4))
+  // Where one lamp is left it hangs so many metres along the panes. A notice has no place, and `width` is not known yet.
+  const night=hours.at(plan),hangs=own.sub(plan).sub(.5).mul(LONE).add(mod(place.z,NEXT).mul(.5))
+  const row=varying(vec4(night.xyz,select(night.w.greaterThan(1.5).and(own.sub(plan).greaterThan(1e-3)),hangs,-1))) as unknown as Node<'vec4'>
   const tint=varying(LIGHTS.slice(1).reduce<V3>((out,rgb,i)=>select(light.equal(i+1),vec3(rgb[0]/LIGHTS[0][0],rgb[1]/LIGHTS[0][1],rgb[2]/LIGHTS[0][2]),out),vec3(1)))
-  const code=floor(place.w.add(.001)),width=mod(place.z,NEXT),own=floor(place.z.div(NEXT)).add(floor(fract(place.w).mul(97)).mul(13))
+  const code=floor(place.w.add(.001)),width=mod(place.z,NEXT),number=floor(place.z.div(NEXT)).add(floor(fract(place.w).mul(97)).mul(13))
   const n=normalWorldGeometry,taped=place.w.lessThan(-1.5),glazed=step(.5,abs(place.w.add(1)))
   const eye=()=>cameraPosition.sub(positionWorld).normalize()
   // A shop with a real front has its glass there, and this is only the room behind.
@@ -48,17 +51,19 @@ export function shopPane(drawing:V3,ink:Node<'float'>,hours:Hours,sky?:SkyUnifor
       day.assign(mix(room.day.mul(reveal),day,far))
       lamps.assign(mix(room.lamps.mul(reveal),lamps,far))
     })
-    const [dirt,run]=initialLevel.compact?[speck(floor(place.xy.mul(9))),speck(vec2(floor(place.x.mul(23)),own))]
-      :[grain(place.xy.mul(vec2(6.1,9.7)).add(own)),grain(vec2(place.x.mul(17),place.y.mul(.8).add(own)))]
+    const [dirt,run]=initialLevel.compact?[speck(floor(place.xy.mul(9))),speck(vec2(floor(place.x.mul(23)),number))]
+      :[grain(place.xy.mul(vec2(6.1,9.7)).add(number)),grain(vec2(place.x.mul(17),place.y.mul(.8).add(number)))]
     const dust=grime(vec2(0,place.y.sub(1.52).div(1.19)),dirt,run).mul(glazed).mul(glass)
     return day.mul(clear).add(vec3(.52,.49,.43).mul(dust))
   })()
+  // The cone of a single lamp is as bright in its middle as a whole window that stays lit.
+  const cone=initialLevel.compact?one:select(row.w.greaterThan(-.5),exp(place.x.sub(row.w).div(.95).pow(2).negate()).mul(3.4),1)
   // The lamps burn all day. Beside a sunny street they hardly count, and at night their dark corners stay dark.
-  const burning=(materialEmissive as unknown as V3).mul(lamps.mul(lamps.mul(2).add(.25))).mul(tint).mul(clear).mul(row.z).mul(lampShare(sky??{sunDir:tones.sunDir,cloud:float(0)},SHOP))
+  const burning=(materialEmissive as unknown as V3).mul(lamps.mul(lamps.mul(2).add(.25))).mul(tint).mul(clear).mul(row.z).mul(cone).mul(lampShare(sky??{sunDir:tones.sunDir,cloud:float(0)},SHOP))
   const mirror=Fn(()=>{
     const share=gloss.mul(glazed).toVar()
     const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y)
-    const by=lean({at:vec2(0,place.y.sub(1.52).div(1.19)),own:vec3(speck(vec2(own,3)),speck(vec2(own,19)),speck(vec2(own,41))),old:float(.12),metres}).toVar()
+    const by=lean({at:vec2(0,place.y.sub(1.52).div(1.19)),own:vec3(speck(vec2(number,3)),speck(vec2(number,19)),speck(vec2(number,41))),old:float(.12),metres}).toVar()
     const street=()=>throughGlass(shopMirror(thrown(eye(),n,by).toVar(),n,by.mul(1.3))).mul(share)
     if(initialLevel.compact)return street()
     // Behind a real front, and on doors, nobody sees it. It is one of the dearest things on a wall.
@@ -66,5 +71,5 @@ export function shopPane(drawing:V3,ink:Node<'float'>,hours:Hours,sky?:SkyUnifor
     If(share.greaterThan(0),()=>{image.assign(street())})
     return image
   })()
-  return {colour,glow:burning.add(initialLevel.passes===3||initialLevel.compact?mirror:mirror.mul(row.z.mul(.55).add(.45))),there:taped.not().or(ink.greaterThan(.5))}
+  return {colour,glow:burning.add(initialLevel.passes===3||initialLevel.compact?mirror:mirror.mul(one.sub(row.z.oneMinus().mul(sky?.night??float(0)).mul(.8)))),there:taped.not().or(ink.greaterThan(.5))}
 }

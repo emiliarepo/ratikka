@@ -47,6 +47,8 @@ interface Plan {opens:number;shuts:number;night:Night}
 export const FIRST=2
 /** Shops are narrower than this, in metres. What follows the point in the number of a plan says where along the front the one lamp hangs, from the middle on. */
 export const LONE=64
+/** The number of a plan for a shop whose one lamp hangs `along` metres from its middle. */
+export const lampAt=(plan:number,along:number)=>plan+along/LONE+.5
 /** The shaders have room for so many plans. */
 export const PLANS=64
 const plans:Plan[]=[],firsts=new Map<Way,number>()
