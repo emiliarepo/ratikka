@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {hydrate,surfaceId,type Tile} from '../web/town/ground/spatial.js'
+import {gateways} from '../web/town/buildings/solid/gateways.js'
 import {Survey} from '../web/town/yards/survey.js'
 import {FLAT,fewer,isThing,sizes} from '../web/town/yards/sizes.js'
 import {drawThing,porch,washing} from '../web/town/yards/shapes.js'
@@ -68,6 +69,30 @@ for(const key of tiles){
     }
   })
 }
+/** The nearest that the box of a thing comes to a point. */
+const gap=([kind,x,,z,yaw]:Tile['props'][number],X:number,Z:number)=>{
+  const [long,wide]=kind==='parked_car'?[2.4,.95]:kind==='rack'||kind==='seat'?[.9,.5]:isThing(kind)?sizes[kind]:[.3,.3],u=(X-x)*Math.cos(yaw)+(Z-z)*Math.sin(yaw),v=(Z-z)*Math.cos(yaw)-(X-x)*Math.sin(yaw)
+  return Math.hypot(Math.max(0,Math.abs(u)-long),Math.max(0,Math.abs(v)-wide))
+}
+// Blocks with gateways and a yard.
+const gated=['-5_-4','-14_-26','-15_-18','-10_11','-41_-25','-23_-27','-19_2','-39_-34']
+test('nothing stands before a gateway or on the way through it',{skip:!gated.every(k=>existsSync(`web/city/tiles/${k}.rc`))&&'needs a city'},()=>{
+  let ways=0,things=0
+  for(const key of gated){
+    const tile=hydrate(JSON.parse(gunzipSync(readFileSync(`web/city/tiles/${key}.rc`)).toString())),added=tile.props.filter(p=>own.test(String(p[6]))&&!FLAT.has(p[0]))
+    things+=added.length
+    for(const b of tile.buildings)if(b.tri&&typeof b.base==='number')for(const {mouths,length} of gateways(b.tri,b.base))for(const m of mouths){
+      ways++
+      for(let d=-Math.min(length,12);d<=5;d+=.5){
+        for(const u of [-.5,-.25,0,.25,.5]){
+          const x=tile.x+96+m.x-m.dz*d+m.dx*m.width*u,z=tile.z+96+m.z+m.dx*d+m.dz*m.width*u
+          for(const p of added)assert.ok(gap(p,x,z)>0,`${p[6]} stands in a gateway of ${key}`)
+        }
+      }
+    }
+  }
+  assert.ok(ways>3&&things>50,`${ways} ways, ${things} things`)
+})
 test('a phone keeps the large things of a yard and half of its cars, and all that the map has',()=>{
   const row=(kind:string,id:string)=>[kind,0,0,0,0,1,id] as const
   const cars=Array.from({length:40},(_,i)=>row('parked_car',`parked_car ${i} 1 1`)),mapped=[row('parked_car','w17-3'),row('light','l1'),row('rack','rack 5 1 1')]

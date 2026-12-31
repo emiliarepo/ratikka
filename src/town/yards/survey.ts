@@ -1,6 +1,7 @@
 import {SIZE,localSurface,surfaceId,type Building,type Tile} from '../ground/spatial.js'
 import {streetsOf} from '../streets/roads/record.js'
 import {list,numbers} from '../../core/rc.js'
+import {gateways} from '../buildings/solid/gateways.js'
 
 /** Grounds by the numbers of the compiler. */
 export const LAWN:ReadonlySet<number>=new Set([0,1]),SOFT:ReadonlySet<number>=new Set([0,1,3,14,15]),HARD:ReadonlySet<number>=new Set([6,7,9,19]),
@@ -12,6 +13,15 @@ const FINE=2,WIDE=192*FINE,FAR=60
 export type YardTile=Pick<Tile,'x'|'z'|'h'|'ground'|'blocked'|'dim'|'factor'|'shift'|'key'|'props'|'plants'|'flights'>&{buildings:readonly Building[];streets?:unknown;roads?:unknown;retaining?:unknown;barriers?:unknown;crosswalks?:unknown}
 /** A box on the ground: its middle, the way it runs, and half its size along that way and across it. */
 export interface Plot {x:number;z:number;tx:number;tz:number;long:number;wide:number}
+
+/** The gateways through the houses of a tile, each with the straight way through it and five metres before its ends. */
+export function passages(tile:Pick<YardTile,'x'|'z'|'buildings'>):Plot[]{
+  return tile.buildings.flatMap(b=>typeof b.base==='number'&&b.tri?.length?gateways(b.tri,b.base).flatMap(({mouths,length})=>mouths.map(m=>{
+    // Out of the house is towards (-dz, dx).
+    const out=5,deep=Math.min(length,12),d=(out-deep)/2
+    return {x:tile.x+96+m.x-m.dz*d,z:tile.z+96+m.z+m.dx*d,tx:-m.dz,tz:m.dx,long:(out+deep)/2,wide:m.width/2}
+  })):[])
+}
 
 /** What the map says about the ground of a tile, and what already stands there. All places are in metres of the world. */
 export class Survey {
@@ -66,6 +76,7 @@ export class Survey {
     function mark(map:Uint8Array,x:number,z:number){if(x>=0&&z>=0&&x<n&&z<n)map[Math.floor(z)*n+Math.floor(x)]=1}
     for(const [kind,x,,z,,size] of tile.props)this.disc(x,z,kind==='parked_car'?2.7:kind==='zebra'?size/2+2.5:kind==='seat'||kind==='rack'?1.4:.5)
     for(const [x,,z,height] of tile.plants)if(height>1)this.disc(x,z,.6)
+    for(const way of passages(tile))this.stamp(way,.3)
     for(const f of tile.flights??[])this.disc(f.x,f.z,f.count*f.run+f.width/2+1.5)
     if(list(tile.retaining))for(const row of tile.retaining)if(list(row)&&numbers(row[1]))for(let i=0;i+7<row[1].length;i+=4){
       const [x,z,,,u,v]=row[1].slice(i,i+6),m=Math.ceil(Math.hypot(u-x,v-z))
