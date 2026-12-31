@@ -13,6 +13,8 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 const one=float(1)
+/** In the second number of `houseInfo`, from where on it holds the floor at which the course of the front runs. */
+export const COPING=2**20
 /** Four rough numbers that change every metre. */
 export type Grains=(p:V2)=>V4
 /** What a surface does to the paint of its wall, how it leans along and up the wall, and how rough it is. */

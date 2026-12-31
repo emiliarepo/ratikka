@@ -22,7 +22,7 @@ import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {SOAKS,deepened,rainedOn,wetSheen} from '../../render/soak.js'
 import {GREY,RED,SAWN} from '../ground/stones.js'
-import {ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,skywards,weathering,type Face} from './masonry.js'
+import {COPING,ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived} from './soot.js'
 import {brickWall,castWall,graniteWall,livelyBrick,livelyPlaster,metalWall,plasterWall,upkeep,weatheredWall} from './aged/coat.js'
 import {agedEdition,matterAt,weather} from './aged/maps.js'
@@ -266,6 +266,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const joints=aged?jointing():undefined
     const known=held(mod(house.y,1024).greaterThan(255.5)),old=mod(house.y,2048).greaterThan(1023.5)
     const rectangular=mod(house.y,16384).greaterThan(8191.5)
+    /** The floor at which the course above the street floor runs. All walls of a front have the same. */
+    const course=aged?max(1,floor(house.y.div(COPING))).toVar():one
     const era=floor(mod(house.y,8192).div(2048)).toVar(),prefab=era.equal(2).toVar()
     const wp=field.xy.toVar(),cell=floor(wp).toVar(),uv=wp.sub(cell).toVar(),dd=max(fwidth(wp).mul(.68),vec2(.0002)).toVar()
     const ground=wp.y.lessThan(1).toVar(),is=(...styles:number[])=>among(style,...styles).toVar()
@@ -648,7 +650,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       }).ElseIf(wood.and(ready.equal(0)).and(wp.y.greaterThan(select(grounded,footed,-99))),()=>{
         wall.mulAssign(one.sub(close.mul(.21).mul(line(abs(fract(wp.x.mul(12)).sub(.5)),.05,dd.x.mul(5)))))
       }).ElseIf(newbuild.not().and(historic.or(civic).or(funz)),()=>{
-        if(aged)If(brick.not().and(occupied.not()).and(nearby.greaterThan(0)).and(offset.greaterThan(0)),()=>{blocks(ground.and(historic.or(civic)),one)})
+        if(aged)If(brick.not().and(occupied.not()).and(nearby.greaterThan(0)).and(offset.greaterThan(0)),()=>{blocks(wp.y.lessThan(course).and(historic.or(civic)),one)})
         else if(deep)If(ground.and(historic.or(civic)).and(brick.not()).and(occupied.not()).and(nearby.greaterThan(0)),()=>{
           // The render of the street floor is drawn into blocks while it is soft.
           const bond=ashlar(metres,vec2(1.05,.42),.011,metre),share=nearby.mul(one.sub(base)).toVar(),own=hash(bond.stone.add(seed)).sub(.5)
@@ -709,7 +711,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             joints?.shade(smoothstep(fine.x.negate(),fine.x,past).mul(one.sub(smoothstep(thrown.sub(fine.x),thrown.add(fine.x),past))).mul(inSun).mul(share).mul(.7))
             joints?.tint(smoothstep(half.sub(fine.x),half.add(fine.x),abs(aside)).oneMinus().mul(.09).mul(share).add(1))
           })
-        }).ElseIf(ground.not().and(classic.or(jugend).or(civic)).and(headRoom.mul(size.y).greaterThan(.62)).and(field.w.greaterThan(1.5)),()=>{
+        }).ElseIf((aged?wp.y.greaterThan(course):ground.not()).and(classic.or(jugend).or(civic)).and(headRoom.mul(size.y).greaterThan(.62)).and(field.w.greaterThan(1.5)),()=>{
           const edge=side.mul(size.x).toVar(),reach=select(fract(row.mul(.5)).lessThan(.25),.66,.44).toVar(),stands=smoothstep(fine.x.negate(),fine.x,reach.sub(edge)).toVar()
           If(edge.lessThan(1),()=>{
             // They stand 3 cm out of the plaster and shade it on the side away from the sun.
@@ -868,9 +870,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           // A basement can put the first visible floor a full storey
           // above the building datum. Align the coping with the next sill.
           // Take the lower end of the wall, so that the stone never steps up in the middle of a front.
-          const end=(bay:Node<'int'>)=>{const g=openingAt(table,offset.add(bays.mul(int(floorNo.add(.5)))).add(bay)).toVar();return min(g.x.mul(256).add(g.y),g.z.mul(256).add(g.w)).div(257).sub(.5).mul(16)}
-          const coping=float(1).toVar()
-          If(funz.or(old),()=>{coping.assign(max(1,floor(min(end(int(0)),end(bays.sub(int(1)))).add(.64)).add(1)))})
+          const end=aged?undefined:(bay:Node<'int'>)=>{const g=openingAt(table,offset.add(bays.mul(int(floorNo.add(.5)))).add(bay)).toVar();return min(g.x.mul(256).add(g.y),g.z.mul(256).add(g.w)).div(257).sub(.5).mul(16)}
+          const coping=course.toVar()
+          if(end)If(funz.or(old),()=>{coping.assign(max(1,floor(min(end(int(0)),end(bays.sub(int(1)))).add(.64)).add(1)))})
           If(funz.and(brick.not()).and(occupied.not()).and(wp.y.lessThan(coping.add(.04))),()=>{
             const clad=smoothstep(0,.04,coping.sub(wp.y)).toVar()
             lay(vec2(1.18,.54),.005,aged?.6:.3,clad.mul(nearby).mul(one.sub(base)),skin?select(skin.on,skin.paint.mul(shaded),mix(quarry,wall.mul(.7),.22)):mix(quarry,wall.mul(.7),aged?.22:.5),aged)
@@ -880,7 +882,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               rough.assign(mix(rough,skin.rough,skin.dirt))
             })
             if(aged)If(nearby.greaterThan(0),()=>{blocks(held(float(1)).greaterThan(0),clad,.24)})
-            ledge(coping.sub(wp.y).mul(size.y),float(.17),float(.22),stucco,one)
+            if(aged)ledge(coping.sub(wp.y).mul(size.y),float(.165),float(.12),stucco,one,true)
+            else ledge(coping.sub(wp.y).mul(size.y),float(.17),float(.22),stucco,one)
           })
           // Rendered functionalist fronts have a plain upper wall.
           // Recess the shallow expansion joints where storeys meet,
@@ -910,6 +913,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             ledge(float(.225).sub(y).mul(size.y),float(.13),float(.14),stucco,one)
           })
           // The street floor ends in a string course.
+          // Where it is a model, the wall has its shade and what comes off it.
+          if(aged)If(belted.and(funz.not()),()=>{ledge(coping.sub(wp.y).mul(size.y).add(.085),float(.165),float(.1),stucco,one,true)})
           If(surveyed.not().and(belted.not()).and(historic.or(civic).or(funz)).and(floorNo.greaterThan(2.5)),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.18),float(.16),stucco,step(stoneTop,.93))})
         })
       }
@@ -1612,7 +1617,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(wall,vec3(.22,.205,.18),trim))
           wall.assign(mix(wall,vec3(.073,.071,.06).mul(slat.mul(.84).add(1)),grille))
         })
-        If(floor(house.y.div(16384)).equal(cell.x.add(1)).and(up.greaterThan(.11)),()=>{
+        If((aged?mod(floor(house.y.div(16384)),COPING/16384):floor(house.y.div(16384))).equal(cell.x.add(1)).and(up.greaterThan(.11)),()=>{
           const d=uv.x.mul(bay.x).sub(.36),ring=abs(fract(up.div(2.4).add(.5)).sub(.5)).mul(2.4)
           const collar=line(ring,.037,aa.y),shoe=one.sub(smoothstep(.86,.95,up))
           const radius=collar.mul(.018).add(shoe.mul(.012)).add(.064)
