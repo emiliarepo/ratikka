@@ -1,4 +1,5 @@
 import {westRoomFit} from '../stations/metro/admission/native-west.js'
+import {initialLevel} from '../render/levels.js'
 import {mouth,ride,track} from '../vehicles/saloon/mouth.js'
 import type {Display} from '../render/gpu/display.js'
 import {platformFittings} from '../stations/metro/admission/platform-fittings.js'
@@ -420,7 +421,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
       mouth.value.set(daylight,cover)
       ride.value.set(at,pose.y,Number(view==='saloon'))
+      // The light of the street must know its walls, or the eye would find bits of the sky on the seats.
+      network.carriage=initialLevel.passes===3&&view==='saloon'?{...route.pose(along),along:along-at}:undefined
     }else{
+      network.carriage=undefined
       track.value.w=0
       ride.value.z=0
     }

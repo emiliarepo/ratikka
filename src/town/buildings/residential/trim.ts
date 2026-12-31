@@ -3,7 +3,7 @@ import {streetRows,streetSign,type StreetRow} from '../shopfronts/model.js'
 import {frame,type Instance} from './place.js'
 import {inside,layout,type Plane,type Residence} from './layout.js'
 import {paintedWalls,type Opening,type PaintedWall} from '../index.js'
-import type {FacadeSpec} from './districts.js'
+import {BAND,type FacadeSpec} from './districts.js'
 import {localSurface,type Tile} from '../../ground/spatial.js'
 import {moulded,quarry,type Fitter} from './units.js'
 import {ageOf} from './sashes.js'
@@ -53,6 +53,8 @@ function mitre(walls:readonly PaintedWall[],wall:PaintedWall,side:'left'|'right'
 const PANE=2.75
 /** A ledge that ends at a shop is this long at least. */
 const STUB=4
+/** A pier between two shops that is shorter than this has a foot of one stone. */
+const PIER=4.5
 /** The parts of a wall that shops and the doors between them take, from the pavement up. Their signs hang out a little `beside` them. */
 function shopSides(wall:PaintedWall,rows:readonly StreetRow[],beside=.06){
   const {x,z}=wall.at(wall.lo,wall.bottom),{dx,dz}=wall
@@ -67,7 +69,7 @@ function shopSides(wall:PaintedWall,rows:readonly StreetRow[],beside=.06){
 }
 
 /** The granite foot of a house, up to `high` metres above the pavement. A course under a coping runs along the whole wall below the lowest
- * sills, and where they are low another one fills the piers between the windows. On a slope it climbs in steps. */
+ * sills, and where they are low another one fills the piers between the windows. On a slope it climbs in steps. `shops` reach to their frames. */
 function stoneFoot({fit}:Fitter,tile:Tile,b:Residence,walls:readonly PaintedWall[],wall:PaintedWall,shops:readonly Opening[],high:number,part:'rock'|'slab',paint:Color){
   const {dx,dz}=wall,look={reach:40,trim:paint},coping={...look,deep:1.7},spot=(u:number,y:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,dx,dz] as const}
   const pavement=(u:number)=>{const [x,,z]=spot(u,b.base);return localSurface(tile,x-dz*.25,z+dx*.25).y}
@@ -83,14 +85,15 @@ function stoneFoot({fit}:Fitter,tile:Tile,b:Residence,walls:readonly PaintedWall
   }
   /** Blocks and their coping between two heights above the street, wherever `openings` leave room for them. */
   const course=(from:number,to:number,openings:readonly Opening[],coped:boolean)=>{
-    const n=Math.max(1,Math.round((wall.hi-wall.lo)/2)),each=(wall.hi-wall.lo)/n
     let last:{right:number;top:number}|undefined
     const close=()=>{if(coped&&last&&last.right<wall.hi-.01)fit('plinth-right',spot(last.right,last.top),[1,.055],{...coping,wide:.01})}
-    for(let i=0;i<n;i++){
-      const start=wall.lo+i*each,ground=[start,start+each/2,start+each].map(pavement),low=Math.min(...ground),street=Math.floor(Math.max(...ground)/.08)*.08
+    const block=(i:number,start:number,each:number,whole=false)=>{
+      const ground=[start,start+each/2,start+each].map(pavement),low=Math.min(...ground),street=Math.floor(Math.max(...ground)/.08)*.08
       const foot=from?street+from:low-.12,top=street+to
-      if(street-low>1)continue
-      for(const [l,r] of clearRuns({openings:openings.filter(o=>o.left<start+each&&o.right>start)},start,start+each,from?foot:low,top)){
+      if(street-low>1)return
+      const runs=clearRuns({openings:openings.filter(o=>o.left<start+each&&o.right>start)},start,start+each,from?foot:low,top)
+      if(whole&&(runs.length!==1||runs[0][1]-runs[0][0]<each-.01))return
+      for(const [l,r] of runs){
         const [x,,z]=spot((l+r)/2,top)
         if(!wall.covers(l+.02,r-.02,street+.1,top)||!inside(b,x+dz*.28,z-dx*.28)||inside(b,x-dz*.28,z+dx*.28))continue
         // Two walls push their blocks into each other at a corner, which shows one solid stone.
@@ -107,6 +110,12 @@ function stoneFoot({fit}:Fitter,tile:Tile,b:Residence,walls:readonly PaintedWall
         last={right:r,top}
       }
     }
+    // Between two shops the foot is one stone at one height, from frame to frame, or there is none, as where a cellar window
+    // is in the way. Only a long pier climbs in steps like a wall.
+    for(const [left,right] of shops.length?clearRuns({openings:shops.map(o=>({...o,bottom:0,top:1}))},wall.lo,wall.hi,0,1):[[wall.lo,wall.hi]]){
+      const whole=!!shops.length&&right-left<PIER,n=whole?1:Math.max(1,Math.round((right-left)/2)),each=(right-left)/n
+      for(let i=0;i<n;i++)block(i,left+i*each,each,whole)
+    }
     close()
   }
   const second=high-below>.18
@@ -116,7 +125,7 @@ function stoneFoot({fit}:Fitter,tile:Tile,b:Residence,walls:readonly PaintedWall
 
 // District plinths, courses and corner strips. They follow the floors and
 // bays that the shell paints, so none of them crosses a window or a door.
-export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,tile:Tile,near:boolean,batch:Instance[],spec:FacadeSpec,fronts?:unknown,fitter?:Fitter){
+export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,tile:Tile,near:boolean,batch:Instance[],spec:FacadeSpec,fronts?:unknown,fitter?:Fitter,flat=batch){
   if(b.landmark||b.top-b.base<6)return
   const cx=tile.x+96,cz=tile.z+96,{profile}=spec
   const {planes,edges}=layout(b)
@@ -151,7 +160,8 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       }
       return grade
     }
-    const shops=shopSides(wall,rows)
+    // `clearRuns` stays 5 cm off everything. The foot of the wall meets the frame.
+    const shops=shopSides(wall,rows),frames=shopSides(wall,rows,-.05)
     /** Where a ledge between two floors runs, with `beside` as what the shops take. Where the street climbs so far that it would run across
      * the glass of a shop, this wall has none, and no short piece hangs alone beside a shop. */
     const ledges=(bottom:number,top:number,beside:readonly Opening[])=>{
@@ -160,9 +170,9 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       return clearRuns({openings:[...wall.openings,...beside]},wall.lo+.04,wall.hi-.04,bottom,top)
         .filter(([left,right])=>right-left>=STUB||!cuts.some(o=>Math.abs(o.right-left)<.1||Math.abs(o.left-right)<.1))
     }
-    const band=(bottom:number,top:number,out:number,depth:number,color:number,foot?:number)=>{
+    const band=(bottom:number,top:number,out:number,depth:number,color:number,foot?:number,solids=batch)=>{
       if(foot===undefined&&bottom<footing()+.12)return
-      for(const [left,right] of foot===undefined?ledges(bottom,top,shops):clearRuns({openings:[...wall.openings,...shops]},wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot)
+      for(const [left,right] of foot===undefined?ledges(bottom,top,shops):clearRuns({openings:[...wall.openings,...frames]},wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot,solids)
     }
     /** A moulding in lengths of about 2 m, with a mitre at the corners of the house. `simple` draws what stands there for a length. */
     const mould=({fit}:Fitter,part:string,y:number,high:number,trim:number|Color,reach:number,simple:(left:number,right:number,solids:Instance[])=>void,deep=1)=>{
@@ -179,7 +189,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     }
     const kit=near&&wall.upright?fitter:undefined
     if(kit&&age&&profile.plinth.enabled){
-      if(wall.bottom<b.base+.2)stoneFoot(kit,tile,b,painted.walls,wall,shopSides(wall,rows),profile.plinth.height,age==='modern'||age==='functional'?'slab':'rock',age==='modern'?new Color(spec.plinthColor):quarry(b.seed%251))
+      if(wall.bottom<b.base+.2)stoneFoot(kit,tile,b,painted.walls,wall,frames,profile.plinth.height,age==='modern'||age==='functional'?'slab':'rock',age==='modern'?new Color(spec.plinthColor):quarry(b.seed%251))
     }else if(profile.plinth.enabled&&wall.bottom<b.base+.2){
       // Stop under the shop windows and leave gaps for the doors.
       const sills=wall.openings.map(o=>o.bottom-b.base).filter(y=>y>.25)
@@ -208,8 +218,9 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
         mould(kit,part,eave-.055-high,high,plaster,60,(l,r,solids)=>{for(const [low,top,out,depth,color] of steps)strip(l,r,eave+low,eave+top,out,depth,like(color),undefined,solids)})
       }else for(const [low,top,out,depth,color] of steps)band(eave+low,eave+top,out,depth,color)
     }
+    // On Ultra the wall paints the shade of these, see `coursed`.
     if(spec.ribbonBands)for(let j=1;j<levels;j++)
-      band(b.base+storey*j-.17,b.base+storey*j+.17,.055,.07,like(spec.trimColor))
+      band(b.base+storey*j-BAND,b.base+storey*j+BAND,.055,.07,like(spec.trimColor),undefined,fitter?flat:batch)
 
     // An iron grate for the air of the cellar, below some of the windows.
     if(kit&&levels>1&&spec.plinthColor)for(let i=b.seed%3;i<wall.spans;i+=3){
@@ -220,14 +231,21 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
 
     if(!near||levels<2||wall.spans<3||wall.pitch<2.2||wall.pitch>4.5||!wall.upright)continue
     const low=b.base+storey+.12,high=b.base+storey*levels-.18
-    const post=(u:number,half:number,out:number,depth:number,color:number)=>{
-      if(!wall.openings.some(o=>o.left<u+half&&o.right>u-half&&o.top>low&&o.bottom<high))
-        strip(u-half,u+half,low,high,out,depth,color)
+    const post=(u:number,half:number,out:number,depth:number,color:number,from=low)=>{
+      if(!wall.openings.some(o=>o.left<u+half&&o.right>u-half&&o.top>from&&o.bottom<high))
+        strip(u-half,u+half,from,high,out,depth,color)
+    }
+    /** A corner strip stands on the ledge above the street floor, or where that has none by the corner, on the foot of the wall. */
+    const stand=(u:number)=>{
+      const belt=b.base+storey,[bottom,top]=spec.stringCourse?[belt-.09,belt+.09]:[belt-BAND,belt+BAND]
+      if(!spec.stringCourse&&!spec.ribbonBands||bottom>=footing()+.12&&ledges(bottom,top,shops).some(([l,r])=>l<u&&r>u))return low
+      const {x,z}=wall.at(u,b.base),foot=localSurface(tile,x-wall.dz*.25,z+wall.dx*.25).y+(profile.plinth.enabled?profile.plinth.height-.1:-.05)
+      return foot<low&&!shops.some(o=>o.left<u+.12&&o.right>u-.12)?foot:low
     }
     if(spec.cornerPilasters)for(const side of [-1,1]){
       // A wall can carry on in line on another plane. Only a corner gets a strip.
       const end=side<0?wall.lo:wall.hi,{x,z}=wall.at(end+side*.5,low),{dx,dz}=wall
-      if(!inside(b,x+dz*.3,z-dx*.3)&&!inside(b,x-dz*.3,z+dx*.3))post(end-side*.15,.12,.055,.08,like(spec.slabColor))
+      if(!inside(b,x+dz*.3,z-dx*.3)&&!inside(b,x-dz*.3,z+dx*.3))post(end-side*.15,.12,.055,.08,like(spec.slabColor),stand(end-side*.15))
     }else if(spec.ribbonBands)
       for(let i=1;i<wall.spans;i+=2)post(wall.lo+i*wall.pitch,.055,.06,.09,like(spec.trimColor))
   }
