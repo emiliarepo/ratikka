@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {If,cos,exp,float,floor,fract,hash,length,mix,smoothstep,uint,vec2} from 'three/tsl'
+import {If,cos,exp,float,floor,fract,hash,length,smoothstep,uint,vec2} from 'three/tsl'
 import {rainClock,raining} from './rain/air.js'
 
 type F=Node<'float'>
@@ -18,7 +18,7 @@ export function pelted(p:V2,pixel:F,way:V2,noise:(p:V2)=>F){
     const q=vec2(p.dot(way).sub(rainClock.mul(6)),p.dot(vec2(way.y.negate(),way.x))).toVar(),bent=noise(q.mul(.009)).sub(.5)
     heavy.assign(smoothstep(.33,.67,noise(vec2(q.x.mul(.0075),q.y.mul(.019).add(bent.mul(3.4)))).mul(.6).add(noise(vec2(q.x.mul(.027),q.y.mul(.071).add(bent.mul(7)))).mul(.4))).mul(1.7).add(.15).mul(raining))
     const near=smoothstep(.014,.045,pixel).oneMinus().toVar()
-    rough.assign(heavy.mul(.0045).mul(near.mul(-.6).add(1)))
+    rough.assign(heavy.mul(.004).mul(near.mul(-.85).add(1)))
     If(near.greaterThan(0),()=>{
       GRIDS.forEach(([size,rate],layer)=>{
         const at=p.div(size).add(layer*.37).toVar(),cell=floor(at).add(4096).mod(1024).toVar(),seed=uint(cell.x).add(uint(cell.y).mul(uint(1024))).add(uint(layer*1048576)).toVar()
@@ -32,5 +32,6 @@ export function pelted(p:V2,pixel:F,way:V2,noise:(p:V2)=>F){
   })
   return {slope,rough,heavy}
 }
-/** The haze of all the crowns that drops throw up, as a share of what one sees. It is thin from above and adds up over flat water. */
-export const spattered=(heavy:F,cot:F)=>heavy.mul(mix(.03,.36,smoothstep(1.5,11,cot))) as F
+/** The haze of all the crowns that drops throw up, as a share of what one sees at `far` metres. Close by one looks between them at what the water mirrors, and
+ * far out they add up over flat water. */
+export const spattered=(heavy:F,cot:F,far:F)=>heavy.mul(smoothstep(1.5,11,cot)).mul(smoothstep(25,130,far)).mul(.36) as F

@@ -416,7 +416,6 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const wake=wakeAt(p,pixel),stirred=wake.still.mul(smoothstep(.22,.72,noise(p.mul(.13)).mul(.5).add(noise(p.mul(.47)).mul(.5)))).toVar()
       a.yz.mulAssign(one.sub(stirred))
       const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar(),rain=pelted(p,pixel,air.way,noise as (p:V2)=>F)
-      s.addAssign(rain.slope)
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
       rough.addAssign(rain.rough.mul(bare))
@@ -424,6 +423,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       rough.addAssign(lull.sub(lane).max(0).mul(bare).mul(stirred.oneMinus()).mul(.006))
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
       rough.addAssign(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02))
+      // The rings come after that. They are thin, and taken as roughness they would wipe out what the water mirrors.
+      s.addAssign(rain.slope)
       const level=max(length(v.xz),1e-4).toVar(),ahead=v.xz.div(level).toVar(),cot=level.div(max(v.y,.002)).toVar()
       const spread=dot(rough,ahead.mul(ahead)).toVar(),sigma=sqrt(spread).toVar()
       // At a low angle the waves show the faces that lean towards the eye, and hide their backs.
@@ -559,7 +560,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const contact=smoothstep(swash.add(scum),swash.add(scum).mul(.25),gap.add(lace.sub(.5).mul(.42))).mul(smoothstep(.25,.6,lace.add(scum.mul(.5)))).mul(smoothstep(45,90,d).oneMinus()).toVar()
       // Right below a wall or a hull no sky reaches the water.
       col.mulAssign(mix(.5,1,smoothstep(.03,.5,gap.add(lace.sub(.5).mul(.24)).add(up.mul(.1)))))
-      col.assign(mix(col,u.horizon.mul(.9),spattered(rain.heavy,cot).mul(one.sub(max(freeze,pack)))))
+      col.assign(mix(col,u.horizon.mul(.9),spattered(rain.heavy,cot,d).mul(one.sub(max(freeze,pack)))))
       const froth=max(white,max(netted(wash.mul(.8)).mul(.7),contact.mul(.72))).toVar()
       col.assign(mix(col,light.mul(mix(vec3(.4,.52,.53),vec3(.76,.79,.77),smoothstep(.1,.7,froth))).mul(lace.mul(.45).add(.76)),froth.mul(one.sub(max(freeze,pack)))))
       If(pack.greaterThan(.01),()=>{

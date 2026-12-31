@@ -23,8 +23,9 @@ export function laneAt(p:V2):F{
   const across=q.y.add(swing(.0053,.0021,11,46)).add(swing(.017,.009,23,17)).add(swing(.061,.037,41,5.5)).toVar(),wide=fwidth(across).toVar()
   /** Threads thinner than a point of the picture would flicker, so only their mean is left. */
   const comb=(along:number,over:number,shift:number)=>mix(grain(vec2(q.x.mul(along),across.mul(over)).add(shift)),.5,smoothstep(.2,.7,wide.mul(over)))
-  const field=comb(.0037,.0165,0).mul(.42).add(comb(.0083,.049,57).mul(.33)).add(comb(.027,.171,91).mul(.25))
-  return smoothstep(.462,.578,field).mul(lull) as F
+  const field=comb(.0037,.0125,0).mul(.52).add(comb(.0083,.049,57).mul(.29)).add(comb(.027,.171,91).mul(.19))
+  // The calmer the evening, the wider the smooth fields.
+  return smoothstep(.47,.58,field.add(lull.mul(.05))).mul(lull) as F
 }
 /** What is left of the small waves at a place, by how much of a lane it is. Between the lanes the last air still ruffles the water. */
 export const ruffled=(waves:F,lane:F,least:number)=>mix(waves,mix(least,.055,lane.div(lull.max(.01))),lull) as F
