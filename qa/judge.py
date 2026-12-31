@@ -143,7 +143,7 @@ def main():
     parser.add_argument('--read', type=Path, help='Measure what an earlier run saved, without a browser')
     parser.add_argument('--against', type=Path, help='An older run to print beside it')
     parser.add_argument('--samples', type=int, default=96)
-    parser.add_argument('--seconds', type=float, default=60, help='The longest that one view may be traced')
+    parser.add_argument('--seconds', type=float, default=300, help='The longest that one view may be traced')
     parser.add_argument('--width', type=int, default=1280)
     args = parser.parse_args()
     if args.read:
@@ -157,6 +157,8 @@ def main():
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
         page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16))
         page.evaluate(code)
+        # The calendar draws a day by lot for each opening, and two runs would have two suns.
+        page.evaluate('()=>{player.stage.calendar.fixed=false}')
         for name in args.names or VIEWS:
             films, shown, told = take(page, VIEWS[name], args.samples, args.seconds)
             np.savez_compressed(args.out/f'{name}.npz', **{k: v.astype(np.float16) for k, v in films.items()})
