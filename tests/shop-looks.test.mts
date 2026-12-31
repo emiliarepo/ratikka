@@ -6,7 +6,7 @@ import {HEAD,fitOut,freeSpot} from '../web/town/buildings/shopfronts/fitout.js'
 import {claim} from '../web/town/buildings/shopfronts/index.js'
 import {LIGHTS,buildsOf,looksOf} from '../web/town/buildings/shopfronts/looks.js'
 import {NIGHTLONG,FIRST,LONE,PLANS,createHours,firstGlow,glowAt,guarded,named,planOf,spills,trades} from '../web/render/shop-hours.js'
-import {TRADES} from '../web/town/buildings/shopfronts/room.js'
+import {TRADES,tradeOf} from '../web/town/buildings/shopfronts/room.js'
 import {SCRAWLS,scrawlOf} from '../web/town/buildings/shopfronts/atlas.js'
 import {canWrite} from '../web/town/streets/clutter/letters.js'
 
@@ -157,13 +157,34 @@ test('a window shows its goods in groups with space between, and changes with th
   }
 })
 
-test('paper on the glass hangs beside the figures, or nowhere',()=>{
+test('paper on the glass hangs beside the figures and the prices, or nowhere',()=>{
   assert.equal(freeSpot(0,-1.3,1.3,.21,[]),0)
   const spot=freeSpot(0,-1.3,1.3,.21,[[.1,.3],[-.7,.3]])!
   assert.ok(Math.abs(spot-.61)<1e-9,`${spot}`)
   assert.equal(freeSpot(0,-.6,.6,.21,[[0,.3]]),undefined)
   const fitter=createFitter(),front=fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:9,count:3,trade:TRADES.indexOf('clothes'),kind:'clothes',seed:3,paint:0,timber:false,awning:0,build:{sign:'stone',porch:false},stone:new Color(.3,.3,.3),look:{light:1,plan:2+2},chance:.3,depth:()=>true})
-  const busts=fitter.units.filter(u=>u.part==='bust').map(u=>u.matrix.elements[12]).sort((a,b)=>a-b)
+  const busts=fitter.units.filter(u=>u.part==='bust'||u.part==='tag').map(u=>u.matrix.elements[12]).sort((a,b)=>a-b)
   assert.ok(busts.length>1)
   assert.deepEqual(front.figures.map(([middle])=>middle).sort((a,b)=>a-b).map(v=>v.toFixed(4)),busts.map(v=>v.toFixed(4)))
+})
+
+test('where people eat, wait or buy food the floor runs up to the glass, and a dress still stands on its stage',()=>{
+  const front=(kind:string,seed:number,room=true)=>{
+    const fitter=createFitter(),made=fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:7,count:3,trade:tradeOf(kind,seed),kind,seed,paint:0,timber:false,awning:0,build:{sign:'stone',porch:false},stone:new Color(.3,.3,.3),door:{wide:1.1,side:1},look:{light:1,plan:2+2},chance:.3,depth:()=>room})
+    return {...made,parts:new Set(fitter.units.map(u=>u.part)),units:fitter.units}
+  }
+  const shows={restaurant:['dinner'],pub:['dinner'],fast_food:['ledge'],hairdresser:['waiting','care'],beauty:['waiting','care'],convenience:['crates','baskets']}
+  for(const [kind,wanted] of Object.entries(shows))for(let seed=0;seed<6;seed++){
+    const {parts,low,units}=front(kind,seed)
+    assert.ok([...parts].some(p=>p.startsWith('ground-'))&&![...parts].some(p=>p.startsWith('stage-')||p==='bust'),kind)
+    assert.ok(low&&parts.has('bay-low')&&wanted.every(p=>parts.has(p)),`${kind} ${seed}: ${[...parts].join()}`)
+    // All of it stands clear of the door at the right end.
+    for(const u of units.filter(u=>wanted.includes(u.part)))assert.ok(u.bay[3]>-3.5&&u.bay[3]<2.4,`${u.part} at ${u.bay[3]}`)
+    // The same floor behind the door, at the window and in the room.
+    const coats=units.filter(u=>/^(ground-|lobby|room-)/.test(u.part)).map(u=>u.coat.getHex())
+    assert.equal(new Set(coats).size,1)
+  }
+  assert.ok(front('clothes',1).parts.has('stage-metal')&&!front('clothes',1).low)
+  assert.ok(front('restaurant',1,false).parts.has('stage-metal'),'without a room the window needs its stage')
+  assert.ok([0,1,2,3].some(seed=>front('clothes',seed).parts.has('tag')))
 })

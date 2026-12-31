@@ -230,7 +230,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       const off=abs(along.x.sub(fract(bay.y).sub(.5).mul(LONE))),wide=float(2.72).sub(along.y).mul(.24).add(.3),cone=exp(off.div(wide).pow2().negate())
       const single=step(1.5,row.w),trading=mix(row.x.mul(mix(1,select(flags.w.greaterThan(.2),step(off,.35),cone),single)),row.y,within)
       // White goods under a lamp keep their shape. Half the strength of the lamps still shows beside a street in the shade.
-      const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3)
+      const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3).mul(u.night.mul(.45).add(.55))
       out.assign(thrownBack.div(thrownBack.mul(.55).add(1)).mul(light).mul(trading).mul(burns))
       // The lamps themselves.
       If(flags.w.greaterThan(.2),()=>{out.assign(light.mul(1.9).mul(trading).mul(burns))})
