@@ -9,7 +9,8 @@ import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {cutAround,finish,levelFaces} from '../web/stations/rail/ground-cuts.js'
-import {Batch,paint,type Point} from '../web/render/mesh.js'
+import {Batch,paint,xyz,type Point} from '../web/render/mesh.js'
+import {end,entrances,run} from '../web/stations/rail/airport-plan.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 
 // City checks unpack the city in web/city.
@@ -47,6 +48,32 @@ function walk([x,y,z]:Point,[u,,v]:Point){
   for(let i=0;i<n;i++)if(!ground.move(p,(u-x)/n,(v-z)/n))return false
   return true
 }
+
+test('Aviapolis gates keep all three lanes open and stop people at the posts',{skip},()=>{
+  for(const entry of entrances.filter(e=>e.station==='Aviapolis')){
+    const p=entry.flights.at(-1)!
+    for(const r of [-1.6,0,1.6])assert.ok(walk(end(p,r,3),end(p,r,.2)),entry.name+' lane')
+    for(const r of [-2.4,-.8,.8,2.4])for(const s of [.55,1.5])
+      assert.ok(!walk(end(p,r-.6,s),end(p,r+.6,s)),entry.name+' post')
+  }
+})
+
+test('The airport terminal has a clear escalator and door between solid posts and windows',{skip},()=>{
+  const terminal=entrances.find(e=>e.name==='Lentoasema')!,{street}=terminal
+  const p=terminal.flights.at(-1)!,q=run(street[1],street[2]),door=run(street[3],street[4])
+  const {rata}=stations()
+  for(const r of [-1.215,1.215]){
+    const a=end(p,r,2.5),b=end(p,r,-2)
+    assert.ok(walk(a,b),'way to the escalator')
+    const eye=new Vector3(...a),dir=new Vector3(...b).sub(eye)
+    eye.y+=1.1
+    assert.equal(new Raycaster(eye,dir.normalize(),0,4.5).intersectObject(rata.group).length,0,'post across the steps')
+  }
+  for(const side of [-1,1])assert.ok(!walk(xyz(q,side*4.5,0,6.2),xyz(q,side*5.7,0,6.2)),'post beside the path')
+  const lobby=run(street[2],street[3]),corner=end(q,-4,-4)
+  assert.ok(walk(end(q,-4,-9),corner)&&walk(corner,xyz(lobby,-4,0,9)),'inside of the turn')
+  for(const r of [-5,0,5])assert.equal(walk(xyz(door,r,0,-1),xyz(door,r,0,1)),r===0,'terminal door')
+})
 
 test('walkers go around the lift tower at Kera and the walls and fittings at Pasila',{skip},()=>{
   const c=Math.cos(.233),s=Math.sin(.233)
@@ -231,4 +258,20 @@ test('no platform or other floor lies over a stair that people walk down',{skip}
   const {rata}=stations(),faults:string[]=[]
   for(const [id,spots] of covered(rata.group,rata.surface,[0,0],1e5))faults.push(`${id}: ${spots.size} steps, such as ${[...spots][0]}`)
   assert.deepEqual(faults,[])
+})
+
+test('The bridge abutment at Ilmala opens across the lower flight and stays beside it',{skip},()=>{
+  const {rata}=stations()
+  const along=new Vector3(.695,0,Math.sqrt(1-.695**2)),across=new Vector3(-along.z,0,along.x)
+  const foot=new Vector3(-1383.35,19.96,-4221.3).addScaledVector(along,5).addScaledVector(across,-.3)
+  function wall(r:number){
+    const from=foot.clone().addScaledVector(across,r)
+    from.y+=1.2
+    return [1,-1].some(side=>{
+      const eye=from.clone().addScaledVector(along,side>0?0:1.2)
+      return new Raycaster(eye,along.clone().multiplyScalar(side),0,1.2).intersectObject(rata.group).length>0
+    })
+  }
+  for(const r of [-1,0,1])assert.ok(!wall(r),'clear to the landing')
+  for(const r of [-5,5])assert.ok(wall(r),'wall under the tracks')
 })
