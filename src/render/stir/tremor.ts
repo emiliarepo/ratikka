@@ -9,7 +9,7 @@ type V2=Node<'vec2'>
  * the two heaviest bodies near the eye travel as plain numbers: place and way, then half length and strength. */
 const spots=[four(0,0,1,0),four(0,0,1,0)],forms=[four(),four()],shaken=number()
 /** Metres beside the rails after which a third is left. Along them it runs further. */
-const REACH=4.6,ALONG=.42
+const REACH=6,ALONG=.42
 
 /** How much the ground trembles at a place, from 0 to 1. */
 export function tremor(p:V2){

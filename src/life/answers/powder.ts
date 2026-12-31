@@ -38,6 +38,9 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         deep.assign(size.mul(.4))
         at.assign(corner.xy.mul(2))
         const off=vec2(corner.x.mul(c).sub(corner.y.mul(s)),corner.x.mul(s).add(corner.y.mul(c))).mul(size).toVar()
+        // What rolls out from below is drawn out along the way of the tram, and stays low.
+        const way=cameraViewMatrix.mul(vec4(motion.x,0,motion.z,0)).xy.toVar(),flat=way.div(max(way.length(),.01)).toVar(),along=dot(off,flat).toVar()
+        off.assign(select(shape.z.lessThan(.5),flat.mul(along.mul(1.7)).add(off.sub(flat.mul(along)).mul(.62)),off))
         mv.xy.addAssign(off)
         high.assign(p.y.add(off.y).sub(born.y).add(.25))
         thick.assign(shape.w.mul(smoothstep(0,.05,f)).mul(one.sub(f).pow(1.4)).mul(smoothstep(.5,2.6,ahead)))
@@ -92,15 +95,15 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         }
         const kind=loose>0?'drift' as const:'dust' as const,much=loose>0?loose:dry*.4
         // It wells out from below, along both sides.
-        for(let n=some(nose?.45:.7);n>0;n--){
+        for(let n=some(nose?.2:.3);n>0;n--){
           const side=rand()<.5?-1:1
-          put(loose>0?'roll':'dust',half*(1.8*rand()-.9),side*(wide+.1),.08,.3+.15*rand(),side*(.5+1.3*rand())*fast,.15+.5*rand()*fast,1.5+1.3*rand(),.35,1.1+1.1*fast,(.2+.22*rand())*fast*much)
+          put(loose>0?'roll':'dust',half*(1.8*rand()-.9),side*(wide+.05+.25*rand()),.04,.2+.3*rand(),side*(.3+1.1*rand()*rand())*fast,.05+.3*rand()*rand()*fast,1.3+1.6*rand(),.45,1.2+1*fast,(.07+.13*rand())*fast*much)
         }
         if(!tail)continue
         // And boils up where the tail leaves a hole in the air.
         for(let n=some(APART);n>0;n--){
           const side=(rand()*2-1)*wide
-          put(kind,-half-.2-1.2*rand(),side,.1+.35*rand(),.5-.32*rand(),side*.35+(rand()-.5)*1.1,(.25+1.5*rand()*rand())*fast,2.4+3.2*rand(),.7,2.1+2*rand()*fast,(.3+.3*rand())*fast*much)
+          put(kind,-half-.2-1.2*rand(),side,.1+.35*rand(),.5-.32*rand(),side*.55+(rand()-.5)*1.7,(.2+1.6*rand()*rand())*fast,2.2+3.8*rand(),.7,2+2.2*rand()*fast,(.14+.4*rand()*rand()+.08)*fast*much)
         }
       }
       pool.update(clock,night)

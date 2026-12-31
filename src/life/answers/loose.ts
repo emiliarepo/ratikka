@@ -18,7 +18,7 @@ const LOOKS=700,WALL=40,UNKNOWN=-9000
  * Where each of them is lives on the graphics card alone. */
 export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferAttribute,lift:number,tiles:ReadonlyMap<string,Tile>){
   const total=spot.count,home=storage(spot,'vec4').toReadOnly(),places=instancedArray(total,'vec4'),ways=instancedArray(total,'vec4')
-  const heights=instancedArray(SIDE*SIDE,'vec2'),low=heights.toReadOnly(),table=heights.value.array as Float32Array,stamp=new Int32Array(SIDE*SIDE*2).fill(2**30),soaked=number(),eye=pair()
+  const heights=instancedArray(SIDE*SIDE,'vec2'),low=storage(heights.value,'vec2').toReadOnly(),table=heights.value.array as Float32Array,stamp=new Int32Array(SIDE*SIDE*2).fill(2**30),soaked=number(),eye=pair()
   table.fill(UNKNOWN)
   const floorAt=(p:V2)=>{
     const q=floor(p.div(GAP).add(.5)).toVar(),c=q.sub(floor(q.div(SIDE)).mul(SIDE)).toVar(),off=abs(p.sub(eye)).toVar()
@@ -74,7 +74,7 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
   step_.setName('Loose leaves')
   air.follow(()=>step_)
   let row=0
-  const lie=places.toReadOnly(),go=ways.toReadOnly()
+  const lie=storage(places.value,'vec4').toReadOnly(),go=storage(ways.value,'vec4').toReadOnly()
   return {
     /** Nodes for the vertex shader: where a leaf is, with how far it has turned, and how it flies in metres a second. */
     place:lie.element(instanceIndex) as unknown as V4,way:go.element(instanceIndex) as unknown as V4,
