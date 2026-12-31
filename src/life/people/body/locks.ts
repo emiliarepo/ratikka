@@ -73,7 +73,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     // turns back above the ear and falls away behind the lobe.
     const ear=tied?103+28*bump(r,1.53,.28):taper?112+22*bump(r,1.53,.21)-17*bump(r,1.27,.082):93+38*bump(r,1.55,.183)
     const nape=(fade?70:tied?75+11*bump(r,1.94,.39):64)+4*face.round+(taper?10:-5)*bump(r,2.08,.38)
-    const hem=lerp(lerp(ear,line,front),nape,back)+wave*(back?.47:2.35)-6*bump(a,-.21,.43)+4*bump(a,.28,.18)
+    const hem=lerp(lerp(ear,line,front),nape,back)+wave*(back?.47:taper?1.32:2.35)-6*bump(a,-.21,.43)+4*bump(a,.28,.18)
     const split=bump(a*dir,.49,.14)*front
     const comb=tied?0:((part?.63:.26)*dir*front+Math.sign(a)*.147*bump(r,1.46,.63))*Math.sin(Math.PI*v)
     // Place a ring half way through the taper instead of cutting a
@@ -109,7 +109,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     // Let the last few millimetres lie flat against the forehead. The
     // turned edge beneath them has the same gaps between the strands.
-    const hairline=capped||bald||curly?0:ease((1.57-r)/.41)*(receding?ease((v-.52)/.48):end**3)
+    const hairline=capped||bald||curly?0:ease((1.57-r)/.41)*(receding?ease((v-.52)/.48):taper?end**1.45:end**3)
     const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth*(1-(receding?.92:.59)*hairline)-2*divide
     const crop=shortSide*ease((226-h)/64)
     const close=lerp(lift,3.8,crop*.56)-1.2*fadeOut
@@ -126,7 +126,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const blendAtEdge=Math.min(.94,.13*divide+short+.38*hairline+.46*napeFade+.52*earFade+.21*rootFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
     // Blend in the complexion before strand highlights are added.
     // The short roots at the nape return less light than the crown.
-    const roots=lerp(blendAtEdge,.92,fadeOut)
+    const roots=lerp(blendAtEdge,.92,Math.max(fadeOut,taper?.37*hairline:0))
     const tone=shade(blend(colour,skin,roots),(.91+(tied||fade?.042:.086)*wave)*(1-(part?.45:0)*split)*(1-.24*fadeOut))
     // In the plan of the crown each comb line runs from the perimeter
     // towards the tie. Lines below it climb from the nape.
@@ -135,7 +135,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const delta=direction-r
     const along=tied?.084*Math.atan2(Math.abs(v*8*Math.sin(delta)),radius-v*8*Math.cos(delta)):
       (fade?.014:.011)*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
-    const thinness=(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade+(receding?.63:.32)*hairline
+    const thinness=(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade+(receding?.63:taper?.46:.32)*hairline
     const point=clay.vertex(hairPoint(look,p),tone,crown,along,tied?lerp(thinness-.19*napeFade,.76,rootFade**3):Math.max(thinness,.69*fadeOut))
     return clay.comb(point,scalpNormal(x,y,z,false),curly?.76:.97)
   }))
@@ -157,9 +157,12 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
       const x=lerp(root[0],next[0],f),y=lerp(root[1],next[1],f),z=lerp(root[2],next[2],f)
       const n=Math.hypot(x,z),nx=x/n,nz=z/n,side=Math.sign(x)
       const along=ease((Math.abs(u-20)-4)/3)
-      const length=(sideLock?.007+.011*rand():(.0022+.009*rand())*(1-.13*along))*(1-.92*ease((.108-y)/.034))
-      const drift=length*(.11+.53*rand())*(along>.5?side:dir)
-      const s=sideLock?.00035+.00047*rand():.00019+rand()*.00041
+      // Neighbours share the fall of the comb, with a different end
+      // to each hair. Keep a few longer tips between the short groups.
+      const wave=Math.sin(u*3.1+salt)+.6*Math.cos(u*5.2-salt)
+      const length=(sideLock?.007+.011*rand():(.006+.0025*wave+.005*rand())*(1-.29*along))*(1-.92*ease((.108-y)/.034))
+      const drift=length*(.27+.2*wave+.29*rand())*(along>.5?side:dir)
+      const s=sideLock?.00035+.00047*rand():.00016+rand()*.00029
       // Match the root to the fade underneath, especially over the ear.
       const pale=receding&&!sideLock?.92:taper?ease((.195-y)/.083)*along:0
       const tone=shade(blend(colour,skin,Math.min(.72,(sideLock?.043+.16*ease((j-5)/2):.13+.12*along)+.49*pale)),(.81+.4*rand())*(1-.18*pale))
@@ -168,11 +171,11 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
         // Follow the forehead up onto the scalp. A vertical stroke
         // here only meets a sloping forehead at a single point.
         const travel=drift*t+s*d
-        const rise=peak?.00026:sideLock?.0016*Math.sin(Math.PI*t)-.00046:receding?.0004-.001*t:.0008+.0018*Math.sin(Math.PI*t)-.0007*t
+        const rise=peak?.00026:sideLock?.0016*Math.sin(Math.PI*t)-.00046:receding?.0004-.001*t:.0003+.001*Math.sin(Math.PI*t)-.0004*t
         const r=peak?1-1.22*t:sideLock?length*t/.025:0
         const follow=(k:number,start:number)=>sideLock||peak?lerp(start,lerp(sweep[row+lo][k],sweep[row+(lo+1)%40][k],f),r):start
         const p:XYZ=[follow(0,x)+rise*nx-travel*nz,sideLock||peak?follow(1,y):y+length*(.37-t),follow(2,z)+rise*nz+travel*nx]
-        const v=clay.vertex(hairPoint(look,p),tone,crown,.001+tip+s*d,peak?.37+.45*t:sideLock?.11+.29*t:.18+.36*t)
+        const v=clay.vertex(hairPoint(look,p),tone,crown,.001+tip+s*d,peak?.37+.45*t:sideLock?.11+.29*t:.15+.54*t)
         return clay.comb(v,scalpNormal(...p,false))
       }
       const a=point(0,-1),b=point(0,1),c=point(.57,-.7),d=point(.57,.7),e=point(1,0)
@@ -522,10 +525,11 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     const front=ease((8-Math.abs(u-20))/4),at=point(u,8)
     const long=ease((.065-at[1])/.115),fine=edge&&c<.42
     const clipped=adult&&(tight||hair==='short'||hair==='receding')
+    const bangs=adult&&edge&&front>0&&(hair==='fringe'||hair==='side'||parted)
     if(adult&&!parted&&at[1]>.024&&at[2]>.01)return
     const fall=clipped?.34:tight?.49+front*.38:curly?1.18:1
     if(clipped&&(!front||tight&&edge))return
-    const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped?.3:parted&&front?.55:1)
+    const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped?.26:bangs?.41:parted&&front?.55:1)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
     const brow=parted&&hair==='bob'&&part===20&&edge?front:0
     const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*(parted&&front?.46:fall)+brow*(.007+.005*c):0
@@ -548,7 +552,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
       const tip=drop*t*t*t
       const h=y+ny*out-tip
       const wide=width*(j===0?.21:j===1?.8:j===2?1:j===3?.43:0)
-      const paint=shade(clipped?blend(tone,skin,.24*t):tone,edge?.93+.15*arc:1)
+      const paint=shade(clipped||bangs?blend(tone,skin,.24*t):tone,edge?.93+.15*arc:1)
       const vertex=(side:number)=>{
         const offset=side*wide+curl
         const px=x+nx*out-z/radial*offset,pz=z+nz*out+x/radial*offset-brow*tip*.22

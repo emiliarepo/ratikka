@@ -90,7 +90,7 @@ export function surface(){
   // At arm’s length, let the fine strands carry more of the colour.
   // Keep the broad pattern for fur and leave the coverage unchanged.
   const bundle=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17))
-  const strand=(close?mix(far.mul(.22).add(mid.mul(.53)).add(thin.mul(.25)),bundle,fur):bundle).mul(1.1).mul(hair).toVar()
+  const strand=(close?mix(far.mul(.13).add(mid.mul(.4)).add(thin.mul(.28)),bundle,fur):bundle).mul(1.1).mul(hair).toVar()
   const cover=far.mul(.22).add(mid.mul(.45)).add(thin.mul(.33)).add(.53).sub(strands.y).mul(6).clamp(0,1)
   // A long coat is locks that lie over each other like tiles, each dark at the root. Single hairs fray their tips,
   // because clean ones look like scales. Those that a pixel can still hold have to do it.
