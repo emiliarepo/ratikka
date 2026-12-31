@@ -21,12 +21,14 @@ export function ageOf(kind:string,year?:number|null):Age|undefined{
 /** What the painted window takes over from scripts/models/windows.py, for each of the ages: where the post between the leaves stands, from
  * the middle in shares of half the width, and in metres how wide the moulding is and how far the sill reaches past the opening. */
 export const POSTS=[0,0,.49,.4,0] as const
-const MOULDINGS=[.15,.148,.012,.006,.115],SILLS=[.17,.19,.06,0,.13]
+const MOULDINGS=[.15,.148,.012,.006,.115]
+export const SILLS=[.17,.19,.06,0,.13]
 const pick=(age:F,of:readonly number[])=>of.slice(0,-1).reduceRight<F>((rest,v,i)=>select(age.lessThan(i+1.5),v,rest),float(of[of.length-1]))
 export const postOf=(age:F)=>pick(age,POSTS),mouldingOf=(age:F)=>pick(age,MOULDINGS),sillOf=(age:F)=>pick(age,SILLS)
 /** In metres how deep the glass lies behind the wall, and how far the moulding beside it and the sill below it stand out. */
 export const DEPTHS=[.179,.179,.099,.124,.044] as const
-const LIPS=[.057,.065,0,0,.024],LEDGES=[.12,.16,.035,.03,.105]
+const LIPS=[.057,.065,0,0,.024]
+export const LEDGES=[.12,.16,.035,.03,.105]
 export const depthOf=(age:F)=>pick(age,DEPTHS)
 
 interface Glass {

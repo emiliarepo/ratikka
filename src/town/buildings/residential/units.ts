@@ -83,7 +83,7 @@ const BLIND=.45
 const dyes=CLOTHS.map(rgb=>new Color(...rgb)),slate=new Color(.4,.41,.42),raise=new Matrix4()
 
 /** The dice of the wall's shader: the red of the grain picture at whole numbers. */
-const dice=(x:number,y:number)=>{
+export const dice=(x:number,y:number)=>{
   const {data,width,height}=grit.image as {data:Uint8Array;width:number;height:number}
   const at=(v:number,n:number)=>((Math.floor(v)%n)+n)%n
   return data[4*(at(y,height)*width+at(x,width))]/255
