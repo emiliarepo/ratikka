@@ -5,7 +5,7 @@ import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
 import {pair} from '../gpu/nodes.js'
-import {clamp,screenUV,vec2,vec4} from 'three/tsl'
+import {abs,clamp,fwidth,screenUV,step,vec2,vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
 import {SEA,type Season,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
@@ -16,6 +16,8 @@ import {createCells} from './cells.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
+import {createLater} from './later.js'
+import {createLimbs} from './limbs.js'
 import {createExposure} from './exposure.js'
 import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
@@ -75,7 +77,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const glass:CinemaUniforms={...cinemaUniforms(),rivers},u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
-  const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass,{depth:depthOf(hdr),metres,reversed:!!display.reversedDepthBuffer}):undefined
+  const limbs=initialLevel.passes===3&&display.api==='WebGPU'?createLimbs():undefined
+  const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass,{depth:depthOf(hdr),metres,reversed:!!display.reversedDepthBuffer,movers:limbs}):undefined
   let exposure:ReturnType<typeof createExposure>|undefined
   const kept=history&&!initialLevel.compact?createLast(space,camera):undefined
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
@@ -92,6 +95,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
   const lampSpace={...space,image:pictureNode(hdr.texture)}
   const rest=(ahead:Node<'float'>)=>space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead),clear=(ahead:Node<'float'>)=>clamp(rest(ahead).mul(4),0,1)
+  // A display leans, so the points beside this one lie a little nearer or farther.
+  const around=(ahead:Node<'float'>,all:boolean)=>{
+    const give=fwidth(ahead).mul(3).add(.003).toVar(),found=[[0,0],[-1,0],[1,0],[0,-1],[0,1]].map(([x,y])=>{
+      const beyond=space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus()).add(vec2(x,y).div(space.size))).sub(ahead)
+      return step(give.negate(),all?abs(beyond).negate():beyond)
+    })
+    return all?found.reduce((a,b)=>a.mul(b)):found.reduce((a,b)=>a.add(b)).div(found.length)
+  }
   const above=initialLevel.passes===3&&!!history
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space,swells:sky.swells},car:glass,over:above?clear:undefined})
   const bodies=createBodies(city,display.lamps),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
@@ -101,6 +112,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     farthest:above?farthestOf(depthOf(hdr),metres,space.size):undefined,sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
   const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear,rest,eyeAt:space.eyeAt,picture:uv=>look(space.image,uv).rgb,veil:new T.Scene()}:undefined,laying=over&&createLaying(clouds.texture,space.rangeAt)
   if(over&&laying)over.scene.add(laying.mesh)
+  const later=above&&over?createLater(over.scene,around):undefined
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
   /** Draws them, if any fall. */
   function rain(){
@@ -158,6 +170,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.size.value.set(w,h)
     hdr.setSize(w,h)
     range.setSize(w,h)
+    if(tier===3&&history)limbs?.resize(w,h)
+    else limbs?.dispose()
     if(tier===3&&over){
       drops.setSize(size.x,size.y)
       clouds.setSize(Math.ceil(size.x/2),Math.ceil(size.y/2))
@@ -199,6 +213,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     glass.sunLens.value.z=0
     for(const target of targets)target.dispose()
     history?.release()
+    limbs?.dispose()
     distance.release()
     lights.release()
   }
@@ -278,11 +293,15 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
       rebuilt?.shake(camera,hdr.width,hdr.height)
+      if(rebuilt)later?.before(scene,camera)
       u.turn.value=(u.turn.value+.618034)%1
-      try{display.render(scene,camera)}
-      finally{
+      try{
+        display.render(scene,camera)
+        if(rebuilt)limbs?.draw(display,scene,camera)
+      }finally{
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
         rebuilt?.straight(camera)
+        if(rebuilt)later?.after()
       }
       space.outside.value=camera.far*.99
       metresOf(camera,metres.value)
@@ -400,6 +419,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function dispose(){
     lights.dispose()
     history?.dispose()
+    limbs?.dispose()
     exposure?.dispose()
     kept?.dispose()
     distance.dispose()

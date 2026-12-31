@@ -1,6 +1,6 @@
 import * as T from 'three'
-import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,float,floor,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalWorldGeometry,normalize,output,select,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {NodeMaterial,type Node,type TextureNode} from 'three/webgpu'
+import {Fn,attribute,diffuseColor,dot,float,floor,fract,int,ivec2,length,materialEmissive,mix,modelViewMatrix,normalGeometry,normalLocal,normalWorldGeometry,normalize,output,select,smoothstep,step,texture,uniform,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
@@ -8,6 +8,7 @@ import type {Dry} from '../../render/gpu/lamplight.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {portraitPage} from '../../render/people-sun.js'
 import {frustumOf} from '../../render/depth.js'
+import {limbsMove} from '../../render/optics/limbs.js'
 import {speckle} from '../../render/optics/space.js'
 import {initialLevel,shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
@@ -28,28 +29,45 @@ const MOST=1023,FINE=.0003
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
+/** The bones of a point in one picture of poses, and where they put it. Read inside a shader. */
+function joints(poses:TextureNode){
+  const skin=attribute<'vec4'>('skin','vec4').toVar(),row=int(skin.w).toVar()
+  const texel=(i:Node<'int'>)=>poses.load(ivec2(i,row)) as unknown as V4
+  const [first,second]=[skin.x,skin.y].map(v=>int(v).toVar()),bone=first.bitAnd(int(BONE-1)).toVar()
+  const i=bone.mul(3).add(2).toVar(),j=second.bitAnd(int(BONE-1)).mul(3).add(2).toVar(),t=skin.z.div(65535).toVar()
+  const own=[0,1,2].map(k=>[texel(i.add(k)).toVar(),texel(j.add(k)).toVar()] as const)
+  const [a,b,c]=own.map(([from,to])=>mix(from,to,t).toVar())
+  const at=texel(int(0)).toVar(),way=texel(int(1)).toVar()
+  const turn=(p:V3)=>vec3(way.x.mul(p.x).add(way.y.mul(p.z)),p.y,way.x.mul(p.z).sub(way.y.mul(p.x)))
+  const vertex=attribute<'vec4'>('position','vec4'),q=vec4(vertex.xyz.div(UNIT),1).toVar(),posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
+  return {first,second,bone,t,own,rows:[a,b,c] as const,at,way,turn,vertex,q,posed,place:()=>at.xyz.add(at.w.mul(turn(posed)))}
+}
+/** No limb goes further between two pictures. Beyond, somebody else has taken the row. */
+const STRIDE=1
+/** How far each point lies from where it was in the last picture, whose poses are `last`. `back` leads from the frame of that time to this one. */
+function strode(poses:TextureNode,last:TextureNode,back:Node<'mat4'>){
+  const way=varyingProperty('vec4','limbWay'),material=new NodeMaterial()
+  material.positionNode=Fn(()=>{
+    const now=joints(poses).place().toVar(),was=back.mul(vec4(joints(last).place(),1)).xyz.toVar()
+    way.assign(vec4(modelViewMatrix.mul(vec4(was.sub(now),0)).xyz,modelViewMatrix.mul(vec4(now,1)).z.negate()))
+    return now
+  })()
+  material.fragmentNode=vec4(way.xyz,select(length(way.xyz).lessThan(STRIDE),way.w,0))
+  return Object.assign(material,{name:'Limbs',fog:false,lights:false})
+}
+
 /** Give a material the shape and colours of people, who stand as `poses` says. */
 function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   const lamps=varyingProperty('float','personLamps'),fade=varyingProperty('float','personFade')
   const shade=varyingProperty('float','personContact'),detailed=fine()
   const positionNode=Fn(()=>{
-    const skin=attribute<'vec4'>('skin','vec4').toVar(),row=int(skin.w).toVar()
-    const texel=(i:Node<'int'>)=>poses.load(ivec2(i,row)) as unknown as V4
-    const [first,second]=[skin.x,skin.y].map(v=>int(v).toVar()),bone=first.bitAnd(int(BONE-1)).toVar()
-    const i=bone.mul(3).add(2).toVar(),j=second.bitAnd(int(BONE-1)).mul(3).add(2).toVar(),t=skin.z.div(65535).toVar()
-    const own=[0,1,2].map(k=>[texel(i.add(k)).toVar(),texel(j.add(k)).toVar()] as const)
-    const [a,b,c]=own.map(([from,to])=>mix(from,to,t).toVar())
-    const at=texel(int(0)).toVar(),way=texel(int(1)).toVar()
-    const turn=(p:V3)=>vec3(way.x.mul(p.x).add(way.y.mul(p.z)),p.y,way.x.mul(p.z).sub(way.y.mul(p.x)))
-    const vertex=attribute<'vec4'>('position','vec4')
-    const n=normalGeometry,q=vec4(vertex.xyz.div(UNIT),1).toVar()
+    const {first,second,bone,t,own,rows:[a,b,c],at,way,turn,vertex,q,posed,place}=joints(poses),n=normalGeometry
     normalLocal.assign(turn(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n))).toVar()))
     lamps.assign(way.z)
     fade.assign(way.w)
     const stuff=attribute<'vec4'>('color','vec4').w.mul(255).toVar(),gone=float(second.div(int(BONE))).div(MOST).toVar()
     // On a phone thin hair is made of dots, like somebody who fades in.
     if(!detailed)for(const name of ['hair','curls'] as const)fade.mulAssign(gone.mul(step(stuff.sub(stuffs[name]).abs(),.5)).oneMinus())
-    const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
     // A raised foot loses the shade at the sole as it leaves the ground. Paws are not dark like shoes.
     shade.assign(mix(mix(.48,.8,step(stuffs.fur-.5,stuff)),1,smoothstep(0,.14,posed.y)))
     if(detailed){
@@ -69,7 +87,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       kind.assign(vec2(material,fract(at.w.mul(991)).mul(29)))
       strands.assign(vec2(float(first.div(int(BONE))).mul(FINE),gone))
     }
-    return at.xyz.add(at.w.mul(turn(posed)))
+    return place()
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
   const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
@@ -102,7 +120,7 @@ class Page {
   /** Triangles for the shadow of one person. Their list follows that of all bodies. */
   private readonly shade:number
   /** `ball` puts a person in a ball and says whether they are shown at all. `tell` hears how much each person in view may be off. */
-  constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode,ball:(row:number,ball:T.Sphere)=>boolean,slack:(row:number,metres:number)=>void,tell:(display:object)=>void){
+  constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode,ball:(row:number,ball:T.Sphere)=>boolean,slack:(row:number,metres:number)=>void,tell:(display:object)=>void,stride?:{material:T.Material;turn:(frame:T.Matrix4)=>void;passed:()=>void}){
     const {vertices,faces}=room,geometry=new T.BufferGeometry()
     const add=(name:string,array:T.TypedArray,normalized=false)=>
       geometry.setAttribute(name,new T.BufferAttribute(array,4,normalized).setUsage(T.DynamicDrawUsage))
@@ -146,6 +164,13 @@ class Page {
       geometry.drawRange=part
     }
     this.mesh.onAfterRender=()=>{if(!casting)geometry.drawRange=whole}
+    // Whoever is far away is drawn with few points, and moves by hardly more than a point of the picture.
+    if(stride&&room!==rooms[0]){
+      const twin=new T.Mesh(geometry,stride.material)
+      twin.onBeforeRender=(...of)=>{stride.turn(this.mesh.matrixWorld);this.mesh.onBeforeRender(...of)}
+      twin.onAfterRender=this.mesh.onAfterRender
+      limbsMove(this.mesh,twin,stride.passed)
+    }
   }
   /** Name the corners of one person's triangles, and the same one for the rest of their room. */
   private list(slot:number,body:ArrayLike<number>,shade:ArrayLike<number>){
@@ -222,6 +247,8 @@ export class Skins {
   /** Metres by which the limbs of those in view may be off, or -1. */
   private slack=new Float32Array(0)
   private readonly poses=texture(new T.DataTexture(new Float32Array(4),1,1,T.RGBAFormat,T.FloatType)) as TextureNode
+  /** Ultra: the poses of the last picture, and the way back to the frame they were in. */
+  private readonly last?:{poses:TextureNode;back:T.Matrix4;frame:T.Matrix4;material:T.Material}
   readonly shelves:readonly Shelf[]
   private rows=0
   private shadows=false
@@ -229,8 +256,13 @@ export class Skins {
     // Everybody walks in one picture, which Three does not see change. It is also made anew when more people come.
     this.material=moving(posed(new T.MeshStandardMaterial({vertexColors:true,roughness:.89}),this.poses,light))
     Object.assign(this.material,{name:'People',dry:true} satisfies {name:string}&Dry)
+    if(initialLevel.passes===3){
+      const poses=texture(new T.DataTexture(new Float32Array(4),1,1,T.RGBAFormat,T.FloatType)) as TextureNode,back=new T.Matrix4()
+      this.last={poses,back,frame:group.matrixWorld.clone(),material:moving(strode(this.poses,poses,uniform(back)))}
+    }
+    const {last}=this,stride=last&&{material:last.material,turn:(frame:T.Matrix4)=>{last.back.copy(frame).invert().multiply(last.frame)},passed:()=>this.passed(group)}
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
-      const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball),(row,metres)=>{this.slack[row]=metres},display=>this.tell(display))
+      const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball),(row,metres)=>{this.slack[row]=metres},display=>this.tell(display),stride)
       page.mesh.castShadow=this.shadows
       group.add(page.mesh)
       return page
@@ -251,6 +283,24 @@ export class Skins {
     this.poses.value=new T.DataTexture(next,this.width,this.rows,T.RGBAFormat,T.FloatType)
     this.poses.value.needsUpdate=true
     old.dispose()
+  }
+  /** The picture is drawn, and what it showed is the past of the next one. */
+  private passed(group:T.Group){
+    const {last,sent}=this
+    if(!last)return
+    let map=last.poses.value as T.DataTexture
+    if(map.image.height!==this.rows||map.image.width!==this.width){
+      map.dispose()
+      map=last.poses.value=new T.DataTexture(new Float32Array(sent.length),this.width,this.rows,T.RGBAFormat,T.FloatType)
+    }
+    const held=map.image.data as Float32Array
+    let changed=0
+    while(changed<held.length&&(held[changed]===sent[changed]))changed++
+    if(changed<held.length){
+      held.set(sent.subarray(changed),changed)
+      map.needsUpdate=true
+    }
+    last.frame.copy(group.matrixWorld)
   }
   /** `fade` is the share of the body that is drawn, in fine dots. */
   place(row:number,x:number,y:number,z:number,yaw:number,lamps:number,fade=1){
@@ -321,5 +371,7 @@ export class Skins {
     for(const shelf of this.shelves)for(const {mesh,forget} of shelf.pages){forget?.();mesh.geometry.dispose();mesh.removeFromParent()}
     this.material.dispose()
     this.poses.value.dispose()
+    this.last?.material.dispose()
+    this.last?.poses.value.dispose()
   }
 }
