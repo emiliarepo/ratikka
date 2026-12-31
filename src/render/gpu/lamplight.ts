@@ -534,7 +534,8 @@ export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,li
   const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
   // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
   const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
-  const rough=mix(.2,.085,smoothstep(.42,.66,patch)).toVar(),square=rough.mul(rough).toVar()
+  // Without true mirrors a line broke off at every smooth patch and left a dark hole there, so High has less of it.
+  const rough=(calm?mix(.2,.085,smoothstep(.42,.66,patch)):mix(.2,.145,smoothstep(.34,.74,patch))).toVar(),square=rough.mul(rough).toVar()
   const grit=grain(p.xz.mul(38)).mul(.9).add(.45),sum=vec3(0).toVar()
   lamps(flatWay,(place,light)=>{
     const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(d)).toVar(),half=normalize3(l.add(view)).toVar()
