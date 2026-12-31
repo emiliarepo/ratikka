@@ -82,7 +82,7 @@ import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW,tunnelLamps} from '../render/gpu/lamplight.js'
 import {cabBeams,type Lamp} from '../render/optics/lamps.js'
 import {createFullBeam} from './full-beam.js'
-import {createStanding,saloonLight} from './saloon-light.js'
+import {FROM_STREET,createStanding,saloonLight} from './saloon-light.js'
 import type {Cabin,CinemaFrame} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
 import {createYard} from '../vehicles/workcars/index.js'
@@ -968,8 +968,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }
   /** Light from the saloon on the street beside the car. */
-  function pushTramWindows(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],doors:Pick<Session['car'],'doors'|'doorSide'|'flip'>,beam:number,lampmap:boolean){
-    if(initialLevel.passes===3)return saloonLight(tramLamps,car,doors,beam,shading)
+  function pushTramWindows(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],doors:Pick<Session['car'],'doors'|'doorSide'|'flip'>,beam:number,lampmap:boolean,aboard=false){
+    if(initialLevel.passes===3)return saloonLight(tramLamps,car,doors,beam,shading,aboard||ctx.season==='winter'?undefined:FROM_STREET)
     if(lampmap){for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72]);return}
     for(const along of [-9,0,9])for(const side of [-1,1])
       tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
@@ -1872,7 +1872,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
         pushTramLamps(fleet.player,gp,beam,lampmap,braking,game.car.lamps,game.car.flip,
           lampmap||inMetro?0:fullBeam.update(step,game.route,game.train.s,fleet.visible,ctx))
-        pushTramWindows(fleet.player,gp,game.car,beam,lampmap)
+        pushTramWindows(fleet.player,gp,game.car,beam,lampmap,['cab','saloon','aisle','front'].includes(game.view))
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:initialLevel.passes===3?300:64);i++){
         const v=fleet.visible[i]
