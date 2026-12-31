@@ -105,7 +105,7 @@ export const pavings={
   puotila:{bands:[[0,0xe4e2d8],[1.2,0xb08a35],[1.32,0x5b5853],[1.56,0xc9a68a]],slab:[.3,.3,0],joint:.34,spread:.09,speckle:.13,dirt:.12,polish:1.5,lamps:[[0,3.95]]},
   rastila:{...grey,bands:[[0,0x8d857c],[.62,0x5f5a55],[1.02,0xb98a3c],[1.14,0x857d75]],slab:[.4,.4,0],spread:.16},
   vuosaari:{...grey,bands:[[0,0x55524e],[.55,0xbab7b0]],slab:[.3,.3,0],joint:.55,dirt:.2,spread:.1},
-  myllypuro:{...grey,bands:[[0,0x9a9180],[1.22,0xd8d4c6],[1.27,0x81796d]],slab:[2.4,1.2,0],joint:.35,spread:.1,dirt:.26,speckle:.08},
+  myllypuro:{...grey,bands:[[0,0x9a9180],[1.22,0xd8d4c6],[1.27,0x81796d]],slab:[2.4,1.2,0],joint:.35,spread:.1,dirt:.15,speckle:.08},
   kontula:{...grey,bands:[[0,0xa5a29b],[1.32,0x4b4946],[1.38,0x85827d],[1.44,0x4b4946],[1.5,0x85827d],[1.56,0x4b4946],[1.62,0x7c7a76]],slab:[.5,.25,.5],joint:.3,speckle:.3,dirt:.24,walked:true},
   mellunmaki:{...grey,bands:[[0,0x9c958a],[1.32,0xd3cbb0],[1.36,0x7c776f]],slab:[.6,.3,.5],walked:true},
 } satisfies Record<string,Paving>
