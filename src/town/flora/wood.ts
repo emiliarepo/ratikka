@@ -7,6 +7,7 @@ import {initialLevel} from '../../render/levels.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
+import {SUNKEN,cleared,laden} from '../../render/winter-day.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
 import {blow,wind} from '../../render/wind.js'
 import {bark,byKind,deepest,leafEdge,leafVein,relieved} from './bark.js'
@@ -19,6 +20,8 @@ import {BESIDE,COARSE,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
+/** How much of the last snowfall still lies on the boughs, from 0 to 1. */
+const piled=laden.sub(SUNKEN).div(1-SUNKEN).max(0)
 /** The trunk warms the snow off its own foot. */
 const foot=(height:F)=>smoothstep(.45,1.1,height)
 /** How high the bark stands, in metres. */
@@ -91,7 +94,9 @@ export class WoodMaterial extends SheenMaterial {
       const at=grain.z.mul(tall),lumps=sin(at.mul(5.3).add(phase.mul(3)).add(place.x.mul(90))).mul(.3).add(sin(at.mul(13.7).add(place.y.mul(170))).mul(.2)).add(.62)
       const load=lumps.add(exp(at.mul(-3.4)).mul(.6)).mul(u.broadleaf.oneMinus()).mul(foot(height)).toVar()
       const above=smoothstep(.2,.8,n.y)
-      p.y.addAssign(above.mul(needles.add(leaf).oneMinus()).mul(load).mul(min(.075,radius.mul(.8).add(.007))).mul(there))
+      // After a snowfall even a twig carries more than its own width. A gust takes it off the crown in patches.
+      const heap=cleared?min(.13,radius.mul(mix(.8,1.7,piled)).add(mix(.007,.019,piled))):min(.075,radius.mul(.8).add(.007))
+      p.y.addAssign(above.mul(needles.add(leaf).oneMinus()).mul(load).mul(heap).mul(there))
       facing.assign(cameraViewMatrix.mul(vec4(n,0)).xyz)
       lay.assign(mix(vec4(mix(n.y,way.y,needles),mix(load,grain.z,needles),grain.w,at),vec4(along,grain.z,across2,1),leaf))
       needle.assign(needles.add(leaf.mul(2)))
@@ -160,7 +165,8 @@ export class WoodMaterial extends SheenMaterial {
       const colour=mix(byKind(TWIG,kind.x),skin,barked).mul(kind.y).toVar()
       // Little light finds the foot of a tree.
       colour.mulAssign(exp(height.mul(-2.2)).mul(-.3).add(1))
-      const lies=smoothstep(.36,.56,lay.x.add(lay.y.sub(.62).mul(.62)).sub(rough.mul(.1).mul(thick)).sub(smoothstep(.004,.02,radius).oneMinus().mul(.34)))
+      const up=lay.x.add(lay.y.sub(.62).mul(.62)).sub(rough.mul(.1).mul(thick)),fine=smoothstep(.004,.02,radius).oneMinus()
+      const lies=smoothstep(.36,.56,cleared?up.sub(fine.mul(mix(.34,.02,piled))).add(piled.mul(.1)):up.sub(fine.mul(.34)))
       colour.assign(mix(colour,vec3(.8,.85,.92),lies.mul(step(.12,lay.y)).mul(foot(height)).mul(u.broadleaf.oneMinus())))
       // Snow is blown against one side of the trunk, unevenly, and melts back from the bark elsewhere.
       const blown=smoothstep(.03,-.05,height.sub(south.negate().max(0).mul(.2)).add(rough.mul(.12)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.08)).add(.06))
@@ -171,7 +177,7 @@ export class WoodMaterial extends SheenMaterial {
       const grass=mix(vec3(.05,.085,.018),vec3(.1,.13,.035),tuft),litter=mix(vec3(.3,.17,.03),vec3(.13,.07,.028),tuft)
       colour.assign(mix(colour,mix(grass,litter,u.autumn.mul(step(.45,tuft))),smoothstep(-.004,.004,reach.sub(height)).mul(smoothstep(.05,.09,radius)).mul(u.broadleaf)))
       // Needles are dark inside the crown. Snow lies on those that see the sky.
-      const snow=smoothstep(.74,1,lay.x.mul(.55).add(sky)).mul(u.broadleaf.oneMinus())
+      const facesSky=lay.x.mul(.55).add(sky),snow=smoothstep(.74,1,cleared?facesSky.add(piled.mul(.16)):facesSky).mul(u.broadleaf.oneMinus())
       const green=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x)).mul(sky.mul(.25).add(.75)).mul(kind.y)
       needled.assign(mix(snow.oneMinus(),1,leaf))
       colour.assign(mix(colour,mix(green,vec3(.74,.8,.88),snow),leafy))
