@@ -155,7 +155,7 @@
     "name": "a tram on slow points is expected too soon",
     "file": "life/traffic/flow/streets.js",
     "from": "while (k > 0 && k * step + room[k] > (i + 1) * step)",
-    "to": "while (k > 0 && k * step + room[i] > (i + 1) * step)",
+    "to": "while (k > 0 && k * step + 100 > (i + 1) * step)",
     "check": "tests/one-network.test.mjs",
     "fails": "a tram on slow points gives drivers the time it really takes, and a fast one the room to brake"
   },
@@ -166,5 +166,13 @@
     "to": "false && this.turns[b]",
     "check": "tests/one-network.test.mjs",
     "fails": "whoever holds up a tram drives on along its tracks as far as the next junction"
+  },
+  {
+    "name": "drivers do not know the driving plan of a tram that is early",
+    "file": "life/traffic/flow/streets.js",
+    "from": "a === here && b <= to.s",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "drivers know how long a tram that is early for its next stop takes"
   }
 ]

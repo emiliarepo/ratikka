@@ -2,7 +2,7 @@ import {complete,type Work} from '../../../core/works.js'
 import type {Route} from '../../../core/route.js'
 import {lengths} from '../../../vehicles/saloon/layout.js'
 import {bodySections} from '../../../travel/duties.js'
-import {bend} from '../../../travel/service.js'
+import {bend,RunSection} from '../../../travel/service.js'
 import type {RoadTram as Tram,RoadRoom} from '../../../travel/separation.js'
 import {createClearance,trainBody} from '../clearance.js'
 import {overlaps,createTrafficSteps,type createTraffic,type TrafficData,type Foreign} from '../index.js'
@@ -51,11 +51,12 @@ export function trackPace(route:Route){
     const u=Math.max(0,Math.min(n,s/step)),i=Math.min(n-1,Math.floor(u))
     return time[i]+(u-i)*(time[i+1]-time[i])
   }
-  return (from:number,to:number)=>{
+  const brake=(to:number)=>{
     let k=brakes[Math.max(0,Math.min(n-1,Math.floor(to/step)))]
     while(k>0&&k*step+room[k]>to)k--
-    return at(Math.max(from,Math.min((k+1)*step,to-room[k])))-at(from)
+    return Math.min((k+1)*step,to-room[k])
   }
+  return Object.assign((from:number,to:number)=>at(Math.max(from,brake(to)))-at(from),{brake})
 }
 /** The ground that a car covers. A lorry with a trailer covers two boxes. */
 export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}):Box[]{
@@ -127,9 +128,21 @@ export class Streets {
   inspect(focus:{x:number;z:number},radius:number){
     return this.users.map(u=>u.p).filter(p=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
   }
+  private readonly legs=new Map<string,RunSection>()
   private readonly paces=new Map<string,ReturnType<typeof trackPace>>()
   private readonly poseScratch={} as ReturnType<Route['pose']>
   private readonly prevUsers=new Map<number,Box>()
+  // A tram ahead of its timetable drives slowly to the next stop. It can be late there, but not early, and neither
+  // can it be on the way. So its driving plan tells drivers how long they have.
+  private plan(tram:TrackTram,route:Route,index:number,run:Tram['run'],shift:number){
+    const free=this.paces.get(tram.key),left=run?.depart?.[index-1],there=run?.arrive?.[index],from=route.stops[index-1],to=route.stops[index]
+    if(!free||left===undefined||there===undefined||run?.driven?.[index-1]||!from||!(there>left)||tram.s<from.s)return
+    const key=tram.key+' '+index,here=tram.s
+    let leg=this.legs.get(key)
+    if(!leg)this.legs.set(key,leg=new RunSection(route,from.s,to.s,1.5,from.edge,to.edge))
+    const section=leg
+    tram.pace=(a,b)=>a===here&&b<=to.s?Math.max(free(a,b),left+shift+section.timeAt(free.brake(b),there-left)):free(a,b)
+  }
   advance(dt:number,trams:readonly Tram[],focus:{x:number;z:number}={x:0,z:0},clock=0){
     const flowIdle=this.flow.idleAt(clock,focus.x,focus.z)
     let near:TrackTram[]
@@ -163,6 +176,7 @@ export class Streets {
           const offset=t.service?t.service.offset:t.offset
           const departure=depart?.[index]
           if(offset!==undefined&&departure!==undefined)tram.depart=departure+offset-clock
+          if(!current&&depart&&offset!==undefined)this.plan(tram,route,index,t.run,offset-clock)
         }
         near.push(tram)
         if(distance>far)continue
