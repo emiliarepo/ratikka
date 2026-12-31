@@ -541,7 +541,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     c.assign((part==='light'?look(image,place).rgb:exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5)))).add(lampLight(uv)))
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z,lies))})
-    const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
+    const under=float(0).toVar(),sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
       .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170)).or(clouded)
@@ -597,8 +597,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const own=select(seated,one.sub(smoothstep(4,14,z)),select(aboard.and(cinema.blade.w.greaterThanEqual(.5)).and(z.lessThan(ABOARD)),1,0)).toVar()
         // A room of the Metro needs none of this, and at the mouth of a tunnel what the street guesses for it would jump about on the seats.
         const housed=seated.and(cinema.housed.greaterThan(.5))
-        c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own)).add(1))
-        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,sunny)))
+        // Nor does a stop below a roof, which no map of the sun or the sky holds. Out in the open behind it the street has its light.
+        under.assign(cinema.roofed.mul(one.sub(smoothstep(45,90,z))))
+        c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own.mul(under.oneMinus()))).add(1))
+        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,max(sunny,under))))
+        // The eye is open for lamps there, not for the shade of a street.
+        c.mulAssign(under.mul(cinema.shallow).mul(-.38).add(1))
         // The hollow under a car or behind a post gets less of the lift, or nothing would stand on the ground.
         deep.assign(smoothstep(.08,.55,luminance(near.rgb).add(near.a)))
       }
@@ -612,7 +616,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     if(surrounded)If(lifted.and(seated.not()),()=>{
       // Lamps and what mirrors the bright sky are no shade.
       const bright=luminance(c).div(.7).toVar()
-      c.mulAssign(u.lift.sub(1).mul(sunny.oneMinus()).mul(deep).div(bright.mul(bright).add(1)).add(1))
+      c.mulAssign(u.lift.sub(1).mul(sunny.oneMinus()).mul(under.oneMinus()).mul(deep).div(bright.mul(bright).add(1)).add(1))
     })
     if(!surrounded)If(high.greaterThan(0),()=>{
       const albedo=min(vec3(1),c.mul(12).add(.37))
