@@ -757,9 +757,10 @@ export class Ground{
       if(authored!==undefined){x+=dx;y=authored;z+=dz;continue}
       const tile=this.tileAt(Math.floor(x/SIZE),Math.floor(z/SIZE))
       let target=this.surface(x+dx,z+dz,y)
-      // Independent decks and piers own their barriers on the selected level.
-      if(tile?.walls&&!target.object&&target.kind!=='pier'){
-        const q=sweep(tile,x,z,dx,dz,slide,y)
+      // Independent decks and piers own their barriers on the selected level. Only what stands on the ground beside a house counts there too.
+      const solid=target.object||target.kind==='pier'?tile?.fences:tile
+      if(solid?.walls){
+        const q=sweep(solid,x,z,dx,dz,slide,y)
         if(!q)return false
         if(q.x!==target.x||q.z!==target.z)target=this.surface(q.x,q.z,y)
       }

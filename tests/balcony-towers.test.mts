@@ -78,12 +78,15 @@ test('the side walls that reach the ground stop a walker, and making the tile ag
 })
 
 test('a side wall on the seam of two tiles stands in both, whichever comes first',()=>{
-  const seam=192,wall=(x:number):Barrier=>['slab',[[[x,20],[x+.17,20],[x+.17,22],[x,22]]]]
-  const make=(i:number)=>({i,k:0,walls:[] as NonNullable<WallTile['walls']>}),[a,b]=[make(0),make(1)]
+  const seam=192,wall=(x:number):Barrier=>['slab',[[[x,20],[x+.17,20],[x+.17,22],[x,22]]],5]
+  const make=(i:number)=>({i,k:0,walls:[] as NonNullable<WallTile['walls']>} as WallTile & {i:number;k:number;walls:NonNullable<WallTile['walls']>}),[a,b]=[make(0),make(1)]
   const at=(i:number,k:number)=>k?undefined:[a,b][i]
   fence(a,[wall(seam+.5),wall(50)],at)
   assert.equal(b.walls.length,1)
   assert.equal(sweep(b,seam+2,21,-2,0),null)
+  // Also on a deck at that height, but not on a platform far below.
+  assert.equal(sweep(b.fences!,seam+2,21,-2,0,false,5.4),null)
+  assert.ok(sweep(b.fences!,seam+2,21,-2,0,false,-12))
   // The house is made again, for another distance.
   fence(a,[wall(seam+.5),wall(50)],at)
   assert.deepEqual([a.walls.length,b.walls.length],[2,1])

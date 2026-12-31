@@ -1,7 +1,7 @@
 export type Polygon = [number,number][][]
 /** A wall counts at every height, unless it has a foot: then it only stops people who walk near that height. */
-export interface WallTile {walls?:[id:string,poly:Polygon,foot?:number][];/** What the trim of its own houses adds, which may reach over its edge. */trims?:readonly Trim[]}
-type Trim=readonly [id:string,poly:Polygon]
+export interface WallTile {walls?:[id:string,poly:Polygon,foot?:number][];/** What the trim of its own houses adds, which may reach over its edge. */trims?:readonly Trim[];/** All such walls in this tile. They also stop people on a deck beside the house. */fences?:WallTile}
+type Trim=readonly [id:string,poly:Polygon,foot:number]
 interface Edge {a:number; b:number; x:number; z:number; length:number; u:number; v:number; foot?:number}
 interface Bounds {left:number; right:number; top:number; bottom:number; poly:Polygon}
 interface Bucket {edges:Edge[]; polys:Bounds[]}
@@ -31,7 +31,9 @@ export function fence(tile:Placed,barriers:readonly Trim[]=[],loaded:(i:number,k
     const old=t.walls.filter(([id])=>id.startsWith(TRIM)),now=around(t).flatMap(o=>(o.trims??[]).filter(trim=>touches(trim,t)))
     // A new list has to be sorted into bins again, so keep one that is still right.
     if(old.length===now.length&&old.every(([,poly],n)=>poly===now[n][1]))continue
-    t.walls=[...t.walls.filter(([id])=>!id.startsWith(TRIM)),...now.map(([id,poly]):[string,Polygon]=>[TRIM+id,poly])]
+    const walls=now.map(([id,poly,foot]):[string,Polygon,number]=>[TRIM+id,poly,foot])
+    t.fences=walls.length?{walls}:undefined
+    t.walls=[...t.walls.filter(([id])=>!id.startsWith(TRIM)),...walls]
   }
 }
 const bin=(x:number)=>Math.floor(x/8)
