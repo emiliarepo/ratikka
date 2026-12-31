@@ -371,10 +371,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       // corner, and none is black. Walls and ceilings also get what the floor throws up, so a rail before a wall leaves no soot on it.
       const upward=smoothstep(.2,.9,dot(n,u.vertical)).toVar()
       out.assign(mix(vec4(light,open),vec4(0,0,0,mix(mix(.4,.1,upward),1,pow(close,mix(1.1,3,upward)))),room))
-      // Paint in a room whose light is traced was drawn as if it had PLAIN from everywhere. Where the cells know nothing yet, that stands.
-      If(housed,()=>{
-        const found=traced.rgb.div(max(traced.w,1e-3)).div(PLAIN*Math.PI),guess=vec3(mix(.5,1,close))
-        out.assign(vec4(mix(guess,found.mul(mix(1,close,.7)),smoothstep(0,.5,traced.w).mul(roomShare)),0))
+      // Paint in a room whose light is traced was drawn as if it had PLAIN from everywhere. Where the cells know nothing yet, its lamps stand in.
+      if(cells)If(housed,()=>{
+        const known=traced.w.div(max(part,1e-3)).clamp(0,1).toVar(),lit=traced.rgb.div(max(traced.w,1e-3)).toVar()
+        If(known.lessThan(.98),()=>{lit.assign(mix(cells.guess(at,up),lit,known))})
+        out.assign(vec4(mix(vec3(mix(.5,1,close)),lit.div(PLAIN*Math.PI).mul(mix(1,close,.7)),roomShare),0))
       })
     })
     return out
