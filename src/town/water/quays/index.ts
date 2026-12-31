@@ -1,9 +1,12 @@
 import * as T from 'three'
 import type {UniformNode} from 'three/webgpu'
-import {Fn,abs,attribute,float,floor,fract,fwidth,length,max,min,mix,mod,positionLocal,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {Fn,abs,attribute,float,floor,fract,fwidth,length,max,min,mix,mod,positionLocal,positionWorld,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {rime} from '../../../render/frost.js'
+import {initialLevel} from '../../../render/levels.js'
+import {steeped,waterline} from '../../../render/waterline.js'
 import {Batch,group,paint,xyz,type Point,type LinePose,type Ink} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 
@@ -69,8 +72,10 @@ function masonry(snow:UniformNode<'float',number>){
     const mark=p.y.add(stain.sub(.5).mul(.21)).add(pits.mul(.087)).sub(rim.mul(.06)).toVar()
     const moss=one.sub(smoothstep(.20,.39,mark))
     const salt=one.sub(smoothstep(.013,.087,abs(mark.sub(.46))))
-    const quay=masonry.mul(mix(vec3(.34,.63,.24),vec3(1),one.sub(moss))).add(salt.mul(.039))
-    const face=mix(quay,base.mul(vec3(.94,.99,1.04)).mul(max(.21,one.sub(shade))),cast)
+    const stoneAt=masonry.add(salt.mul(.039)).toVar(),mossy=masonry.mul(mix(vec3(.34,.63,.24),vec3(1),one.sub(moss))).add(salt.mul(.039))
+    // On Ultra the waves wet the wall, and what grows there is the same as on every stone in the sea.
+    const soaked=initialLevel.deep?mix(steeped(stoneAt,waterline(positionWorld)),mossy,rime.mul(.8)):mossy
+    const face=mix(soaked,base.mul(vec3(.94,.99,1.04)).mul(max(.21,one.sub(shade))),cast)
     return mix(face,vec3(.72,.76,.81),cap.mul(snow).mul(.66))
   })()
   return steady(mat)
