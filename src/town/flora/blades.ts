@@ -30,6 +30,8 @@ const SURVEY=2
 const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
+/** Metres above the sea that waves keep bare. */
+const SHORE=.1
 /** Whether a station has taken the ground of a tile away at a place. */
 export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
 interface Patch {mesh:T.Mesh<T.InstancedBufferGeometry>;box:T.Box3;count:number}
@@ -343,7 +345,11 @@ function plainShape(){
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
 // swatches and noise as the turf below them.
-export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:Walked,low?:LowPlants){
+export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walked,low?:LowPlants,/** How high the sea stands. Nothing grows below it. */sea=-Infinity){
+  const removed:Removed=tile=>{
+    const gone=cut(tile)
+    return (x,y,z)=>y<sea+SHORE||gone(x,y,z)
+  }
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,Vector3,type BufferGeometry} from 'three'
 import {complete} from '../web/core/works.js'
-import {thicketSteps} from '../web/town/flora/thicket.js'
+import {herbs,thicketSteps} from '../web/town/flora/thicket.js'
 import {createLow} from '../web/town/flora/low.js'
 import {floraUniforms} from '../web/town/flora/shader.js'
 import {vertexOf} from './fixtures/shader-uniforms.mjs'
@@ -104,4 +104,20 @@ test('a leaf hands the sun map a normal that the shader gives it',()=>{
   })
   assert.ok(seen>1)
   low.dispose()
+})
+
+// Seen on line 4: heads of cow parsley over the rails.
+test('cow parsley keeps farther from a track than a low weed',()=>{
+  const near:Record<string,number>={}
+  let tall=0
+  for(let x=0;x<192*40;x+=192){
+    const track=[x+20,30,x+40,30,NaN],lawn={...tile(()=>1),x,h:Int16Array.from({length:193*193},(_,n)=>n%193*60)}
+    complete(thicketSteps(lawn,2+x/12,2,track,()=>false)).weeds.forEach(({n,root},j)=>{
+      if(herbs[j]==='parsley')tall+=n
+      for(let i=0;i<n;i++)near[herbs[j]]=Math.min(near[herbs[j]]??9,Math.abs(root[i*4+2]-30))
+    })
+  }
+  assert.ok(tall>50,`${tall} plants`)
+  assert.ok(near.parsley>=2.3,`${near.parsley} m`)
+  assert.ok(near.daisy<2.3,`${near.daisy} m`)
 })
