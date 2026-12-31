@@ -1,6 +1,7 @@
-import type {Node} from 'three/webgpu'
+import {CanvasTexture,type Texture} from 'three'
+import {Node,NodeMaterial,type NodeBuilder} from 'three/webgpu'
 import {float,output,renderGroup,select,smoothstep,uniform,vec4} from 'three/tsl'
-import {bareReach,grows} from '../levels.js'
+import {bareReach,grows,initialLevel} from '../levels.js'
 
 type F=Node<'float'>
 /** Is Three about to map the tones of this very picture (1), or does its fourth part take marks (-1, and -2 with swapping models too)? */
@@ -14,6 +15,31 @@ export const outputMode=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(
  * a fine mesh. Ultra evens the two out by this share. Three lets no mark below 0 through the steps in between. */
 export const withSwap=(share:F,rest:Node<'vec4'>=output)=>vec4(rest.rgb,select(outputMode.lessThan(-1.5).and(share.greaterThan(0)).and(share.lessThan(.999)),share.add(4),rest.a))
 export const swapping=(mark:F)=>mark.greaterThan(3)
+
+const standIns=new WeakSet<Texture>()
+/** This picture only stands in for one that the page draws. */
+export const standsForDrawing=<P extends Texture>(map:P)=>{standIns.add(map);return map}
+/** Has the page drawn this picture itself? Then it can draw it anew at any time: a speed, a next stop, a departure. */
+const drawn=(map:unknown)=>map instanceof CanvasTexture||standIns.has(map as Texture)
+/** Tells the shaders of drawn and of other pictures apart. Three takes them for the same. */
+export const drawnKey=(material:object)=>initialLevel.passes===3&&Object.values(material).some(drawn)?'drawn':''
+const DRAWN=1.15
+/** Does a surface with a drawn picture stand here? Ultra builds such a place anew where the picture has just changed. */
+export const mayChange=(mark:F)=>mark.greaterThan(1.07).and(swapping(mark).not())
+/** The colour of a surface, with that mark if its shader has read a drawn picture. By now all of the shader is written but its last line. */
+class Marked extends Node<'vec4'> {
+  constructor(readonly plain:Node<'vec4'>,readonly marked:Node<'vec4'>){super('vec4')}
+  override generate(builder:NodeBuilder){
+    const written=(node:Node<'vec4'>)=>node.build(builder,'vec4') as string,plain=written(this.plain),read=(builder as unknown as {uniforms:Record<string,{node?:{value?:unknown}}[]>}).uniforms.fragment
+    return read.some(({node})=>drawn(node?.value))?written(this.marked):plain
+  }
+}
+const all=NodeMaterial.prototype,{setupOutput}=all
+all.setupOutput=function(builder,colour){
+  const lit=setupOutput.call(this,builder,colour) as Node<'vec4'>
+  if(initialLevel.passes<3||this.fragmentNode||this.transparent||this.alphaTest>0||this.alphaToCoverage)return lit
+  return new Marked(lit,vec4(lit.rgb,select(outputMode.lessThan(-1.5),lit.a.mul(DRAWN),lit.a))) as unknown as Node<'vec4'>
+}
 /** So much of the mark behind it does a wire leave. Most of what lies behind shows through a wire, but the depth is that of the wire. */
 export const THIN=.99
 /** Does a wire hang here, if only in one of the four samples of the point? Leaves and their edges leave far smaller marks. */
