@@ -5,6 +5,7 @@ import {particles} from '../../render/particles.js'
 import type {Lamplight} from '../../render/gpu/lamplight.js'
 import type {Over} from '../../render/showers.js'
 import type {Passer} from '../../render/stir/air.js'
+import {cornerSun} from '../../render/sun-at.js'
 import type {Sky} from '../../render/weather.js'
 
 type F=Node<'float'>
@@ -46,7 +47,8 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         thick.assign(shape.w.mul(smoothstep(0,.05,f)).mul(one.sub(f).pow(1.4)).mul(smoothstep(.5,2.6,ahead)))
         const sight=normalize(p.sub(cameraPosition)).toVar(),dust=shape.z.greaterThan(1.5),sky=mix(u.skyMid,u.horizon,.5)
         // Each grain is white and lets light through, so it shines before the sun and is never darker than the snow it came from.
-        light.assign(sky.mul(1.12).add(u.sunlight.mul(u.sunBright).mul(max(0,dot(sight,u.sunDir)).pow(5).mul(1.5).add(.42))))
+        // In the shade it has the light of the snow there. The warm horizon does not reach it either.
+        light.assign(mix(u.shaded,sky.mul(1.12).add(u.sunlight.mul(u.sunBright).mul(max(0,dot(sight,u.sunDir)).pow(5).mul(1.5).add(.42))),cornerSun(mv,born.y)))
         light.assign(select(dust,light.mul(vec3(.56,.48,.38)),light))
         if(lamps)If(u.night.greaterThan(.02),()=>{
           const lit=vec3(0).toVar()

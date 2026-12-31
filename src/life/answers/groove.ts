@@ -6,6 +6,7 @@ import type {CarSpec} from '../../core/suspension.js'
 import type {Lamplight} from '../../render/gpu/lamplight.js'
 import {particles} from '../../render/particles.js'
 import type {Over} from '../../render/showers.js'
+import {sunAt} from '../../render/sun-at.js'
 import type {Sky} from '../../render/weather.js'
 import type {Tram} from '../winter/wake.js'
 
@@ -70,7 +71,7 @@ export function presser(routes:Readonly<Record<string,Line>>,rand=Math.random){
 }
 
 export function createGroove({u}:Pick<Sky,'u'>,over:Over,routes:Readonly<Record<string,Line>>,lamps?:Lamplight){
-  const at=varyingProperty('vec2','grooveAt'),alpha=varyingProperty('float','grooveAlpha'),ahead=varyingProperty('float','grooveAhead'),slim=varyingProperty('float','grooveSlim'),kind=varyingProperty('float','grooveKind'),own=varyingProperty('float','grooveOwn'),spent=varyingProperty('float','grooveSpent'),high=varyingProperty('float','grooveHigh'),lit=varyingProperty('vec3','grooveLit'),one=float(1)
+  const at=varyingProperty('vec2','grooveAt'),alpha=varyingProperty('float','grooveAlpha'),ahead=varyingProperty('float','grooveAhead'),slim=varyingProperty('float','grooveSlim'),kind=varyingProperty('float','grooveKind'),own=varyingProperty('float','grooveOwn'),spent=varyingProperty('float','grooveSpent'),high=varyingProperty('float','grooveHigh'),sunny=varyingProperty('float','grooveSunny'),lit=varyingProperty('vec3','grooveLit'),one=float(1)
   const grains=texture(u.grains.value)
   const pool=particles('Uravesi',['drop','sheet'],900,time=>{
     const material=new NodeMaterial()
@@ -94,6 +95,7 @@ export function createGroove({u}:Pick<Sky,'u'>,over:Over,routes:Readonly<Record<
         slim.assign(wide.div(long.add(wide)))
         const off=along.mul(corner.y).mul(long.add(wide)).add(vec2(along.y.negate(),along.x).mul(corner.x).mul(wide)).toVar()
         mv.xy.addAssign(off)
+        sunny.assign(sunAt(p.add(vec3(0,.1,0))))
         high.assign(p.y.add(off.y).sub(born.y))
         lit.assign(vec3(0))
         if(lamps)If(u.night.greaterThan(.02),()=>{
@@ -114,7 +116,7 @@ export function createGroove({u}:Pick<Sky,'u'>,over:Over,routes:Readonly<Record<
       const end=vec2(at.x,max(0,at.y.abs().sub(one).add(slim)).div(max(slim,.001))),air=mix(u.skyMid,u.horizon,.4) as unknown as Node<'vec3'>
       const body=one.sub(dot(at,at)).max(0).toVar(),torn=grains.sample(at.mul(vec2(.05,.018)).add(own.mul(vec2(.97,.61)))).level(float(0)).x as unknown as Node<'float'>
       const sheet=body.sqrt().mul(smoothstep(spent.mul(.3).add(.36),spent.mul(.3).add(.52),torn)).mul(smoothstep(-.03,.015,high)).mul(one.sub(spent.mul(spent)))
-      return vec4(air.mul(1.05).add(u.sunlight.mul(u.sunBright).mul(.12)).add(lit),alpha.mul(select(kind.greaterThan(.5),sheet,one.sub(smoothstep(.35,1,length(end))))).mul(over.clear(ahead)))
+      return vec4(mix(u.shaded,air.mul(1.05).add(u.sunlight.mul(u.sunBright).mul(.12)),sunny).add(lit),alpha.mul(select(kind.greaterThan(.5),sheet,one.sub(smoothstep(.35,1,length(end))))).mul(over.clear(ahead)))
     })()
     return material
   })
