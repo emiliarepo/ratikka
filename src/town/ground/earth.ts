@@ -3,7 +3,7 @@ import {abs,cos,dot,float,floor,fract,length,max,min,mix,sin,smoothstep,step,vec
 import {trodden} from '../../render/wear.js'
 import {surfaceId,type Tile} from './spatial.js'
 
-// Bare earth on Ultra: where feet wore the grass away, where a bank slid, and along the edges of a lawn. Close by it is no colour but
+// Bare earth on Ultra: where feet wore the grass away, on the ways up a bank, and along the edges of a lawn. Close by it is no colour but
 // sand, grit, stones, twigs and the prints of shoes.
 
 type F=Node<'float'>
@@ -14,7 +14,7 @@ export interface Soil {
   p:V2;/** Metres that a pixel covers. */footprint:F;/** Which way the sun stands, level with the ground. */sun:V2
   /** The noise of the ground at so many texels to a metre, and four lots for the square that a point lies in. */
   grown:(p:V2,scale:number,shift?:number)=>F;lot:(cell:V2)=>Node<'vec4'>
-  /** 1 where a bank slid: larger stones and roots come out there, and nobody walks. */
+  /** 1 where a bank is worn: larger stones and roots come out there, and no print stays. */
   slid:F
 }
 
@@ -75,7 +75,7 @@ export function bareEarth(soil:Soil){
   const wood=twigs(soil)
   colour.mulAssign(wood.shade.mul(-.5).add(1))
   colour.assign(mix(colour,wood.colour,wood.body))
-  // Where a bank slid the roots of the grass and of the trees above it hang out.
+  // Where a bank is worn the roots of the grass and of the trees above it hang out.
   const run=grown(p,1.9).add(grown(p,6.1).mul(.34)).sub(.67).toVar(),wide=footprint.mul(.8).add(.004).toVar()
   const root=smoothstep(wide.add(.007),.004,abs(run)).mul(smoothstep(.4,.6,grown(p,.8))).add(smoothstep(wide.add(.003),.001,abs(run.add(grown(p,4.3).sub(.5).mul(.5)))).mul(.7)).min(1).mul(slid).mul(one.sub(smoothstep(.012,.04,footprint))).toVar()
   colour.mulAssign(smoothstep(.05,.0,abs(run.add(.012))).mul(slid).mul(-.3).add(1))
