@@ -47,6 +47,10 @@ test('strong sunlit colours stay off the edge of the screen, and others and the 
     let last=0
     for(let g=.3;g>=0;g-=.01){const [,now]=screen([.5,g,g/3],soft);assert.ok(!last||now<=last+.3);last=now}
   }
+  // The wine red of a pub tram stays red, and the orange red of a metro train leans to orange.
+  const [wine,orange]=[[.41,.006,.012],[.8,.06,.005]].map(([r,g,b])=>screen([r!*1.1,g!*.66,b!*.4],filmOf(1.55,.27,0,0,1)))
+  assert.ok(Math.abs(wine![1]!-wine![2]!)<14&&wine![1]!<60,`${wine}`)
+  assert.ok(orange![1]!-orange![2]!>25,`${orange}`)
   const soft=filmOf(1.55,.27,0,0,1)
   for(const sign of [[.6,.12,.03],[.05,.3,.12],[.05,.3,.6]])valueOf(develop(exposedBeforeFilm(vec3(...sign as [number,number,number]),soft),soft)).forEach((v,i)=>assert.ok(Math.abs(v-sign[i])<.02,`${sign}`))
 })
