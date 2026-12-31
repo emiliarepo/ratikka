@@ -12,14 +12,14 @@ const PIECE=10
 /** How much air each kind moves, beside a tram. */
 const BULK:Readonly<Record<string,number>>={car:.34,van:.48,lorry:.72,bus:.85,artic:.85}
 
-/** All that drives past the eye, piece by piece, the nearest first. */
-export function passersOf(routes:Readonly<Record<string,Line>>){
+/** All that drives past the eye, piece by piece, the nearest first. With `still` it also lists what stands, and for `reach` metres. */
+export function passersOf(routes:Readonly<Record<string,Line>>,{reach=REACH,most=BODIES,still=false}={}){
   const pose={} as Pose,all:(Passer&{far:number})[]=[]
   return (eye:{x:number;y:number;z:number},cars:Iterable<StreetVehicle>,trams:Iterable<Tram>):readonly Passer[]=>{
     all.length=0
     const add=(y:number,one:Passer)=>{
       const far=Math.hypot(one.x-eye.x,one.z-eye.z)-one.half
-      if(one.speed>1&&far<REACH&&Math.abs(y-eye.y)<LEVELS)all.push({...one,far})
+      if((still||one.speed>1)&&far<reach&&Math.abs(y-eye.y)<LEVELS)all.push({...one,far})
     }
     for(const {x,y,z,yaw,speed,type='car'} of cars){
       const body=BODY[type]
@@ -27,10 +27,10 @@ export function passersOf(routes:Readonly<Record<string,Line>>){
     }
     for(const {entry:{key,s,speed},train:{sections}} of trams){
       const route=routes[key]
-      if(!route||Math.abs(speed)<1)continue
+      if(!route||!still&&Math.abs(speed)<1)continue
       let long=0
       for(const {length} of sections)long+=length
-      const n=Math.max(1,Math.round(long/PIECE)),way=Math.sign(speed)
+      const n=Math.max(1,Math.round(long/PIECE)),way=Math.sign(speed)||1
       for(let i=0;i<n;i++){
         // The first piece is the one that goes ahead.
         const {x,y,z,tx,tz}=route.pose(s+way*long*(.5-(i+.5)/n),0,pose)
@@ -38,7 +38,7 @@ export function passersOf(routes:Readonly<Record<string,Line>>){
       }
     }
     all.sort((a,b)=>a.far-b.far)
-    if(all.length>BODIES)all.length=BODIES
+    if(all.length>most)all.length=most
     return all
   }
 }

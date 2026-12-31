@@ -13,7 +13,7 @@ import {showing} from './around.js'
 import {cutAt} from '../rain/cut.js'
 import {shivers} from '../stir/tremor.js'
 import {streakAt} from './streaks.js'
-import {glassMirror,groundMirrors,paintMirror} from './trace.js'
+import {glassMirror,groundMirrors,nearMirrors,paintMirror} from './trace.js'
 import {lightMap,passes,pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
@@ -34,7 +34,7 @@ const probe=():Probe=>{
 // belong to the page and not to a stage.
 export const street=probe(),pane=probe(),hall=probe()
 /** For the ground, which has no room for another picture. On Ultra `street` holds the sheet of all mirrors. */
-const groundMirror=groundMirrors(street.image)
+const groundMirror=groundMirrors(street.image),nearMirror=nearMirrors(street.image)
 /** The light over a place on the ground, as rough wet things show it. */
 const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
 /** Light for a rough wet stone that gives back `share` of it. A lamp or a window stays below white on stone, so its colour shows up to its middle. */
@@ -337,7 +337,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus())))})
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
   // Without drops a puddle is a plain mirror: houses and sky stand in it upside down, and no lamp is drawn out.
-  const mirror=env.toVar(),calm=still.mul(tossed.oneMinus()).toVar()
+  const close=vec4(0).toVar(),mirror=env.toVar(),calm=still.mul(tossed.oneMinus()).toVar()
   // A lamp or a lit window is many times as bright as white. It runs out long and softly, is white only near its lamp, and breaks up on the
   // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
   If(underLamps.wet.greaterThan(.01),()=>{
@@ -348,6 +348,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(LAMPS).add(1)).add(min(peak,.25)).div(max(peak,.001))
     env.mulAssign(mix(1,less.mul(mix(1,smoothstep(.3,.7,wave).mul(.7).add(.42),smoothstep(.2,.8,peak))),night))
     env.assign(mix(env,mirror,calm))
+    close.assign(nearMirror(world.add(vec3(0,.02,0)),normalize(way),float(.02)))
   })
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. From the upright side of a kerb it runs off,
   // so there it never lies thick enough to be a mirror.
@@ -377,6 +378,8 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
   wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(mix(.8,.1,still)))
+  // A car stands on its own picture, in its own colours, over the long lines of the lamps.
+  wet.assign(mix(wet,close.rgb.min(1.3).mul(.85),close.a.mul(calm.oneMinus()).mul(night).mul(film).mul(smoothstep(.05,.45,view.y).oneMinus())))
   // Broken water is pale: the threads by the kerb, and the haze of all the splashes over a street seen along the ground.
   const pale=skyAt(tones,vec3(0,1,0)).mul(.32).add(env.mul(.25)).toVar()
   wet.assign(mix(wet,pale,stream.mul(.5)))

@@ -34,6 +34,8 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
   const renderer = wildlifeRenderer()
   const visible: Animal[] = []
   const crossing: Animal[] = []
+  /** Birds that somebody else moves, such as those between the rails. */
+  const guests: {birds: readonly Animal[]} = {birds: []}
   let cache = new WeakMap<Tile, Animal[]>()
   let season = ''
   function update(frame: WildlifeFrame) {
@@ -91,11 +93,12 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
       }
     }
     if (visible.length > limit) visible.sort((a, b) => a.d2 - b.d2)
-    for (let i = 0; i < Math.min(limit-crossing.length-family.birds.length, visible.length); i++) renderer.draw(visible[i], light)
+    for (let i = 0; i < Math.min(limit-crossing.length-family.birds.length-guests.birds.length, visible.length); i++) renderer.draw(visible[i], light)
     for(const a of family.birds)renderer.draw(a,light)
     for(const a of crossing)renderer.draw(a,light)
+    for(const a of guests.birds)renderer.draw(a,light)
     if (roost) renderer.roost(roost,clock)
     renderer.flush()
   }
-  return {group: renderer.group, visible: visible as readonly Animal[], family, crossing, update, dispose: renderer.dispose}
+  return {group: renderer.group, visible: visible as readonly Animal[], family, crossing, guests, update, dispose: renderer.dispose}
 }

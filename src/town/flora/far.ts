@@ -104,11 +104,13 @@ export class PortraitMaterial extends SheenMaterial {
       const right=vec3(tree.y,0,tree.x.negate()),out=vec3(tree.x,0,tree.y)
       from.assign(cameraViewMatrix.mul(vec4(right.mul(light.x).add(vec3(0,light.y,0)).add(out.mul(light.z)),0)).xyz)
       mean.assign(body.x)
-      green.assign(smoothstep(.25,.7,body.z))
+      const needles=step(5.5,kind.x),bare=u.broadleaf.oneMinus(),bald=bare.mul(needles.oneMinus()).toVar()
+      // Snow on a bare twig is no leaf, and no sun shines through it.
+      green.assign(smoothstep(.25,.7,body.z).mul(bald.oneMinus()))
       wood.assign(green.oneMinus())
       sunk.assign(1)
       spray.assign(.1)
-      const needles=step(5.5,kind.x),bare=u.broadleaf.oneMinus(),snow=bare.mul(mix(1,body.y,needles)).mul(green).toVar(),sky=saturate(body.x.add(light.y.mul(.6))).toVar()
+      const snow=mix(bare.mul(body.y).mul(green),body.z,bald).toVar(),sky=saturate(body.x.add(light.y.mul(.6))).toVar()
       needled.assign(snow.oneMinus())
       // Leaves in the colours of those nearby, with the same change from the outside of a crown to its inside in autumn.
       const lot=fract(body.y.mul(7.31).add(sky.mul(3.7))),leaves=leafTone(seasonOf(u,tint,kind.x,tree.z,sky,tree.w,lot),body.y,sky)
@@ -117,8 +119,11 @@ export class PortraitMaterial extends SheenMaterial {
       // The upper half of a pine is orange, and the foot of a birch is black.
       const skin=mix(bark.mul(mix(mix(.09,1,smoothstep(1,4.5,tree.w.mul(kind.z))),1,step(.5,kind.x))),vec3(.34,.155,.066),step(5.5,kind.x).mul(step(kind.x,6.5)).mul(smoothstep(.3,.5,tree.w)))
       const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),smoothstep(.012,.04,radius),step(.5,kind.x))
+      // A bare twig is round, so what is seen of it looks at the eye, wherever its light comes from.
+      const twig=bald.mul(barked.oneMinus())
+      from.assign(mix(from,cameraViewMatrix.mul(vec4(out.add(vec3(0,.15,0)),0)).xyz,twig))
       // The crown shades its trunk.
-      const colour=mix(mix(byKind(TWIG,kind.x),skin,barked).mul(smoothstep(.1,.95,body.x).mul(.7).add(.3)),mix(bared?mix(freshOf(u,leaves),byKind(TWIG,kind.x),naked.greaterThan(.5).select(1,0)):freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
+      const colour=mix(mix(byKind(TWIG,kind.x),skin,barked).mul(mix(smoothstep(.1,.95,body.x).mul(.7).add(.3),1,bald)),mix(bared?mix(freshOf(u,leaves),byKind(TWIG,kind.x),naked.greaterThan(.5).select(1,0)):freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
       colour.assign(mix(colour,vec3(.72,.77,.84),snow))
       if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(bare).mul(.85)))
       // The leaves of the grown tree go one by one, and those of the picture come from its middle outwards.
