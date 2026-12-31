@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,Vector3,type BufferGeometry} from 'three'
 import {complete} from '../web/core/works.js'
-import {herbs,thicketSteps} from '../web/town/flora/thicket.js'
+import {KEPT,LONG,herbs,thicketSteps} from '../web/town/flora/thicket.js'
 import {createLow} from '../web/town/flora/low.js'
 import {floraUniforms} from '../web/town/flora/shader.js'
 import {vertexOf} from './fixtures/shader-uniforms.mjs'
@@ -28,6 +28,37 @@ test('a narrow bed holds a clipped hedge that stays on it, and the same one ever
     assert.ok(z>28.8&&z<30.6,`a shoot at ${z}`)
   }
   assert.deepEqual(grow(street).shoots.root,shoots.root)
+})
+
+test('a clipped hedge has long new shoots, and each of their pieces stands on the one below',()=>{
+  const {shoots}=grow(tile((x,z)=>z>29&&z<30.4?3:6)),long:number[]=[]
+  for(let i=0;i<shoots.n;i++){
+    assert.ok(shoots.sort[i]>=KEPT,'all of it is kept')
+    if(shoots.sort[i]>=LONG)long.push(i)
+  }
+  assert.ok(long.length>5&&long.length<shoots.n*.05,`${long.length} of ${shoots.n}`)
+  const place=(i:number)=>new Vector3().fromArray(shoots.root,i*4)
+  const lowest=long.filter(i=>!long.some(k=>k!==i&&place(k).y<place(i).y&&place(k).distanceTo(place(i))<.25))
+  // Those start on the hedge itself.
+  for(const i of lowest)assert.ok(Array.from({length:shoots.n},(_,k)=>k).some(k=>shoots.sort[k]<LONG&&place(k).distanceTo(place(i))<.01),'a shoot in the air')
+})
+
+test('single leaves come with the eye and go with it',()=>{
+  const u=floraUniforms(),low=createLow(u),bed=complete(low.plant(tile((x,z)=>z>29&&z<30.4?3:6),2,2,[],()=>false))
+  assert.ok(bed)
+  const far=bed.group.children.length
+  bed.update({x:30,z:90})
+  assert.equal(bed.group.children.length,far)
+  low.show(true)
+  bed.update({x:30,z:31})
+  const near=bed.group.children.length
+  assert.ok(near>far&&near<far+12,`${near-far} more to draw`)
+  bed.update({x:30,z:90})
+  assert.equal(bed.group.children.length,far)
+  bed.update({x:30,z:31})
+  bed.dispose()
+  assert.equal(bed.group.children.length,0)
+  low.dispose()
 })
 
 test('nothing grows on a track, or where a station has taken the ground',()=>{
@@ -72,8 +103,9 @@ test('a bed that is left behind keeps its hands off the leaves of the others',()
     gone++
     assert.ok(!Object.values(g.attributes).some(row=>needed.has(row)))
   })
+  const drawn=left.group.children.length
   left.dispose()
-  assert.equal(gone,left.group.children.length)
+  assert.equal(gone,drawn)
 })
 
 test('every leaf of a hedge and a weed can be seen',()=>{

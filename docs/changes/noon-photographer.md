@@ -1,1 +1,1 @@
-On Ultra a sunny summer noon now looks as a camera sees it: shade is deep, leaves are olive, white walls keep their detail and the sun is a small disc in a blue sky.
+On Ultra a sunny day now looks as a camera sees it: shade is deeper, white walls keep their detail and the sun is a small disc in a blue sky.

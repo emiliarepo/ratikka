@@ -147,7 +147,7 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free){
+function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free,blades:Point[]=[]){
   const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
@@ -430,6 +430,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       ![...row.shops,...row.doors].some(o=>o!==shop&&Math.abs(o.x-u)<('width' in o?o.width/2:1)+.1)):undefined
     if(beside!==undefined){
       const u=beside,h=y+3.03
+      blades.push(pt(u,h,1.2))
       box(u,h+.41,1.24,.055,.056,1.06,iron)
       box(u,h,1.21,.075,.72,.92,paint)
       const s=atlas.label(sign,paint,face)
@@ -538,14 +539,14 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
-    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[]
+    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[],blades:Point[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,notes:atlas.notes,label(name,bg,face){
       const {page,...place}=labels.label(name,bg,face)
       const ink=pages[page]??=batch(!!units)
       return {...place,ink}
     }}
-    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free)
+    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free,blades)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
@@ -573,6 +574,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     group.add(...meshes)
     group.userData.shops=lights
+    group.userData.blades=blades
     if(fitter?.units.length)units?.offer('shops '+tile.key,fitter.units)
     group.userData.dispose=()=>{
       if(fitter)units?.drop('shops '+tile.key,fitter.units)

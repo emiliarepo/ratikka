@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,cross,dFdx,dFdy,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sin,smoothstep,step,texture,varying,
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sin,smoothstep,step,texture,varying,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Lamplight} from '../gpu/lamplight.js'
 import {MOST_BODIES,dryRooms,listed,within} from '../dry.js'
 import {number} from '../gpu/nodes.js'
 import type {Cabin} from '../optics/cinema.js'
 import type {Cover} from '../optics/cover.js'
+import {soaking} from './air.js'
 import {stands} from '../water/seen.js'
 import {HOLLOW,earthPool} from '../rainlight/shaders.js'
 import type {Over} from '../showers.js'
@@ -193,9 +194,11 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
   Object.assign(material,{name:'Specks of rain',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:vec4(positionGeometry.xy,0,1)})
   material.fragmentNode=Fn(()=>{
-    const uv=vec2(screenUV.x,screenUV.y.oneMinus()).toVar(),p=cameraWorldMatrix.mul(vec4(over.eyeAt(uv),1)).xyz.toVar(),across=dFdx(p).toVar(),along=dFdy(p).toVar(),n=cross(across,along).normalize().toVar()
+    const uv=vec2(screenUV.x,screenUV.y.oneMinus()).toVar(),p=cameraWorldMatrix.mul(vec4(over.eyeAt(uv),1)).xyz.toVar()
     const view=p.sub(cameraPosition).toVar(),far=length(view).toVar(),share=float(0).toVar()
-    If(abs(n.y).greaterThan(.95).and(far.lessThan(REACH)).and(view.y.lessThan(-.2)),()=>{
+    // Ask the space for the normal. The change of `p` from point to point runs away from the eye where a roof ends before the street, and every
+    // edge of a car then counted as level ground and had a pale dotted line.
+    If(far.lessThan(REACH).and(view.y.lessThan(-.2)),()=>{If(over.normalAt(uv).dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).abs().greaterThan(.95),()=>{
       const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),rise=view.y.negate().div(far).toVar(),pixel=far.mul(.0011).toVar()
       // Before the feet each one can be told from the next, and as many as further off would be a pattern.
       const few=smoothstep(3,11,far).mul(.3).add(.25).toVar()
@@ -219,7 +222,7 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
       }
       share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
       If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
-    })
+    })})
     share.lessThan(.003).discard()
     const v=share.mul(mix(.62,.16,night))
     return vec4(mix(u.skyMid,u.horizon,.3).mul(v),v.mul(.6))
@@ -274,9 +277,10 @@ function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'p
     const seed=attribute<'vec3'>('seed','vec3'),place=vec4(2,2,2,1).toVar(),beat=tm.mul(seed.z.mul(.5).add(1.7)).add(seed.x.mul(17)).toVar(),turn=floor(beat).toVar()
     If(fract(seed.y.mul(91).add(turn.mul(.271))).lessThan(pour),()=>{
       const own=fract(seed.mul(vec3(1,1,7.7)).add(turn.mul(vec3(.6180,.4142,.7321)))).toVar(),found=landing(over,own.xy,float(SQUARE),ground).toVar(),p=found.xyz.toVar(),range=length(p.sub(cameraPosition)).toVar()
-      // Water stands in the hollows of the road, where the ground has its puddles. Elsewhere a film of it is only thick enough in hard rain.
+      // Water stands in the hollows of the road, where the ground has its puddles. Elsewhere a film of it is only thick enough in hard rain,
+      // and on a dry street there is none at all.
       const deep=smoothstep(.36,.62,grain(p.xz.mul(.293)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
-      const most=found.w.mul(smoothstep(SQUARE*.36,SQUARE*.5,range).oneMinus()).mul(deep).toVar()
+      const most=found.w.mul(smoothstep(SQUARE*.36,SQUARE*.5,range).oneMinus()).mul(deep).mul(smoothstep(.35,.7,soaking)).toVar()
       if(holdsAt){
         // Grass and sand drink the rain, and on paving the water itself has rings. These lie in the puddles of trodden earth.
         const held=holdsAt(p.xz).toVar(),pool=smoothstep(.0,.02,earthPool(grain(p.xz.mul(.293)).x,grain(p.xz.mul(HOLLOW)).x))

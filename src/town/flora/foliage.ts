@@ -5,6 +5,18 @@ import {random} from '../../core/random.js'
 
 /** The kinds of leaves, in the order of the layers. */
 export const SORTS=['birch','linden','maple','oak','cherry','willow','rowan','alder'] as const
+/** The shrubs of beds and hedges, whose pictures stand on sheets of their own. */
+export const SHRUBS=['hawthorn','currant','spiraea','cotoneaster','dogwood','lilac'] as const
+/** All of them by number, first those of trees. */
+const ALL=[...SORTS,...SHRUBS] as const
+/** The number of a shrub among all leaves. */
+export const shrubSort=(kind:number)=>SORTS.length+kind
+/** Metres that the blade of a shrub is long. */
+export const BLADE=[.04,.042,.031,.024,.058,.055] as const
+/** After the shrubs, the sheet of leaves ends with a head of flowers, and that of shoots with a dead twig and the same head. */
+export const HEAD_LEAF=SHRUBS.length,DEAD=SHRUBS.length*2,HEAD=DEAD+1
+/** Metres that a dead twig is long, and from its middle to either side. */
+export const DEAD_BOX=[.2,.06] as const
 /** Which leaves a species has, by its row in `species`. */
 export const sortOf=(id:number)=>({0:0,12:0,7:2,14:2,8:3,15:3,9:6,10:5,11:4} as Record<number,number>)[id]??1
 /** Shoots of one kind that differ. */
@@ -26,8 +38,10 @@ interface Kind {
   leaflets?:number
   /** The bare stalk before the blade, how many leaves a shoot has, how far apart they are, and at which angle they stand off. */
   stalk:number;many:number;gap:number;angle:number;pairs?:boolean
+  /** Degrees by which leaves differ in how they stand off. A shoot of narrow leaves in good order looks like a fern. */
+  loose?:number
 }
-const KINDS:Readonly<Record<typeof SORTS[number],Kind>>={
+const KINDS:Readonly<Record<typeof ALL[number],Kind>>={
   birch:{edge:[[0,0],[.015,.13],[.08,.29],[.19,.385],[.31,.375],[.47,.28],[.66,.155],[.84,.055],[1,0]],teeth:9,deep:.034,twice:true,veins:6,slope:.95,stalk:.34,many:9,gap:.44,angle:52},
   linden:{edge:[[.03,0],[-.05,.09],[-.075,.24],[-.01,.39],[.13,.485],[.31,.5],[.5,.43],[.68,.29],[.81,.135],[.89,.045],[1,0]],teeth:19,deep:.022,veins:6,slope:.8,stalk:.42,many:7,gap:.5,angle:58},
   maple:{sharp:true,edge:[[.02,0],[-.05,.07],[-.09,.2],[-.13,.31],[-.03,.33],[.0,.47],[.1,.4],[.2,.33],[.25,.44],[.33,.47],[.36,.6],[.47,.68],[.5,.53],[.6,.47],[.52,.36],[.45,.17],[.58,.2],[.66,.31],[.73,.2],[.85,.19],[.85,.08],[1,0]],
@@ -36,7 +50,13 @@ const KINDS:Readonly<Record<typeof SORTS[number],Kind>>={
   cherry:{edge:[[0,0],[.03,.09],[.14,.21],[.32,.285],[.5,.28],[.68,.2],[.83,.085],[.92,.03],[1,0]],teeth:21,deep:.016,veins:8,slope:.75,stalk:.26,many:8,gap:.36,angle:50},
   willow:{edge:[[0,0],[.06,.045],[.25,.088],[.5,.092],[.75,.06],[1,0]],teeth:0,deep:0,veins:12,slope:1.6,stalk:.07,many:13,gap:.2,angle:36},
   rowan:{edge:[[0,0],[.06,.09],[.25,.15],[.55,.155],[.82,.09],[1,0]],teeth:13,deep:.022,veins:8,slope:1.1,leaflets:6,stalk:.12,many:6,gap:.36,angle:54},
-  alder:{edge:[[0,0],[.05,.13],[.2,.31],[.42,.43],[.62,.45],[.8,.37],[.92,.2],[.95,.07],[.925,0]],teeth:12,deep:.022,twice:true,veins:7,slope:.75,stalk:.25,many:7,gap:.44,angle:55}
+  alder:{edge:[[0,0],[.05,.13],[.2,.31],[.42,.43],[.62,.45],[.8,.37],[.92,.2],[.95,.07],[.925,0]],teeth:12,deep:.022,twice:true,veins:7,slope:.75,stalk:.25,many:7,gap:.44,angle:55},
+  hawthorn:{sharp:true,edge:[[0,0],[.08,.04],[.17,.11],[.21,.25],[.28,.35],[.37,.38],[.41,.3],[.4,.19],[.49,.27],[.58,.35],[.67,.34],[.69,.25],[.67,.16],[.76,.2],[.84,.21],[.9,.16],[.96,.08],[1,0]],teeth:0,deep:0,veins:3,slope:.75,stalk:.3,many:11,gap:.34,angle:54},
+  currant:{edge:[[.03,0],[-.03,.1],[0,.27],[.13,.42],[.32,.5],[.44,.46],[.47,.3],[.52,.23],[.64,.27],[.78,.23],[.91,.12],[1,0]],teeth:9,deep:.036,veins:0,slope:0,palm:[[1,0],[.42,.46]],stalk:.36,many:10,gap:.36,angle:58},
+  spiraea:{edge:[[0,0],[.08,.09],[.3,.19],[.58,.18],[.84,.08],[1,0]],teeth:8,deep:.026,veins:5,slope:1,stalk:.08,many:12,gap:.4,angle:46,loose:75},
+  cotoneaster:{edge:[[0,0],[.05,.14],[.27,.29],[.55,.28],[.82,.14],[1,0]],teeth:0,deep:0,veins:4,slope:.8,stalk:.14,many:14,gap:.42,angle:56,loose:50},
+  dogwood:{edge:[[0,0],[.08,.18],[.32,.3],[.6,.25],[.83,.09],[1,0]],teeth:0,deep:0,veins:5,slope:1.35,stalk:.2,many:9,gap:.56,angle:56,pairs:true},
+  lilac:{edge:[[.03,0],[-.05,.1],[-.05,.25],[.07,.37],[.25,.39],[.46,.31],[.7,.16],[.88,.055],[1,0]],teeth:0,deep:0,veins:5,slope:.95,stalk:.32,many:9,gap:.58,angle:54,pairs:true}
 }
 
 /** Corners cut off twice, but for the two ends. */
@@ -68,7 +88,7 @@ function side({edge,sharp,teeth,deep,twice}:Kind):Pair[]{
 /** The box around a leaf, from the root of its stalk to its tip and to either side, for a blade that is one long. */
 export interface Box {from:number;to:number;half:number}
 export const leafBox=(sort:number):Box=>{
-  const k=KINDS[SORTS[sort]]
+  const k=KINDS[ALL[sort]]
   return {from:-k.stalk-.01,to:1.02,half:k.leaflets?.4:Math.max(...k.edge.map(([,v])=>v))+k.deep+.015}
 }
 
@@ -96,7 +116,7 @@ const drawnLeaves=new Map<number,Drawn>()
 export function drawLeaf(sort:number):Drawn{
   const known=drawnLeaves.get(sort)
   if(known)return known
-  const kind=KINDS[SORTS[sort]],n=LEAF_SIDE,{from,to,half}=leafBox(sort),data=new Uint8Array(n*n*4),cover=new Float32Array(n*n),stem=new Float32Array(n*n)
+  const kind=KINDS[ALL[sort]],n=LEAF_SIDE,{from,to,half}=leafBox(sort),data=new Uint8Array(n*n*4),cover=new Float32Array(n*n),stem=new Float32Array(n*n)
   const px=(u:number)=>(u-from)/(to-from)*n,py=(v:number)=>(v/half+1)/2*n,one=side(kind)
   // Each side of a real leaf is a little different from the other.
   const blade=(place:(u:number,v:number)=>Pair)=>fill(cover,n,[...one.map(([u,v])=>place(u,v)),...one.slice(1,-1).reverse().map(([u,v])=>place(u*.985+.008,-v*(sort===1?.9:.96)))])
@@ -152,13 +172,13 @@ const shoots=new Map<number,Shoot>()
 export function shootOf(sort:number,variant:number):Shoot{
   const key=sort*VARIANTS+variant,known=shoots.get(key)
   if(known)return known
-  const {many,gap,angle,pairs,stalk}=KINDS[SORTS[sort]],r=random(key*131+17),box=leafBox(sort),leaves:Sprig[]=[],twig:Pair[]=[]
+  const {many,gap,angle,pairs,stalk,loose=26}=KINDS[ALL[sort]],r=random(key*131+17),box=leafBox(sort),leaves:Sprig[]=[],twig:Pair[]=[]
   const last=pairs?Math.ceil((many-1)/2):many-1,bend=(r()-.5)*.5
   const at=(k:number):Pair=>[.12+k*gap,bend*Math.sin(k/last*2.4)*gap+(pairs?0:(k%2?.04:-.04))]
   for(let k=0;k<=last;k++){
     twig.push(at(k))
     for(const hand of k===last?[0]:pairs?[-1,1]:[k%2?1:-1]){
-      const a=hand*(angle+(r()-.5)*26)*Math.PI/180*(1.12-.35*k/last)+(hand?0:(r()-.5)*.4),long=(.74+.34*r())*(k===last?.92:k?1:.8)
+      const a=hand*(angle+(r()-.5)*loose)*Math.PI/180*(1.12-.35*k/last)+(hand?0:(r()-.5)*.4),long=(.74+.34*r())*(k===last?.92:k?1:.8)
       // The stalk grows from the twig, and the blade follows it.
       leaves.push({x:at(k)[0]+Math.cos(a)*stalk*long,y:at(k)[1]+Math.sin(a)*stalk*long,a:a*(.82+.3*r()),long,tone:r(),roll:(r()+r()-1)*1.1,nod:r()*.8-.2})
     }
@@ -215,13 +235,53 @@ export function drawShoot(sort:number,variant:number):Drawn{
   }
   return {side:n,data}
 }
+/** A head of small flowers from above, each with five petals. The second number is how much light it has. */
+function drawHead():Drawn{
+  const n=LEAF_SIDE,data=new Uint8Array(n*n*4),r=random(77),many=46
+  for(let i=0;i<n*n;i++){data[i*4]=0;data[i*4+1]=150;data[i*4+2]=128}
+  for(let k=many-1;k>=0;k--){
+    // The ones in the middle stand highest.
+    const far=Math.sqrt((k+.5)/many)*n*.41,a=k*2.4+r()*.3,x0=n/2+Math.cos(a)*far,y0=n/2+Math.sin(a)*far,size=n*(.062+.014*r()),turn=r()*6.28,light=.74+.26*r()
+    for(let y=Math.max(0,Math.floor(y0-size));y<=Math.min(n-1,y0+size);y++)for(let x=Math.max(0,Math.floor(x0-size));x<=Math.min(n-1,x0+size);x++){
+      const d=Math.hypot(x-x0,y-y0)/size,petal=.62+.38*Math.abs(Math.cos((Math.atan2(y-y0,x-x0)+turn)*2.5))
+      if(d>petal)continue
+      const i=(y*n+x)*4
+      data[i]=0;data[i+1]=Math.round(255*light*(d<.2?.5:.72+.28*d));data[i+3]=255
+    }
+  }
+  return {side:n,data}
+}
+/** A twig that has died and dropped its leaves, with its side twigs. */
+function drawDead():Drawn{
+  const n=SHOOT_SIDE,data=new Uint8Array(n*n*4),cover=new Float32Array(n*n),r=random(303)
+  const grow=(x:number,y:number,a:number,long:number,w:number,left:number)=>{
+    for(let k=0;k<6;k++){
+      a+=(r()-.5)*.3
+      const u=x+Math.cos(a)*long/6,v=y+Math.sin(a)*long/6*1.6,thin=w*(1-k*.1)
+      fill(cover,n,[[x,y-thin],[u,v-thin*.9],[u,v+thin*.9],[x,y+thin]])
+      x=u;y=v
+      if(left&&k<5)grow(x,y,a+(k%2?1:-1)*(.6+.4*r()),long*(.34+.2*r())*(1-k*.09),w*.62,left-1)
+    }
+  }
+  grow(0,n/2,0,n*.95,2.6,2)
+  for(let i=0;i<n*n;i++){
+    data[i*4]=128;data[i*4+1]=190;data[i*4+2]=128
+    data[i*4+3]=Math.round(Math.min(1,cover[i])*255)
+  }
+  return {side:n,data}
+}
 /** The pictures of all leaves and of all shoots, one after the other. */
 export interface Sheets {leaves:Uint8Array<ArrayBuffer>;shoots:Uint8Array<ArrayBuffer>}
-export function drawSheets():Sheets{
-  const one=LEAF_SIDE**2*4,two=SHOOT_SIDE**2*4,leaves=new Uint8Array(one*SORTS.length),shoots=new Uint8Array(two*SORTS.length*VARIANTS)
-  for(let sort=0;sort<SORTS.length;sort++){
-    leaves.set(drawLeaf(sort).data,sort*one)
-    for(let k=0;k<VARIANTS;k++)shoots.set(drawShoot(sort,k).data,(sort*VARIANTS+k)*two)
+function sheets(from:number,to:number,lastLeaves:readonly Drawn[]=[],lastShoots:readonly Drawn[]=[]):Sheets{
+  const sorts=Array.from({length:to-from},(_,i)=>from+i),join=(all:readonly Drawn[])=>{
+    const one=all[0].data.length,whole=new Uint8Array(one*all.length)
+    all.forEach(({data},i)=>whole.set(data,i*one))
+    return whole
   }
-  return {leaves,shoots}
+  return {leaves:join([...sorts.map(drawLeaf),...lastLeaves]),shoots:join([...sorts.flatMap(sort=>Array.from({length:VARIANTS},(_,k)=>drawShoot(sort,k))),...lastShoots])}
+}
+export const drawSheets=()=>sheets(0,SORTS.length)
+export function drawShrubs():Sheets{
+  const head=drawHead()
+  return sheets(SORTS.length,ALL.length,[head],[drawDead(),head])
 }

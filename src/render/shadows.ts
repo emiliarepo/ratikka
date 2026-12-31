@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {Fn,If,bool,cameraPosition,cameraProjectionMatrix,dot,float,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,screenSize,shadowPositionWorld,smoothstep,texture,uniform,vec2,vec4} from 'three/tsl'
+import {Fn,If,bool,cameraPosition,cameraProjectionMatrix,dot,float,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,screenCoordinate,screenSize,shadowPositionWorld,smoothstep,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
-import {liesIn,looksAround,softShade,underPixel} from './gpu/passes.js'
+import {heldBy} from './gpu/nodes.js'
+import {liesIn,looksAround,softShade,turnBlended,underPixel} from './gpu/passes.js'
 import {createPeopleSun} from './people-sun.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
@@ -252,7 +253,7 @@ class LayeredShadow extends ShadowNode {
    * pattern and turns around on the back of a sheet. Shadows then flicker on moving
    * walls. This is the normal of the surface itself. */
   override setupShadowCoord(builder:NodeBuilder){
-    const off=normalWorldGeometry.mul(reference('normalBias','float',this.shadow))
+    const off=normalWorldGeometry.mul(heldBy(this.shadow,'normalBias','float'))
     // Three writes this once for all materials. So it reads the place that each of them hands over, as a curtain asks outside its window.
     const at=shadowPositionWorld as Node<'vec3'>
     return super.setupShadowCoord(builder,lightShadowMatrix(this.sun).mul(vec4(at.add(off),1)))
@@ -267,7 +268,7 @@ class LayeredShadow extends ShadowNode {
     // Hand the last thirteen metres of the 152 m map to the distant sun.
     const fade=(within:Node<'float'>)=>smoothstep(0,.085,within)
     const look=(depthTexture:T.DepthTexture,at:Node<'vec3'>,bark?:Node<'float'>)=>{
-      const lies=liesIn(map,normalWorldGeometry),{slope,deep}=lies,pixels=reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>
+      const lies=liesIn(map,normalWorldGeometry),{slope,deep}=lies,pixels=heldBy(this.shadow,'mapSize','vec2')
       const compare=(q:Node<'vec2'>,depth:Node<'float'>)=>texture(depthTexture,q).compare(depth) as unknown as Node<'float'>
       const depth=(q:Node<'vec2'>)=>(texture(depthTexture).load(ivec2(q.mul(pixels).clamp(vec2(0),pixels.sub(1)))) as unknown as Node<'vec4'>).r
       const sun={compare,depth,pixels,way:this.display.reversedDepthBuffer?1:-1}
@@ -276,7 +277,7 @@ class LayeredShadow extends ShadowNode {
         const share=float(1).toVar(),soft=()=>{
           const wide=float(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
           const under=underPixel((shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),normalWorldGeometry,normalWorldGeometry.y,wide).toVar()
-          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy))
+          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy,turnBlended()))
         }
         // Nobody sees how soft a shadow is on a single leaf, and a crown has more of them behind each other than any other thing has sides.
         if(bark)If(bark.greaterThan(.5),soft).Else(()=>{
@@ -293,11 +294,11 @@ class LayeredShadow extends ShadowNode {
       // the foot of a post from the shadow of a distant roof. Read the
       // same depth texture with the same comparison sampler.
       const close=compare(at.xy,at.z.add(deep.mul(this.display.reversedDepthBuffer?5:-5)))
-      const ring=vec2(1).div(pixels).mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).mul(mix(1.85,.78,close)).toVar()
+      const ring=vec2(1).div(pixels).mul(heldBy(this.shadow,'radius','float')).mul(narrow).mul(mix(1.85,.78,close)).toVar()
       return mix(1,looksAround(sun,at,slope).lit(ring,0,5,5).div(5),within)
     }
     if(initialLevel.compact)return ({depthTexture,shadowCoord}:Asked)=>look(depthTexture,shadowCoord)
-    const on=reference('intensity','float',this.shadow) as unknown as Node<'float'>
+    const on=heldBy(this.shadow,'intensity','float')
     return ({depthTexture,shadowCoord}:Asked)=>Fn((builder:NodeBuilder)=>{
       const {lightingModel}=builder.context as {lightingModel?:{seesThrough?:boolean;glows?:boolean;bark?:Node<'float'>}},at=shadowCoord.toVar(),share=float(1).toVar(),rim=min(at,at.oneMinus()).toVar(),within=min(min(rim.x,rim.y),rim.z).toVar()
       // The normal that takes the light. A back, a blade, a wire and a crown have another one than their shape.

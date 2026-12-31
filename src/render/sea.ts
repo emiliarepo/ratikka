@@ -11,7 +11,7 @@ import type {Keep} from './gpu/openings.js'
 import {clearAir,cloudsOver,createAir,rimmed,stormy} from './sky.js'
 import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
 import {plates} from './pack.js'
-import {laneAt,lull,ruffled} from './calm.js'
+import {laneAt,ruffled,stillAt} from './calm.js'
 import {pelted,spattered} from './sea-rain.js'
 import {rainVeil} from './storm.js'
 import {wakeAt} from './wakes.js'
@@ -411,10 +411,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Long slicks lie between the ripples of a light wind.
       const slick=smoothstep(.36,.6,noise(uv.mul(vec2(.031,.0085)).add(vec2(.002,-.01).mul(phase)))).mul(.62).add(.38)
       a.z.mulAssign(mix(slick,1,smoothstep(4,10,breeze(strength))))
-      // On a calm evening smooth lanes carry the clouds and the far shore, between darker ones that the last air ruffles.
-      const lane=laneAt(p).toVar(),bare=one.sub(max(freeze.mul(.96),pack.mul(.8)))
-      a.y.assign(ruffled(a.y,lane,.85).mul(mix(1,bare,lull)))
-      a.z.assign(ruffled(a.z,lane,.6).mul(mix(1,bare,lull)))
+      // On a calm evening, and in the lee of land in a light wind, smooth lanes carry the clouds and the far shore, between darker ones that the last air ruffles.
+      const calm=stillAt(shelter,breeze(strength)).toVar(),lane=laneAt(p,calm).toVar(),bare=one.sub(max(freeze.mul(.96),pack.mul(.8)))
+      a.y.assign(ruffled(a.y,lane,.85,calm).mul(mix(1,bare,calm)))
+      a.z.assign(ruffled(a.z,lane,.6,calm).mul(mix(1,bare,calm)))
       const wake=wakeAt(p,pixel),stirred=wake.still.mul(smoothstep(.22,.72,noise(p.mul(.13)).mul(.5).add(noise(p.mul(.47)).mul(.5)))).toVar()
       a.yz.mulAssign(one.sub(stirred))
       const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar(),rain=pelted(p,pixel,d,air.way,noise as (p:V2)=>F)
@@ -422,7 +422,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
       rough.addAssign(rain.rough.mul(bare))
       // Measured on real seas, the last air still leans the faces between the lanes this much. The spectrum has no such ripples in so light a wind.
-      rough.addAssign(lull.sub(lane).max(0).mul(bare).mul(stirred.oneMinus()).mul(.006))
+      rough.addAssign(calm.sub(lane).max(0).mul(bare).mul(stirred.oneMinus()).mul(.006))
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
       rough.addAssign(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02))
       // The rings come after that. They are thin, and taken as roughness they would wipe out what the water mirrors.

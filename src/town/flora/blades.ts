@@ -18,7 +18,7 @@ import {rockAt} from '../ground/rock/field.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
 import type {Low,LowPlants} from './low.js'
-import {bladeColour as colour,bladeTip as tip,drawn,skyOnGrass,swardPosition,swardSteps,tuftShape} from './sward.js'
+import {bladeColour as colour,bladeTip as tip,drawn,skyOnGrass,lampOnGrass,swardPosition,swardSteps,tuftShape} from './sward.js'
 
 export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
@@ -362,7 +362,8 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
     if(!initialLevel.compact)skyOnGrass(light,float(1),shared)
     // Thin leaves glow when the sun is behind them. At night the lamps light them, and those stand elsewhere.
     const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).mul(shared.night.oneMinus()).toVar()
-    directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
+    directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip.max(0)).mul(behind.mul(behind)).mul(1.5).add(1))
+    if(rich)lampOnGrass(light,shared.snow.oneMinus(),shared.night,select(tip.lessThan(0),1,tip))
   })
   Object.assign(material,{dry:true} satisfies Dry)
   material.side=T.DoubleSide
