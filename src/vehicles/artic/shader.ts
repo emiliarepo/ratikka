@@ -80,8 +80,9 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
     a.assign(min(.89,rim.mul(.27).add(mix(.50,.70,pane.live))))
     if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
       // A true mirror needs the share that glass has: little of what falls straight on it, and most along the side.
-      const share=pow(one.sub(facing.clamp(0,1)),5).mul(.86).add(.12).toVar()
-      reflected.assign(mix(reflected,vivid(reflected,one),daylight.oneMinus().mul(.45)))
+      const share=pow(one.sub(facing.clamp(0,1)),5).mul(.8).add(mix(.12,.19,daylight)).toVar()
+      // By day the street stands in far more light than the saloon, and a picture shows both alike.
+      reflected.assign(mix(reflected.mul(daylight.mul(.5).add(1)),vivid(reflected,one),daylight.oneMinus().mul(.45)))
       a.assign(share.mul(.62).add(.38))
       sum.assign(lit.mul(.05).add(reflected.mul(share)).div(a))
       // Rain on the outside of the pane: round drops and rivers before the lit saloon.
