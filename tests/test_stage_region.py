@@ -155,12 +155,12 @@ def test_a_stage_and_a_trial_run_every_last_step_in_order(monkeypatch, tmp_path)
             return result
         return run
     for name, result in dict(rail_bridge_ends={}, under_decks=[], metro_room=([], [], []), ramp_ground=([], 0), retaining_walls=(0, 0), house_passages=(0, 0), house_feet=(0, 0), slab_things=0,
-                             train_room=({}, {}), bridge_rails=0).items():
+                             train_room=({}, {}), bridge_rails=0, fences=(0, {})).items():
         monkeypatch.setattr(getattr(stage, name), 'apply', step(name, result))
     monkeypatch.setattr(stage.house_cuts, 'mend', step('house_cuts', {}))
     stage.last_steps(tmp_path, [], [])
     assert done == ['rail_bridge_ends', 'under_decks', 'metro_room', 'ramp_ground', 'retaining_walls', 'ramp_ground', 'house_passages', 'house_feet', 'slab_things',
-                    'train_room', 'bridge_rails', 'house_cuts']
+                    'train_room', 'bridge_rails', 'house_cuts', 'fences']
 
 
 def test_a_bank_that_reaches_the_kept_level_is_not_lowered_twice():

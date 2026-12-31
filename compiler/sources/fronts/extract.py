@@ -79,16 +79,56 @@ def sources(pbf):
     return data
 
 
+# The upright survey gives these four fronts new corners. Keep the
+# original checks for cities built without the detailed shells.
+UPRIGHT = {
+    ('b743056', (89.2,-264.5,100.3,-263.8)): (89.77,-263.35,100.26,-263.85),
+    ('b743056', (100.3,-263.8,124.6,-306.3)): (100.26,-263.85,122.55,-303.63),
+    ('b742929', (124.6,-306.3,131.6,-319.7)): (124.58,-306.28,130.22,-316.42),
+    ('b740961', (216.8,-786.8,214.7,-819)): (216.85,-786.76,215.22,-819.03),
+}
+
+
+def joined(ends, hint):
+    """Follow a reviewed wall split into shorter, still aligned triangles."""
+    start, finish = np.reshape(hint, (2, 2))
+    for p, q in ends:
+        if np.max(abs(p-start)) >= .11:
+            continue
+        for last in ends[:, 1]:
+            if np.max(abs(last-finish)) >= .11:
+                continue
+            axis = last-p
+            length = np.linalg.norm(axis)
+            axis = axis/length
+            offset = (ends-p) @ [-axis[1], axis[0]]
+            along = (ends-p) @ axis
+            # A gap, a recess or the opposite face ends the run.
+            reach = 0.
+            for lo, hi in sorted(map(tuple, along[(abs(offset) < .04).all(axis=1)])):
+                if lo <= reach+.001 and lo >= -.001 and hi <= length+.001:
+                    reach = max(reach, hi)
+            if reach >= length-.001:
+                return p, last
+
+
 def plane(b, center, hint):
     a = np.frombuffer(base64.b64decode(b['tri']), '<i4' if b.get('wide') else '<i2').reshape(-1,3,3)*.01
     n = np.cross(a[:,1]-a[:,0],a[:,2]-a[:,0])
     order = (a[:,:,0]*n[:,2,None]-a[:,:,2]*n[:,0,None]).argsort(axis=1)
     ends = a[np.arange(len(a))[:,None],order[:,[0,2]]][:,:,[0,2]] + center
-    error = abs(ends-np.reshape(hint,(2,2))).max(axis=(1,2))
-    match = np.where((error<.11) & (abs(n[:,1])<.01*np.linalg.norm(n,axis=1)))[0]
-    if not len(match):
-        raise ValueError(f"Review wall change {b['id']} {hint}")
-    return ends[match[0]]
+    vertical = ends[abs(n[:,1]) < .01*np.linalg.norm(n,axis=1)]
+    for target in (hint, UPRIGHT.get((b['id'], tuple(hint)))):
+        if target is None:
+            continue
+        error = abs(vertical-np.reshape(target,(2,2))).max(axis=(1,2))
+        match = np.where(error < .11)[0]
+        if len(match):
+            return vertical[match[0]]
+    pieces = joined(vertical, hint)
+    if pieces is not None:
+        return pieces
+    raise ValueError(f"Review wall change {b['id']} {hint}")
 
 
 def build(city, pbf=PBF, out=OUT):
