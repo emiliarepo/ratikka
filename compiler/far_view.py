@@ -26,7 +26,8 @@ import struct
 
 import numpy as np
 
-from .geo import compact, own_city, pack, write
+from .geo import compact, pack, write
+from .own_city import own_city
 
 FILE = re.compile(r'(land|skyline)-(-?\d+)-(-?\d+)\.rc')
 TILE = 192

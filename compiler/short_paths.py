@@ -19,7 +19,7 @@ import json
 import math
 from pathlib import Path
 
-from .geo import own_city
+from .own_city import own_city
 
 NAME = 'paths-short.rc'
 PLACES = 6
