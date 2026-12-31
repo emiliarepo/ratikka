@@ -1,11 +1,14 @@
-import {growTree} from './nursery.js'
+import {growTree,paintTree} from './nursery.js'
+import type {Portrait} from './portrait.js'
+import type {Season} from './atlas.js'
 import type {Timber} from './timber.js'
 
+/** A tree to grow, and the season that its picture for far away shows. One that is `known` only needs the picture. */
+export interface Order {id:number;form:number;season:Season;known?:Timber}
 /** A tree that is ready. */
-export interface Grown {id:number;form:number;tree:Timber}
-self.onmessage=({data}:MessageEvent<readonly (readonly [id:number,form:number])[]>)=>{
-  for(const [id,form] of data){
-    const tree=growTree(id,form)
-    self.postMessage({id,form,tree} satisfies Grown,{transfer:[tree.position.buffer,tree.normal.buffer,tree.grain.buffer,...tree.rings.map(({index})=>index.buffer)]})
-  }
+export interface Grown {id:number;form:number;tree?:Timber;picture:Portrait}
+self.onmessage=({data:order}:MessageEvent<Order>)=>{
+  const {id,form,season,known}=order,tree=known??growTree(id,form),picture=paintTree(tree,id,season),given=[picture.light.buffer,picture.body.buffer]
+  if(known)self.postMessage({id,form,picture} satisfies Grown,{transfer:given})
+  else self.postMessage({id,form,tree,picture} satisfies Grown,{transfer:[...given,tree.position.buffer,tree.normal.buffer,tree.grain.buffer,tree.shade.buffer,...tree.rings.map(({index})=>index.buffer)]})
 }

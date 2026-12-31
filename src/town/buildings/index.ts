@@ -17,7 +17,7 @@ import {finite,list,record} from '../../core/rc.js'
 import {complete,type Work} from '../../core/works.js'
 import {skyline} from './heights.js'
 import {dress,neighbours,outlines,skylineRows,type Row,type Finish} from './residential/dress.js'
-import {blankGable,frontScore,registerFacts} from './residential/typology.js'
+import {blankGable,blindEnd,frontScore,registerFacts,secondTone,slabHouse,tiled} from './residential/typology.js'
 import {stationShells} from './residential/stations.js'
 import type {Ring} from './solid/outline.js'
 import type {PitchedRoof} from './solid/pitched.js'
@@ -53,6 +53,8 @@ interface Plane extends WallExtent,BayPlane {
   drain?:number
   triangles:Triangle[]
   nx:number;ny:number;nz:number;distance:number
+  /** A short end without windows, in the second tone of the house. */
+  gable?:boolean
   /** The passage that this wall lines. It has no windows. */
   lane?:Gateway
   /** The triangles of a warped front that do not lie on its broadest plane. */
@@ -662,8 +664,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const size=(metres:number)=>{const v=Math.round(clamp(metres/16,0,1)*65535);return [v>>8,v&255]}
     atlas.push(...size(pitch),...size(step))
     p.offset=atlas.length/4
-    if(blankGable(b,p.hi-p.lo,longest)){
-      for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,0)
+    const closed=blankGable(b,p.hi-p.lo,longest)
+    if(p.finish===0&&modelled()&&ordinary(b)&&(b.mesh?blindEnd(b,p.hi-p.lo,longest):closed&&slabHouse(b)))p.gable=true
+    if(closed||p.gable){
+      for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,p.gable&&tiled(b.seed)?CLAD:0)
       describe(p)
       continue
     }
@@ -844,6 +848,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
 
 /** The last byte of a cell with a street door above the lowest floor, and of a window in the bay that would have the door of its wall. */
 const DOOR=12,WINDOW=5
+/** The last byte of a cell without a window in a gable of tile. */
+const CLAD=1
 /** The last byte of a window on the street floor with a window of the cellar below it. */
 const CELLAR=8
 /** The last byte of the glazed door to a balcony that hangs outside the wall. */
@@ -1034,9 +1040,11 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   // construction period. Zero keeps an undated elevation unclassified.
   const era=!b.year?0:b.year<1960?1:b.year<1990?2:3
   // Windows that have models close by are painted as those are. The part of the style after the point says how old they look.
-  const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,belt=deep&&modelled()&&!roof&&!b.landmark&&levels>1&&b.top-base>=6&&coursed(b)
+  const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,belt=deep&&modelled()&&!roof&&!b.landmark&&levels>1&&b.top-base>=6?coursed(b):undefined
   // The ledge above the street floor is a model on some houses. The half step after the age says so, and then the wall does not paint one too.
-  const look=typ+(age?AGES.indexOf(age)+1:0)/8+(belt?1/16:0)
+  // The quarter step says that every floor has a band, whose shade the wall paints, and an eighth that shops
+  // leave no room for the lowest one.
+  const look=typ+(age?AGES.indexOf(age)+1:0)/8+(belt?.course?1/16:0)+(belt?.bands?1/32+(shops?.some(r=>r.shops.length)?1/64:0):0)
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const lane=plane?plane.lane:ny<-.999?lanes.find(l=>Math.abs(a[q+1]*.01-l.ceiling)<.005):undefined
@@ -1045,6 +1053,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     const under=!plane&&ny<-.95||!!lane
     if(under)color.setHex(facade).lerp(ceilingPaint,.6)
     else color.setHex(p?facade:cap)
+    if(p?.gable)color.setRGB(...secondTone(b.seed,color,true))
     const finish=lane?vault:under?soffit:buried&&ny>.999&&Math.abs(a[q+1]*.01-b.top)<.05?deck:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.

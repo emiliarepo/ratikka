@@ -90,6 +90,25 @@ test('the side of every car is pressed sheet: along the doors its normal never s
   }
 })
 
+test('no single corner of a panel is darker than its neighbours, or it shows as a smudge with straight sides',async()=>{
+  const {materials,parts}=await read(),paint=materials.indexOf('paint')
+  for(let i=0;i<SCULPTS;i++)for(const name of [String(i),i+'-half'])for(const [level,{position:p,normal:n,open,material,index}] of parts.get(name)!.entries()){
+    const near=new Map<number,Set<number>>(),join=(a:number,b:number)=>{
+      // Only corners that look the same way lie on one smooth sheet.
+      if(n[3*a]*n[3*b]+n[3*a+1]*n[3*b+1]+n[3*a+2]*n[3*b+2]>.9)near.set(a,(near.get(a)??new Set()).add(b))
+    }
+    for(let t=0;t<index.length;t+=3)if(material[index[t]]===paint)for(let k=0;k<3;k++){
+      const a=index[t+k],b=index[t+(k+1)%3]
+      join(a,b);join(b,a)
+    }
+    for(const [a,list] of near){
+      if(list.size<3)continue
+      const mean=[...list].reduce((sum,b)=>sum+open[b],0)/list.size,at=[0,1,2].map(k=>p[3*a+k].toFixed(2)).join()
+      assert.ok(mean-open[a]<.08*255,`body ${name}, level ${level}: the corner at ${at} sees ${open[a]} of the sky and its neighbours ${mean.toFixed()}`)
+    }
+  }
+})
+
 test('only Ultra asks for the sculpted cars, and the electric one shares the sizes of the tall one',()=>{
   const before=levels.indexOf(initialLevel)
   startGraphics(4)

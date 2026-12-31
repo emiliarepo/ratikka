@@ -1,0 +1,137 @@
+import {ConstantAlphaFactor,CustomBlending,DataArrayTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,OneFactor,PlaneGeometry,RGBAFormat,ZeroFactor} from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {SheenMaterial} from '../../render/gpu/lit.js'
+import {steady} from '../../render/gpu/nodes.js'
+import {rime} from '../../render/frost.js'
+import {NEEDLES,frosts} from '../../render/rime.js'
+import {byKind} from './bark.js'
+import {BARK,NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
+import {ACROSS,FRAME,HIGH,SIDES,THICK,type Portrait} from './portrait.js'
+import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,turnOf,wood,type FloraUniforms} from './shader.js'
+import {freshOf,leafTone,seasonOf} from './leaves.js'
+
+type F=Node<'float'>
+type V3=Node<'vec3'>
+type V4=Node<'vec4'>
+
+/** The pictures of all grown trees, eight for each. Which numbers they hold is in `portrait.ts`. */
+export function createAlbum(places:number){
+  const sheet=()=>{
+    const map=new DataArrayTexture(new Uint8Array(ACROSS*HIGH*4*SIDES*places),ACROSS,HIGH,SIDES*places)
+    map.format=RGBAFormat
+    map.magFilter=LinearFilter
+    map.minFilter=LinearMipmapLinearFilter
+    map.generateMipmaps=true
+    map.anisotropy=4
+    return map
+  }
+  const light=sheet(),body=sheet()
+  return {light,body,
+    put(place:number,picture:Portrait){
+      const at=place*SIDES*ACROSS*HIGH*4
+      ;(light.image.data as Uint8Array).set(picture.light,at)
+      ;(body.image.data as Uint8Array).set(picture.body,at)
+    },
+    /** Send what has come to the graphics card. */
+    show(){light.needsUpdate=body.needsUpdate=true},
+    dispose(){light.dispose();body.dispose()}}
+}
+export type Album=ReturnType<typeof createAlbum>
+
+/** What the pictures hang on. */
+export function easel(){
+  const g=new PlaneGeometry(2*FRAME.side,FRAME.top-FRAME.foot)
+  return g.translate(0,(FRAME.top+FRAME.foot)/2,0)
+}
+
+/** A tree far away. It takes the light as its leaves nearby do. With `trades` it comes in where the grown tree goes. */
+export class PortraitMaterial extends SheenMaterial {
+  constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean){
+    super()
+    const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),tree=varyingProperty('vec4','farTree')
+    const from=property('vec3','farFrom'),covered=property('float','farCovered'),mean=property('float','farMean'),green=property('float','farGreen')
+    this._from=from;this._mean=mean;this._green=green
+    this.positionNode=Fn(()=>{
+      const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,own=referenceAttribute('instanceColor','vec3') as unknown as V3
+      const origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),p=positionGeometry
+      instanceColor.assign(vec3(1))
+      const {sway}=gale(u,origin,phase,tall,p.y),eye=cameraPosition.xz.sub(origin.xz).toVar(),to=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()
+      // The picture from the nearest side, and the next one, which comes in while the eye goes round.
+      const turn=fract(atan(to.x,to.y).sub(turnOf(phase)).div(Math.PI*2)).mul(SIDES).toVar(),first=floor(turn.add(.5)).toVar(),off=turn.sub(first).toVar(),place=floor(own.x.div(8)).toVar()
+      way.assign(vec4(place.mul(SIDES).add(mod(first,SIDES)),place.mul(SIDES).add(mod(first.add(sign(off)).add(SIDES),SIDES)),off,smoothstep(.3,.7,off.abs())))
+      kind.assign(vec3(floor(own.x).sub(place.mul(8)),fract(own.x).mul(2),tall))
+      tint.assign(vec3(floor(own.y).div(255),own.z,fract(own.y)))
+      tree.assign(vec4(to.x,to.y,phase,p.y))
+      const placed=matrix.mul(vec4(to.y.mul(p.x),p.y,to.x.mul(p.x).negate(),1)).xyz.toVar()
+      placed.xz.addAssign(sway)
+      shown.assign(trades?bareTrade(u,phase,distance(origin.xz,u.eye.xz)):1)
+      return trades?select(shown.lessThanEqual(0),origin,placed):placed
+    })()
+    this.colorNode=Fn(()=>{
+      const step8=Math.PI*2/SIDES,at=uv(),dx=dFdx(at),dy=dFdy(at),wide=2*FRAME.side
+      const pictures=(map:DataArrayTexture,place:Node<'vec2'>,layer:F)=>texture(map,place).depth(floor(layer.add(.5)) as unknown as Node<'int'>).grad(dx,dy) as unknown as V4
+      /** One side, with each point moved to where it stands for an eye `turned` a little further round. */
+      const look=(layer:F,turned:F)=>{
+        const s=sin(turned).toVar(),c=cos(turned).toVar(),x=at.x.sub(.5).mul(wide),place=vec2(at).toVar()
+        for(let i=0;i<2;i++){
+          const stands=pictures(album.light,place,layer).w.sub(.5).div(.8)
+          place.x.assign(x.add(stands.mul(s)).div(c).div(wide).add(.5))
+        }
+        const light=pictures(album.light,place,layer).toVar(),b=light.xyz.sub(.5).mul(4)
+        return {light:vec3(b.x.mul(c).sub(b.z.mul(s)),b.y,b.x.mul(s).add(b.z.mul(c))),body:pictures(album.body,place,layer)}
+      }
+      const one=look(way.x,way.z.mul(step8)),light=vec3(one.light).toVar(),body=vec4(one.body).toVar()
+      const two=look(way.y,way.z.sub(sign(way.z)).mul(step8))
+      // Tufts go over from one side to the other one by one, as a mean of both would be glass where only one has leaves. Tufts smaller than a point do mix.
+      const tuft=floor(at.mul(vec2(ACROSS/2,HIGH/2))),order=fract(sin(dot(tuft,vec2(12.9898,78.233))).mul(43758.5453)),soft=clamp(max(dx.length(),dy.length()).mul(HIGH/2),.08,1).toVar()
+      const share=smoothstep(order.sub(soft),order.add(soft),way.w.mul(soft.mul(2).add(1)).sub(soft)).toVar()
+      light.assign(mix(light,two.light,share));body.assign(mix(body,two.body,share))
+      const right=vec3(tree.y,0,tree.x.negate()),out=vec3(tree.x,0,tree.y)
+      from.assign(cameraViewMatrix.mul(vec4(right.mul(light.x).add(vec3(0,light.y,0)).add(out.mul(light.z)),0)).xyz)
+      mean.assign(body.x)
+      green.assign(smoothstep(.25,.7,body.z))
+      wood.assign(green.oneMinus())
+      sunk.assign(1)
+      spray.assign(.1)
+      const needles=step(5.5,kind.x),bare=u.broadleaf.oneMinus(),snow=bare.mul(mix(1,body.y,needles)).mul(green).toVar(),sky=saturate(body.x.add(light.y.mul(.6))).toVar()
+      needled.assign(snow.oneMinus())
+      // Leaves in the colours of those nearby, with the same change from the outside of a crown to its inside in autumn.
+      const lot=fract(body.y.mul(7.31).add(sky.mul(3.7))),leaves=leafTone(seasonOf(u,tint,kind.x,tree.z,sky,tree.w,lot),body.y,sky)
+      const needle=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x))
+      const radius=body.y.mul(THICK),bark=byKind(BARK.map(([r,g,b],i)=>[r*(i?.105:.5),g*(i?.105:.5),b*(i?.105:.5)] as const),kind.x)
+      // The upper half of a pine is orange, and the foot of a birch is black.
+      const skin=mix(bark.mul(mix(mix(.09,1,smoothstep(1,4.5,tree.w.mul(kind.z))),1,step(.5,kind.x))),vec3(.34,.155,.066),step(5.5,kind.x).mul(step(kind.x,6.5)).mul(smoothstep(.3,.5,tree.w)))
+      const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),smoothstep(.012,.04,radius),step(.5,kind.x))
+      // The crown shades its trunk.
+      const colour=mix(mix(byKind(TWIG,kind.x),skin,barked).mul(smoothstep(.1,.95,body.x).mul(.7).add(.3)),mix(freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
+      colour.assign(mix(colour,vec3(.72,.77,.84),snow))
+      if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(bare).mul(.85)))
+      // The leaves of the grown tree go one by one, and those of the picture come from its middle outwards.
+      const own=trades?smoothstep(0,.7,shown):float(1),alpha=saturate(body.w.mul(1.12)).mul(own).toVar()
+      covered.assign(alpha)
+      return vec4(colour,alpha)
+    })()
+    // A leaf far away has no side. The light of its place says where it looks.
+    this.normalNode=normalize(from.add(cameraViewMatrix.mul(vec4(tree.x.mul(.25),.12,tree.y.mul(.25),0)).xyz))
+    this.roughnessNode=float(.92)
+    this.alphaTestNode=float(.04)
+    this.alphaTest=.3
+    this.outputNode=vec4(output.rgb,covered)
+    this.alphaToCoverage=true
+    this.blending=CustomBlending
+    this.blendSrc=OneFactor
+    this.blendDst=this.blendDstAlpha=ZeroFactor
+    this.blendSrcAlpha=ConstantAlphaFactor
+    this.blendAlpha=MARK
+    this.side=DoubleSide
+    steady(this,album.light,album.body)
+  }
+  private readonly _from:V3
+  private readonly _mean:F
+  private readonly _green:F
+  override setupLightingModel(){
+    const kind=varyingProperty('vec3','farKind'),needles=step(5.5,kind.x)
+    return new LeafLight(this._u,mix(15,mix(1,2,needles),this._green),float(.7),false,false,{is:this._green,upper:normalize(this._from),seen:float(1),far:float(1),vein:float(0),crown:{from:this._from,mean:this._mean,alone:1,needles}})
+  }
+}

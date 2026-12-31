@@ -402,8 +402,17 @@ function centralSigns(group:Group,geometry:Batch,through:boolean){
   return ()=>{dispose();map.dispose()}
 }
 
+/** The tunnel of the escalators is made of so many pieces, and every other one has a lit poster on both sides. */
+const PIECES=Math.ceil(centralBankRun/1.1)
+const lit=(i:number)=>i%2===1&&i>1&&i<PIECES-2
+/** The light of the posters on what lies beside them. */
+const posterGlow=(x:number,strength=.75,reach=.52)=>{
+  const i=Math.floor(x*PIECES/centralBankRun)
+  return 1+strength*[i-1,i,i+1].reduce((sum,k)=>sum+(lit(k)?Math.exp(-(((x*PIECES/centralBankRun-k-.5)/reach)**2)):0),0)
+}
+
 export function createMappedCentralBank(quality:'light'|'high',enclosed=false,streetSides?:ReadonlySet<CompassSide>,openNorthBalcony=false,upperBacking=true){
-  const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4,skirt:'metal'})
+  const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4,skirt:'metal',glow:enclosed?posterGlow:undefined})
   group.name='Rautatientori · mapped main escalators'
   bank.group.position.set(...centralBankFoot)
   bank.group.rotation.y=Math.atan2(-tz,tx)
@@ -442,19 +451,33 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   let disposeBanner:(()=>void)|undefined
   if(enclosed){
     const skin=0x5c514b,dark=0x302d31
-    const n=Math.ceil(end/1.1),clear=tunnelRoof(through)
+    const n=PIECES,clear=tunnelRoof(through)
     for(let i=0;i<n;i++){
       const a=i*end/n,b=(i+1)*end/n
       const u=escalatorHeight(a,end,rise),v=escalatorHeight(b,end,rise)
-      const panel=i%2===1&&i>1&&i<n-2
+      const panel=lit(i)
       for(const k of [-1,1]){
         const d=k*3.65
         const pane=(x:number,y:number,h:number,inset:number):Point=>[x,y+h,d-k*inset]
         const strip=(lo:number,hi:number,inset:number,tone:number,l:number,t:number)=>{
           geometry.quad(pane(a,u,lo,inset),pane(b,v,lo,inset),pane(b,v,hi,inset),pane(a,u,hi,inset),tone,[l,l,t,t])
         }
-        strip(-.55,clear,0,skin,.59,.79)
-        strip(.59,2.94,.012,0x292329,1.38,.46)
+        const foot=.59,knee=1.05
+        strip(foot,clear,0,skin,knee,1.7)
+        // Under the lamps the wall is brightest at its top, and beside each poster it takes some of its light.
+        const cuts=[foot,.91,1.5,2.15,2.64,2.94],fall=(h:number)=>1.55+.75*((h-.59)/2.35)**2
+        const beside=(x:number,h:number)=>fall(h)+(posterGlow(x,5.5,.66)-1)*Math.exp(-(((h-1.14)/.8)**2))
+        for(let c=1;c<cuts.length;c++)for(let j=0;j<3;j++){
+          const [l,h]=[cuts[c-1],cuts[c]],[from,to]=[a+(b-a)*j/3,a+(b-a)*(j+1)/3]
+          const at=(x:number,h:number)=>pane(x,escalatorHeight(x,end,rise),h,.012)
+          geometry.quad(at(from,l),at(to,l),at(to,h),at(from,h),0x352e33,[beside(from,l),beside(to,l),beside(to,h),beside(from,h)])
+        }
+        // Below the panels the wall takes what the posters throw down.
+        for(let j=0;j<3;j++){
+          const [from,to]=[a+(b-a)*j/3,a+(b-a)*(j+1)/3],down=(x:number)=>knee*posterGlow(x,1.6,.66)
+          const at=(x:number,h:number)=>pane(x,escalatorHeight(x,end,rise),h,0)
+          geometry.quad(at(from,-.55),at(to,-.55),at(to,foot),at(from,foot),skin,[.8,.8,down(to),down(from)])
+        }
         strip(.91,.934,.017,0xafa197,.45,1.37)
         strip(2.64,2.93,.017,0x564f4b,.37,1.23)
         strip(clear-.23,clear-.17,.17,0xf5ebd6,.58,1.27)
@@ -483,11 +506,17 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
           }
         }
       }
-      geometry.quad([a,u+clear,-3.65],[b,v+clear,-3.65],[b,v+clear,3.65],[a,u+clear,3.65],dark,[.76,.86,.92,.72])
-      geometry.box(a+.052,u+clear-.105,0,.074,.109,7.3,0x1f2227)
-      if(quality==='high')for(const k of [-1,1]){
+      // The ceiling shines beside its two rows of lamps and is darkest at the walls.
+      const across=[3.65,2.7,1.9,1.4,1.12,.97,.853,.73,.58,.3,0].flatMap((d,i,all)=>i<all.length-1?[-d,d]:[0]).sort((l,r)=>l-r)
+      const above=(d:number)=>1.35+2.4*Math.exp(-(((Math.abs(d)-.853)/.8)**2))+6*Math.exp(-Math.abs(Math.abs(d)-.853)/.2)
+      for(let j=1;j<across.length;j++){
+        const [l,r]=[across[j-1],across[j]]
+        geometry.quad([a,u+clear,l],[b,v+clear,l],[b,v+clear,r],[a,u+clear,r],dark,[above(l),above(l),above(r),above(r)])
+      }
+      geometry.box(a+.052,u+clear-.105,0,.074,.109,7.3,0x47464a)
+      for(const k of [-1,1]){
         const p=(x:number,y:number,d:number):Point=>[x,y+clear-.106,k*d]
-        geometry.quad(p(a,u,.82),p(b,v,.82),p(b,v,.887),p(a,u,.887),0x574e48)
+        geometry.quad(p(a,u,.8),p(b,v,.8),p(b,v,.907),p(a,u,.907),0xfff3df)
       }
     }
     const releaseGlass=lobby(geometry,group)

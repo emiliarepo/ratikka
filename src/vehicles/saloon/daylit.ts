@@ -5,7 +5,7 @@ import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {skyIn,tones,windowSun} from '../../render/rainlight/shaders.js'
-import {ACROSS,AWAY,CELL,FINE,UP,corner,distances,gather,slices,type Hall} from './gather.js'
+import {ACROSS,AWAY,FINE,TRAM,UP,distances,gather,slices,type Hall} from './gather.js'
 import {place,sight} from './glass.js'
 import {LAMPS,clearance,leaving,paneAt} from './sunlight.js'
 import {pixel} from './wear.js'
@@ -14,24 +14,25 @@ type F=Node<'float'>
 type V3=Node<'vec3'>
 const one=float(1)
 
-/** Room for the grids of so many slices of car bodies, one behind the other. */
-const DEEP=416,WIDE=ACROSS*6
+/** Room for the grids of so many slices of car bodies, one behind the other. A card takes 2048 slices of a texture, and the fine grid has three for each
+ * of these, so it lies in two halves beside each other. */
+const DEEP=1360,HALF=DEEP/2,WIDE=ACROSS*6
 let map:Data3DTexture|undefined,near:Data3DTexture|undefined,used=0
 /** What a body knows of its daylight: where its grid begins, the end of the room that it starts from, how many slices it has and the
  * other end; half the width of the room as a ray meets it, its ceiling and its floor, and 1 for the Artic; X and half the width of its
  * white and its warm lamps; where along the car the doors on its right and on its left are; and from where to where each white lamp is, if
- * they are not one line. */
-export class Daylight{constructor(readonly plan:Vector4,readonly shell:Vector4,readonly lamps:Vector4,readonly doors:Vector4,readonly tubes:Vector2){}}
+ * they are not one line; and the size of a cell of its grid with the height where that begins. */
+export class Daylight{constructor(readonly plan:Vector4,readonly shell:Vector4,readonly lamps:Vector4,readonly doors:Vector4,readonly tubes:Vector2,readonly grid=new Vector4(...TRAM.cell,TRAM.foot)){}}
 /** The lamps of a room, as X and half the width. */
 type Lamps=readonly [white:readonly [number,number],warm:readonly [number,number]]
 export interface Look {half:number;ceiling:number;floor:number;artic:boolean;lamps:Lamps;/** Metres from one white lamp to the next, and where one begins. */tubes?:readonly [pitch:number,from:number]}
 const FAR=99
 const known=new Map<string,Daylight>(),none=new Daylight(new Vector4(-1,0,0,0),new Vector4(1.12,2.69,.36,1),new Vector4(1,.01,1,.01),new Vector4(FAR,FAR,FAR,FAR),new Vector2)
 /** The middle of each door of a body, two on its right and two on its left. Their panes reach lower than any window. */
-export function doorsOf(panes:Hall['panes']){
+export function doorsOf(panes:Hall['panes'],low=1.15){
   const own=[1,-1].flatMap(side=>{
     const found:[number,number][]=[]
-    for(const {left,right} of panes.filter(p=>p.side===side&&p.base<1.15).sort((a,b)=>a.left-b.left)){
+    for(const {left,right} of panes.filter(p=>p.side===side&&p.base<low).sort((a,b)=>a.left-b.left)){
       const last=found.at(-1)
       if(last&&left-last[1]<.5)last[1]=right
       else found.push([left,right])
@@ -50,7 +51,7 @@ export const sheet=()=>{
 /** How far the nearest thing is from each point of those rooms. */
 const things=()=>{
   if(near)return near
-  const size=initialLevel.passes===3?[ACROSS*FINE,UP*FINE,DEEP*FINE] as const:[1,1,1] as const
+  const size=initialLevel.passes===3?[ACROSS*FINE*2,UP*FINE,HALF*FINE] as const:[1,1,1] as const
   near=new Data3DTexture(new Uint8Array(size[0]*size[1]*size[2]).fill(255),...size)
   Object.assign(near,{format:RedFormat,type:UnsignedByteType,minFilter:LinearFilter,magFilter:LinearFilter,unpackAlignment:1,needsUpdate:true})
   return near
@@ -60,12 +61,14 @@ export const follows=()=>initialLevel.passes===3
 /** Work out how the day lights this body, once for all bodies like it. */
 export function* dayIn(body:Object3D,hall:Hall,look=ARTIC):Work{
   if(!follows())return
-  const key=JSON.stringify([hall,look]),own=known.get(key)
+  // Cars that are turned round differ by a hair.
+  const key=JSON.stringify([hall,look],(_,v:unknown)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),own=known.get(key)
   if(own){body.userData.daylit=own;return}
   const deep=slices(hall),light=yield* gather(hall,look.lamps[0][0]),close=yield* distances(hall)
   // Another car may have worked it out meanwhile.
   const twin=known.get(key)
   if(twin){body.userData.daylit=twin;return}
+  if(used<HALF&&used+deep>HALF)used=HALF
   if(used+deep>DEEP)throw Error('No room for the daylight of another car')
   const {image}=sheet(),cells=image.data as unknown as Uint16Array
   for(let k=0;k<deep;k++)for(let j=0;j<UP;j++)for(let i=0;i<ACROSS;i++)for(let d=0;d<6;d++){
@@ -75,10 +78,11 @@ export function* dayIn(body:Object3D,hall:Hall,look=ARTIC):Work{
   }
   sheet().needsUpdate=true
   const fine=things()
-  ;(fine.image.data as unknown as Uint8Array).set(close,used*FINE*(ACROSS*FINE)*(UP*FINE))
+  const points=fine.image.data as unknown as Uint8Array,row=ACROSS*FINE,rows=UP*FINE,aside=used<HALF?0:row
+  for(let n=0;n<close.length/row;n++)points.set(close.subarray(n*row,(n+1)*row),(used%HALF*FINE*rows+n)*row*2+aside)
   fine.needsUpdate=true
   const {half,ceiling,floor,artic,lamps:[white,warm],tubes=[0,0]}=look
-  const plan=new Daylight(new Vector4(used,hall.from,deep,hall.to),new Vector4(half,ceiling,floor,Number(artic)),new Vector4(...white,...warm),doorsOf(hall.panes),new Vector2(...tubes))
+  const plan=new Daylight(new Vector4(used,hall.from,deep,hall.to),new Vector4(half,ceiling,floor,Number(artic)),new Vector4(...white,...warm),doorsOf(hall.panes,look.floor+.79),new Vector2(...tubes),new Vector4(...(hall.grid??TRAM).cell,(hall.grid??TRAM).foot))
   used+=deep
   known.set(key,plan)
   body.userData.daylit=plan
@@ -88,8 +92,12 @@ const planOf=(o:Object3D|null|undefined):Daylight=>{
   return none
 }
 const ownFour=(of:Exclude<keyof Daylight,'tubes'>)=>uniform(none[of],'vec4').onObjectUpdate(({object})=>planOf(object)[of])
-const plan=ownFour('plan'),shell=ownFour('shell'),lamps=ownFour('lamps'),doors=ownFour('doors')
+const plan=ownFour('plan'),shell=ownFour('shell'),lamps=ownFour('lamps'),doors=ownFour('doors'),grid=ownFour('grid')
+/** A point of the body in the cells of its grid. */
+const cellAt=(p:V3)=>p.sub(vec3(grid.x.mul(-ACROSS/2),grid.w,plan.y.sub(grid.z))).div(grid.xyz)
 const tubes=uniform(none.tubes,'vec2').onObjectUpdate(({object})=>planOf(object).tubes)
+/** Half the width of a room, its ceiling and its floor; and where along the car it begins and ends. */
+export const roomShell=shell.xyz,roomEnds=vec2(plan.y,plan.w),lampRow=lamps.xy
 /** The height of the ceiling, and 1 in the saloon of the long Artic. */
 export const ceilingAt=shell.y,artic=shell.w
 /** Metres along the car to the middle of the nearest door on this side. */
@@ -110,7 +118,7 @@ export const followed=step(0,plan.x).mul(max(artic,step(plan.y.sub(.02),place.z)
 /** The share of the open sky that reaches a face at `p` that looks along `n`, with the colours of all that it was thrown back by, and as W
  * what the lamps give it. */
 export const reaching=(p:V3,n:V3)=>{
-  const q=p.add(n.mul(CELL*.55)).sub(vec3(corner[0],corner[1],plan.y.sub(CELL))).div(CELL).toVar()
+  const q=cellAt(p.add(n.mul(grid.xyz).mul(.55))).toVar()
   const at=vec3(q.x.clamp(.5,ACROSS-.5),q.y.div(UP),q.z.clamp(.5,plan.z.sub(.5)).add(plan.x).div(DEEP)).toVar(),share=n.mul(n).toVar()
   const face=(way:number,towards:F)=>(texture3D(sheet(),vec3(at.x.add(select(towards.greaterThan(0),way,way+1).mul(ACROSS)).div(WIDE),at.yz),float(0)) as unknown as Node<'vec4'>)
   return face(0,n.x).mul(share.x).add(face(2,n.y).mul(share.y)).add(face(4,n.z).mul(share.z))
@@ -121,7 +129,10 @@ const grey=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 const GAIN=3.7
 const outdoors=vec3(skyIn).mul(.6).add(vec3(tones.skyMid).mul(.4)).toVar()
 /** The sky without most of its blue, which streets and walls take out of it. */
-export const day=mix(vec3(grey(outdoors)),outdoors,windowSun.mul(-.21).add(.35)).mul(mix(vec3(1),vec3(1.035,1,.93),windowSun)).mul(openSky).mul(windowSun.mul(.12).add(1)).toVar()
+const unroofed=mix(vec3(grey(outdoors)),outdoors,windowSun.mul(-.21).add(.35)).mul(mix(vec3(1),vec3(1.035,1,.93),windowSun)).mul(windowSun.mul(.12).add(1))
+export const day=unroofed.mul(openSky).toVar()
+/** The same where `open` is the share of the sky that this place has, for a room so long that its front is in a tunnel and its rear is not. */
+export const dayUnder=(open:F)=>unroofed.mul(open).mul(GAIN)
 
 /** Of the car body, and turned to the side that shows. */
 export const facing=normalize(vec4(normalWorldGeometry,0).mul(modelWorldMatrix).xyz.mul(faceDirection)).toVar()
@@ -138,10 +149,10 @@ export const roomLight=(dark:F)=>{
 }
 /** 1 in the open, and less where something is near: under a seat, in a corner, behind a panel. */
 export const nestled=()=>Fn(()=>{
-  const from=place.sub(vec3(corner[0],corner[1],plan.y.sub(CELL))).toVar(),shade=float(0).toVar()
+  const half=step(HALF-.5,plan.x).toVar(),shade=float(0).toVar()
   for(const [far,weight] of [[.07,.3],[.13,.38],[.21,.42]] as const){
-    const q=from.add(facing.mul(far)).div(CELL)
-    const free=(texture3D(things(),vec3(q.x.div(ACROSS),q.y.div(UP),q.z.clamp(.2,plan.z.sub(.2)).add(plan.x).div(DEEP)),float(0)) as unknown as Node<'vec4'>).r.mul(AWAY)
+    const q=cellAt(place.add(facing.mul(far)))
+    const free=(texture3D(things(),vec3(q.x.clamp(.2,ACROSS-.2).div(ACROSS).add(half).div(2),q.y.div(UP),q.z.clamp(.2,plan.z.sub(.2)).add(plan.x).sub(half.mul(HALF)).div(HALF)),float(0)) as unknown as Node<'vec4'>).r.mul(AWAY)
     shade.addAssign(one.sub(free.div(far*.86)).clamp(0,1).mul(weight))
   }
   return exp(shade.mul(-1.4))

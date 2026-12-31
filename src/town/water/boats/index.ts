@@ -42,7 +42,23 @@ function readMarine(data:unknown):MarineData|undefined{
 }
 
 import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {modelWorldMatrix,normalize,positionLocal,vec2,vec3,vec4} from 'three/tsl'
+import {dress} from '../../../render/dress.js'
+import {APART,POINTS,WAKES,surround,wakes} from '../../../render/wakes.js'
 import {vessel} from './models.js'
+
+/** How high the waves lift something at a place that is `size` metres long. */
+export type Lift=(at:Node<'vec2'>,size:number)=>Node<'float'>
+/** Lets a hull rise, pitch and roll on the waves that the water shows. */
+function afloat<M extends T.MeshLambertMaterial|T.MeshBasicMaterial>(material:M,lift:Lift|undefined,length:number,beam:number){
+  if(!lift)return material
+  const middle=modelWorldMatrix.mul(vec4(0,0,0,1)).xz,ahead=normalize(modelWorldMatrix.mul(vec4(1,0,0,0)).xz),right=vec2(ahead.y.negate(),ahead.x)
+  const at=(way:Node<'vec2'>,metres:number)=>lift(middle.add(way.mul(metres)),length*.4).toVar(),x=length*.32,z=beam*.5
+  const bow=at(ahead,x),stern=at(ahead,-x),starboard=at(right,z),port=at(right,-z)
+  const up=bow.add(stern).add(starboard).add(port).mul(.25).add(bow.sub(stern).mul(positionLocal.x).div(2*x)).add(starboard.sub(port).mul(positionLocal.z).div(2*z))
+  return dress(material,{positionNode:positionLocal.add(vec3(0,up,0))})
+}
 
 
 const {sin,cos,PI}=Math
@@ -119,24 +135,28 @@ function wash(length:number,beam:number,material:T.Material) {
   return mesh
 }
 
-export function createMarine(data?:unknown) {
+/** `lift` comes with the real waves of Ultra. There the water itself carries the waves and the foam behind a boat. */
+export function createMarine(data?:unknown,lift?:Lift) {
   const packed=readMarine(data)
   const group=new T.Group()
   group.name='Vesiliikenne'
-  const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  const light=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  const finish=(length:number,beam:number)=>({
+    paint:afloat(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),lift,length,beam),
+    light:afloat(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),lift,length,beam)
+  })
+  const small=finish(8,2.7),large=lift?finish(23,6):small,finishes=new Set([small,large])
   const foam=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide})
   foam.forceSinglePass=true
   const sea=packed?.sea??0
   const boats=(packed?.routes??[]).map((route,i)=>{
-    const {hull,length,beam,detail}=vessel(route.kind,i,paint,light)
+    const {paint,light}=route.kind==='ferry'?large:small,{hull,length,beam,detail}=vessel(route.kind,i,paint,light)
     const trail=wash(length,beam,foam)
     const root=new T.Group()
     root.name=route.id
     root.add(hull,trail)
     group.add(root)
     trail.position.y=.045
-    return {root,hull,trail,detail,route,locate:navigation(route),pose:{x:0,z:0,heading:0,phase:0}}
+    return {root,hull,trail,detail,route,length,beam,away:0,locate:navigation(route),pose:{x:0,z:0,heading:0,phase:0},before:{x:0,z:0,heading:0,phase:0}}
   })
   const markList=packed?.marks??[]
   const markColor=(kind:string)=>
@@ -185,24 +205,26 @@ export function createMarine(data?:unknown) {
   function update(ctx:MarineFrame,eye:{x:number;z:number}) {
     const winter=ctx.season==='winter'
     group.visible=!winter||markList.length>0
-    if(!group.visible)return
+    if(!group.visible){if(lift)wakes.live.value=0;return}
     const night=ctx.night??0
     // Pleasure boats stay home on a day of rain, but not for one shower.
     const rough=falling(ctx)
     foam.opacity=(.55*rough+.82*(1-rough))*(1-.9*night)
-    light.color.setRGB(.018+night*1.6,.062+night*1.54,.12+night*1.42)
+    for(const {light} of finishes)light.color.setRGB(.018+night*1.6,.062+night*1.54,.12+night*1.42)
     if(lanternMesh){
       const blink=night>.15?(.35+.65*(.5+.5*sin((ctx.clock??ctx.time)*2.4))):0
       lanternMesh.visible=night>.15
       lanternMat.color.setScalar(1+blink*1.4)
     }
-    for(const {root,hull,trail,detail,route,locate,pose} of boats) {
+    for(const boat of boats) {
+      const {root,hull,trail,detail,route,locate,pose}=boat
       if(winter){root.visible=false;continue}
       locate(ctx.clock??ctx.time,pose)
       const d2=(pose.x-eye.x)**2+(pose.z-eye.z)**2
       const sail=route.kind==='sloop', ferry=route.kind==='ferry'
       root.visible=d2<(ferry?2100:1250)**2 && !(sail&&(rough&&!ctx.turning||ctx.hour<6||ctx.hour>=22))
       if(!root.visible)continue
+      boat.away=d2
       detail(d2<(ferry?340:170)**2)
       root.position.set(pose.x,sea,pose.z)
       root.rotation.y=pose.heading
@@ -211,17 +233,34 @@ export function createMarine(data?:unknown) {
       hull.position.y=.038*chop*sin(phase)
       hull.rotation.x=.021*chop*sin(pose.phase*13711+pose.z*.02)+(sail?.074:0)
       hull.rotation.z=.008*chop*cos(phase)
-      trail.visible=d2<640**2
+      trail.visible=!lift&&d2<640**2
       trail.scale.z=1+.037*sin(phase)
+    }
+    if(lift)draw(ctx.clock??ctx.time)
+  }
+  /** Writes the nearest boats down for the water. */
+  function draw(clock:number) {
+    const near=boats.filter(boat=>boat.root.visible).sort((a,b)=>a.away-b.away).slice(0,WAKES)
+    wakes.live.value=near.length
+    for(let i=0;i<WAKES;i++) {
+      const boat=near[i]
+      if(!boat){wakes.hulls[i].set(1,1,0,0);continue}
+      const {before,route,length,beam}=boat
+      wakes.hulls[i].set(length,beam,route.speed,0)
+      for(let j=0;j<POINTS;j++) {
+        boat.locate(clock-j*APART,before)
+        wakes.course[i*POINTS+j].set(before.x,before.z,cos(before.heading),-sin(before.heading))
+      }
+      surround(i)
     }
   }
   function dispose() {
     group.removeFromParent()
     group.traverse(object=>{if(object instanceof T.Mesh)object.geometry.dispose()})
     group.clear()
-    paint.dispose()
-    light.dispose()
+    for(const {paint,light} of finishes){paint.dispose();light.dispose()}
     foam.dispose()
+    if(lift)wakes.live.value=0
     markMat.dispose()
     lanternMat.dispose()
   }
