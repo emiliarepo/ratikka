@@ -101,7 +101,7 @@ export function createWindows(ground:Streets,fronts:unknown,ways:Pavement['ways'
       if(!tile)continue
       let spots=known.get(tile)
       if(!spots&&round>=(again.get(tile)??0)){
-        const made=findSpots(tile.buildings.flatMap(b=>frontsOf(fronts,b)),pavement)
+        const made=findSpots(tile.buildings.flatMap(b=>frontsOf(fronts,tile,b)),pavement)
         if(made)known.set(tile,spots=made)
         else again.set(tile,round+30)
       }

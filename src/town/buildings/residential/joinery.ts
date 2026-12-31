@@ -1,7 +1,7 @@
 import type {BufferGeometry,Texture} from 'three'
 import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAttribute,OneFactor,OneMinusSrcAlphaFactor,Vector4,ZeroFactor} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,frameId,fwidth,int,interleavedGradientNoise,ivec2,floor,length,max,min,mix,mod,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
+import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,exp,faceDirection,float,fract,frameId,fwidth,int,interleavedGradientNoise,ivec2,floor,length,max,min,mix,mod,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
   referenceAttribute,renderGroup,screenCoordinate,select,sign,sin,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {withSwap} from '../../../render/gpu/marks.js'
 import {LitMaterial,SheenMaterial} from '../../../render/gpu/lit.js'
@@ -12,7 +12,8 @@ import {houseView} from '../../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
 import type {SkyUniforms} from '../../../render/weather.js'
-import {LIGHTS,NIGHTS} from '../shopfronts/looks.js'
+import {LONE,isOpen,type Hours} from '../../../render/shop-hours.js'
+import {LIGHTS} from '../shopfronts/looks.js'
 import {billow} from '../shopfronts/cloth.js'
 import {glint,masonryLight} from '../facade.js'
 import {daylightAt,BOUNCED,HOME,SHOP,SKYLIT,facing,grime,lampShare,lean,roomLamp,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
@@ -89,8 +90,8 @@ const TRIM:ReadonlySet<string>=new Set(['plaster','goods','canvas','granite'])
 /** Goods that come in other colours on the next shelf. */
 const MIXED:ReadonlySet<string>=new Set(['red','teal','amber','rose','sky'])
 
-/** `camera` is where the parts were chosen for, and `ready` how much of them may show yet. `shut` is the share of shops that are closed, for the fronts of shops. */
-export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonly string[],ready:F,shut?:F){
+/** `camera` is where the parts were chosen for, and `ready` how much of them may show yet. `shop` is what burns in each shop, for their fronts. */
+export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonly string[],ready:F,shop?:Hours){
   const seen=texture(grains),grit:Grains=p=>seen.sample(p.div(256)) as unknown as V4
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
@@ -104,7 +105,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }
   /** Bars and mouldings keep their size in a wider opening, and what lies between them stretches. */
   const {stretch,open:spots,kind}=madeOf(),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
-  const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.sub(shut?normalize(matrix.mul(vec4(1,0,0,0)).xyz).mul(lane('bay').w).add(normalize(matrix.mul(vec4(0,0,1,0)).xyz).mul(lane('bay').z)):0)
+  const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.sub(shop?normalize(matrix.mul(vec4(1,0,0,0)).xyz).mul(lane('bay').w).add(normalize(matrix.mul(vec4(0,0,1,0)).xyz).mul(lane('bay').z)):0)
   // What it stands for comes back by the same distance.
   const share=given(length(camera.sub(middle)),lane('trim').a).mul(ready),shown=varying(share),maskNode=taken(shown)
   const place=(local:V3)=>select(share.greaterThan(0),matrix.mul(vec4(local,1)).xyz,middle)
@@ -113,18 +114,18 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const row=table.element(kind),is=(names:ReadonlySet<string>)=>materials.reduce<Node<'bool'>>((any,name,i)=>names.has(name)?any.or(kind.equal(i)):any,kind.lessThan(0))
   const only=(name:string)=>kind.equal(materials.indexOf(name))
   const coat=lane('coat').rgb,trim=lane('trim').rgb
-  // What `fitOut` packs into the first number of a part of a shop: its light, what burns at night, whether it stands in the room behind the stage and
+  // What `fitOut` packs into the first number of a part of a shop: its light, whether it stands in the room behind the stage and
   // turns its side to the street, and the colours of its goods.
-  const code=lane('bay').x,bits=(from:number,count:number)=>mod(floor(code.div(from)),count),inRoom=shut?bits(32,2).greaterThan(.5):bool(false)
+  const code=lane('bay').x,bits=(from:number,count:number)=>mod(floor(code.div(from)),count),inRoom=shop?bits(32,2).greaterThan(.5):bool(false)
   const mixed=()=>{
     const hue=bits(128,4),rgb=row.rgb
     return select(is(MIXED),select(hue.equal(1),mix(vec3(dot(rgb,vec3(.3,.4,.3))),rgb.bgr,.6),select(hue.equal(2),mix(vec3(dot(rgb,vec3(.4,.4,.2))),rgb.brg,.5),select(hue.equal(3),mix(vec3(dot(rgb,vec3(.3,.5,.2))),rgb,.45),rgb))),rgb)
   }
   // The pale stripes of an awning, where it has none.
-  const plain=shut?only('linen').and(inRoom.not()).and(bits(128,2).greaterThan(.5)):bool(false)
-  const own=varying(select(plain,trim,select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shut?mixed():row.rgb))))) as unknown as V3
+  const plain=shop?only('linen').and(inRoom.not()).and(bits(128,2).greaterThan(.5)):bool(false)
+  const own=varying(select(plain,trim,select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shop?mixed():row.rgb))))) as unknown as V3
   // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane. They graze its sides.
-  const indoors=shut?positionGeometry.z.lessThan(-.125).or(inRoom):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
+  const indoors=shop?positionGeometry.z.lessThan(-.125).or(inRoom):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
     // Metres behind the glass. Of what turns its side to the street all of it counts as equally deep.
     pulled=length(matrix.mul(vec4(0,0,1,0)).xyz),behind=select(bits(64,2).greaterThan(.5),abs(lane('bay').w),abs(lane('bay').z).sub(fitted.z.mul(pulled)))
   // In the room lamps hang from the whole ceiling: they lie on whatever looks up and in arcs on the walls.
@@ -133,7 +134,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   // A shader may hand on no more than 16 values, so three of them share one.
   const lit=varying(vec3(select(inRoom,pooled,max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(select(normalGeometry.y.greaterThan(.9),.75,1.1)).add(abs(normalGeometry.x).mul(.42).div(dot(under,under).mul(1.3).add(1))).add(.3)),behind,select(inRoom,1,0))) as unknown as V3,beam=lit.x
   const flags=varying(vec4(select(indoors,1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,select(only('bulb'),.4,0)))) as unknown as V4
-  const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,0))),select(only('granite'),1,0),shut?fitted.y.add(bits(128,2).mul(3)):lane('bay').x.add(fitted.y))) as unknown as V4
+  const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,0))),select(only('granite'),1,0),shop?fitted.y.add(bits(128,2).mul(3)):lane('bay').x.add(fitted.y))) as unknown as V4
   const upon=varying(vec3(spots,lane('coat').a.add(fitted.y))) as unknown as V3,open=upon.xy,above=upon.z,n=normalWorldGeometry
 
   // The wall has no hole in the map of the shadows. So cloth asks for the sun outside, where its ray comes in, and whether that is in the opening.
@@ -142,26 +143,28 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const front=normalize(matrix.mul(vec4(0,0,1,0)).xyz),toSun=max(dot(u.sunDir,front),.08),depth=fitted.z.negate()
   const enters=fitted.xy.add(vec2(dot(u.sunDir,vec3(front.z,0,front.x.negate())),u.sunDir.y).div(toSun).clamp(vec2(-6),vec2(6)).mul(depth))
   const ray=varying(vec4(enters.x.div(grow.z.mul(.5).max(.01)),enters.y.div(grow.w.max(.01)),depth.add(.04).div(toSun),fitted.x.div(grow.z.mul(.5).max(.01)))) as unknown as V4
+  // Where a point of a shop is along its front, from the middle on, and above its own foot.
+  const along=shop?varying(vec2(lane('bay').w.add(fitted.x.mul(length(matrix.mul(vec4(1,0,0,0)).xyz))),fitted.y)) as unknown as V2:ray.xy
   const shaft=()=>{
     const gap=min(one.sub(abs(ray.x)),min(ray.y,one.sub(ray.y))),soft=fwidth(ray.xy)
     return smoothstep(0,max(soft.x,soft.y).add(.01),gap).mul(4.2)
   }
   const solid=Object.assign(new SheenMaterial(light=>{
     masonryLight(light,u,n)
-    if(!shut)light.directDiffuse.mulAssign(mix(1,shaft(),flags.x))
+    if(!shop)light.directDiffuse.mulAssign(mix(1,shaft(),flags.x))
     addLamplight(light,positionWorld,n)
-  }),{maskNode,dry:true},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
+  }),{maskNode,dry:true},shop?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
   // Cloth and leaves have no thickness.
   solid.side=DoubleSide
   solid.positionNode=place(fitted)
   // Of the cloth in a shop, only an awning hangs outside.
-  if(shut){
+  if(shop){
     const z=positionGeometry.z,cloth=only('canvas').or(only('linen')).and(z.greaterThan(.25)).and(inRoom.not()),hangs=z.greaterThan(1.2)
     const belly=select(cloth.and(hangs.not()),sin(z.sub(.27).clamp(0,1).mul(Math.PI)),0),hem=select(cloth.and(hangs),positionGeometry.y.add(.43).div(-.2).clamp(0,1),0)
     solid.positionNode=place(fitted).add(select(cloth.and(share.greaterThan(0)),billow(u)(matrix.mul(vec4(fitted,1)).xz,fitted.x,belly,hem,front),vec3(0)))
   }
   // Patterns lie on the side of the part that a face belongs to, not on the facet itself, or a chiselled stone would be all streaks.
-  const spot=varying(vec3(dot(matrix.mul(vec4(fitted.x,0,0,1)).xz,normalize(matrix.mul(vec4(1,0,0,0)).xz)),matrix.mul(vec4(0,fitted.y,0,1)).y,shut?fitted.z.mul(pulled):fitted.z)) as unknown as V3
+  const spot=varying(vec3(dot(matrix.mul(vec4(fitted.x,0,0,1)).xz,normalize(matrix.mul(vec4(1,0,0,0)).xz)),matrix.mul(vec4(0,fitted.y,0,1)).y,shop?fitted.z.mul(pulled):fitted.z)) as unknown as V3
   const turned=varying(normalGeometry) as unknown as V3,looks=abs(turned).toVar(),reach=fwidth(spot).toVar(),pixel=max(reach.x,max(reach.y,reach.z)).toVar()
   const metres=select(looks.z.greaterThan(max(looks.x,looks.y)),spot.xy,select(looks.x.greaterThan(looks.y),spot.zy,spot.xz)).toVar()
   const rough=property('float','joineryRoughness'),bent=property('vec2','joineryLean')
@@ -176,7 +179,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       const stone=granite(grit,metres,pixel,one),low=one.sub(smoothstep(.02,.5,finish.w.add(grit(metres.mul(2.3)).x.sub(.5).mul(.3)))).toVar()
       const damp=u.rain.mul(one.sub(u.snow)).mul(one.sub(smoothstep(.2,1.5,finish.w))).toVar()
       // A band over a shop is washed with its windows, so the rain has drawn little on it.
-      const runs=shut?select(finish.w.greaterThan(2.9),-.1,-.3):float(-.3)
+      const runs=shop?select(finish.w.greaterThan(2.9),-.1,-.3):float(-.3)
       out.mulAssign(stone.paint.mul(threads(grit,metres,pixel).mul(runs).add(1)).mul(one.sub(damp.mul(.34))))
       // Dry dirt from the street, in grains, up to where the splashes reach.
       const splash=smoothstep(.3,.62,low.mul(.75).add(grit(metres.mul(31)).x.sub(.5).mul(.5)).add(.02))
@@ -184,7 +187,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       rough.assign(stone.rough.sub(damp.mul(.36)))
       bent.assign(stone.lean)
     })
-    if(shut){
+    if(shop){
       const joint=(at:F,wide:F)=>smoothstep(0,max(.004,wide),abs(fract(at).sub(.5)).mul(-1).add(.5))
       If(only('boards'),()=>{
         const line=metres.x.div(.13),plank=floor(line),run=metres.y.div(1.9).add(fract(plank.mul(.618)))
@@ -209,21 +212,22 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       out.assign(mix(out,snow.rgb,lies))
       rough.assign(mix(rough,.9,lies))
     }
-    return out.mul(mix(evening(u.night,above),shut?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(select(only('boards').or(only('tiles')).or(n.y.greaterThan(.9)),1.1,2.3)),select(n.y.greaterThan(.9),.16,.3))):vec3(.16),inside))
+    return out.mul(mix(evening(u.night,above),shop?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(select(only('boards').or(only('tiles')).or(n.y.greaterThan(.9)),1.1,2.3)),select(n.y.greaterThan(.9),.16,.3))).mul(u.night.mul(-.55).add(1)):vec3(.16),inside))
   })()
   solid.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(n.add(vec3(n.z.mul(bent.x),bent.y,n.x.mul(bent.x).negate()))),0)).xyz).mul(faceDirection)
   // Behind glass no sky lies on a floor.
-  solid.roughnessNode=shut?mix(rough,.95,flags.x):rough
+  solid.roughnessNode=shop?mix(rough,.95,flags.x):rough
   solid.metalnessNode=finish.y
   // The picture has a shade of its own for corners, so the baked one only helps where that ends.
-  solid.aoNode=mix(open.x.mul(.65).add(.35),shut?mix(open.x.mul(open.x),open.x.mul(.6).add(.4),lit.z):open.x.mul(open.x),flags.x)
+  solid.aoNode=mix(open.x.mul(.65).add(.35),shop?mix(open.x.mul(open.x),open.x.mul(.6).add(.4),lit.z):open.x.mul(open.x),flags.x)
   solid.emissiveNode=Fn(()=>{
     const out=vec3(0).toVar()
-    if(shut)If(flags.x.greaterThan(.5),()=>{
-      const seen=own.mul(beam).mul(mix(open.x.mul(open.x),open.x.mul(.65).add(.35),lit.z)).toVar(),closed=step(bay.y.add(.004),shut),within=mod(floor(bay.x.div(32)),2)
+    if(shop)If(flags.x.greaterThan(.5),()=>{
+      const seen=own.mul(beam).mul(mix(open.x.mul(open.x),open.x.mul(.65).add(.35),lit.z)).toVar(),within=mod(floor(bay.x.div(32)),2),row=shop.at(floor(bay.y)).toVar()
       const light=LIGHTS.slice(1).reduce<V3>((all,rgb,i)=>select(mod(bay.x,8).equal(i+1),vec3(...rgb),all),vec3(...LIGHTS[0])).toVar()
-      // After closing time only some of the lamps burn, in every shop others.
-      const night=NIGHTS.slice(1).reduce<V2>((all,two,i)=>select(mod(floor(bay.x.div(8)),4).equal(i+1),vec2(...two),all),vec2(...NIGHTS[0])),trading=mix(1,mix(night.x,night.y,within),closed)
+      // After closing time only some of the lamps burn. A single one leaves a cone of light on what stands below it.
+      const off=abs(along.x.sub(fract(bay.y).sub(.5).mul(LONE))),wide=float(2.72).sub(along.y).mul(.24).add(.3),cone=exp(off.div(wide).pow2().negate())
+      const single=step(1.5,row.w),trading=mix(row.x.mul(mix(1,select(flags.w.greaterThan(.2),step(off,.35),cone),single)),row.y,within)
       // White goods under a lamp keep their shape. Half the strength of the lamps still shows beside a street in the shade.
       const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3)
       out.assign(thrownBack.div(thrownBack.mul(.55).add(1)).mul(light).mul(trading).mul(burns))
@@ -243,7 +247,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       })
     }
     // The lamp over a door burns all night.
-    If(flags.w.greaterThan(.2).and(flags.w.lessThan(.6)).and(shut?flags.x.lessThan(.5):bool(true)),()=>{out.assign(own.mul(lampShare(u,HOME).mul(1.9).add(.1)))})
+    If(flags.w.greaterThan(.2).and(flags.w.lessThan(.6)).and(shop?flags.x.lessThan(.5):bool(true)),()=>{out.assign(own.mul(lampShare(u,HOME).mul(1.9).add(.1)))})
     return out
   })()
 
@@ -269,33 +273,52 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   solid.outputNode=room.outputNode=withSwap(shown)
 
   const pane=Object.assign(new MeshBasicNodeMaterial(),{maskNode})
-  pane.positionNode=place(fitted)
+  // A grille is there only while its shop is shut.
+  const mesh=shop?only('inner').and(isOpen(shop.at(floor(lane('bay').y)))):bool(false)
+  pane.positionNode=select(mesh,middle,place(fitted))
   // It lies over what is behind, whose mark it keeps, but takes its turn among the solid things, before the wall.
   Object.assign(pane,{blending:CustomBlending,blendSrc:OneFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor,premultipliedAlpha:true,depthWrite:false})
   const local=varying(fitted) as unknown as V3
+  /** A lattice of steel. What is thinner than a pixel covers a share of it. */
+  const grille=(at:V2)=>{
+    const by=vec2(1/.13,1/.1),px=dot(fwidth(at),by).toVar(),thick=.09
+    const bars=(v:F)=>{
+      const drawn=max(px,thick),line=drawn.mul(.5).sub(abs(fract(v).sub(.5))).div(px.max(1e-5)).add(.5).clamp(0,1).mul(float(thick).div(drawn))
+      return mix(line,thick,smoothstep(.3,.7,px))
+    }
+    const over=at.mul(by).toVar(),steel=max(bars(over.x.add(over.y)),bars(over.x.sub(over.y))).mul(.94).toVar()
+    // The street lies on it, by day the sky and by night its lamps.
+    return vec4(vec3(.2,.21,.22).mul(throughGlass(u.skyMid)).add(vec3(.02,.016,.011).mul(u.night)).mul(steel),steel)
+  }
   const second=varying(select(only('inner'),1,0)) as unknown as F
-  pane.outputNode=Fn(()=>{
+  const glass=()=>{
     // The leaves hang as the wall paints them.
-    const {v}=across(),post=shut?float(0):postOf(age),leaf=leafOf({at:local.xy,half:grown.x,high:grown.y,post}),dice=diceOf(leaf.right,thrownFor()).toVar()
+    const {v}=across(),post=shop?float(0):postOf(age),leaf=leafOf({at:local.xy,half:grown.x,high:grown.y,post}),dice=diceOf(leaf.right,thrownFor()).toVar()
     const corner=leaf.at.toVar(),flat=vec2(dot(positionWorld.xz,vec2(n.z.negate(),n.x)),positionWorld.y)
-    const inner=second,old=shut?float(.12):select(post.greaterThan(0),.1,1),by=lean({at:corner,own:dice,old,metres:flat}).toVar()
+    const inner=shop?float(0):second,old=shop?float(.12):select(post.greaterThan(0),.1,1),by=lean({at:corner,own:dice,old,metres:flat}).toVar()
     // The second sheet hangs in a frame of its own in an old window, and in a new one it is sealed to the first and bends the other way. So everything
     // stands in the glass twice, a little apart.
-    by.assign(mix(by,lean({at:corner.negate(),own:dice.zxy,old,metres:flat.add(3.7)}),inner.mul(mix(.16,.45,old))))
+    if(!shop)by.assign(mix(by,lean({at:corner.negate(),own:dice.zxy,old,metres:flat.add(3.7)}),inner.mul(mix(.16,.45,old))))
     const away=thrown(v,n,by).toVar()
     // Both sheets of glass together give back what `twoPanes` says.
     const gloss=one.sub(twoPanes(facing(v,n)).oneMinus().sqrt()).toVar()
     // The same street as in the paint of the wall, or a window would change its colour where the two meet.
-    const mirrored=throughGlass(shut?shopMirror(away,n,by.mul(1.3)):trueMirror(bool(true),positionWorld.add(n.mul(.2)),away,()=>houseView(positionWorld,away,skySeen(u,away),tones.sunDir))).toVar(),pixels=fwidth(flat)
+    const mirrored=throughGlass(shop?shopMirror(away,n,by.mul(1.3)):trueMirror(bool(true),positionWorld.add(n.mul(.2)),away,()=>houseView(positionWorld,away,skySeen(u,away),tones.sunDir))).toVar(),pixels=fwidth(flat)
     mirrored.addAssign(u.sunlight.mul(u.sunBright).mul(glint(max(0,dot(away,u.sunDir)).toVar(),pixels.x.add(pixels.y))).mul(2))
     const dust=grime(corner,grit(flat.mul(vec2(6.1,9.7))).x,grit(vec2(flat.x.mul(17),flat.y.mul(.8)).add(dice.z.mul(31))).y).mul(one.sub(inner)).clamp(0,1).toVar()
     const film=vec3(.34,.32,.28).mul(u.skyMid).mul(dust)
     return vec4(mirrored.mul(gloss).add(film),max(gloss,dust))
+  }
+  pane.outputNode=Fn(()=>{
+    if(!shop)return glass()
+    const out=vec4(0).toVar()
+    If(second.greaterThan(.5),()=>{out.assign(grille(local.xy))}).Else(()=>{out.assign(glass())})
+    return out
   })()
 
   // The wall behind has no opening. A sheet that nobody sees stands in front of it and keeps it from being drawn there. That of a shop
   // comes whole with the first bit of its model, as the painted room then starts to move back behind the wall.
-  const plug=Object.assign(new MeshBasicNodeMaterial({colorWrite:false}),shut?{}:{maskNode})
+  const plug=Object.assign(new MeshBasicNodeMaterial({colorWrite:false}),shop?{}:{maskNode})
   plug.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),.012))
   const sheet=Object.assign(new MeshBasicNodeMaterial({colorWrite:false}),{maskNode})
   sheet.positionNode=place(fitted)

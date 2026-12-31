@@ -4,6 +4,7 @@ import { sign, fleet } from '../artic/finishes.js';
 import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
 import { blacken } from '../wiper.js';
+import { loosen, quiver } from '../shiver.js';
 import { Rounds } from '../../core/rounds.js';
 import { initialLevel } from '../../render/levels.js';
 import { modelled } from '../../render/models.js';
@@ -210,12 +211,13 @@ export function blade(group: T.Group, materials: Materials) {
   // The paint of the car would mirror the sky in arms as thin as these, and lay the slush of the street on them.
   if (real) blacken([arm, twin, rubber]);
   arm.name = 'Valmet wiper arm';
+  loosen(arm, 'wiper');
   rubber.name = 'Valmet wiper blade';
   const rounds = arm.userData.rounds = new Rounds(),
     period = Math.PI / 2;
   return (on: boolean, time?: number) => {
     const swing = 1 - Math.cos(4 * Math.min(period, rounds.step(on, period, time)));
-    arm.rotation.z = real ? TURN * (swing - 1) : -0.87 + 0.77 * swing;
+    arm.rotation.z = (real ? TURN * (swing - 1) : -0.87 + 0.77 * swing) + quiver(arm);
     if (!real) return;
     twin.rotation.z = arm.rotation.z;
     const along = REACH * Math.cos(arm.rotation.z), lean = arm.rotation.x;

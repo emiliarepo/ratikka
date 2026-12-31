@@ -9,7 +9,8 @@ import {materialOpacity} from 'three/tsl'
 import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
-import {contactShade,lampHead,painted} from '../render/dress.js'
+import {plainPiece} from '../render/packed.js'
+import {contactShade,glowHead,lampHead,painted} from '../render/dress.js'
 import {rimed} from '../render/rime.js'
 import {drainWater} from '../render/rain/drains.js'
 import type {Midnight} from '../core/midnight.js'
@@ -43,6 +44,7 @@ import {lampTint} from '../town/streets/lamp-colour.js'
 import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
 import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
+import {fenceSteps} from '../town/streets/fences/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {kerbstones} from '../town/streets/roads/stone.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
@@ -345,11 +347,13 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   if(stones)root.add(stones)
   kaarlenkatu(tile,level,props)
   yield
+  const fenced=yield* fenceSteps(tile,level,props)
+  if(fenced)root.add(fenced)
   markSetts(paint,tile)
   for(const steps of [water.meshing(drainWater(),'water into drains'),props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
     yield
     const mesh=yield* steps
-    if(mesh)root.add(mesh)
+    if(mesh)root.add(mesh.material===lamp?plainPiece(mesh):mesh)
   }
   return root
 }
@@ -574,7 +578,7 @@ export class Neighbours{
     this.lastClock=NaN
   }
   update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point,gait?:Gait){
-    lamp.emissiveIntensity=ctx.night*2.7
+    glowHead(lamp,ctx.night*2.7)
     const focus=eye.position,clock=game.clock
     saloonLoad.value=passengerLoad(clock)
     this.motorway?.update(clock,ctx.night,focus)

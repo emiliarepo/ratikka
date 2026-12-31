@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Work } from '../../core/works.js';
-import { bring, type Model } from '../../render/models.js';
+import { bring, type Model, type Shape } from '../../render/models.js';
 import { BLACK, METAL } from '../saloon/glass.js';
 import { coatedSteps, type Coats, type Placed } from '../modelled.js';
 import { join, settling } from './shut.js';
@@ -8,6 +8,7 @@ import { lampPlaces } from './cab.js';
 import { finishesByFleet, type Livery } from './livery.js';
 import type { Materials } from './finishes.js';
 import type { DoorMotion } from './body.js';
+import { markedShape, marksOn } from '../marks.js';
 
 /** Which body of the tram: a cab end with white or red lamps, a car on one bogie, or the one between them. */
 export type Body = 'head' | 'tail' | 'flank' | 'core';
@@ -23,15 +24,19 @@ function coats(body: Body, livery: Livery): Coats {
     lit = body === 'tail' ? 'tail' : 'head';
   return {
     white: { finish: 'paint', color: ends, surface: painted },
-    lower: { finish: 'paint', color: lower, surface: painted },
-    belt: { finish: 'paint', color: belt },
-    black: { finish: 'paint', color: 0x101923, surface: BLACK },
+    lower: { finish: 'paint', color: lower, surface: painted, deep: 1.5 },
+    belt: { finish: 'paint', color: belt, deep: 1.5 },
+    black: { finish: 'paint', color: 0x101923, surface: BLACK, deep: 1.5 },
+    // The same black where hands, bags and shoes have scratched it.
+    // Brighter than this and the paint would take a scratch for lacquer, which shines.
+    [MARKS]: { finish: 'paint', color: 0x101923, worn: 0x747b7e, surface: BLACK },
     glass: { finish: 'glass', color: 0x1b3746 },
     screen: { finish: 'glass', color: 0x304656 },
-    rubber: { finish: 'paint', color: 0x0c1218 },
+    // Rubber turns grey in the sun and stays black deep in a joint.
+    rubber: { finish: 'paint', color: 0x3a3f41, worn: 0x5b6061, deep: 2.4 },
     // Lighter than the seals, so that the light shows how round it is.
-    edge: { finish: 'paint', color: 0x343a40 },
-    dark: { finish: 'paint', color: 0x141c24 },
+    edge: { finish: 'paint', color: 0x555b5d, deep: 2 },
+    dark: { finish: 'paint', color: 0x141c24, deep: 1.6 },
     plastic: { finish: 'paint', color: 0x1a232c },
     lens: { finish: 'paint', color: 0x101923, surface: BLACK },
     dome: { finish: 'paint', color: 0x667587, worn: 0x8a97a4 },
@@ -39,7 +44,7 @@ function coats(body: Body, livery: Livery): Coats {
     // The bumper is dull plastic under a shoulder of silver lacquer.
     guard: { finish: 'paint', color: 0x4b535b, worn: 0x68717a },
     shoulder: { finish: 'paint', color: 0xb3bdc4 },
-    fin: { finish: 'paint', color: 0xb9c4ca },
+    fin: { finish: 'paint', color: 0xc6cfd3, deep: 2.2 },
     metal: { finish: 'paint', color: 0x4b5661 },
     deck: { finish: 'paint', color: 0x7b8893 },
     case: { finish: 'paint', color: 0xaab6bc },
@@ -84,6 +89,43 @@ type Leaf = Pick<DoorMotion, 's' | 't' | 'z' | 'single'>;
 /** The button is at the edge that opens. */
 const leafAt = ({ s, t, z, single }: Leaf) => at(0, 0, z, s, single ? 1 : -t);
 
+/** The name of the scratched black of the doors, both as a part and as a material. */
+const MARKS = 'marks';
+const scratched = new WeakMap<Model, Model>();
+/** The model with scratches on its door leaves: around the button, along the edge that opens, and where shoes and prams hit the foot. */
+function withMarks(model: Model): Model {
+  let whole = scratched.get(model);
+  if (whole) return whole;
+  const parts = new Map<string, readonly Shape[]>(model.parts);
+  for (const [seed, kind] of (['single', 'double'] as const).entries()) {
+    const { position } = model.parts.get(kind)![0];
+    let edge = 0;
+    for (let i = 2; i < position.length; i += 3) edge = Math.max(edge, position[i]);
+    // The rubber stands out over the end of the leaf. The panes leave narrow frames of black.
+    const w = edge - 0.004, shut: [number, number] = [w - 0.056, w - 0.016], hinge: [number, number] = [-w + 0.016, -w + 0.056];
+    const marks = marksOn([
+      { z: [w - 0.24, w - 0.03], y: [1.106, 1.194], count: 6, long: 0.22, half: 0.034, strong: 0.4, lean: 0.1 },
+      { z: [w - 0.29, w - 0.02], y: [1.106, 1.194], count: 10, long: 0.12, half: 0.0045, strong: 0.65, lean: 0.25 },
+      { z: shut, y: [0.75, 1.65], count: 5, long: 0.7, half: 0.017, strong: 0.35, up: true, lean: 0.02 },
+      { z: shut, y: [0.7, 1.75], count: 14, long: 0.2, half: 0.004, strong: 0.85, up: true, lean: 0.12 },
+      { z: hinge, y: [0.6, 1.5], count: 6, long: 0.16, half: 0.004, strong: 0.6, up: true, lean: 0.12 },
+      { z: [-w + 0.02, w - 0.02], y: [0.385, 0.545], count: 9, long: 0.4, half: 0.04, strong: 0.5, lean: 0.08 },
+      { z: [-w + 0.02, w - 0.02], y: [0.385, 0.545], count: 20, long: 0.18, half: 0.0055, strong: 1, lean: 0.25 },
+    ], seed + 1);
+    // The side draws in under the floor.
+    const shape = markedShape(marks, y => 1.2148 - 0.07 * (Math.max(0, 0.56 - y) / 0.396) ** 1.4, model.materials.length);
+    parts.set(MARKS + kind, [shape, shape]);
+    // Where the lips of two leaves meet, nothing lights the gap.
+    if (kind === 'double') {
+      const gap = markedShape([{ from: [edge - 0.001, 0.37], to: [edge - 0.001, 2.42], half: 0.0035, strong: 0 }], () => 1.2156, model.materials.indexOf('rubber'));
+      gap.open.fill(0);
+      parts.set('gap', [gap, gap]);
+    }
+  }
+  scratched.set(model, whole = { materials: [...model.materials, MARKS], parts });
+  return whole;
+}
+
 /** Shapes that all trams of a fleet share, by body and level. */
 const known = new Map<string, THREE.Group>();
 function* shapeOf(model: Model, body: Body, livery: Livery, level: number, tip: number, leaves: readonly Leaf[]): Work<THREE.Group | undefined> {
@@ -95,7 +137,8 @@ function* shapeOf(model: Model, body: Body, livery: Livery, level: number, tip: 
   if (!made) return;
   const doors: THREE.Group[] = [];
   if (level >= 0) for (const leaf of leaves) {
-    const door = yield* coatedSteps(model, [{ part: leaf.single ? 'single' : 'double', level, at: leafAt(leaf) }], colours, plain);
+    const kind = leaf.single ? 'single' : 'double';
+    const door = yield* coatedSteps(model, [kind, ...(level < 2 ? [MARKS + kind, ...(leaf.single ? [] : ['gap'])] : [])].map(part => ({ part, level, at: leafAt(leaf) })), colours, plain);
     if (!door) return;
     doors.push(door);
   }
@@ -122,9 +165,10 @@ export function shell(root: THREE.Group, now: THREE.Group, body: Body, livery: L
     lamps: THREE.Object3D[] = [],
     level = -1,
     near = 1;
-  const settleNow = settling(now, leaves);
-  function* build(model: Model): Work<THREE.Group | undefined> {
-    const whole = new THREE.Group(),
+  const settleNow = settling(now, leaves, root);
+  function* build(bare: Model): Work<THREE.Group | undefined> {
+    const model = withMarks(bare),
+      whole = new THREE.Group(),
       shapes: THREE.Group[] = [];
     for (const step of body === 'head' || body === 'tail' ? [0, 1, 2, -2, -1] : [0, 1, 2]) {
       const shape = yield* shapeOf(model, body, livery, step, tip, doors);

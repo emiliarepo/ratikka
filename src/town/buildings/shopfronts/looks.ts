@@ -1,4 +1,5 @@
 import {eatery} from './model.js'
+import {planOf} from '../../../render/shop-hours.js'
 import type {Age} from '../residential/sashes.js'
 import {TRADES,tradeOf,type Trade} from './room.js'
 
@@ -21,11 +22,8 @@ const paints:Readonly<Record<string,readonly number[]>>={
 /** The letters of the board: how they are cut, and whether all of them are capitals. */
 export const FACES=['bold 43px Arial, sans-serif','bold 44px Georgia, serif','italic 46px Georgia, serif','600 45px "Trebuchet MS", sans-serif','bold 47px "Arial Narrow", "Helvetica Neue", sans-serif'] as const
 const faces:Readonly<Record<string,readonly number[]>>={eat:[1,2,3,0],sell:[0,3,1,4,2]}
-/** What burns at night after a shop has shut, as shares of the lamps over the window and of those in the room: the window alone, one lamp at the back,
- * hardly anything, or a little of both. */
-export const NIGHTS=[[.72,.045],[.07,.4],[.14,.09],[.42,.2]] as const
 
-export interface Look {trade:number;light:number;cool:number;paint:number;face:number;capitals:boolean;night:number;blade:boolean;awning:Awning}
+export interface Look {/** When it shuts and what burns then, in `shop-hours.ts`. */plan:number;trade:number;light:number;cool:number;paint:number;face:number;capitals:boolean;blade:boolean;awning:Awning}
 /** None, one colour, or stripes. */
 export type Awning=0|1|2
 /** What carries the name: a deep board, a narrow one, a flat sheet of enamel, or nothing but letters on the stone. */
@@ -62,7 +60,7 @@ export function looksOf(shops:readonly Kept[]):readonly Look[]{
     const eats=eatery(kind)||kind==='bakery',group=eats?'eat':'sell',trade=tradeOf(kind,n%5)
     const light=other(suits[TRADES[trade]],n,before?.light),face=other(faces[group],Math.floor(n/3),before?.face)
     looks.push({trade,light,cool:COOLNESS[light],paint:other(paints[kind]??paints[group],Math.floor(n/5),before?.paint),face,capitals:face!==2&&n%7<5,
-      night:other([0,1,2,3],Math.floor(n/2),before?.night),blade:n%5<3,
+      plan:planOf(kind,Math.floor(n/2),before?.plan),blade:n%5<3,
       awning:awned.has(kind)&&!before?.awning&&Math.floor(n/7)%5<3?Math.floor(n/11)%3?1:2:0})
   }
   known.set(shops,looks)

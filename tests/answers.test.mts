@@ -78,6 +78,23 @@ test('what drives on the other track is no reason to leave',()=>{
   assert.equal(dueAt({x:0,z:3.2},tram(-30)),Infinity)
   assert.ok(Math.abs(dueAt({x:0,z:0},tram(-30))-25.4/11)<1e-9)
 })
+test('some birds flee from a tram on the next track, away from it, and the others stay',()=>{
+  let fled=0,stayed=0
+  const {flock,eye}=meet(),homes=flock.shown.map(({x,z})=>({x,z})),gone=new Set<number>()
+  for(const z0 of [-3.4,3.4]){
+    gone.clear()
+    for(let i=0;i<22*30;i++){
+      const row=tram(eye.x-60+11*i/30).map(b=>({...b,z:z0}))
+      flock.update(1/30,eye,{x:1,z:0},row,floor,1)
+      flock.shown.forEach((a,n)=>{
+        if(a.state==='fly')gone.add(n)
+        for(const b of row)assert.ok(a.y>3.4||Math.abs(a.x-b.x)>b.half||Math.abs(a.z-b.z)>b.wide,'a bird in the tram')
+      })
+    }
+    fled+=gone.size;stayed+=homes.length-gone.size
+  }
+  assert.ok(fled>1&&stayed>1,fled+' fled, '+stayed+' stayed')
+})
 test('birds do not come down into a tram that stands there',()=>{
   const {flock,eye}=meet()
   for(let i=0;i<40*15;i++){
