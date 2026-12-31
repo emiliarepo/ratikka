@@ -183,8 +183,6 @@ def main():
         # One day for all runs, or each has other clouds, and under cloud those are worth half a stop.
         page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16), day='2026-06-21')
         page.evaluate(code)
-        # The calendar draws a day by lot for each opening, and two runs would have two suns.
-        page.evaluate('()=>{player.stage.calendar.fixed=false}')
         for name in [name for name in VIEWS if name in (args.names or VIEWS)]:
             films, shown, told = take(page, name, args.samples, args.seconds)
             np.savez_compressed(args.out/f'{name}.npz', **{k: v.astype(np.float16) for k, v in films.items()})
