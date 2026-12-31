@@ -487,7 +487,7 @@ def assemble(folders, live, output, doors, restore_from=None):
             tiles[key] = tile
     from compiler import verges
     if verges.SOURCE.is_file():
-        verges.install(city, cells, kept={key: tiles[key] for key in FROZEN})
+        verges.install(city, cells, paths, kept={key: tiles[key] for key in FROZEN})
     # A building stands in one tile only, and the kept tiles choose first.
     owned = {b['id'] for key in FROZEN for b in tiles[key]['buildings']}
     kept = (kept | owned)-upright
