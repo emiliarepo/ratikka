@@ -39,6 +39,9 @@ test('whole centimetres leave no steps in a slope',()=>{
   const steps=Array.from({length:40},(_,k)=>high(96,86+k*.5)-high(96,85.5+k*.5))
   assert.ok(Math.max(...steps.map(Math.abs))<.0017,`${Math.max(...steps.map(Math.abs))}`)
 })
+test('what flies over the street knows the height at which it is drawn',()=>{
+  for(const x of [92,96,104])assert.ok(Math.abs(lie.shape[at(x,96)]-lie.shape[at(x,96)+3]-10-.288)<.012,`${x}`)
+})
 test('rails and drains lie where the city has them',()=>{
   assert.ok(Math.abs(lie.holds[at(96.5,96)+1]-.5)<1e-3)
   assert.equal(lie.holds[at(92,96)+2],1)

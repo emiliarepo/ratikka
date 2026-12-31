@@ -28,7 +28,7 @@ const FALLEN=1e6
 /** What the water lies on. All of it is asked in metres east and south. */
 export interface Bed {
   /** Height in metres, how fast the ground drinks (0 for stone, 1 for a lawn) and how fast it falls into a drain. Asked once, as the place comes near. */
-  at(p:V2):{height:F;drinks:F;drain:F;/** How much of that height is a kerb that only the water knows, as the ground is drawn flat below it. */raised:F}
+  at(p:V2):{height:F;drinks:F;drain:F;/** How much of that height only the water knows. The ground is drawn without its camber, its hollows and its kerbs, so what flies starts and lands that much lower. */unseen:F}
   /** Metres of water that stand there after a long rain, for a place that just came near. */
   start(p:V2):F
 }
@@ -74,8 +74,8 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
   const lay=Fn(()=>{
     const c=wide.here(),new_=wide.known(c).oneMinus().max(fresh).toVar(),i=wide.index(c).toVar()
     If(new_.add(stale).greaterThan(.5),()=>{
-      const p=c.add(.5).mul(cell).toVar(),{height,drinks,drain,raised}=bed.at(p)
-      ground.element(i).assign(vec4(height,drinks,drain,raised))
+      const p=c.add(.5).mul(cell).toVar(),{height,drinks,drain,unseen}=bed.at(p)
+      ground.element(i).assign(vec4(height,drinks,drain,unseen))
       If(new_.greaterThan(.5),()=>{
         const stands=vec4(bed.start(p),0,0,0).toVar()
         for(const s of state)s.element(i).assign(stands)

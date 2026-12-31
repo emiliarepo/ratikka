@@ -48,7 +48,7 @@ export function createLie(tiles:ReadonlyMap<string,Ground>,rails?:Rails){
   const words=new WeakMap<Ground,Uint32Array>()
   // The edge nearest to each point: where it is, how high its kerb stands, and on which side the point lies.
   const foot=new Float32Array(all*3),side=new Int8Array(all),smooth=new Float32Array(all),half=new Float32Array(all)
-  /** Height without the kerb, metres behind the kerb, height of the kerb. Then what the ground drinks, metres to the axis of a track, and how much of a drain is there. */
+  /** Height without the kerb, metres behind the kerb, height of the kerb, and how much of the first the ground is drawn without. Then what the ground drinks, metres to the axis of a track, and how much of a drain is there. */
   const shape=new Float32Array(all*4),holds=new Float32Array(all*4)
   let west=NaN,north=NaN
   function look(i:number,k:number,at:number){
@@ -123,6 +123,7 @@ export function createLie(tiles:ReadonlyMap<string,Ground>,rails?:Rails){
       shape[at*4]=smooth[at]+slope+(plain-slope)*far
       shape[at*4+1]=side[at]*Math.min(d,9)
       shape[at*4+2]=kerb
+      shape[at*4+3]=shape[at*4]-smooth[at]
       holds[at*4]=id===255?0:GREEN.has(id)?1:0
       holds[at*4+1]=9
       holds[at*4+2]=0

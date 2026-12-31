@@ -43,7 +43,8 @@ export function createBed(noise:Texture,side:number,step:number){
       const groove=smoothstep(.1,.05,holds.y.sub(GROOVE).abs()),grate=holds.z
       // Every street has more ways out for its water than the map has drains.
       const gutter=exp(shape.y.add(.25).div(.3).pow2().negate()).mul(.011)
-      return {height:shape.x.add(raised).sub(hollow(p)).sub(groove.mul(DEEP)).sub(grate.mul(GRATE)),raised,drinks:holds.x,drain:grate.mul(2.5).add(gutter)}
+      const finer=raised.sub(hollow(p)).sub(groove.mul(DEEP)).sub(grate.mul(GRATE)).toVar()
+      return {height:shape.x.add(finer),unseen:shape.w.add(finer),drinks:holds.x,drain:grate.mul(2.5).add(gutter)}
     },
     start(p){
       const [shape,holds]=lies(p),gutter=smoothstep(-.7,-.1,shape.y).mul(smoothstep(-.02,.02,shape.y).oneMinus()).mul(shape.z.mul(9).min(1))
