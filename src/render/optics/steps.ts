@@ -5,7 +5,7 @@ import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
 import {leafy,pictured,swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
-import {besides,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.js'
+import {besides,liesIn,look,passes,pick,pictureNode,place,softShade,softSun,underPixel} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
@@ -68,6 +68,13 @@ export function sunFacing(cosine:F,close:F){
 /** The share of the light that a rough surface mirrors, for its normal and the way from the eye to it: the more, the flatter one looks
  * along it. */
 export const mirrored=(n:V3,p:V3)=>one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)).pow(5).mul(.96).add(.04)
+
+/** What is left of each colour after a cloud took the share `hidden` of a light of which `sunny` came from the sun. The cloud takes the warm
+ * light of the sun and leaves the blue of the sky, as bright together as if it took from all colours alike. */
+export function underCloud(hidden:F,sunny:F,fill:V3,beam:V3){
+  const sun=beam.mul(sunny.div(max(one.sub(sunny),.02)).mul(luminance(fill)).div(max(luminance(beam),1e-4)))
+  return vec3(1).sub(sun.div(max(fill.add(sun),vec3(1e-4))).mul(hidden.div(max(sunny,1e-4))))
+}
 
 /** Each step turns a direction by the same angle, so that the taps form a spiral. */
 const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).sub(d.y.mul(.73737)))
@@ -467,6 +474,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   /** The share of `light` that a rough surface mirrors from the sky. A road seen along its length sends back as much sky as sun,
    * and no cloud before the sun takes that away. Without it a road under a cloud was darker than the shade of a tree on it. */
   const mirrors=(p:V3,n:V3,light:V3)=>min(.85,mirrored(n,p).mul(luminance(u.skyFill)).mul(.24).div(max(luminance(light),1e-4)))
+  // The ground knows the sun by a soft shadow. One sharp look here took too much sun from the middle of a fleck between leaves and none from its rim.
+  const soft=initialLevel.passes===3&&through?(q:V3,p:V3,n:V3)=>{
+    const pixels=vec2(maps.sunDepth.size(int(0) as unknown as Node) as unknown as V2).toVar(),flip=(at:V2)=>vec2(at.x,one.sub(at.y))
+    const sun={pixels,way:sign(u.sunMetre.z),compare:(at:V2,depth:F)=>passes(maps.sun,vec3(flip(at),depth)),depth:(at:V2)=>pick(maps.sunDepth,flip(at),pixels).r}
+    const under=underPixel(p,n,dot(n,u.vertical),pixel.y.mul(frustum.y).mul(2)).toVar()
+    return softShade(sun,vec3(flip(q.xy),q.z).toVar(),liesIn(u.sunClip as unknown as Node<'mat4'>,n),under,u.sunClip.mul(vec4(under,0)).xy)
+  }:undefined
   /** The share of a surface's light that comes straight from the sun. Drifting cloud takes from this part alone, and what
    * stands close by hides the sky and takes from the rest alone. */
   const sunShare=Fn(([p,z,at,light,mark]:[V3,F,V2,V3,F])=>{
@@ -479,7 +493,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       // Still water shades itself in the detailed map, so ask no map about water.
       const card=pictured(mark,z).toVar()
       If(sea,()=>{}).Else(()=>{
-        If(near.and(card.lessThan(1)),()=>{free.assign(passes(maps.sun,q))})
+        If(near.and(card.lessThan(1)),()=>{
+          // Leaves were moved towards the sun above, so theirs is another place than the one that they were drawn with.
+          if(soft)If(leafy(mark),()=>{free.assign(passes(maps.sun,q))}).Else(()=>{free.assign(soft(q,p,n))})
+          else free.assign(passes(maps.sun,q))
+        })
         // Only houses and bridges are in the distant map. In the detailed one a crown far away would lie in the shade of the cards beside it.
         If(near.not().or(card.greaterThan(0)).and(u.distant.greaterThan(0)),()=>{
           const s=u.distantClip.mul(vec4(stands.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar(),far=select(inwards(s.xy).greaterThan(0),passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))),1)
@@ -561,7 +579,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       sunny.assign(sunShare(p,z,lies,c,markAt(lies)))
       if(clouds)If(clouded,()=>{
         const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).toVar()
-        c.mulAssign(one.sub(hidden))
+        if(initialLevel.passes===3)If(hidden.greaterThan(0),()=>{
+          const fill=mix(u.groundFill,u.skyFill,dot(normalAt(p,lies),u.fillEye).mul(.5).add(.5)).toVar()
+          c.mulAssign(underCloud(hidden,sunny,fill,u.beam))
+        })
+        else c.mulAssign(one.sub(hidden))
         sunny.assign(sunny.sub(hidden).div(max(one.sub(hidden),.05)))
       })
       const blocked=min(.8,max(0,fx.z.negate())).mul(sunny).toVar()

@@ -1295,6 +1295,8 @@ export function createGround(u:GroundUniforms){
     // A phone has pale asphalt, which cloud must not make as bright as the kerb. On High and Ultra the colours are measured, and cloud leaves them alone:
     // with half of them, dry streets on a grey day were as dark as wet ones.
     if(DULL<1)albedo.mulAssign(mix(1,select(among(id,...(way?[7,24,25]:[7,13,22,24,25])),DULL,1),diffuse))
+    // Below the white light of a closed sky the dust on the concrete between the rails looked like clay beside the grey road.
+    else If(id.equal(25),()=>{albedo.assign(mix(albedo,vec3(1.03,1,.94).mul(dot(albedo,vec3(.2126,.7152,.0722))),diffuse.mul(.6)))})
     // The foot of a wall sees less sky, but no less sun.
     look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near).mul(one.sub(u.bounced)))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
