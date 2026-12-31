@@ -179,7 +179,7 @@ def board():
                  cam=dict(**WORLD, eye=fall, look=[[0, *rail('9-0', first+75, 0, 0)], [5, *rail('9-0', first+40, 0, 0)], [8, *rail('9-0', first+20, 0, 2)], [12, *rail('9-0', first+6, 0, 2.6)], [16, *rail('9-0', first+28, -.6, 2)]])),
         ]),
         (5, 'Everything that moves', [
-            shot('sea', 4, *IDLE, 20.4, 48, sky=sky('summer', 'clear', hour=[[0, 4.6]], wind=.06), meet=dict(direction=0, s=26455, lead=1), cam={'in': 'metro', 'eye': [[0, -40, -17, 14], [4, -8, -9.5, 5]], 'look': [[0, 20, 0, 2], [4, 34, 0, 2]]}),
+            shot('sea', 4, *IDLE, 20.4, 48, sky=sky('summer', 'clear', hour=[[0, 4.6]], wind=.25), meet=dict(direction=0, s=26455, lead=1), cam={'in': 'metro', 'eye': [[0, -40, -17, 14], [4, -8, -9.5, 5]], 'look': [[0, 20, 0, 2], [4, 34, 0, 2]]}),
             shot('white', 4, '4-0', stop('4-0', 'Kansallismuseo', 90), 10, 8.1, 40, sky=SNOW, hide=['people'], cam={'in': 'track', 'eye': [[0, 45, 2.7, 1.7], [4, 43.5, 2.7, 1.7]], 'look': [[0, 18, 0, 2.2], [4, 32, 0, 2.1]]}),
             shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', cam={'in': 'work', 'eye': [[0, 30, -2.7, 1.1], [2, 19, -2.7, 1], [4, 6.5, -2.5, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
         ]),

@@ -11,7 +11,7 @@ import {Crossing,pavement,type Visitors} from './crossing.js'
 import {findSite,ParkedCar,type Cue,type Street} from './parked.js'
 import {exhaustAll} from './exhaust.js'
 import {throwSnow} from './plough.js'
-import {createPuffs} from './puffs.js'
+import {createPuffs,type Steam} from './puffs.js'
 
 interface Parts {
   game:Session
@@ -47,10 +47,12 @@ export function createWinter({game,life,ground,sound,half}:Parts){
   }
   let rolling=false
   const winter={
-    steam(x:number,y:number,z:number,dx:number,dz:number,door:boolean){
+    /** From an open sauna door, off warm shoulders, or out of the flue of a stove. */
+    steam(x:number,y:number,z:number,dx:number,dz:number,from:Steam){
       if(!rolling)return
-      puffs.add('steam',game.clock-.12,x,y,z,dx,door?1.05:1.9,dz,door?2.05:1.65,
-        door?.77:.27,door?1.86:.92,door?.57:.66)
+      if(from==='flue')for(let i=0;i<3;i++)puffs.add('steam',game.clock-.12-i/9,x,y,z,dx+.14*(i-1),3.1-.2*i,dz,3.1,.34,1.7,.5)
+      else if(from==='door')puffs.add('steam',game.clock-.12,x,y,z,dx,1.05,dz,2.05,.77,1.86,.57)
+      else puffs.add('steam',game.clock-.12,x,y,z,dx,1.9,dz,1.65,.27,.92,.66)
     },
     puffs,
     /** Told about everything worth a caption. */
