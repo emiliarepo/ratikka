@@ -10,6 +10,7 @@ import type {Over} from '../../render/showers.js'
 import type {Air} from '../../render/stir/air.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Sky} from '../../render/weather.js'
+import type {Year} from '../../render/year.js'
 import {createLoose} from '../answers/loose.js'
 import type {Rails} from '../answers/rails.js'
 import {blow,wind} from '../../render/wind.js'
@@ -90,7 +91,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
   g.instanceCount=count
   g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
-  const u={time:number(),eye:triple(),/** 1 while flying leaves are drawn apart. */apart:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const u={time:number(),eye:triple(),/** 1 while flying leaves are drawn apart. */apart:number(),/** The share of them that is down while a year goes by, how many of those are gone again, and whether one does. */down:number(1),under:number(),passing:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=initialLevel.passes===3?stirred?.over:undefined
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
   const ahead=varyingProperty('float','litterAhead')
@@ -102,13 +103,16 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const long=form.x.mul(smoothstep(LAST,LAST-9,length(spot.xz.sub(u.eye.xz)).add(lot.mul(5)))).toVar()
     // One that comes down swings from side to side, takes some seconds and then lies for a while.
     const cycle=fract(u.time.div(lot.mul(17).add(21)).add(lot.mul(37))).toVar(),falls=step(.01,form.w).toVar(),down=min(cycle.div(.36),1).toVar(),up=down.oneMinus().mul(falls).toVar()
+    // While a year goes by each comes down once, on its own day, and after a while it is gone.
+    const due=fract(lot.mul(61.7)).mul(.93).toVar(),fell=u.down.sub(due).div(.07).clamp(0,1).toVar(),from=mix(form.w,lot.mul(4.5).add(3.5),u.passing).toVar()
+    up.assign(mix(up,fell.oneMinus(),u.passing))
     const swing=sin(u.time.mul(lot.mul(1.4).add(2.2)).add(lot.mul(80))).toVar(),blows=blow(spot.xz).toVar()
-    long.mulAssign(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls))
+    long.mulAssign(mix(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls),step(.0001,fell).mul(smoothstep(due.mul(.8),due.mul(.8).add(.2),u.under).oneMinus()),u.passing))
     const speed=way?length(way.xyz).toVar():float(0),flies=smoothstep(...FLIES,speed).toVar()
     if(part==='lying')long.mulAssign(max(step(flies,.5),u.apart.oneMinus()))
     if(part==='flying')long.mulAssign(step(.5,flies))
-    const p=vec3(spot.x,spot.y.add(up.mul(form.w)),spot.z).toVar()
-    p.xz.subAssign(wind.way.mul(up.mul(form.w).mul(blows.mul(.35).add(.12))))
+    const p=vec3(spot.x,spot.y.add(up.mul(from)),spot.z).toVar()
+    p.xz.subAssign(wind.way.mul(up.mul(from).mul(blows.mul(.35).add(.12))))
     p.x.addAssign(swing.mul(.34).mul(min(1,up.mul(12))))
     // A gust skids it along the ground, and a tram throws it up from beside the rails.
     const hop=max(0,blows.sub(.62)).mul(max(0,sin(u.time.mul(3.1).add(lot.mul(50)).add(dot(spot.xz,vec2(.7,.4)))))).mul(step(.6,lot)).toVar(),stir=float(0).toVar(),aside=vec2(0).toVar()
@@ -121,11 +125,13 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const wild=sin(u.time.mul(lot.mul(5).add(5)).add(lot.mul(90))).toVar(),lifted=max(hop.mul(.13),stir.mul(wild.mul(.5).add(.55)).mul(lot.mul(.75).add(.12))).toVar()
     p.y.addAssign(lifted)
     p.xz.addAssign(aside.mul(.5).add(wind.way.mul(hop.mul(.5))))
-    const free=min(1,up.mul(9).add(lifted.mul(7)).add(flies)).toVar(),yaw=spot.w.add(free.mul(wild).mul(1.6)).add(up.mul(form.w).mul(1.9)).toVar(),tilt=form.z.add(free.mul(swing).mul(1.25)).add(flies.mul(lot.mul(9).add(u.time.mul(lot.mul(5).add(4))))).toVar()
+    const free=min(1,up.mul(9).add(lifted.mul(7)).add(flies)).toVar(),yaw=spot.w.add(free.mul(wild).mul(1.6)).add(up.mul(from).mul(1.9)).toVar(),tilt=form.z.add(free.mul(swing).mul(1.25)).add(flies.mul(lot.mul(9).add(u.time.mul(lot.mul(5).add(4))))).toVar()
     const c=cos(yaw),s=sin(yaw),along=vec3(c,0,s).toVar(),side=vec3(s.negate().mul(cos(tilt)),sin(tilt),c.mul(cos(tilt))).toVar(),top=cross(side,along).toVar()
     // Dry leaves curl up along both edges and at the tip.
     const curl=form.y.mul(corner.z.mul(corner.z).mul(.3).add(corner.x.max(0).mul(corner.x).mul(.22)))
     const wide=select(own.w.lessThan(1),.4,select(own.w.lessThan(2),.47,select(own.w.lessThan(3),.52,.3)))
+    // None hangs before the eye like a stone.
+    long.mulAssign(smoothstep(.6,1.7,length(p.sub(u.eye))))
     p.addAssign(along.mul(corner.x.sub(.45)).add(side.mul(corner.z.mul(wide))).add(top.mul(curl)).mul(long))
     facing.assign(cameraViewMatrix.mul(vec4(normalize(top.add(side.mul(corner.z.mul(form.y).mul(-.55)))),0)).xyz)
     return p
@@ -143,7 +149,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   }
   material.colorNode=Fn(colours)()
   material.normalNode=normalize(facing).mul(faceDirection as unknown as F) as V3
-  material.roughnessNode=mix(.5,.3,sky.u.rain)
+  material.roughnessNode=mix(mix(.5,.3,sky.u.rain),.85,u.passing)
   material.side=T.DoubleSide
   steady(material)
   const mesh=new T.Mesh(g,material)
@@ -206,9 +212,9 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
       // On a lawn they lie on the tips of the grass.
-      const age=r()*(!home[2]&&stirred?.rails.at(home[0],home[1])?.4:1),lawn=deep&&lies.id<2,pile=home[2]?.022*r():lawn?.012+.045*r():(deep?.02:.008)*r()
+      const age=r()*(falls?.3:!home[2]&&stirred?.rails.at(home[0],home[1])?.4:1),lawn=deep&&lies.id<2,pile=home[2]?.022*r():lawn?.012+.045*r():(deep?.02:.008)*r()
       spot.setXYZW(i,home[0],lies.y+.012+pile,home[1],(r()+round)*Math.PI*2)
-      // Those between the rails have just fallen, or the last tram would have taken them. Yellow when they fall, some still green, and brown after some days on the ground.
+      // One in the air has just left the tree. Those between the rails have just fallen, or the last tram would have taken them. Yellow when they fall, some still green, and brown after some days on the ground.
       tint.setRGB(...own).multiplyScalar(.75+.5*r())
       if(age>.25)tint.lerp(new T.Color(...(r()<.5?[.15,.068,.026] as const:[.085,.043,.022] as const)),Math.min(.94,(age-.25)*2.2))
       else if(age<.1)tint.lerp(new T.Color(.11,.13,.03),.7)
@@ -252,13 +258,16 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   return {
     mesh,
     /** One tree sheds its leaves in a picture. After a jump all of them do. */
-    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false){
+    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false,year?:Year){
       if(!autumn){
         if(mesh.visible)clear()
         mesh.visible=false
         if(high)high.visible=false
         return
       }
+      u.passing.value=year?1:0
+      u.down.value=year?.fallen??1
+      u.under.value=year?.gone??0
       const jump=Math.hypot(eye.x-lastX,eye.z-lastZ)
       if(!(jump<3)){stirred?.rails.look(eye);look(eye.x,eye.z)}
       else if(waiting.length+slots.size===0)lastX=Infinity

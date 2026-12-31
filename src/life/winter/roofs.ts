@@ -73,8 +73,10 @@ export function createRoofs(shared:Record<string,T.IUniform<unknown>>){
   }
   return {
     group,
-    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:{x:number;z:number};house?:T.Mesh|null}>,on:boolean,simple:boolean){
-      group.visible=on
+    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:{x:number;z:number};house?:T.Mesh|null}>,on:boolean,simple:boolean,share=1){
+      group.visible=on&&share>0
+      // It grows out of the roof.
+      group.position.y=-.32*(1-share)
       const reach=simple?70:170
       const away=(tile:{x:number;z:number})=>Math.hypot(Math.max(0,Math.abs(tile.x+96-eye.x)-96),Math.max(0,Math.abs(tile.z+96-eye.z)-96))
       for(const [key,lip] of lips){

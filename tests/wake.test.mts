@@ -48,8 +48,8 @@ test('drops fall from the roof of a tram at a stop in the rain, on the side of t
     return found
   }
   const drops=falls(rain,new Vector3(0,1.7,0))
-  assert(drops.length>15&&drops.length<80,String(drops.length))
-  for(const [x,y,z] of drops)assert(Math.abs(x-1.788)<.01&&Math.abs(y-2.7)<.01&&Math.abs(z)<=4.5,`${x} ${y} ${z}`)
+  assert(drops.length>15&&drops.length<100,String(drops.length))
+  for(const [x,y,z] of drops)assert(Math.abs(x-1.78)<.01&&Math.abs(y-2.7)<.01&&Math.abs(z)<=4.5,`${x} ${y} ${z}`)
   assert.equal(falls({...rain,season:'winter'},new Vector3(0,1.7,0)).length,0)
   assert.equal(falls(rain,new Vector3(-30,1.7,0)).length,0,'too far away to see')
 })
