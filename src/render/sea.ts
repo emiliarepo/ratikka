@@ -483,10 +483,9 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // hardly gets in, so the evening sea stays blue beside its golden path.
       const through=max(dot(sunDir.xz,v.xz.negate()),0).pow2().mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
       const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar()
-      // In the evening the whole sky lights the water. Photographs of the bay from the air show a hundredth to a thirtieth of that sky in it,
-      // a little green. This is a twentieth and bluer, by choice: with less, the water below a sunlit bridge looks black.
+      // On photographs of the bay from the air, evening water seen steeply is a hundredth to a thirtieth as bright as the sky, a little green and nearly black. This is far
+      // brighter and bluer by choice, about half of the drawn sky overhead: with less, the water below a sunlit bridge looks like a hole.
       const evening=smoothstep(-.12,-.02,sunDir.y).mul(smoothstep(.05,.4,sunDir.y).oneMinus()).toVar()
-      under.assign(mix(under,max(under,gradient(normalize(vec3(sunDir.x.negate(),1.2,sunDir.z.negate())))),evening))
       const deep=mix(vec3(.0135,.031,.0415),vec3(.024,.058,.066),evening).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
         const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime,light:under.mul(.45) as Node<'vec3'>})
