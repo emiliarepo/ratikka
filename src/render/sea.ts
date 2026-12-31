@@ -508,12 +508,15 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const face=(level:F)=>{
         const at=floor(p.div(exp2(level))).add(8192).mod(1024).toVar(),id=uint(at.x).add(uint(at.y).mul(uint(1024))).add(uint(level.add(16)).mul(uint(1048576))).mul(uint(3)).toVar()
         const round=hash(id).mul(2*Math.PI).add(u.t.mul(hash(id.add(uint(1))).mul(2.2).add(1))),far=sqrt(log(max(hash(id.add(uint(2))),1e-4)).mul(-2))
-        return vec2(cos(round),sin(round)).mul(far).toVar()
+        // A glint is a point of light, not a tile.
+        const shape=smoothstep(.12,.5,length(fract(p.div(exp2(level))).sub(.5))).oneMinus().mul(2.4)
+        return vec3(vec2(cos(round),sin(round)).mul(far),mix(shape,1,merged)).toVar()
       }
       const faces=[face(coarse),face(coarse.add(1))] as const,between=fract(scale)
+      // A smooth lane makes the path narrow, but some faces still lean there, so it does not break off.
       const path=(to:Node<'vec3'>)=>{
-        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.add(.0006).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
-        const lit=(lean:V2)=>{const miss=off.add(lean.mul(reach)).toVar();return exp(miss.mul(miss).div(narrow).mul(-.5).dot(vec2(1)))}
+        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.add(.0006).add(lane.mul(.0024)).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
+        const lit=(face:Node<'vec3'>)=>{const miss=off.add(face.xy.mul(reach)).toVar();return exp(miss.mul(miss).div(narrow).mul(-.5).dot(vec2(1))).mul(face.z)}
         // A little of the light comes from ripples too small for any of them, as a veil.
         const veil=mix(.05,1,max(merged,high)).mul(exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y))))
         const share=mix(lit(faces[0]),lit(faces[1]),between).div(sqrt(narrow.x.mul(narrow.y))).mul(.9).add(veil.mul(.1)).div(2*Math.PI).div(half.y.pow(4))

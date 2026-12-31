@@ -6,4 +6,4 @@ Worn grass and the cut edge of a lawn follow the path instead of ending in squar
 On Ultra, bare earth at the edge of a lawn no longer spills over the asphalt in blocks.
 Lawns no longer have single glowing green points on Ultra.
 Weeds, flowers and hedges in the shade of a house are no longer lit by the sun.
-Wipers, pillars and window frames of the cab have clean edges on Ultra while the tram drives.
+Wipers, pillars and window frames of the cab have clean edges on Ultra while the tram drives, and so do cars and trams that pass.
