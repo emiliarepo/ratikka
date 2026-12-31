@@ -390,8 +390,11 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   // A station deep underground has its own light.
   if((ctx.below??0)>.99)return
   if(nearServiceLights(city,eye)){
-    for(const lamp of city.eastTrack?.lamps??[])visit(...lamp)
-    for(const lamp of city.metrosilta?.lamps??[])visit(...lamp)
+    for(const lamps of [city.eastTrack?.lamps,city.metrosilta?.lamps])for(const [i,[x,y,z,reach,watt,...rest]] of (lamps??[]).entries()){
+      // Every fifth lamp of a station hangs on a battery.
+      const left=Math.max(ctx.mains?.(x,z)??1,i%5===2?.35:0)
+      if(left>0)visit(x,y,z,reach,watt*left,...rest)
+    }
   }
   if(glow<=.002)return
   // What moves comes first, as a square of the ground has room for only so many.

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {HushLots,HushPlan} from '../web/scene/hush/plan.js'
 import {DISTRICTS} from '../web/render/mains.js'
+import {stutter} from '../web/town/buildings/after-dark.js'
+import {float} from 'three/tsl'
+import {valueOf} from './tsl-value.mjs'
 
 const plans=Array.from({length:40},(_,seed)=>new HushPlan({x:100*seed,z:-70*seed},seed,seed+1))
 test('every district goes dark once and gets its light back',()=>{
@@ -64,4 +67,16 @@ test('it is rare, comes on a clear winter night only, and never twice',()=>{
   let had=0
   for(let i=0;i<6000;i++)had+=Number(new HushLots().at(1000,when)!==undefined)
   assert.ok(had>300&&had<510,String(had))
+})
+
+test('a shop comes back with a dip or two that nobody has to turn away from',()=>{
+  for(let seed=.01;seed<1;seed+=.07){
+    const light=Array.from({length:400},(_,i)=>valueOf(stutter(float(seed),float(i/50)))[0])
+    assert.equal(light[0],0)
+    assert.ok(Math.abs(light.at(-1)!-1)<1e-6)
+    // It gets brighter again at most twice, and not within a third of a second.
+    const rises=light.flatMap((x,i)=>i&&x>.6&&light[i-1]<=.6?[i/50]:[])
+    assert.ok(rises.length>=1&&rises.length<=3)
+    for(let i=1;i<rises.length;i++)assert.ok(rises[i]-rises[i-1]>.34,seed+': '+rises.join())
+  }
 })

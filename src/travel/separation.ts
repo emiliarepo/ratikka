@@ -378,12 +378,14 @@ export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: read
 // Each held duty keeps its immutable service-day offset and a separate chart
 // clock. Sample the chart even while slowing: doors, dwell and the handoff to
 // the next run must all follow the actual car rather than wall time.
-function advance(table: TrafficTable,e: TrafficEntry,local: number,dt: number,room: number): HeldEntry{
+/** What slows a tram that rolls without current, in m/s². It takes some forty seconds from the speed of a street. */
+const DRAG=.25
+function advance(table: TrafficTable,e: TrafficEntry,local: number,dt: number,room: number,fastest=Infinity): HeldEntry{
   const {run}=e,chart=table.charts[e.key]
   const end=local+dt
   const next=chart.sample(run,end)
   const v=e.speed
-  const allowed=room<1e-5?0:Math.min(v+1.2*dt,Math.sqrt(2*Math.max(0,room-v*dt)))
+  const allowed=room<1e-5?0:Math.min(fastest,v+1.2*dt,Math.sqrt(2*Math.max(0,room-v*dt)))
   const travel=Math.min(room,(v+allowed)*.5*dt)
   if(next.s-e.s<=travel+1e-8){
     const current=table.current?.(run,end)??run
@@ -466,6 +468,8 @@ interface Approach {
 
 export class Separation{
   stockFor?:(entry:TrafficEntry)=>Stock|SceneryStock
+  /** The overhead wire has no current. Trams roll out, stand where they stop and hold their place in the queue. */
+  dead=false
   table: TrafficTable
   time: number
   project: Projection
@@ -621,13 +625,15 @@ export class Separation{
       if(this.table.sharing?.diamonds?.size){
         // Recreate the approach to a junction on a time jump. Otherwise
         // trips whose posted times overlap are born inside each other.
-        const end=this.time
+        const end=this.time,{dead}=this
+        this.dead=false
         this.time=end-180
         this.update(this.time,null,null)
         while(this.time<end)this.update(Math.min(end,this.time+.5),null,null)
+        this.dead=dead
       }
     }
-    while((roadRoom||own||this.held.size||this.table.sharing)&&time-this.time>.5)
+    while((roadRoom||own||this.held.size||this.table.sharing||this.dead)&&time-this.time>.5)
       this.update(this.time+.5,own,displaced,roadRoom)
     return this.update(time,own,displaced,roadRoom)
   }
@@ -663,7 +669,7 @@ export class Separation{
     const all=this.table.at(time)
     this.sendCrews(time,all,own)
     if(!roadRoom)this.roadWaits.clear()
-    if(!roadRoom&&!own&&!this.held.size&&!this.table.sharing){
+    if(!roadRoom&&!own&&!this.held.size&&!this.table.sharing&&!this.dead){
       this.previous=displaced?all.filter(e=>e.uid!==displaced):all
       return this.previous
     }
@@ -822,21 +828,22 @@ export class Separation{
             road=roadRoom(scratch)
           }else road=roadRoom(e)
         }
-        const available=Math.min(rail,road)
-        if(roadRoom&&road<=2&&e.active&&e.doors===0&&rail>road&&rail>.05){
+        const available=Math.min(rail,road),rolls=this.dead&&!train
+        // Whoever cannot move asks for no way, so that a dark junction stays free for the others.
+        if(!rolls&&roadRoom&&road<=2&&e.active&&e.doors===0&&rail>road&&rail>.05){
           const local=e.local??(time-dt-e.offset)
           const moving=e.stop<0&&!e.run.layover||this.table.charts[e.key].sample(e.run,local+dt).s>e.s+1e-10
           const tram=stockFor?{key:scratch.key,uid:scratch.uid,s:scratch.s,speed:scratch.speed,flip:scratch.flip,stock:scratch.stock}:e
           if(moving)roadRoom.claim?.(tram,1)
           if(roadRoom.onStall)observeWait(this.roadWaits,e.uid,tram,1,dt,roadRoom,moving&&road<=.1)
         }else this.roadWaits.delete(e.uid)
-        if(!held&&available>need)continue
+        if(!rolls&&!held&&available>need)continue
         if(held&&available<1e-5&&!e.speed&&e.stop<0&&!e.run.layover){
           if(e.acceleration)this.held.set(e.uid,{...e,local:held.local,acceleration:0})
           continue
         }
         const local=e.local??(time-dt-e.offset)
-        const next=advance(this.table,e,local,dt,available)
+        const next=advance(this.table,e,local,dt,available,rolls?Math.max(0,e.speed-DRAG*dt):Infinity)
         // Once the doors are fully open, spend only surplus dwell on
         // recovery. Keep the closing cycle and never depart ahead of time.
         if(held&&next.doors===1&&e.doors<1&&next.stop<next.run.arrive.length-1){
