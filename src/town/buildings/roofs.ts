@@ -1,7 +1,7 @@
-import {SIZE,contains} from '../../town/ground/spatial.js'
+import {SIZE,contains} from '../ground/spatial.js'
 
-import type {Building} from '../../town/ground/spatial.js'
-import type {Polygon} from '../../town/buildings/walls.js'
+import type {Building} from '../ground/spatial.js'
+import type {Polygon} from './walls.js'
 import {finite} from '../../core/rc.js'
 
 export interface RoofTile {

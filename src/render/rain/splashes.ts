@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sin,smoothstep,step,texture,varying,
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenSize,screenUV,select,sign,sin,smoothstep,step,texture,varying,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Lamplight} from '../gpu/lamplight.js'
 import {glint} from '../glint.js'
@@ -198,31 +198,41 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
     const view=p.sub(cameraPosition).toVar(),far=length(view).toVar(),share=float(0).toVar()
     // Ask the space for the normal. The change of `p` from point to point runs away from the eye where a roof ends before the street, and every
     // edge of a car then counted as level ground and had a pale dotted line.
-    If(far.lessThan(REACH).and(view.y.lessThan(-.2)),()=>{If(over.normalAt(uv).dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).abs().greaterThan(.95),()=>{
-      const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),rise=view.y.negate().div(far).toVar(),pixel=far.mul(.0011).toVar()
-      // Before the feet each one can be told from the next, and as many as further off would be a pattern.
-      const few=smoothstep(3,11,far).mul(.3).add(.25).toVar()
-      // Each sheet of squares lies at an angle of its own and most squares stay empty, or the drops would stand in rows.
-      const seen=(size:number,angle:number)=>{
-        const c=Math.cos(angle),s=Math.sin(angle),turned=(v:Node<'vec2'>)=>vec2(v.x.mul(c).sub(v.y.mul(s)),v.x.mul(s).add(v.y.mul(c))),q=turned(p.xz).toVar(),ahead=turned(way).toVar()
-        const turn=floor(tm.mul(12).add(angle)).toVar(),cell=floor(q.div(size)).toVar()
-        const lot=(grains.sample(cell.add(turn.mul(vec2(37,91))).add(.5).add(size*311).div(256)).level(float(0)) as unknown as Node<'vec4'>).toVar(),odd=fract(lot.mul(vec4(7.3,5.9,8.7,6.1))).toVar()
-        const off=q.sub(cell.add(lot.xy.mul(.7).add(.15)).mul(size)).toVar(),high=dot(off,ahead).mul(rise).toVar(),aside=off.x.mul(ahead.y).sub(off.y.mul(ahead.x)).toVar()
-        // A thread no longer than a finger is wide, and what it throws to both sides. Most are faint, and a few catch the light.
-        const least=odd.z.mul(.0022).add(.0016).toVar(),bright=odd.y.pow(3).mul(.85).add(.15)
-        // One that is a single point of the picture would be a hard white dot. It is spread over three, and as much fainter.
-        const bead=(x:F|number,y:F|number,part:number)=>{
-          const own=least.mul(part),wide=max(own,pixel.mul(1.7)).toVar()
-          return smoothstep(0,1,length(vec2(aside.sub(x),high.sub(y).mul(.7))).div(wide)).oneMinus().mul(own.div(wide).pow(1.3))
+    // How flat one looks counts from the road and not from the horizon. A street that climbs was as white as the sky up to the height of the eye
+    // and had none above it, with a line straight across. `rise` is below zero for a ceiling.
+    If(far.lessThan(REACH),()=>{
+      const lies=over.normalAt(uv).toVar(),level=lies.dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).toVar(),rise=lies.dot(cameraViewMatrix.mul(vec4(view.div(far),0)).xyz).mul(sign(level)).negate().toVar()
+      // How high the eye is above what they burst on. At the height of the eye, as on a hedge or the top of a wall, they are only white points.
+      const above=smoothstep(.2,.55,rise.mul(far)).toVar()
+      // A leaf that happens to lie level is no ground: around it nothing else does. The road beside a car or a wall goes on to one side only. Asked on both, it kept
+      // a dark seam of steps five points wide around everything that stood on it.
+      const next=(x:number,y:number)=>over.normalAt(uv.add(vec2(x,y).div(screenSize))).dot(lies)
+      If(level.abs().greaterThan(.95).and(rise.greaterThan(.004)).and(above.greaterThan(0)).and(max(next(5,0),next(-5,0)).add(max(next(0,4),next(0,-4))).greaterThan(1.8)),()=>{
+        const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),pixel=far.mul(.0011).toVar()
+        // Before the feet each one can be told from the next, and as many as further off would be a pattern.
+        const few=smoothstep(3,11,far).mul(.25).add(.2).toVar()
+        // Each sheet of squares lies at an angle of its own and most squares stay empty, or the drops would stand in rows.
+        const seen=(size:number,angle:number)=>{
+          const c=Math.cos(angle),s=Math.sin(angle),turned=(v:Node<'vec2'>)=>vec2(v.x.mul(c).sub(v.y.mul(s)),v.x.mul(s).add(v.y.mul(c))),q=turned(p.xz).toVar(),ahead=turned(way).toVar()
+          const turn=floor(tm.mul(12).add(angle)).toVar(),cell=floor(q.div(size)).toVar()
+          const lot=(grains.sample(cell.add(turn.mul(vec2(37,91))).add(.5).add(size*311).div(256)).level(float(0)) as unknown as Node<'vec4'>).toVar(),odd=fract(lot.mul(vec4(7.3,5.9,8.7,6.1))).toVar()
+          const off=q.sub(cell.add(lot.xy.mul(.7).add(.15)).mul(size)).toVar(),high=dot(off,ahead).mul(rise).toVar(),aside=off.x.mul(ahead.y).sub(off.y.mul(ahead.x)).toVar()
+          // A thread no longer than a finger is wide, and what it throws to both sides. Most are faint, and a few catch the light.
+          const least=odd.z.mul(.0022).add(.0016).toVar(),bright=odd.y.pow(3).mul(.85).add(.15)
+          // One that is a single point of the picture would be a hard white dot. It is spread over three, and as much fainter.
+          const bead=(x:F|number,y:F|number,part:number)=>{
+            const own=least.mul(part),wide=max(own,pixel.mul(1.7)).toVar()
+            return smoothstep(0,1,length(vec2(aside.sub(x),high.sub(y).mul(.7))).div(wide)).oneMinus().mul(own.div(wide).pow(1.3))
+          }
+          const spot=bead(0,.003,1.25).add(bead(odd.x.mul(.016).add(.004),odd.w.mul(.013),.7)).add(bead(odd.w.mul(-.015).sub(.003),odd.x.mul(.015),.6))
+          // A square narrower than a few points of the picture has the mean of all its specks.
+          const mean=1.6e-5/size**2,fine=smoothstep(.12,.4,pixel.div(rise.max(.02)).div(size))
+          return mix(spot.mul(bright).mul(step(odd.z,pour.mul(few))),pour.mul(mean).div(rise.max(.02)),fine)
         }
-        const spot=bead(0,.003,1.25).add(bead(odd.x.mul(.016).add(.004),odd.w.mul(.013),.7)).add(bead(odd.w.mul(-.015).sub(.003),odd.x.mul(.015),.6))
-        // A square narrower than a few points of the picture has the mean of all its specks.
-        const mean=1.6e-5/size**2,fine=smoothstep(.12,.4,pixel.div(rise.max(.02)).div(size))
-        return mix(spot.mul(bright).mul(step(odd.z,pour.mul(few))),pour.mul(mean).div(rise.max(.02)),fine)
-      }
-      share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
-      If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
-    })})
+        share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(above).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
+        If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
+      })
+    })
     share.lessThan(.003).discard()
     const v=share.mul(mix(.62,.16,night))
     return vec4(mix(u.skyMid,u.horizon,.3).mul(v),v.mul(.6))

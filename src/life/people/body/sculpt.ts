@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,complexion,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,UNIT,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {buildBag,dressFigure,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildBag,dressFigure,neckVertex,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {bagVertices,bagFaces,behindEar,crop,dressHair,growBeard,type Whisker,knot,napeDepth,looseHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
@@ -162,6 +162,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const hand=handSize(look),handForm=(1.02-hand)/.11
   let base=0
   const fibres:number[]=[]
+  // The white picks up the colour of the skin around it. On a
+  // pale face it needs more fill to remain distinct from the pupil.
+  const white=blend(ink(0xa4968b),skin,.25),fill=.63+.16*ease((skin[1]-.06)/.24)
   const eyes:XYZ[]=[],water:XYZ[]=[],lashes:{p:XYZ;bone:Skin}[]=[]
   function part(name:typeof pieces[number],stuff:Stuff,vertex:(x:number,y:number,z:number,group:string,i:number)=>void){
     const part=model.get(name)!
@@ -351,8 +354,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // The whites sit under the upper lid and turn into shadow at
       // both corners. Keep the small corneal glint brighter than either.
       const centre=Math.sin((i%15+1)*Math.PI/16)
-      const white=blend(ink(0xa4968b),skin,.25)
-      const light=(i<15?.25:i<30?.62:.53)*(.5+.5*centre)
+      const light=(i<15?.27:i<30?fill:fill*.86)*(.49+.51*ease(centre/.84))
       clay.of('wet',()=>clay.vertex(p,shade(white,light),onHead))
       return
     }
@@ -596,7 +598,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(shell&&look.scarf===undefined)x*=1+.17*bump(y,-.031,.03)
     const throat=bump(y,-.012,.013)*ease((.029-z)/.043)
     const slack=mature*bump(y,-.008,.032)*ease(-z/.032)
-    clay.vertex(up(x*fit,y-.003*slack,z*fit-.004*slack),shade(warm,.77-.24*throat),bone)
+    neckVertex(clay,up(x*fit,y-.003*slack,z*fit-.004*slack),warm,.77-.24*throat,bone)
   })
   const jointAt=shoulderOf(look),padded=look.top==='puffer',coat=look.top==='coat'||look.top==='parka'||look.top==='raincoat'
   const extension=look.legs?jointAt-(.153-.021*form):0
@@ -687,8 +689,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         x*=1+flute;z*=1+flute
         y-=hem*extra*(seated?.12+.25*ease(-z/.12):1)
         if(seated){
-          z*=1-.28*hem
-          z-=.025*ease((Math.abs(x)-.02)/.08)*hem
+          // Only the front folds across the lap. The back follows the
+          // cushion below, outside the trouser waistband.
+          const lap=hem*ease((.06-z)/.1)
+          z*=1-.28*lap
+          z-=.025*ease((Math.abs(x)-.02)/.08)*lap
         }
       }
       z=sitBack(y,z,Math.max(0,Math.min(1,(.91-y)/.082)))
@@ -761,18 +766,18 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const tuck=ease((.22-y)/.062)
     x-=tuck*.49*(x-side*.092)
     z*=1-.48*tuck
-    if(!seated){
-      // A coat hem follows the stride. Taper the covered waist inside it
-      // before the two legs start pulling in opposite directions.
-      const tucked=ease((y-(coat?.729:.83))/(coat?.119:.085))
-      x*=1-(.16+.045*form)*tucked
-      z*=1-(.21+.08*form)*tucked
-    }
+    const tucked=seated?ease((y-.786)/.097):ease((y-(coat?.729:.83))/(coat?.119:.085))
     if(seated&&y>.75){
       // The seam slackens underneath the pelvis and the seat flattens the back.
       z=sitBack(y,z,Math.max(0,Math.min(1,(down-.05)/.1)))
       y+=.028*ease((.04-Math.abs(x))/.04)*bump(y,.81,.051)
     }
+    // Tuck the waistband after flattening the seat, or both layers
+    // end up on the same plane. The bent hip needs more clearance
+    // and even a long coat now ends just above the thigh.
+    const clearance=seated?.075:0
+    x*=1-(.16+.045*form+clearance)*tucked
+    z*=1-(.21+.08*form+clearance)*tucked
     const bone:Skin=down>.3?joint(down-.44,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin')):
       Math.abs(x)<.023&&down<.11?[limb(-1,'hip'),limb(1,'hip'),ease((x+.023)/.046)]:
       joint(down-.05,.10,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
@@ -976,7 +981,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     disc(0,0,.00575+.00041*child,.00088,shade(ink(look.iris),fine?.34:.63),fine?20:16)
     if(fine)disc(0,0,.00492+.00026*child,.00105,shade(ink(look.iris),1.07),14)
     disc(0,0,.00275,.00116,ink(0x100d0b),10)
-    disc(.00162,.00132,.00065,.00156,ink(0xf8faff),fine?9:6)
+    disc(.00162,.00132,.00084,.00156,ink(0xf8faff),fine?9:6)
   })
   // The nail arches between the two outer edges of the last joint.
   // Both ends ride on that joint even when the fingertip curls.

@@ -1,10 +1,12 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,float,floor,fract,length,luminance,max,min,mix,mod,positionGeometry,renderGroup,screenUV,select,sin,smoothstep,step,
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,float,floor,fract,length,luminance,max,min,mix,mod,positionGeometry,renderGroup,screenSize,screenUV,select,sin,smoothstep,step,
   texture,uniformArray,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dryRooms,MOST_BODIES} from './dry.js'
 import {airDrift} from './rain/air.js'
 import type {Display} from './gpu/display.js'
+import {beamOf} from './gpu/beam.js'
+import {WINDOW} from './gpu/lamplight.js'
 import {number,pair,triple} from './gpu/nodes.js'
 import type {Cabin} from './optics/cinema.js'
 import type {Cover} from './optics/cover.js'
@@ -24,6 +26,9 @@ const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
 const NEAR=30,WIDE=84
 /** Seconds for which the eye holds a drop, and a flake, and for which the shutter of a camera is open on Ultra. */
 const HELD=.028,FLAKE=.007,SHUTTER=1/60
+/** Seconds of a falling drop that one picture holds on Ultra. An eye never sees a drop, only its way, and so does a film at 30 pictures a second. A short
+ * bright dash is what a photograph with a flash shows. */
+const WAY=1/30
 /** The same on top for the flakes of a snowstorm, which the eye sees as short dashes. */
 const DRIVEN=.011
 /** The eye looks at things this many metres off. A drop closer than that is out of focus, at the lens by so many metres on top of its own width. */
@@ -90,9 +95,9 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   const grains=sky&&texture(sky.u.grains.value),gusts=grains&&((p:Node<'vec2'>)=>(grains.sample(p.div(256)).level(float(0)) as unknown as Node<'vec4'>).x)
   /** Where a drop is and how it looks. With `lens`, those close by are out of focus and those far off fine and pale. */
   const fly=(lens:boolean)=>Fn(()=>{
-    const held=lens?SHUTTER:HELD
+    const held=lens?mix(WAY,SHUTTER,flakes):HELD
     // Few drops are large. Those fall fast, and small ones drift with every gust.
-    const heavy=mix(seed.w.mul(seed.w),seed.w.sqrt(),pour).toVar(),light=mix(1.15,.7,heavy).toVar(),fall=mix(mix(5.2,9.4,heavy),seed.w.mul(.5).add(.8),flakes).toVar()
+    const heavy=mix(seed.w.mul(seed.w),seed.w.sqrt(),pour).toVar(),light=(lens?mix(mix(1.02,.86,heavy),mix(1.15,.7,heavy),flakes):mix(1.15,.7,heavy)).toVar(),fall=mix(mix(5.2,9.4,heavy),seed.w.mul(.5).add(.8),flakes).toVar()
     const p=(phone?seed.xyz.mul(box.div(mix(NEAR,WIDE,wide))):seed.xyz).add(vec3(blown.x.mul(light),fall.negate().mul(tm),blown.y.mul(light))).toVar()
     p.xz.addAssign(flakes.mul(.53).mul(vec2(sin(seed.y.add(tm.mul(.78))),cos(seed.z.add(tm)))))
     // Flakes within a few metres of each other sway together, and each one circles a little on its own way down.
@@ -147,7 +152,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
           const delta=place.xyz.sub(at).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach)))).toVar()
           // A drop throws most light onwards, so rain shines between the eye and a lamp. A headlight only lights what is ahead of it.
           const onwards=dot(delta,sight).div(d.sqrt().max(.01)),ahead=mix(smoothstep(lens?.75:.2,.99,onwards).mul(4.6).add(lens?.3:1.1),lens?mix(smoothstep(.45,1,onwards).pow2().mul(1.9).add(.25),smoothstep(.2,1,onwards).add(.7),blizzard.hard):smoothstep(.2,1,onwards).add(.7),flakes)
-          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(ahead).mul(select(light.w.greaterThan(0),.03,1)))
+          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(ahead).mul(select(light.w.greaterThan(0),select(light.w.lessThan(WINDOW),beamOf(delta.div(d.sqrt().max(.01)),light.w,reach,delta.y,true).mul(.006),.03),1)))
         })
       })
       // A flake right before the eye is out of focus: wide, soft and faint.
@@ -175,22 +180,24 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // Rain looks parallel from a place in the street, all leaned over to one side by the wind.
       If(leans.mul(flakes.oneMinus()).greaterThan(0),()=>{
         const breeze=length(wind).mul(light)
-        trail.x.addAssign(select(trail.x.lessThan(0),breeze.mul(-held),breeze.mul(held)).mul(leans).mul(.75))
+        trail.x.addAssign(select(trail.x.lessThan(0),breeze.negate(),breeze).mul(held).mul(leans).mul(.75))
         trail.z.mulAssign(mix(1,.1,leans))
       })
       const back=mv.xyz.div(range.negate()).toVar(),path=trail.sub(back.mul(dot(trail,back))).toVar()
       // Right before the eye a long streak would cross the whole picture. In a storm each flake keeps a length of its own.
       const own=fract(seed.w.mul(37.7))
-      const long=length(path).toVar(),kept=min(1,range.mul(lens?mix(.075,.09,flakes):.09).mul(phone?1:mix(1,own.mul(own).mul(.85).add(.15),blizzard.hard.mul(flakes))).div(max(long,.0001))).toVar()
+      const long=length(path).toVar(),kept=min(1,range.mul(lens?mix(.13,.09,flakes):.09).mul(phone?1:mix(1,own.mul(own).mul(.85).add(.15),blizzard.hard.mul(flakes))).div(max(long,.0001))).toVar()
       trail.mulAssign(kept)
       long.mulAssign(kept)
       const along=path.add(cameraViewMatrix.mul(vec4(0,.0001,0,0)).xyz).normalize().toVar(),aside=cross(along,back).toVar()
       // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
       const drop=heavy.mul(lens?.0024:.0052).add(lens?.0014:.0034).mul(drip.mul(.6).add(1)).toVar(),wash=lens?max(0,one.sub(range.div(FOCUS))).mul(OPEN).toVar():undefined
       const white=seed.w.mul(.03).add(.018).mul(blurred.mul(phone?.7:blizzard.hard.mul(.5).add(.7)).add(1)).mul(phone?1:blizzard.hard.mul(.35).add(1))
+      // A line narrower than a pixel and a half breaks into dots.
+      const hair=lens?float(3.2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(screenSize.y)):float(0)
       // On Ultra a flake also turns over as it falls, and is narrower from the side.
       const sized=flat&&haze?mix(flat.add(haze).mul(sin(tm.mul(seed.w.mul(5).add(2)).add(seed.w.mul(57))).mul(.2).mul(one.sub(blurred)).add(.9)),white,blizzard.hard):white
-      const thick=mix(wash?drop:min(drop,range.mul(.0016)),sized,flakes).toVar(),grown=max(1,range.mul(mix(leans.mul(.0008).add(.00085),.0018,flakes)).div(thick)).toVar()
+      const thick=mix(wash?drop:min(drop,range.mul(.0016)),sized,flakes).toVar(),grown=max(1,range.mul(mix(lens?hair:leans.mul(.0008).add(.00085),.0018,flakes)).div(thick)).toVar()
       if(wash)grown.assign(max(grown,mix(drop.add(wash).div(drop),1,flakes)))
       alpha.divAssign(grown.pow(mix(lens?.7:.45,lens?mix(.45,.35,blizzard.hard):.35,flakes)))
       thick.mulAssign(grown)
@@ -220,7 +227,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     if(behind)v.mulAssign(mix(smoothstep(mix(.3,.05,blurred),.5,abs(across.y)).oneMinus(),1,flakes))
     // A falling drop trembles, which leaves its streak in beads.
     v.mulAssign(sin(across.y.div(slim.max(.004)).mul(.55)).mul(.22).mul(behind?blurred.oneMinus().mul(flakes.oneMinus()):flakes.oneMinus()).add(1))
-    const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(mix(.34,.17,night),phone?1:.92,flakes)).toVar()
+    const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(behind?mix(.14,.1,night):mix(.34,.17,night),phone?1:.92,flakes)).toVar()
     // A flake has the light of the whole sky and of the snow below, about half of what the sky itself has. So it is dark before the sky and pale before a wall. After dark the snow and the lamps below are brighter than the sky.
     const known=mix(vec3(.81,.88,.95),vec3(.21,.30,.42),night),tint=mix(air,behind&&sky?mix(mix(air,sky.u.vault,sky.u.lid).mul(mix(.5,1.5,night)),known,blizzard.hard):known,flakes).toVar()
     // As bright as the sky, it is lost before the sky and stands out before a dark wall.

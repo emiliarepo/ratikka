@@ -26,7 +26,7 @@ import {cellKey,localSurface,surfaceId,type Tile} from '../../town/ground/spatia
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** Leaves under a tree, on Ultra and below it, those of them that are on their way down, and trees that have any. */
-const MANY=1200,SOME=760,FALLING=9,TREES=84
+const MANY=1500,SOME=760,FALLING=9,TREES=84
 /** Metres from the eye to the last tree with leaves, and to where a single leaf ends. */
 const REACH=46,LAST=40
 /** Vehicles near the eye that stir them up. */
@@ -263,8 +263,8 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     // A whole turn more tells `loose` that these are new.
     round=round%60+1
     const tracks=stirred?tracksNear(x,z,stirred.rails.at):[]
-    // As many lie there as the crown has lost.
-    const remain=deep&&!spring?Math.min(1,.2+.95*lostBy(shape,x,z)):1
+    // The more the crown has lost, the more lie there. Below a tree that is still full there are those of its neighbours.
+    const remain=deep&&!spring?Math.min(1,.62+.5*lostBy(shape,x,z)):1
     const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056,.022][shape]??.048
     for(let n=0;n<EACH;n++){
       const i=SCRAPS+slot*EACH+n,falls=n<FALLING,at=()=>{const a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62);return [x+Math.cos(a)*out,z+Math.sin(a)*out] as const}

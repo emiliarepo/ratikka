@@ -15,8 +15,10 @@ const ball=new Sphere()
 /** A square of the city's ground, 192 m along a side, from its corner at `x` and `z`. */
 export interface Patch {key:string;x:number;z:number;h:Int16Array<ArrayBuffer>}
 
-/** Only the card knows where leaves, blades and people are. */
-const hidden=(m:Material)=>'positionNode' in m&&!!m.positionNode||'translucent' in m||m.userData.unsolid===true
+/** Only the card knows where leaves, blades and people are, and the dome of the sky, which goes along with the eye there. In the buffer it stays
+ * over the middle of the city and would keep the sun from every place outside. Nobody sees what writes no colour.
+ * Paint on a road lies on what is there already. Above its own snow it left dark bars. */
+export const hidden=(m:Material)=>'positionNode' in m&&!!m.positionNode||'vertexNode' in m&&!!m.vertexNode||!m.colorWrite||m.polygonOffset||'translucent' in m||m.userData.unsolid===true
 
 /** Somebody who stands, walks or sits. The card alone knows the true shape. */
 export interface Body {x:number;y:number;z:number;yaw:number;pose?:string}
