@@ -5,6 +5,7 @@ quarter of a field of 341 x 256 in a picture of 1024 x 768. `swings` is stricter
 rush past: pairs of opposite changes of the mean light of such a field by .025, which is what a flash makes at least.
 """
 from fractions import Fraction
+from math import ceil
 import subprocess
 import sys
 
@@ -44,7 +45,8 @@ def leaps(mean, most=.1):
 
 def flashes(film):
     fps, l = light(film)
-    near = max(1, round(fps*.05))
+    # Rounded up, or a film of 24 pictures a second would pass where the same ride at 30 fails.
+    near = ceil(fps*.05)
     lo, hi, ups, downs, side, events = l[0].copy(), l[0].copy(), [], [], 0, []
     for v in l:
         lo, hi = np.minimum(lo, v), np.maximum(hi, v)

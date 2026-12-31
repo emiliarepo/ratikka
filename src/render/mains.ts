@@ -22,6 +22,8 @@ export const mains={
   on:number(),
   /** How far the glow of the city over the eye is gone, from 0 to 1. */
   gone:number(),
+  /** How far the eye is used to the dark where it stands, from 0 to 1. A lit hall takes it back at once, whatever the rest of the city does. */
+  eyes:number(),
   /** The lamps in the trams, which hang on their own wire. Ask `wired`. */
   wire:number(1),
 }

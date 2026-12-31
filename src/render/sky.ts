@@ -68,7 +68,7 @@ export const hazeTowards=(u:SkyUniforms)=>{
   const tint=u.hazeTint.mul(mix(vec3(1),vec3(.56,.71,.88),clear))
   const air=mix(tint,u.horizon,layer)
   const sun=mix(.48,.85,distant).mul(float(1).sub(clear.mul(.73).mul(far.oneMinus())))
-  const colour=mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun))
+  const glow=mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun)),colour=initialLevel.passes===3?glow.mul(unlitAir(u.night)):glow
   if(!stormy())return fog(colour,depth)
   const {amount,colour:rain}=rainVeil(u),driven=Fn(()=>{
     const share=float(0).toVar()
