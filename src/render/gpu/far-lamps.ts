@@ -29,7 +29,7 @@ const SPREAD=2.6
 const STEPS=256
 
 type Span=(reach:number)=>number
-export type Street=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,ahead?:number,pane?:Pane]
+export type Street=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,ahead?:number,pane?:Pane,tip?:number]
 
 /** The light of many street lamps, added up on the ground. A texel holds red, green and blue, and red times the height
  * of the lamps, so that every step of the mipmap still knows how high its lamps hang. */
