@@ -66,6 +66,9 @@ const FILL=2.9
 const stall=()=>initialLevel.compact?9.5:7
 /** How much of a place on the glass is white with snow. Only computers on High have it. */
 const flake=property('float','glassFlake'),ridge=property('float','glassRidge'),bow=property('float','glassBow')
+/** How plainly a drop shows that is `size` from its middle to its rim, where `point` is a point of the picture. A whole street lies in it, so what one point
+ * has of that is hardly another colour. To look at a single place of that street gave white and black specks all over the glass. */
+export const plainly=(size:F,point:F)=>smoothstep(.4,1.5,size.div(max(point,1e-5)))
 /** Water on the glass of the own car, and the wiper that clears it. Without the `small` drops for a phone, where they are finer than a pixel. */
 export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strewn,flaky,rivers}:CinemaUniforms,grains:Texture,small=true){
   const plain=initialLevel.compact,rich=small&&!plain,fine=rich&&initialLevel.passes===3,STALL=stall(),flowing=rivers?.at(grains)
@@ -151,7 +154,7 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       d.x.addAssign(d.y.mul(h.z.sub(.5)).mul(.7))
       d.y.mulAssign(rich?mix(1,.72,own).mul(blown.mul(near.oneMinus()).mul(-.4).add(1)):mix(1,.72,own))
       const q=d.div(max(size,.001)).toVar(),w=max(0,one.sub(dot(q,q))).toVar()
-      sum.addAssign(w)
+      sum.addAssign(rich?w.mul(plainly(size,texel.mul(cells))):w)
       lens.addAssign(vec3(q,1).mul(w.mul(w)))
     }
     return vec3(lens.xy.div(max(lens.z,.0001)),smoothstep(.02,texel.mul(cells*7).clamp(.12,.7).add(.02),sum)).toVar()
