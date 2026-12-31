@@ -139,7 +139,8 @@ export function createDays(random:()=>number=Math.random){
     step(seconds:number,{season,weather,height,hour,live=false,date,turning}:Asked):DaySky{
       // Under rain, snow and mist lies a closed deck. What comes after rain comes behind a front.
       const wet=weather==='rain'||weather==='snow',base=wet||weather==='mist'?'overcast':weather,ground={height,warm:WARM[season]}
-      const today=date?Math.floor(date.getTime()/864e5):0,key=`${season} ${weather} ${live} ${today}`
+      // The day in Helsinki, two or three hours ahead, wherever the player is.
+      const today=date?Math.round((date.getTime()/36e5-hour+2.5)/24):0,picked=`${season} ${weather} ${live}`,key=`${picked} ${today}`
       const behind=(from:Air):Air=>({...from,front:1,wind:[Math.max(from.wind[0],10),Math.max(from.wind[1],14),from.wind[2]]})
       if(!air||key!==last){
         const roll=days.fixed?dice([...`${season} ${weather}`].reduce((sum,c)=>sum*31+c.charCodeAt(0)|0,0)):random
@@ -147,14 +148,14 @@ export function createDays(random:()=>number=Math.random){
         if(today){const noon=airOn(today,season,base);air={...noon,front:noon.front+hour-12}}
         else air=airFor(roll,season,base,ground)
         if(rained&&!wet)air=behind(air)
-        // The real weather turns slowly. A choice of the player counts at once.
-        if(!live)shown=undefined
+        // The real weather turns slowly, and so does one date into the next. A choice of the player counts at once.
+        if(!live&&!last?.startsWith(`${picked} `))shown=undefined
         last=key
       }
       rained=wet
       if(turning&&turning.fall>.5)air=behind(air)
       else if(seconds>0)air={...air,front:air.front+seconds/3600}
-      const next={...skyOf(days.held??air,ground,base),field},passed=Math.max(seconds,Math.abs(hour-was)%24*3600)
+      const next={...skyOf(days.held??air,ground,base),field},gone=Math.abs(hour-was)%24,passed=Math.max(seconds,Math.min(gone,24-gone)*3600)
       was=hour
       // Where hours pass in seconds, the sky keeps up with them.
       if(!shown||days.held||!(passed>=0&&passed<1200))return shown=next

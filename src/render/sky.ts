@@ -31,9 +31,9 @@ const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
 export const rimmed=(rim:Rim,d:Node<'vec3'>,col:Node<'vec3'>)=>{
   const y=clamp(d.y,0,1),side=facing(rim,d).toVar(),{x:band,y:reach,z:climb}=rim.rim
   const lift=y.sub(.17).div(.1),rose=exp(lift.mul(lift).negate()).mul(float(1).sub(smoothstep(.2,.75,side))).mul(band)
-  // Straight up there is no side.
-  const aside=smoothstep(0,.35,d.xz.length())
-  return mix(mix(col,rim.belt,rose),rim.sunside,pow(side,reach).mul(exp(y.mul(climb).negate())).mul(aside))
+  const glow=pow(side,reach).mul(exp(y.mul(climb).negate()))
+  // Straight up there is no side. A phone has this in every material, and leaves that out.
+  return mix(mix(col,rim.belt,rose),rim.sunside,initialLevel.compact?glow:glow.mul(smoothstep(0,.35,d.xz.length())))
 }
 /** At one optical depth the opposite bank retains about 60% of its contrast. */
 export function clearAir(path:Node<'float'>){
@@ -50,7 +50,7 @@ export const hazeTowards=(u:SkyUniforms)=>{
   // Exponential fog loses virtually all contrast by the far side of
   // a bay. Keep its near falloff but let clear air thin out over distance.
   const path=positionView.z.mul(u.haze).toVar()
-  const clear=u.sunBright.mul(u.mist.oneMinus()).toVar()
+  const clear=u.sunBright.mul(u.mist.oneMinus()).mul(u.lofty.oneMinus()).toVar()
   // A line of sight to a high roof crosses less of the dense surface
   // layer. Match the first 27 metres of the height fog in the light pass.
   const rise=max(0,positionWorld.y.sub(cameraPosition.y))

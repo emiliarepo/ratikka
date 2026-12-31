@@ -1,4 +1,4 @@
-import {Matrix4,Mesh,type BufferAttribute,type InterleavedBufferAttribute,type Material,type Object3D} from 'three'
+import {Matrix4,Mesh,Sphere,type BufferAttribute,type InterleavedBufferAttribute,type Material,type Object3D} from 'three'
 import type {Place} from '../clearance.js'
 
 /** The space that the eye needs in a window, to each side and up and down, and how thick the wall around it can be. */
@@ -7,12 +7,15 @@ const clear=(m:Material)=>m.transparent&&(m.opacity<1||!m.depthWrite)||!m.visibl
 
 /** Everything of a vehicle that stands around an eye at the height of the eye, as lines seen from above. */
 export function around(car:Object3D,eye:Place):Float32Array{
-  const lines:number[]=[],matrix=new Matrix4(),heights=[-ROOM,0,ROOM]
+  const lines:number[]=[],matrix=new Matrix4(),ball=new Sphere(),heights=[-ROOM,0,ROOM]
   car.updateWorldMatrix(true,true)
   car.traverseVisible(part=>{
     if(!(part instanceof Mesh))return
     const {geometry,material}=part as Mesh,at=geometry.getAttribute('position') as BufferAttribute|InterleavedBufferAttribute|undefined
     if(!at)return
+    if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+    const {center,radius}=ball.copy(geometry.boundingSphere!).applyMatrix4(part.matrixWorld)
+    if(Math.hypot(center.x-eye.x,center.z-eye.z)>radius+DEEP*Math.SQRT2)return
     const {index,groups}=geometry,e=matrix.copy(part.matrixWorld).elements,count=index?index.count:at.count
     const spans=Array.isArray(material)?groups.map(g=>({start:g.start,end:Math.min(count,g.start+g.count),own:material[g.materialIndex??0]})):[{start:0,end:count,own:material}]
     const p=new Float64Array(9)

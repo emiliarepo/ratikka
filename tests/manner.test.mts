@@ -46,10 +46,10 @@ function roughRide(w:World,hz=30){
       stood+=1/hz
       if(stood>=40){cab.toggleDoors();if(brakes)to++;brakes=false}
     }else if(!cab.open&&!cab.doors){
-      brakes||=v*v/2/1.3+v*.55>=left
+      brakes||=v*v/2/1.35+v*.8>=left
       if(!g.lastBellTime&&left<60)g.lastBellTime=1
       if(v>1)stood=0
-      input=brakes?{brake:1}:{power:1}
+      input=brakes?{brake:Math.min(1,v*v/2/Math.max(left-.5,.2)/1.2)}:{power:1}
     }
     g.advance(1/hz,input)
     manners.update(1/hz,g)

@@ -479,6 +479,18 @@ export class Player{
       console.warn('Typed word unavailable',error)
     }
   }
+  /** The whole city from high above, while the journey goes on. Without the houses of the region, and on a phone, the camera only flies over the roofs. */
+  async riseAbove(){
+    const {journeys,stage}=this
+    if(this.loading||this.metro)return
+    if(limitedMemory||!stage.city.meta.extras?.includes('houses.rc')||!stage.skyAbove())return void new Bird(this)
+    try{
+      const {Above}=await part(import('./scene/above/index.js'))
+      if(journeys===this.journeys&&!this.loading&&!stage.lens.bird)new Above(this)
+    }catch(error){
+      console.warn('The view from above is unavailable',error)
+    }
+  }
   /** The city from dusk to dawn above the place where the player is, and back. Below the ground there is no way up. */
   async watchNight(){
     const {journeys,stage}=this,{bird}=stage.lens
@@ -941,7 +953,7 @@ export class Player{
     const {game:g,stage:s}=this
     const w=this.metro
     if(s.lens.bird)return s.lens.bird.action(a)
-    if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
+    if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?void this.riseAbove():new Photo(this)
     if(a==='night'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return void this.watchNight()
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
