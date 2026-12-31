@@ -73,8 +73,10 @@ const SOME=400,PLENTY=1e6
 /** Milliseconds after a touch in which an opening ride builds nothing new, as Safari shows no picture meanwhile. Somebody who
  * goes on turning would then see gaps for too long. */
 const CALM=500,PATIENT=1500
-/** Milliseconds between two shaders for what is hidden or far away, once the tram drives faster than this many metres a second. */
+/** Milliseconds between two shaders for what is far away, once the tram drives faster than this many metres a second. */
 const SELDOM=2000,DRIVES=1
+/** Milliseconds between two shaders for what is hidden or tiny, while the tram stands. None are built while it drives. */
+const IDLY=1000
 /** Metres beyond which a driving tram's first picture may lack something for longer. Whether houses still hide it is not known. */
 const AFAR=80
 
@@ -320,8 +322,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** Has this to wait, so that pictures come between the shaders that a ride began without? */
   function rests(item:Wanted){
     if(!opening||!item.spare||free(item))return false
-    const time=now()
-    return working.length>0||measuring||time-touch<CALM&&time-touching<PATIENT||(!item.seen||distance(item.o)>AFAR)&&(display.sending?.speed??0)>DRIVES&&time-built<SELDOM
+    const time=now(),drives=(display.sending?.speed??0)>DRIVES
+    if(working.length>0||measuring||time-touch<CALM&&time-touching<PATIENT)return true
+    // In a moving tram `seen` only means that it lies ahead, maybe behind houses. Its points are at most two seconds old. A ride
+    // may never pass what is hidden, and each shader is a pause.
+    if(!phone?.unit?.(item.o)&&fills(item)<SPECK&&!(drives&&soon(item)))return drives||time-built<IDLY
+    return drives&&(!item.seen||distance(item.o)>AFAR)&&time-built<SELDOM
   }
   function looksStill(view:T.Camera){
     if(!shown.size)return false

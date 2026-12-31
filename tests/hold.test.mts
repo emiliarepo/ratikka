@@ -647,13 +647,13 @@ test('a ride begins without what is hidden or tiny, and gets it afterwards, one 
   assert.deepEqual(s.frame(),['street','twin'],'also before the ride')
   s.hold.begin(0)
   const came:string[]=[]
-  for(let i=0;i<30;i++){
+  for(let i=0;i<200;i++){
     s.frame()
     const open=s.orders.filter(order=>!order.done)
     assert.ok(open.length<=1&&open.every(order=>order.shapes.length===1),'one at a time')
     for(const order of open){came.push(order.shapes[0].name);order.done=true}
   }
-  assert.deepEqual(came.slice(0,3),['speck','train','station'],'first what shows, then the nearest')
+  assert.deepEqual([...new Set(came)].slice(0,3),['speck','train','station'],'first what shows, then the nearest')
   assert.deepEqual(s.frame().sort(),['speck','station','street','train','twin'])
 })
 
@@ -714,4 +714,39 @@ test('while a ride opens, nothing is built in the half second after a touch, but
   let pictures=0
   for(;!other.orders.length&&pictures<500;pictures++){other.hold.touched();other.frame()}
   assert.ok(pictures>80&&pictures<110,String(pictures))
+})
+
+test('a driving tram builds what shows of what the first picture left out, and the rest where it stops',async()=>{
+  const s=setup(),points=new Map<T.Object3D,number>(),sending={speed:9,bytes:()=>0,shape:()=>false,picture:()=>false,paint:()=>false,travelled(){}}
+  Object.assign(s.display,{sending})
+  const eyes={measure:()=>Promise.resolve(points),dispose(){}}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
+  const street=s.mesh('street'),yard=s.mesh('yard',new T.MeshLambertMaterial()),church=s.mesh('church',new T.MeshPhongMaterial()),tower=s.mesh('tower',new T.MeshStandardMaterial())
+  for(const o of [yard,church,tower])o.position.z=-300
+  s.scene.updateMatrixWorld()
+  hold.sift(new Map([[street,9000],[yard,0],[church,0],[tower,0]]))
+  s.frame()
+  hold.begin(0)
+  points.set(street,9000).set(yard,0).set(church,0).set(tower,0)
+  // What was built unseen is ordered once more when it is drawn, and is there at once.
+  const names=()=>[...new Set(s.orders.map(order=>order.shapes[0].name))]
+  const drive=async(frames:number,speed:number)=>{
+    for(let i=0;i<frames;i++){
+      for(const order of s.orders)order.done=true
+      s.camera.position.z-=speed/60
+      s.camera.updateMatrixWorld()
+      s.frame()
+      await Promise.resolve();await Promise.resolve();await Promise.resolve()
+    }
+  }
+  await drive(400,9)
+  assert.deepEqual(names(),[],'all of it is still behind houses')
+  points.set(church,2500)
+  await drive(200,9)
+  assert.deepEqual(names(),['church'])
+  sending.speed=0
+  await drive(40,0)
+  assert.equal(names().length,2,'not one after another')
+  await drive(150,0)
+  assert.deepEqual(names().sort(),['church','tower','yard'])
 })
