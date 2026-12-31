@@ -259,12 +259,13 @@ On desktop, snow uses the road wear mask for compressed grooves and banks. Footp
 
 ## Wind of passing vehicles
 
-`render/stir/air.ts` keeps one field of wind on the graphics card, 64 m wide around the eye with cells of half a metre, on High and Ultra. `life/answers/passers.ts` lists what drives there as stiff pieces of about 10 m, and each piece pushes air ahead, drags some along its sides and leaves a wake that tumbles on. How much depends on speed and kind: a car moves a third of what a tram does.
+`render/stir/air.ts` keeps one field of wind on the graphics card, 64 m wide around the eye with cells of half a metre, on High and Ultra. Ultra has twice that. `life/answers/passers.ts` lists what drives there as stiff pieces of about 10 m, and each piece pushes air ahead, drags some along its sides and leaves a wake that tumbles on. How much depends on speed and kind: a car moves a third of what a tram does.
 
 - **Reading it.** A shader asks `rush` for the wind at a place, and `lays` turns that into how far something bends. Grass, low plants and low boughs do that. What moves by itself runs a compute step after each step of the air, as fallen leaves do in `life/answers/loose.ts`.
 - **Time.** The field goes on in steps of a 60th of a second, however many pictures there are. Give new things that move the same steps.
 - **Leaves.** Their places live on the graphics card alone. A leaf stays where it lands until its tree leaves the range of the eye, and then it is laid out anew. `life/answers/rails.ts` knows where tracks lie. The number of the ground does not tell: a paved track has the same one as the asphalt beside it.
 - **Powder, dust and crumbs of the wire** are drawn in the layer of `Over`, which only Ultra puts on its picture. `Over` exists on High too, but nobody would see what is in it. Flying leaves go there while something stirs them, or the smoothing over earlier pictures would make them fade. High draws all leaves in one pass.
+- **Settled powder.** The fourth number of the field is snow that has come down, from 0 to 1. A tram at 40 km/h lays an eighth beside itself, bodies sweep it off again, and feet and brooms take two thirds in a quarter of an hour. `render/stir/settled.ts` hands it out on Ultra: benches and bins read the field, and the ground reads a copy in the spare corner of the sheet of mirrors, which tyre tracks use in rain. The field is 128 m wide there. The powder thins out between 36 and 60 m from the eye, so that no edge shows, and the street forgets what lies further off.
 - **Ground.** `render/stir/tremor.ts` sends the two heaviest bodies near the eye as plain numbers, as the shader of the street has no texture to spare. Waves must be slow and as long as a hand, or that same smoothing takes them away.
 
 ## Scanned ground

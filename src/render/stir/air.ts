@@ -14,13 +14,17 @@ import {initialLevel} from '../levels.js'
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type V4=Node<'vec4'>
-/** Cells to a side, and metres to a cell. The cells keep their places in the city, and those that the eye leaves behind come back on the other side. */
-const SIDE=128,CELL=.5,SPAN=SIDE*CELL
+/** Cells to a side, and metres to a cell. Ultra looks twice as far, as snow lies there that must not end within sight. The cells keep their places in the city, and those that the eye leaves behind come back on the other side. */
+const SIDE=initialLevel.passes===3?256:128,CELL=.5
+export const SPAN=SIDE*CELL
 export const BEAT=1/60
 /** Bodies that stir the air at once, and the most steps to a picture. */
 export const BODIES=12,MOST=16
 /** Seconds after which a third of the wind, and of its tumbling, is left. */
 const CALMS=.95,SETTLES=1.7
+/** How fast powder comes down where the air tumbles: a tram at 40 km/h lays an eighth of the most beside itself. The share that is left after a
+ * second below a body. Seconds in which feet and brooms take two thirds, or a busy street would turn white from wall to wall. */
+const LAYS=.1,SWEPT=.02,WEARS=900
 
 /** One stiff piece of a vehicle: its middle, which way it goes, half its length and width, its metres a second, and how much air it moves: 1 for a tram. */
 export interface Passer {x:number;z:number;tx:number;tz:number;half:number;wide:number;speed:number;bulk:number;/** Whether it is the first or the last piece. */nose:boolean;tail:boolean}
@@ -30,7 +34,8 @@ export const stirs=()=>!initialLevel.compact&&initialLevel.detail===2
 
 let held:StorageTexture|undefined
 const middle=pair()
-const sheet=()=>{
+/** The field as a picture: wind east and south, how hard it tumbles, and the powder that has settled, from 0 to 1. */
+export const airSheet=()=>{
   if(!held){
     held=new StorageTexture(SIDE,SIDE)
     Object.assign(held,{name:'Air of the street',type:HalfFloatType,wrapS:RepeatWrapping,wrapT:RepeatWrapping,minFilter:LinearFilter,magFilter:LinearFilter,generateMipmaps:false})
@@ -40,13 +45,13 @@ const sheet=()=>{
 /** The wind of passing vehicles at a place on the ground: east and south in metres a second, and how hard it tumbles. */
 export const rush=(at:V2)=>{
   const off=abs(at.sub(middle)).toVar(),near=smoothstep(SPAN/2-6,SPAN/2-1,max(off.x,off.y)).oneMinus()
-  return (texture(sheet() as unknown as GpuTexture,at.div(SPAN)).level(float(0)) as unknown as V4).mul(near)
+  return (texture(airSheet() as unknown as GpuTexture,at.div(SPAN)).level(float(0)) as unknown as V4).mul(near)
 }
 /** How far that wind lays something down that stands: 0 to about 1.6, with its way. */
 export const lays=(wind:V4)=>wind.xy.mul(.62).div(length(wind.xy).mul(.34).add(1)) as unknown as V2
 
 export function createAir(display:Display){
-  const state=instancedArray(SIDE*SIDE*2,'vec4'),from=number(),back=number(),count=number(),corner=pair(),before=pair(1e6,1e6)
+  const state=instancedArray(SIDE*SIDE*2,'vec4'),from=number(),back=number(),count=number(),powder=number(),corner=pair(),before=pair(1e6,1e6)
   const spots=Array.from({length:BODIES},()=>new Vector4()),forms=Array.from({length:BODIES},()=>new Vector4()),at=listed(spots),form=listed(forms)
   const wrap=(cell:V2)=>cell.sub(floor(cell.div(SIDE)).mul(SIDE)),index=(cell:V2,half:F)=>{const c=wrap(cell).toVar();return int(c.x.add(c.y.mul(SIDE)).add(half.mul(SIDE*SIDE)).add(.5))}
   const read=(p:V2,half:F)=>{
@@ -61,7 +66,7 @@ export function createAir(display:Display){
   const move=Fn(()=>{
     const cell=vec2(float(instanceIndex.mod(uint(SIDE))),float(instanceIndex.div(uint(SIDE)))).toVar(),place=corner.add(wrap(cell.sub(corner))).toVar(),p=place.add(.5).mul(CELL).toVar()
     const old=place.sub(before).toVar(),known=step(0,min(old.x,old.y)).mul(step(max(old.x,old.y),SIDE-.5)).toVar()
-    const was=state.element(index(place,from)).toVar(),air=vec4(0).toVar()
+    const was=state.element(index(place,from)).toVar(),air=vec4(0).toVar(),lies=was.w.mul(known).toVar()
     If(known.greaterThan(0),()=>{air.assign(read(p.sub(was.xy.mul(BEAT)),from))})
     air.xy.mulAssign(Math.exp(-BEAT/CALMS))
     air.z.mulAssign(Math.exp(-BEAT/SETTLES))
@@ -80,16 +85,21 @@ export function createAir(display:Display){
         air.xy.assign(mix(air.xy,parts.mul(speed).mul(.6),wish(bow)))
         air.xy.assign(mix(air.xy,spot.zw.mul(.46).add(right.mul(.07)).mul(speed),wish(beside)))
         air.xy.assign(mix(air.xy,spot.zw.mul(.62).sub(right.mul(smoothstep(0,1.4,abs(side))).mul(.22)).mul(speed),wish(gap)))
+        lies.mulAssign(select(out.greaterThan(0).or(abs(along).greaterThan(half)).or(speed.lessThan(.5)),1,Math.pow(SWEPT,BEAT)))
         const wild=speed.mul(max(bow.mul(.16),max(beside.mul(.24),gap.mul(.52)))).toVar()
         air.z.addAssign(max(wild.sub(air.z),0).mul(1-Math.exp(-BEAT*18)))
       })
     })
-    state.element(index(place,from.oneMinus())).assign(select(length(air.xyz).lessThan(.003),vec4(0),air))
+    // It comes down where the wind drops, and a strong one carries it on. Without snow there is none.
+    lies.addAssign(air.z.mul(powder).mul(smoothstep(1.2,4.5,length(air.xy)).oneMinus()).mul(lies.oneMinus()).mul(BEAT*LAYS))
+    lies.mulAssign(step(.01,powder).mul(Math.exp(-BEAT/WEARS)))
+    air.xyz.mulAssign(step(.003,length(air.xyz)))
+    state.element(index(place,from.oneMinus())).assign(vec4(air.xyz,lies))
   })().compute(SIDE*SIDE)
   move.setName('Air of the street')
   const show=Fn(()=>{
     const x=instanceIndex.mod(uint(SIDE)),y=instanceIndex.div(uint(SIDE))
-    textureStore(sheet(),uvec2(x,y),state.element(int(instanceIndex).add(int(from.mul(SIDE*SIDE).add(.5))))).toStack()
+    textureStore(airSheet(),uvec2(x,y),state.element(int(instanceIndex).add(int(from.mul(SIDE*SIDE).add(.5))))).toStack()
   })().compute(SIDE*SIDE)
   show.setName('Air for the shaders')
   let left=0,rests=0,calm=Infinity
@@ -106,8 +116,10 @@ export function createAir(display:Display){
     follow(node:()=>ComputeNode){followers.push(node)},
     /** How many steps that was. Whoever follows takes its time from it. */
     beats:number(),
-    update(seconds:number,eye:{x:number;z:number},passers:readonly Passer[]){
-      const leap=!(seconds>=0&&seconds<.5)
+    update(seconds:number,eye:{x:number;z:number},passers:readonly Passer[],/** How much loose snow there is to carry, from 0 to 1. */loose=0){
+      powder.value=loose
+      // A picture that comes late must not make the street forget its powder.
+      const leap=!(seconds>=0)
       if(leap){before.value.set(1e6,1e6);left=0}
       else left+=seconds
       const n=Math.min(MOST,Math.floor(left/BEAT+1e-4))
@@ -115,7 +127,9 @@ export function createAir(display:Display){
       if(passers.length)rests=calm=0
       else{rests+=n;calm+=n}
       // Long after the last one nothing moves any more.
-      if(!n&&!leap||rests>60*20&&!leap)return
+      // But the powder keeps its places only while the field goes along with the eye.
+      const {x,y}=before.value,away=loose>0&&Math.max(Math.abs(eye.x/CELL-SIDE/2-x),Math.abs(eye.z/CELL-SIDE/2-y))>4
+      if(!n&&!leap||rests>60*20&&!leap&&!away)return
       count.value=Math.min(BODIES,passers.length)
       for(let i=0;i<count.value;i++){
         const b=passers[i]
