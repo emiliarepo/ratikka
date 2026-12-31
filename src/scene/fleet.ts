@@ -98,7 +98,7 @@ export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):Stre
   // Leave the free hand in the lap, as for any seated passenger.
   const forward=.14,height=1.18
   const {x,y,z}=body.localToWorld(p.set(seat.x,seat.y-height,seat.z-forward))
-  const m=body.matrixWorld.elements,handle=cabGrip(body,p)
+  const m=body.matrixWorld.elements,handle=cabGrip(seat,p)
   return {id,x,y,z,yaw:Math.atan2(m[8],m[10]),pose:'sit',driving:true,tall:1,speed:0,look:[0,.045],
     hands:handle?{left:[handle.x,handle.y+height,handle.z+forward]}:undefined}
 }

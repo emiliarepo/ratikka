@@ -26,11 +26,12 @@ export interface CabOf {
 
 // Both ends of the long Artic share the moving desk. Its points are
 // measured from the tip of the car, the driver's pose from the seat.
-const handles=new WeakMap<Object3D,{seat:Cab['seat'];lever:Part}>()
+// The inner and outer groups share the same seat.
+const handles=new WeakMap<Vector4,{seat:Cab['seat'];lever:Part}>()
 const pivot=new Vector3(),axis=new Vector3()
 /** The handle in metres from the eye, in the driver's own frame. */
-export function cabGrip(body:Object3D,out:Vector3){
-  const desk=handles.get(body)
+export function cabGrip(eye:Vector4,out:Vector3){
+  const desk=handles.get(eye)
   if(!desk)return
   const {seat,lever}=desk
   if(!lever.grip||!lever.pivot)return
@@ -42,11 +43,11 @@ export function cabGrip(body:Object3D,out:Vector3){
 
 /** Give a car body a cab. The sign of `eye.z` is the end that it is at. Returns how to say whether somebody drives from there. */
 export function cabIn(body:Object3D,{eye,desk,top,crew,controls}:CabOf,manned=true){
+  const seat=new Vector4(eye.x,eye.y,eye.z,0),room=new Vector4(desk-eye.y,top-eye.y,crew,0)
   if(initialLevel.deep&&controls){
     const lever=controls.parts.find(part=>part.action==='lever'&&part.grip)
-    if(lever)handles.set(body,{seat:controls.seat,lever})
+    if(lever)handles.set(seat,{seat:controls.seat,lever})
   }
-  const seat=new Vector4(eye.x,eye.y,eye.z,0),room=new Vector4(desk-eye.y,top-eye.y,crew,0)
   const drive=(on:boolean)=>{seat.w=on?1:.5}
   drive(manned)
   Object.assign(body.userData,{cabSeat:seat,cabRoom:room})

@@ -34,11 +34,14 @@ const ends=(root:Object3D)=>{
   return manned(root).map(({body,seat})=>Math.sign(root.worldToLocal(body.localToWorld(new Vector3(0,seat.y,seat.z))).z))
 }
 const trains=(['sm2','sm4','sm5','sm7'] as const).map(stock=>[stock,(detail:'high'|'low')=>runningTrain({line:'R',destination:'Helsinki',number:7,detail},stock)] as const)
-const vehicles=Object.entries({
+const trams={
   x54:(detail:'high'|'low')=>createTram({detail}),
   artic:(detail:'high'|'low')=>createTram({detail,variant:'Artic',line:'4'}),
   x34:(detail:'high'|'low')=>createX34({detail,number:410}),
   valmet:(detail:'high'|'low')=>createValmet({detail,number:80}),
+}
+const vehicles=Object.entries({
+  ...trams,
   sparakoff:(detail:'high'|'low')=>createSparakoff({detail}),
   ...Object.fromEntries((['M100','M200','M300'] as const).map(stock=>[stock,(detail:'high'|'low')=>createMetroTrain({stock,detail:detail==='high'?'near':'far'})])),
   ...Object.fromEntries(trains),
@@ -157,8 +160,8 @@ test('the street sees one seated driver close to the active tram cab, never in t
 test('the left hand closes around the actual lever from brake to full power at either end',()=>{
   startGraphics(maximum)
   try{
-    for(const make of [createTram,createX34,createValmet]){
-      const tram=make===createTram?createTram({detail:'high'}):make({detail:'high',number:make===createX34?410:80})
+    for(const [name,make] of Object.entries(trams)){
+      const tram=make('high')
       try{
         const cab=tram.sections[0].group.children.find(o=>o instanceof Cab)
         assert.ok(cab)
@@ -171,6 +174,7 @@ test('the left hand closes around the actual lever from brake to full power at e
         for(const reverse of [false,true])for(const effort of [-1,0,1]){
           tram.update({reverse,brake:Math.max(-effort,0),traction:Math.max(effort,0)})
           tram.group.updateMatrixWorld(true)
+          assert.ok(Math.abs(lever.value-effort)<.01)
           const [{body,seat}]=manned(tram.group)
           const eye=body.localToWorld(new Vector3(seat.x,seat.y,seat.z-2.5))
           const driver=cabDriver(body,eye,12)!
@@ -178,7 +182,7 @@ test('the left hand closes around the actual lever from brake to full power at e
           grip.sub(new Vector3(...cab.seat)).add(new Vector3(seat.x,seat.y,seat.z))
           const pose=strike(driver,look,2,0,out,0)
           const hand=body.worldToLocal(new Vector3(...pose.palms[0]).applyMatrix4(pose.base))
-          assert.ok(hand.distanceTo(grip)<.005,`${make.name} missed the handle by ${hand.distanceTo(grip)} m at ${effort}`)
+          assert.ok(hand.distanceTo(grip)<.005,`${name} missed the handle by ${hand.distanceTo(grip)} m at ${effort}`)
         }
       }finally{tram.dispose()}
     }
