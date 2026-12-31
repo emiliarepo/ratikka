@@ -140,7 +140,7 @@ export class YearFilm extends Bird {
   }
   private expose(){
     const {stage}=this.player
-    if(!this.whole&&this.t>=-1e-3&&!stage.display.missed&&!stage.city.changingStreets&&stage.city.flora.passes){
+    if(!this.whole&&this.t>=-1e-3&&!stage.display.missed&&!stage.hold.busy&&!stage.city.changingStreets&&stage.city.flora.passes){
       this.whole=true
       this.t=-SETTLED
     }

@@ -58,7 +58,7 @@ function journey(width:number){
   const u={cloudPhase:uniform(12.5),sunlight:uniform(new Color())},life={blur:undefined}
   const stage={camera,lens,relief:()=>4,scene:new Scene(),sky:{u},routes:{'4-0':route},life,level:levels[levels.length-1],ctx:{season:'winter',weather:'snow',time:33,hour:9},
     track:{furniture:[{origin:pose(300,1.35),sign:{width,side:1,code:'H1'}}]},table:{at:timetable},
-    city:{ground,changingStreets:false,flora:{passes:true}},display:{domElement:new Canvas(),missed:false,getDrawingBufferSize:(size:Vector2)=>size.set(1280,720)},sound:{suspend:noop,resume:noop,context:noop}}
+    city:{ground,changingStreets:false,flora:{passes:true}},hold:{busy:true},display:{domElement:new Canvas(),missed:false,getDrawingBufferSize:(size:Vector2)=>size.set(1280,720)},sound:{suspend:noop,resume:noop,context:noop}}
   const settings={touch:false,fov:62,season:'winter',weather:'snow',volume:0,muted:true,reduced:false} as const
   const player={game,settings,stage,input:{clear:noop,draw:noop},pages:{hide:noop},hud:{refresh:noop},hidden:false,loading:false,playing:true,stale:false,last:0,save:noop,open:noop}
   return {game,camera,lens,u,stage,settings,player:player as unknown as YearPlayer}
@@ -77,7 +77,9 @@ test('a year at a stop, whole or cut short, leaves the journey as it was',async(
     while(lens.bird&&n++<4000){
       if(film.t>until)await film.action('escape')
       if(!lens.bird)break
+      stage.hold.busy=n<200
       film.update(lens as never,step)
+      assert.ok(n>=200||film.t<0,'the film waits for shapes that are held back')
       film.hours.drawn()
       assert.equal(film.hours.exposed.step,step,'the film goes on while the journey waits')
       assert.equal(film.hours.exposed.seconds<.2,film.t<0,'nothing half drawn stays in the first picture')
