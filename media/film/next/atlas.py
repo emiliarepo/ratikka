@@ -74,8 +74,8 @@ for kind, points in lines:
         starts = range(12, int(marks[-1])-58, 46)
         if lit:
             # The camera flies close along this line, where every one of them would flash past. One takes over from the tram on the bridge,
-            # which is then a little ahead of the camera.
-            tram = marks[min(range(len(half)), key=lambda n: hypot(half[n][0]-home[0], half[n][1]-home[1]))]+high*.147
+            # which is then a little behind the camera.
+            tram = marks[min(range(len(half)), key=lambda n: hypot(half[n][0]-home[0], half[n][1]-home[1]))]-high*.16
             starts = range(round(tram-12*LEAD*model.BEAT/60) % 138, int(marks[-1])-58, 138)
         for start in starts:
             way = []
