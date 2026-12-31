@@ -72,9 +72,9 @@ function masonry(snow:UniformNode<'float',number>){
     const mark=p.y.add(stain.sub(.5).mul(.21)).add(pits.mul(.087)).sub(rim.mul(.06)).toVar()
     const moss=one.sub(smoothstep(.20,.39,mark))
     const salt=one.sub(smoothstep(.013,.087,abs(mark.sub(.46))))
-    const quay=masonry.mul(mix(vec3(.34,.63,.24),vec3(1),one.sub(moss))).add(salt.mul(.039))
+    const stoneAt=masonry.add(salt.mul(.039)).toVar(),mossy=masonry.mul(mix(vec3(.34,.63,.24),vec3(1),one.sub(moss))).add(salt.mul(.039))
     // On Ultra the waves wet the wall, and what grows there is the same as on every stone in the sea.
-    const soaked=initialLevel.deep?mix(steeped(quay,waterline(positionWorld)),quay,rime.mul(.8)):quay
+    const soaked=initialLevel.deep?mix(steeped(stoneAt,waterline(positionWorld)),mossy,rime.mul(.8)):mossy
     const face=mix(soaked,base.mul(vec3(.94,.99,1.04)).mul(max(.21,one.sub(shade))),cast)
     return mix(face,vec3(.72,.76,.81),cap.mul(snow).mul(.66))
   })()

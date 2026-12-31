@@ -58,10 +58,10 @@ function afloat<M extends T.MeshLambertMaterial|T.MeshBasicMaterial>(material:M,
   const at=(way:Node<'vec2'>,metres:number)=>lift(middle.add(way.mul(metres)),length*.4).toVar(),x=length*.32,z=beam*.5
   const bow=at(ahead,x),stern=at(ahead,-x),starboard=at(right,z),port=at(right,-z)
   const up=bow.add(stern).add(starboard).add(port).mul(.25).add(bow.sub(stern).mul(positionLocal.x).div(2*x)).add(starboard.sub(port).mul(positionLocal.z).div(2*z))
-  // The waves keep the planks above the water wet and dark, and a green film grows where they never dry. It goes up and down with the hull.
+  // The waves keep the planks above the water wet and dark, and a green film grows in patches at the line. Below it the paint of the bottom shows. It goes up and down with the hull.
   const ragged=grain(vec2(positionGeometry.x.mul(1.3),positionGeometry.z.mul(.9))).sub(.5),high=positionGeometry.y.add(ragged.mul(.16)).toVar()
-  const wet=smoothstep(.34,.12,high),film=smoothstep(.15,.02,high)
-  const worn=mix(painted.mul(wet.mul(-.48).add(1)),vec3(.05,.075,.024),film.mul(.62))
+  const wet=smoothstep(.34,.12,high),film=smoothstep(.16,.03,high).mul(smoothstep(-.3,-.06,high)).mul(smoothstep(.4,.64,grain(vec2(positionGeometry.x.mul(3.7),positionGeometry.y.mul(2.3).add(positionGeometry.z)))))
+  const worn=mix(painted.mul(wet.mul(-.48).add(1)),painted.mul(.3).add(vec3(.03,.042,.016)),film.mul(.7))
   return dress(material,{positionNode:positionLocal.add(vec3(0,up,0)),...(material instanceof T.MeshLambertMaterial?{colorNode:worn}:{})})
 }
 

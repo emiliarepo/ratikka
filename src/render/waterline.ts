@@ -20,8 +20,8 @@ export function waterline(at:V3){
 }
 /** The colour of dry stone, soaked and grown over. Water fills the pores, so stone gets darker and richer. */
 export const steeped=(dry:V3,{weed,wet,slime}:ReturnType<typeof waterline>)=>{
-  const dark=mix(dry.mul(mix(vec3(1),vec3(.43,.42,.4),wet)),vec3(.055,.085,.022).add(dry.mul(.16)),slime.mul(.72))
-  return mix(dark,vec3(.03,.036,.013).add(dry.mul(.1)),weed.mul(.8)) as V3
+  const dark=mix(dry.mul(mix(vec3(1),vec3(.43,.42,.4),wet)),vec3(.034,.046,.018).add(dry.mul(.26)),slime.mul(.72))
+  return mix(dark,vec3(.022,.026,.011).add(dry.mul(.2)),weed.mul(.8)) as V3
 }
 /** The same for whatever stands in the sea: piles, piers and the feet of bridges. In deep frost rime covers it. Only Ultra draws it. */
 export function seaworn(colour:V3):V3{

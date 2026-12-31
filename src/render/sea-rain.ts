@@ -16,7 +16,7 @@ export function pelted(p:V2,pixel:F,way:V2,noise:(p:V2)=>F){
   const slope=vec2(0).toVar(),rough=float(0).toVar(),heavy=float(0).toVar()
   If(raining.greaterThan(.01),()=>{
     const q=vec2(p.dot(way).sub(rainClock.mul(6)),p.dot(vec2(way.y.negate(),way.x))).toVar(),bent=noise(q.mul(.009)).sub(.5)
-    heavy.assign(smoothstep(.33,.67,noise(vec2(q.x.mul(.0045),q.y.mul(.026).add(bent.mul(1.6)))).mul(.65).add(noise(vec2(q.x.mul(.016),q.y.mul(.11).add(bent.mul(3)))).mul(.35))).mul(1.7).add(.15).mul(raining))
+    heavy.assign(smoothstep(.33,.67,noise(vec2(q.x.mul(.0075),q.y.mul(.019).add(bent.mul(3.4)))).mul(.6).add(noise(vec2(q.x.mul(.027),q.y.mul(.071).add(bent.mul(7)))).mul(.4))).mul(1.7).add(.15).mul(raining))
     const near=smoothstep(.014,.045,pixel).oneMinus().toVar()
     rough.assign(heavy.mul(.0045).mul(near.mul(-.6).add(1)))
     If(near.greaterThan(0),()=>{
@@ -33,4 +33,4 @@ export function pelted(p:V2,pixel:F,way:V2,noise:(p:V2)=>F){
   return {slope,rough,heavy}
 }
 /** The haze of all the crowns that drops throw up, as a share of what one sees. It is thin from above and adds up over flat water. */
-export const spattered=(heavy:F,cot:F)=>heavy.mul(mix(.03,.3,smoothstep(1.5,11,cot))) as F
+export const spattered=(heavy:F,cot:F)=>heavy.mul(mix(.03,.36,smoothstep(1.5,11,cot))) as F
