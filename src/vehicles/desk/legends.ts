@@ -2,8 +2,9 @@ import {CanvasTexture,SRGBColorSpace,type Texture} from 'three'
 import {initialLevel} from '../../render/levels.js'
 import type {Region} from './kit.js'
 
-/** Below the first 512 points are the second pages, which a phone does without, and below them the pictograms of the small keys on Ultra. */
-const WIDE=512,PAGES=640,HIGH=initialLevel.compact?512:initialLevel.deep?1024:PAGES
+/** Below the first 512 points are the second pages, which a phone does without, below them on High and Ultra the names of the keys
+ * of an old desk, and last the pictograms of the small keys on Ultra. */
+const WIDE=512,PAGES=640,PLATES=initialLevel.detail===2?256:0,HIGH=initialLevel.compact?512:PAGES+PLATES+(initialLevel.deep?384:0)
 /** The first square stays empty, for all that carries no print. */
 const cell=(x:number,y:number,w=64,h=64):Region=>[(x+1)/WIDE,1-(y+h-1)/HIGH,(x+w-1)/WIDE,1-(y+1)/HIGH]
 export const legend={
@@ -36,9 +37,19 @@ export type Pictogram=typeof pictograms[number]
 const ACROSS=10,SMALL=48
 const corner=(name:Pictogram,dark:boolean):readonly [x:number,y:number]=>{
   const i=pictograms.indexOf(name)
-  return [i%ACROSS*SMALL,PAGES+(Math.floor(i/ACROSS)+(dark?4:0))*SMALL]
+  return [i%ACROSS*SMALL,PAGES+PLATES+(Math.floor(i/ACROSS)+(dark?4:0))*SMALL]
 }
 export const pictogram=(name:Pictogram,dark=false)=>cell(...corner(name,dark),SMALL,SMALL)
+/** What is printed on the square keys of a desk of 1983, in one line or two. */
+const names=['OVI 1.1','OVI 1.2','OVI 2','OVI 3','OVI 4','OVIEN|VAPAUTUS','ULKOVALOT|POIS','OHJAUTOM.|POIS','TUULILASIN|HUUHTELU','TUULILASIN|PYYHKIJÄ','LASTENVAUN|AUKI','LASTENVAUN|KIINNI',
+  'PYSÄYTYS','HÄIRIÖ','LATAUS','TUULETUS|SYÖTTÖ','TUULETUS|POISTO','LÄMMITYS|1','LÄMMITYS|2','VALOT|OHJAAMO','VALOT|VAUNU','AJOVALOT','SUMUVALOT','VAROITUS|VILKKU','HIEKKA','KISKO-|JARRU',
+  'VIRROITIN|YLÖS','VIRROITIN|ALAS','KUULUTUS','LINJA-|KILPI','VAIHDE|VASEN','VAIHDE|OIKEA','VAIHDE|SUORAAN','TESTI','OVET','KELLO','SEIS'] as const
+export type Name=typeof names[number]
+const plateAt=(i:number):readonly [x:number,y:number]=>[i%8*64,PAGES+Math.floor(i/8)*40]
+export const nameOf=(name:Name)=>cell(...plateAt(names.indexOf(name)),64,40)
+/** The scales around knobs on square plates: five steps, forwards and back, and the wipers. */
+const scales=['steps','ways','wipers'] as const
+export const scaleOf=(name:typeof scales[number])=>cell(320+scales.indexOf(name)*64,PAGES+176,64,64)
 let drawing:Texture|undefined
 /** Everything that is printed on the desks, drawn once for all vehicles. */
 export function legends(){
@@ -242,6 +253,29 @@ export function legends(){
   if(HIGH>512){
     card(0,512,1)
     table(288,512,1)
+  }
+  if(PLATES){
+    c.textAlign='center'
+    for(const [i,name] of names.entries()){
+      const [x,y]=plateAt(i),lines=name.split('|')
+      // Fingers have rubbed some of them paler.
+      c.fillStyle=`rgba(24,26,27,${1-i*7%5*.07})`
+      c.font=`bold ${lines.length>1?11:15}px Arial, sans-serif`
+      for(const [k,line] of lines.entries())c.fillText(line,x+32,y+(lines.length>1?17+k*14:25),58)
+    }
+    const around=(name:typeof scales[number],marks:readonly (readonly [text:string,turn:number])[])=>{
+      const x=352+scales.indexOf(name)*64,y=PAGES+208
+      c.strokeStyle=dark
+      c.lineWidth=1.6
+      for(const [mark,turn] of marks){
+        const s=Math.sin(turn),up=-Math.cos(turn)
+        line(x+20*s,y+20*up,x+23*s,y+23*up)
+        text(mark,x+28*s,y+28*up+3.5,10,dark,'center')
+      }
+    }
+    around('steps',['1','2','3','4','5'].map((mark,i)=>[mark,-.6+i*.6] as const))
+    around('ways',[['E',.58],['T',-.58]])
+    around('wipers',[['0',-.7],['A',0],['1',.7]])
   }
   if(initialLevel.deep){
     const tram=()=>line(-17,8,-17,-8,-13,-13,13,-13,17,-8,17,8,-17,8),leafs=(n:number)=>{
