@@ -33,8 +33,10 @@ export function createYearSound(c:AudioContext,out:AudioNode=c.destination){
       glide(master.gain,LOUD*unit(volume),.05)
       const gust=.6+.25*Math.sin(t*.53)+.15*Math.sin(t*1.31+1)
       wind.forEach((play,i)=>play(240+(i?120:190)*gust,(.035+.1*unit(blows)*gust)*hush))
-      roof.forEach((play,i)=>play(2300+500*i,.16*unit(rain)))
-      patter(5200,.05*unit(rain))
+      // The square lets a shower swell and fade, as an ear hears steps of loudness and not of pressure.
+      const wet=unit(rain)**2
+      roof.forEach((play,i)=>play(2300+500*i,.08*wet))
+      patter(5200,.025*wet)
       // The nearest one is heard. Snow dulls it, and its wheels sing where the rails are bare.
       const one=trams.reduce<YearSound['trams'][number]|undefined>((a,b)=>!a||b.near>a.near?b:a,undefined),loud=one?unit(one.near)**2*unit(one.fast):0
       glide(near.pan,one?one.pan:0,.08)

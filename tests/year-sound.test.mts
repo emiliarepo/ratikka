@@ -26,7 +26,9 @@ test('snow swallows the street, rain and a tram fill it, and birds sing one afte
   const plain=heard({})
   assert.equal(plain.voices,0)
   assert.ok(heard({snow:1}).sum<plain.sum)
-  assert.ok(heard({rain:.6}).sum>plain.sum+.1)
+  const shower=heard({rain:.65}).sum-plain.sum,drizzle=heard({rain:.3}).sum-plain.sum
+  assert.ok(shower>.04&&shower<.12,`a shower stays below a tram: ${shower}`)
+  assert.ok(drizzle<shower/4,'and swells from nothing')
   assert.ok(heard({trams:[{near:1,fast:1,pan:.4}]}).sum>plain.sum+.3)
   assert.ok(heard({trams:[{near:1,fast:0,pan:0}]}).sum<plain.sum+.05,'a tram at the stop is quiet')
   const birds=heard({birds:1}).voices

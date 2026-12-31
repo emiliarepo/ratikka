@@ -42,9 +42,9 @@ export function through(knots:Knots,at:number){
   return mix(from,to,smooth((at-a)/(b-a)))
 }
 const TURNED:Knots=[[70,0],[126,1],[190,1],[215,0]]
-const LEAVES:Knots=[[96,1],[118,.72],[146,0],[298,0],[340,1]]
-const SIZE:Knots=[[200,1],[215,.12],[300,.12],[343,1]]
-const YOUNG:Knots=[[200,0],[215,1],[322,1],[358,0]]
+const LEAVES:Knots=[[100,1],[122,.72],[146,0],[298,0],[340,1]]
+const SIZE:Knots=[[200,1],[215,.12],[300,.12],[341,1]]
+const YOUNG:Knots=[[200,0],[215,1],[322,1],[350,0]]
 const FALLEN:Knots=[[88,0],[146,1],[300,1],[322,0]]
 const GROUND:Knots=[[80,0],[128,1],[150,1],[204,0]]
 const GONE:Knots=[[128,0],[158,.4],[186,1],[325,1],[350,0]]
@@ -69,9 +69,9 @@ const DEGREES:Knots=[[0,19],[60,18],[120,6],[150,2],[166,-3],[200,-7],[235,-6],[
 
 /** Seconds of the film, and where in the year it is at some of them. It takes its time where most happens. */
 export const FILM=30
-const PACE:Knots=[[0,0],[1.3,8],[4.7,32],[6.4,72],[8.4,108],[10.4,126],[13.6,149],[14.4,157],[16.6,186],[20,206],[21.6,222],[23.4,240],[25,276],[26.2,298],[27.6,326],[28.6,344],[FILM,DAYS]]
+const PACE:Knots=[[0,0],[1,7],[3.6,32],[5.3,72],[6.9,92],[8.5,110],[10.1,128],[12.9,147],[13.5,157],[16.5,186],[19.8,206],[21.4,222],[22.9,240],[24.4,276],[25.5,298],[27,320],[28.5,342],[FILM,DAYS]]
 /** Seconds at which a day and a night go by, and how far such a round of 24 hours has got. It lingers in the evening, while windows are lit. */
-const NIGHTS=[1.2,10.2,16.5],ROUND:Knots=[[0,0],[1.35,6],[2.6,10.5],[3.9,24]]
+const NIGHTS=[.9,10.2,16.5],ROUND:Knots=[[0,0],[1.35,6],[2.6,10.5],[3.9,24]]
 /** A curve through all knots that never turns back, and its slope at both ends. */
 function flow(knots:Knots,end:number){
   const steps=knots.slice(1).map(([t,d],i)=>(d-knots[i][1])/(t-knots[i][0]))
@@ -91,9 +91,9 @@ export function hoursAt(second:number){
 }
 
 // The sky follows the seconds of the film, as it may never clear or close in less than two of them.
-const CLOUD:Knots=[[0,.3],[5.4,.32],[7.6,.36],[10.2,.95],[16,.95],[18.6,.24],[21,.26],[23,.88],[23.8,.88],[26.2,.34],[FILM,.3]]
-const RAIN:Knots=[[10,0],[11.2,.65],[13,.6],[14,0]]
-const SNOWFALL:Knots=[[14.1,0],[15,.75],[16,.6],[17.2,0],[21.8,0],[22.6,.5],[23.6,0]]
+const CLOUD:Knots=[[0,.3],[5.4,.32],[7.8,.36],[10.2,.95],[16,.95],[18.6,.24],[21,.26],[23,.88],[23.8,.88],[26.2,.34],[FILM,.3]]
+const RAIN:Knots=[[9.8,0],[11.3,.65],[12.2,.6],[13.4,0]]
+const SNOWFALL:Knots=[[13.4,0],[14.4,.75],[15.8,.6],[17.2,0],[21.8,0],[22.6,.5],[23.6,0]]
 const WET:Knots=[[9.8,0],[11.4,1],[13.6,.85],[15.6,.3],[17,.1],[23,.1],[24.2,.8],[25.2,.3],[26.4,0]]
 /** The northern lights of one night, very faint. */
 const LIGHTS:Knots=[[17.4,0],[18.4,.3],[18.9,.3],[19.6,0]]

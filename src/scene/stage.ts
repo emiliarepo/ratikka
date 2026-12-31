@@ -1612,8 +1612,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     sky.sun.shadow.intensity=shaded&&!dark&&!shadows.starting?1:0
     if(!shaded)lastShadowChanged=-1
-    const stillSkip=!shaded||shadowStatic||shadowDefer||!game.paused&&lastShadowChanged===city.changed&&
-      sunMove<shadowReach**2&&tick%shadowStride!==0
+    // In a year of thirty seconds the sun crosses the sky within one, and shade that follows in steps would flash.
+    const sweeping=!!lapse?.exposed&&!shadowSamePos
+    const stillSkip=!shaded||shadowStatic||!sweeping&&(shadowDefer||!game.paused&&lastShadowChanged===city.changed&&
+      sunMove<shadowReach**2&&tick%shadowStride!==0)
     display.shadowMap.autoUpdate=shaded&&(!shadowStatic||shadows.starting)
     if(!stillSkip){
       shadows.refresh()

@@ -12,17 +12,19 @@ import {Film,films} from '../hours/film.js'
 import type {Session} from '../../travel/session.js'
 import type {Stage} from '../stage.js'
 import {createIcicles} from './icicles.js'
+import {keepClear} from '../../life/people/clear.js'
 import {HIGH,choose,type Stand,type Tree} from './place.js'
+import {callAt,callsNear,type Call} from './trams.js'
 
 export interface YearPlayer extends BirdPlayer {game:Session;stage:Stage;settings:BirdPlayer['settings']&{volume:number;effects?:number;muted:boolean}}
 /** Seconds in which the street is made ready behind the picture, at least, and in which the picture comes and goes. */
 const READY=1.6,FADE=.5
 /** Seconds behind the picture after everything is there, and of the exposure until the film begins, so that nothing half drawn is left in its first picture. */
 const SETTLED=.5,BRIEF=.1
-/** So many times as fast as on the timetable the trams run. */
+/** So many times as fast as usual people walk and cars drive. */
 const RUSH=5
-/** Seconds of the film among which it looks for its beginning. */
-const SEARCH=400
+/** Metres around the seat in which nobody waits or walks, as whoever stood there would hide the year. */
+const CLEAR=7
 /** Seconds of the film that lie on each other in one picture. Whatever stands still is sharp, and whatever passes is a streak. */
 const EXPOSED=.9
 /** The sun stands at this share of the way from noon to its setting, every day, so that its shadows only sweep. */
@@ -45,6 +47,7 @@ export class YearFilm extends Bird {
   private readonly clouds:number
   private readonly stand:Stand
   private readonly start:number
+  private readonly calls:readonly Call[]
   private readonly icicles:ReturnType<typeof createIcicles>
   private reel?:Film
   private sound?:ReturnType<typeof createYearSound>
@@ -71,7 +74,9 @@ export class YearFilm extends Bird {
     if(before)before.node.hidden=true
     this.time=stage.ctx?.time??0
     this.clouds=stage.sky.u.cloudPhase.value
-    this.start=this.begin(Math.floor(game.clock/86400)*86400+14*3600)
+    this.start=Math.floor(game.clock/86400)*86400+14*3600
+    this.calls=callsNear(stage.table,this.start,(key,s)=>/^\d/.test(key)&&!stage.routes[key].beyond(s,stand.x,stand.z,30))
+    keepClear([{x:stand.x,y:stand.y-HIGH,z:stand.z,radius:CLEAR}])
     this.light={time:this.time,hour:14,season:'summer',weather:'clouds'}
     this.icicles=createIcicles(stand.stop,stand.y-HIGH)
     stage.scene.add(this.icicles.mesh)
@@ -82,17 +87,6 @@ export class YearFilm extends Bird {
     void this.listen().then(sound=>{
       if(films()&&stage.lens.bird===this&&this.t<0)this.reel=new Film(stage.display.domElement,['A year'],1920,sound)
     })
-  }
-  /** The moment from which trams stand at the stop in autumn and in the thaw, and leave the first picture, the snow and the low sun free. */
-  private begin(clock:number){
-    const {stage}=this.player,{x,z}=this.stand,row=Array.from({length:SEARCH+FILM},(_,i)=>stage.table.at(clock+i*RUSH).reduce((most,{key,s,speed})=>{
-      if(!/^\d/.test(key)||stage.routes[key].beyond(s,x,z,45))return most
-      return Math.max(most,speed<1?1:.6)
-    },0))
-    const worth=(from:number)=>row.slice(from,from+FILM).reduce((sum,near,t)=>sum+near*(t<2||t>27?-3:t>15&&t<23?-2:t>4?1:0),0)
-    let best=0
-    for(let i=1;i<SEARCH;i++)if(worth(i)>worth(best))best=i
-    return clock+best*RUSH
   }
   override get sky(){return this.light}
   override look(){}
@@ -112,10 +106,10 @@ export class YearFilm extends Bird {
     this.hours.exposed.seconds=this.t<0?BRIEF:EXPOSED
     this.lit(t)
     this.hear(t)
-    // The timetable runs on, so trams come, stand for a moment and go.
     shown.clock=this.start+t*RUSH
     shown.mode='walk'
-    shown.traffic=stage.table.at(shown.clock).filter(({key})=>/^\d/.test(key))
+    const call=callAt(this.calls,t)
+    shown.traffic=call?stage.table.at(call.clock).filter(({uid})=>uid===call.uid):[]
     lens.eye.position.set(x,y,z)
     lens.eye.rotation.set(pitch,-yaw,0,'YXZ')
     lens.frame(fov,0,0,.3)
@@ -166,6 +160,7 @@ export class YearFilm extends Bird {
     const {stage}=this.player
     stage.sky.u.cloudPhase.value=this.clouds
     this.icicles.dispose()
+    keepClear([])
     this.sound?.leave()
     this.sound=undefined
     void this.reel?.end()
