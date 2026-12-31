@@ -74,11 +74,13 @@ function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
     const blows=blow(p).toVar(),sway=blows.mul(sin(t.mul(own.mul(3).add(4)).add(own.mul(90))).mul(.24).add(1)).div(blows.mul(.6).add(1))
     const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(wind.way.mul(sway.mul(1.15).sub(.12))).toVar()
     // The wake of a tram lays it down for a moment, and its tips whip.
-    const flat=float(0).toVar()
+    const flat=float(0).toVar(),flutter=float(0).toVar()
     if(stirs()){
       const gale=rush(p).toVar(),whip=sin(t.mul(own.mul(6).add(13)).add(own.mul(90))).mul(gale.z).mul(.2)
       lean.addAssign(lays(gale).add(across.mul(whip)))
       flat.assign(length(lays(gale)).mul(.5).min(.7))
+      // A leaf that lies on the grass flaps in it.
+      flutter.assign(sin(t.mul(own.mul(9).add(16)).add(own.mul(70))).mul(.5).add(.5).mul(gale.z.mul(.035).min(.09)))
     }
     const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
 
@@ -105,7 +107,7 @@ function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
     colour.assign(base.mul(shade).mul(one.sub(rain.mul(.18))))
     tip.assign(top)
     // A leaf rests on the grass, so it stands at the height of the mown tips and hardly rises.
-    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(flat.add(.22)))),kind.x.min(.09).mul(.8).mul(kept).add(up.mul(.012)),fallen)
+    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(flat.add(.22)))),kind.x.min(.09).mul(.8).mul(kept).add(up.mul(.012)).add(flutter.mul(kept)),fallen)
     out.addAssign(vec2(across.y.negate(),across.x).mul(fallen).mul(up).mul(.055))
     return vec3(p.x.add(out.x),root.y.add(rise).sub(.012),p.y.add(out.y))
   })()

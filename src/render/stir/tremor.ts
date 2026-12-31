@@ -31,13 +31,13 @@ export function shivers(p:V2,t:F,pool:F,footprint:F,grain:(uv:V2)=>Node<'vec4'>)
       const from=way.mul(side.sign()),far=abs(side).add(bent.x.mul(.5)),run=dot(p,spot.zw).add(bent.y.mul(.6))
       out.addAssign(from.mul(cos(far.mul(38).sub(t.mul(17)))).add(from.mul(cos(far.mul(67).sub(t.mul(29)).add(run.mul(5)))).mul(.6)).mul(.065))
       out.addAssign(spot.zw.mul(cos(run.mul(44).add(bent.x.mul(9))).mul(sin(t.mul(19)))).mul(.03))
-      for(const [scale,rate,shift] of [[1.9,1.15,3.3],[3.1,1.5,41.7]] as const){
+      for(const [scale,rate,shift] of [[1.1,.8,3.3],[1.9,1.1,41.7]] as const){
         const q=p.mul(scale).add(shift).toVar(),cell=floor(q).toVar(),own=grain(cell.add(.5)).toVar(),clock=t.mul(rate).add(own.z.mul(7)).toVar(),turn=floor(clock),age=fract(clock).toVar()
         const pick=fract(own.xy.mul(3.7).add(turn.mul(vec2(.618,.414)))).mul(.4).add(.3),off=q.sub(cell).sub(pick).toVar(),d=length(off).toVar(),edge=d.sub(age.mul(.46)).toVar()
-        out.addAssign(off.div(max(d,.02)).mul(sin(edge.mul(mix(52,34,age)))).mul(exp(edge.mul(edge).mul(-190))).mul(age.oneMinus()).mul(smoothstep(.5,.4,d)).mul(.24))
+        out.addAssign(off.div(max(d,.02)).mul(sin(edge.mul(mix(40,26,age)))).mul(exp(edge.mul(edge).mul(-110))).mul(age.oneMinus()).mul(smoothstep(.5,.4,d)).mul(.4))
       }
       out.mulAssign(close)
-      out.addAssign(from.mul(cos(far.mul(15).sub(t.mul(10)).add(bent.y.mul(3)))).add(spot.zw.mul(cos(run.mul(11).add(t.mul(8)).add(bent.x.mul(5))))).mul(.028))
+      out.addAssign(from.mul(cos(far.mul(13).sub(t.mul(7)).add(bent.y.mul(3)))).add(spot.zw.mul(cos(run.mul(9).add(t.mul(5)).add(bent.x.mul(5))))).mul(.06))
       out.mulAssign(hard)
     })
   })
@@ -45,7 +45,7 @@ export function shivers(p:V2,t:F,pool:F,footprint:F,grain:(uv:V2)=>Node<'vec4'>)
 }
 /** Once a picture: what shakes the ground around the eye. */
 export function shakes(passers:readonly Passer[],eye:{x:number;z:number}){
-  const force=({bulk,speed}:Passer)=>bulk*bulk*Math.min(1,speed/8)
+  const force=({bulk,speed}:Passer)=>bulk*bulk*Math.min(1,speed/5)
   const reach=(b:Passer)=>Math.max(0,Math.hypot(b.x-eye.x,b.z-eye.z)-b.half)
   const near=passers.filter(b=>force(b)>.03&&reach(b)<60).sort((a,b)=>reach(a)-reach(b)-20*(force(a)-force(b)))
   shaken.value=near.length

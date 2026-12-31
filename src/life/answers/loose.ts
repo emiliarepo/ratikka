@@ -41,8 +41,8 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
           way.y.assign(max(way.y,wind.z.mul(other.mul(.75).add(.28)).min(2.6)))
         })
         const high=exp(max(aloft,0).div(-1.5)).toVar(),p=at.xyz
-        const eddy=vec3(sin(p.z.mul(1.9).add(time.mul(4.1)).add(own.mul(4))),sin(p.x.mul(1.6).add(p.z.mul(1.3)).sub(time.mul(3.3)).add(other.mul(5))).add(.42),cos(p.x.mul(2.2).sub(time.mul(4.7)).add(own.mul(4)))).mul(wind.z).mul(high)
-        const wish=vec3(wind.x.mul(high),own.mul(.55).add(.62).negate(),wind.y.mul(high)).add(eddy.mul(vec3(.75,1.05,.75))).toVar()
+        const eddy=vec3(sin(p.z.mul(1.9).add(time.mul(4.1)).add(own.mul(4))),sin(p.x.mul(1.6).add(p.z.mul(1.3)).sub(time.mul(3.3)).add(other.mul(5))).add(.6),cos(p.x.mul(2.2).sub(time.mul(4.7)).add(own.mul(4)))).mul(wind.z).mul(high)
+        const wish=vec3(wind.x.mul(high),own.mul(.5).add(.45).negate(),wind.y.mul(high)).add(eddy.mul(vec3(.75,1.05,.75))).toVar()
         way.xyz.addAssign(wish.sub(way.xyz).mul(1-Math.exp(-BEAT*4.6)))
         const next=at.xyz.add(way.xyz.mul(BEAT)).toVar()
         // No leaf goes through a wall, or through a tram: below the floor there is little room, and the sides push it out.

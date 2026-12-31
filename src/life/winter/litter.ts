@@ -21,6 +21,8 @@ type F=Node<'float'>
 type V3=Node<'vec3'>
 /** Leaves under a tree, those of them that are on their way down, and trees that have any. */
 const EACH=760,FALLING=9,TREES=84
+/** The same on Ultra, where a tram carries a whole cloud of them along. */
+const PLENTY=1300
 /** Metres from the eye to the last tree with leaves, and to where a single leaf ends. */
 const REACH=46,LAST=40
 /** Vehicles near the eye that stir them up. */
@@ -34,7 +36,7 @@ const SWEPT=new Set([7,8,13,20,22,24,25]),PATHS=new Set([6,9,10,11,16,18,19,23])
 const SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const
 
 /** The share of the leaves that stays on a track beside a kerb or a verge. No tyre comes there, so they lie between the rails until a tram takes them along. */
-const RAILED=.34
+const RAILED=.6
 
 /** Where a leaf comes to rest that falls at a place. From the carriageway the wind takes it to the nearest kerb, where the leaves lie in a drift. Undefined if a
  * wheel or a broom has taken it away. */
@@ -61,7 +63,7 @@ export interface Mover {x:number;z:number;speed:number;half:number}
 /** The leaves of autumn on the ground around the eye. They lie under the tree that they come from, in its colours, and along the kerbs. Now and
  * then one more comes down. What drives past lifts those beside it. With the `air` of the street they fly in it and stay where they come down. */
 export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{display:Display;air:Air;rails:Rails;over?:Over}){
-  const count=TREES*EACH,g=new T.InstancedBufferGeometry()
+  const each=stirred?.over?PLENTY:EACH,count=TREES*each,g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-.11,0,-1,-.11,0,1,1.02,0,-1,1.02,0,1,-.11,0,0,1.02,0,0],3))
   g.setAttribute('normal',new T.Float32BufferAttribute(Array.from({length:18},(_,i)=>Number(i%3===1)),3))
   g.setIndex([0,4,5,0,5,2,4,1,3,4,3,5])
@@ -178,14 +180,14 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     // A whole turn more tells `loose` that these are new.
     round=round%60+1
     const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056][shape]??.048
-    for(let n=0;n<EACH;n++){
-      const i=slot*EACH+n,falls=n<FALLING,a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62),px=x+Math.cos(a)*out,pz=z+Math.sin(a)*out
+    for(let n=0;n<each;n++){
+      const i=slot*each+n,falls=n<FALLING,a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62),px=x+Math.cos(a)*out,pz=z+Math.sin(a)*out
       const home=falls?[px,pz,false] as const:settle(tile,px,pz,r,stirred?.rails.at)
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
-      const age=r(),pile=home[2]?.022*r():.008*r()
+      const age=r()*(!home[2]&&stirred?.rails.at(home[0],home[1])?.4:1),pile=home[2]?.022*r():.008*r()
       spot.setXYZW(i,home[0],lies.y+.012+pile,home[1],(r()+round)*Math.PI*2)
-      // Yellow when they fall, some still green, and brown after some days on the ground.
+      // Those between the rails have just fallen, or the last tram would have taken them. Yellow when they fall, some still green, and brown after some days on the ground.
       tint.setRGB(...own).multiplyScalar(.75+.5*r())
       if(age>.25)tint.lerp(new T.Color(...(r()<.5?[.15,.068,.026] as const:[.085,.043,.022] as const)),Math.min(.94,(age-.25)*2.2))
       else if(age<.1)tint.lerp(new T.Color(.11,.13,.03),.7)
@@ -193,13 +195,13 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       form.setXYZW(i,size*(.72+.6*r()),.12+.5*r()*r()*(age>.55?1.6:1),(r()-.5)*(home[2]?.4:.22),falls?height*(.45+.4*r()):0)
     }
     for(const row of Object.values(rows)){
-      row.addUpdateRange(slot*EACH*4,EACH*4)
+      row.addUpdateRange(slot*each*4,each*4)
       row.needsUpdate=true
     }
   }
   function drop(slot:number){
-    rows.form.array.fill(0,slot*EACH*4,(slot+1)*EACH*4)
-    rows.form.addUpdateRange(slot*EACH*4,EACH*4)
+    rows.form.array.fill(0,slot*each*4,(slot+1)*each*4)
+    rows.form.addUpdateRange(slot*each*4,each*4)
     rows.form.needsUpdate=true
     free.push(slot)
   }
@@ -208,11 +210,11 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   function look(x:number,z:number){
     lastX=x;lastZ=z
     const near:[Shed,number][]=[]
-    for(const key of new Set([-1,1].flatMap(a=>[-1,1].map(b=>cellKey(x+a*REACH,z+b*REACH))))){
+    for(const key of new Set([-1,1].flatMap(a=>[-1,1].map(b=>cellKey(x+a*Reach,z+b*Reach))))){
       const tile=tiles.get(key)
       if(tile)for(const one of grove(tile)){
         const d=Math.hypot(one.x-x,one.z-z)
-        if(d<REACH)near.push([one,d])
+        if(d<Reach)near.push([one,d])
       }
     }
     near.sort((a,b)=>a[1]-b[1])
@@ -254,7 +256,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       let n=0
       for(const {x,z,speed,half} of near){
         if(n===MOVERS)break
-        if(Math.hypot(x-eye.x,z-eye.z)<REACH+10)movers[n++].set(x,z,Math.min(1.2,Math.max(0,speed-1.5)/7),half)
+        if(Math.hypot(x-eye.x,z-eye.z)<Reach+10)movers[n++].set(x,z,Math.min(1.2,Math.max(0,speed-1.5)/7),half)
       }
       for(;n<MOVERS;n++)movers[n].set(0,0,0,1)
     },
