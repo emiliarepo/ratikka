@@ -8,6 +8,7 @@ import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,showi
 import {above,indoors,sunbeam} from './met.js'
 import {skyIn,street} from './shaders.js'
 import {last} from './trace.js'
+import {CORNER,TALL,createYou} from './yourself.js'
 import {walked} from './walked.js'
 import {PLOT} from '../water/seen.js'
 import {createStreaks} from './streaks.js'
@@ -46,7 +47,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   // The first strips wait here for the last one. Only a whole view may replace the old one, as each has one place that it was seen from.
   const left=passPicture(),join=new Pass('Surroundings, first strips',pick(pictureNode(left.texture),place,side)),from=new T.Vector3()
   let begun:View|undefined,strip=0,holes=0
-  const streaks=createStreaks(skyIn),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
+  const you=createYou(scene),streaks=createStreaks(skyIn),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
   sheet.texture.mipmapsAutoUpdate=false
   let open=false
   const views=[0,1].flatMap(row=>[0,1,2].map((axis):View=>{
@@ -66,6 +67,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     begun=undefined
     for(const target of [view,left,sheet])target.dispose()
     streaks.release()
+    you.release()
     showing.value=last.live.value=walked.live.value=0
     around.value=nothing
     street.image.value=street.target.texture
@@ -117,7 +119,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   }
 
   // Lift the point when it rides inside a tram, so the roof does not hide the street.
-  function update(camera:T.PerspectiveCamera,wanted:boolean,lift:number,hide:readonly T.Object3D[],seconds:number){
+  function update(camera:T.PerspectiveCamera,wanted:boolean,lift:number,hide:readonly T.Object3D[],seconds:number,yourself?:{group:T.Object3D;feet?:Readonly<{x:number;y:number;z:number}>}){
     if(!wanted||display.api!=='WebGPU'){
       if(open)close()
       return
@@ -131,11 +133,11 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       showing.value=last.live.value=0
       view.setSize(HIGH/STRIPS,HIGH)
       left.setSize(HIGH-HIGH/STRIPS,HIGH)
-      // Beside the last picture lie the waves of the street.
+      // Beside the last picture lie the waves of the street, and below those whoever plays.
       walked.live.value=0
       walked.row.value=LAST+Math.max(h,PLOT)
       walked.size.value.set(w>>1,h>>1)
-      sheet.setSize(WIDE,walked.row.value+(h>>1))
+      sheet.setSize(WIDE,Math.max(walked.row.value+(h>>1),CORNER[1]+TALL))
       texel.value.set(1/sheet.width,1/sheet.height)
       display.initRenderTarget(sheet)
       around.value=street.image.value=sheet.texture
@@ -168,6 +170,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       scene.matrixWorldAutoUpdate=false
       if(all)for(const one of views)for(let n=0;n<STRIPS;n++)draw(one,true)
       else for(let n=seconds>SLOW?1:2;n>0;n--)draw(best(),false)
+      you.draw(display,yourself?.group,yourself?.feet,camera)
       // The smaller copies are made once a frame, here. Made later, a new view had the blur of the old one for a frame, and panes flashed.
       ;(display.backend as unknown as {generateMipmaps(map:T.Texture):void}).generateMipmaps(sheet.texture)
       // Wet stone and the lacquer of trams show lamps as lines, and lacquer does so in dry streets too.

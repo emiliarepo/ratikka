@@ -62,6 +62,7 @@ import {playerId} from '../town/ground/solids.js'
 import {createLife} from '../life/people/index.js'
 import {createAttention,type Scene as Goings} from '../life/people/attention.js'
 import {playerPose} from '../life/people/steps.js'
+import {createYourself} from './yourself.js'
 import type {Gait} from '../core/gait.js'
 import {Glide} from '../life/people/glide.js'
 import {wildlifeSteps,type Wildlife,type WildlifeThreat} from '../life/wildlife/index.js'
@@ -525,6 +526,10 @@ export class Neighbours{
   readonly waiting:ReturnType<typeof createWaiting>
   readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
+  /** Whoever plays, on the steps that draw a shadow for each body. */
+  readonly yourself?:ReturnType<typeof createYourself>
+  /** Whether the picture is seen with their own eyes. */
+  ownEyes=false
   stories?:import('../life/stories.js').Stories
   lastGeese?:Point
   lastFamily?:Point
@@ -589,6 +594,7 @@ export class Neighbours{
     this.life.setShadows(true)
     this.wildlife=wildlife
     this.group=this.life.group
+    if(!initialLevel.compact)this.yourself=createYourself(this.group)
     this.movers=movers(paths.platforms,routes,city.ground)
     this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true,initialLevel.compact?undefined:underfoot(city.ground.tiles,routes))
     this.group.add(this.fleet.group,this.lamps.mesh)
@@ -710,6 +716,9 @@ export class Neighbours{
         speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:(game.showAvatar??game.view==='follow')?'follow':'saddle',d:0})
       else this.people.push({id:playerId,...pose,cityBike:game.hire?.pushing?'pushing':undefined,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
     }
+    const you=this.ownEyes&&gait&&game.walker&&game.mode==='walk'&&!(game.showAvatar??game.view==='follow')?playerPose(gait,game.walker):undefined,bike=game.bicycle
+    this.yourself?.update(you&&{id:playerId,...you,...bike?{yaw:-bike.heading,pose:'cycle',speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:'follow'}:
+      {cityBike:game.hire?.pushing?'pushing':undefined}},{time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain'})
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
