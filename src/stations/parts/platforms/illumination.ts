@@ -7,6 +7,7 @@ import {four,number,steady,triple} from '../../../render/gpu/nodes.js'
 import type {Shape} from '../../../render/gpu/lit.js'
 import {tones} from '../../../render/rainlight/shaders.js'
 import {initialLevel} from '../../../render/levels.js'
+import {lampFace} from './gleam.js'
 import {flightNear} from '../escalator/banks.js'
 import {bandRed,bandWhite} from './symbols.js'
 import type {stationFrame} from './frame.js'
@@ -125,7 +126,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
         // Broad white reflectors return light to the gaps between fittings.
         const beam=room==='diffuse'?power.mul(.4).add(.95):power.mul(1.13).add(.46)
         const wash=central?contact:mix(float(1),beam.mul(ends).mul(contact),inside)
-        return mix(base.mul(wash),base.mul(1.45),source)
+        return mix(base.mul(wash),lampFace(base.mul(1.45)),source)
       }
       const acrossRoom=abs(place.y.sub(.5)).mul(across)
       const aisle=smoothstep(1.4,8,acrossRoom).oneMinus()
@@ -150,7 +151,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
       const reflection=vec3(.31,.28,.23).mul(sheen)
       const night=outside?smoothstep(-.12,.24,tones.sunDir.y).oneMinus().mul(.8).add(.2):float(1)
       const blend=night.mul(smoothstep(5,8,abs(h)).oneMinus())
-      return mix(base,mix(lit.add(reflection),base.mul(1.65),source),blend)
+      return mix(base,mix(lit.add(reflection),lampFace(base.mul(1.65)),source),blend)
     })()
     steady(dress(m,{colorNode:m.map?light:litFascia(light)}))
   }

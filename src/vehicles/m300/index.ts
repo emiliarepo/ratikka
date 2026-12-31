@@ -153,7 +153,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
       setDestination,
       saloonLight,
       saloonShades,
-      stationLight(level: number) { lamps.value = level; },
+      stationLight(level: number, roof = 0) { lamps.value = level; lamps.roof = roof; },
       door,
       passengerDoorEye(index: number) {
         if (!Number.isInteger(index) || index < 0 || index >= geometry.doors.length) throw new RangeError(stock+' door index');

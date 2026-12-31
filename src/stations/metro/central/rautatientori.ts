@@ -1,3 +1,4 @@
+import {onScreen} from '../../../render/levels.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
@@ -10,7 +11,7 @@ type Block=PlatformInterior['block']
 const sides=[-1,1]
 const westSeats=[14.41,17.55,20.72],eastSeats=[90.21,93.44,112.36,115.5],middleSeats=[54.26,58,66.71,70.43,74.18]
 const seats=[...westSeats,...eastSeats,...middleSeats].map(x=>({x,z:(middleSeats.includes(x)?7.94:9.1)+.42}))
-const beam=0x594f4b,steel=0xc6c7c3,ink=0x272428,ivory=0xffefcf,clay=0x96694a
+const beam=0x594f4b,steel=0xc6c7c3,ink=0x272428,ivory=0xffefcf,clay=onScreen(0x7d604d,0x96694a)
 const pitch=3.1,grid=3.54
 const reliefs=[-1.5,-.5,.5,1.5].map(i=>({x:85.43,z:i*pitch}))
 const at=(p:Plan,y:number):Point=>[p[0],y,p[1]]

@@ -1,14 +1,15 @@
 import {BEGIN,works,type Steps} from '../../../core/works.js'
-import {AmbientLight,Color,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,Plane,
+import {AmbientLight,Color,HalfFloatType,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,Plane,
   PerspectiveCamera,Quaternion,Scene,Vector3,RenderTarget,type Object3D,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,abs,cameraPosition,float,fract,fwidth,length,mix,uv,positionWorld,select,smoothstep,step,texture,vec2,vec4} from 'three/tsl'
+import {Fn,abs,cameraPosition,float,fract,fwidth,length,mix,uv,positionWorld,select,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import type {Display} from '../../../render/gpu/display.js'
 import {matrix,number,steady} from '../../../render/gpu/nodes.js'
 import {pictureNode} from '../../../render/gpu/passes.js'
 import {dress,painted} from '../../../render/dress.js'
 import {drawReflection,reflectFloor} from '../../../render/rainlight/reflection.js'
+import {mirroring} from './gleam.js'
 import {tiltNear} from '../../../render/weather.js'
 import type {StationHall} from '../../room.js'
 import {pavingOf,stationFrame,type Station} from './frame.js'
@@ -18,7 +19,10 @@ import {updateVisibleOnly} from '../../../render/gpu/still.js'
 
 type Paint=Node<'vec3'>
 
-/** Polished stone: the room above it, sharper from close by and stronger along the floor. */
+/** Where to look for the lamps above and below the mirrored point: the way from it, from -1 to 1. The first three also show the room. */
+const looks=initialLevel.passes===3?[0,.3,-.3,.44,-.44,.56,-.56,.67,-.67,.78,-.78,.89,-.89,1,-1]:[0,.35,-.35,.75,-.75]
+/** Polished stone: the room above it, sharper from close by and stronger along the floor. Stone is never quite flat. It draws
+ * every lamp out into a long streak towards the eye, which stays narrow where the eye looks along the floor. */
 function mirror(image:TextureNode){
   const clip=matrix(),gloss=number(),height=number()
   const polish=(base:Paint,map:Texture,tiles:readonly [number,number])=>Fn(()=>{
@@ -38,22 +42,28 @@ function mirror(image:TextureNode){
     const polish=smoothstep(.06,.32,wear).mul(.29).add(.71).mul(seams.oneMinus())
     const rough=1-(finish?.polish??.86)
     const blur=distance.mul(1.34).add(.78+rough*3).add(grain.oneMinus().mul(.8))
-    const smear=vec2(0,distance.mul(.016).add(.0035)),at=on.add(vec2(.001,.006).mul(grain.sub(.68)))
-    const look=(p:Node<'vec2'>)=>(image.sample(vec2(p.x,p.y.oneMinus())).level(blur) as unknown as Node<'vec4'>).rgb
-    const seen=look(at).mul(.5).add(look(at.add(smear)).add(look(at.sub(smear))).mul(.25))
+    const at=on.add(vec2(.001,.006).mul(grain.sub(.68))),low=positionWorld.sub(cameraPosition).normalize().y.abs().toVar()
+    const seen=vec3(0).toVar(),lamps=vec3(0).toVar(),sum=looks.reduce((all,k)=>all+Math.exp(-2.4*Math.abs(k)),0)
+    for(const [i,k] of looks.entries()){
+      const p=at.add(vec2(0,k*Math.abs(k)*.2)),level=i<3?blur:low.mul(3).add(1.8+Math.abs(k)*(looks.length>5?1.1:2.2))
+      const met=(image.sample(vec2(p.x,p.y.oneMinus())).level(level) as unknown as Node<'vec4'>).rgb.toVar()
+      if(i<3)seen.addAssign(met.min(1).mul(i?.25:.5))
+      lamps.addAssign(met.sub(1).max(0).mul(Math.exp(-2.4*Math.abs(k))/sum))
+    }
     const bright=smoothstep(.62,1,seen.r.min(seen.g.min(seen.b))).mul(.74).add(1)
     const strength=gloss.mul(grazing.mul(.43).add(.19)).mul(valid).mul(grain.mul(.47).add(.62)).mul(polish).mul(1-rough).mul(distance.mul(.56).oneMinus())
     const off=gloss.lessThanEqual(0).or(positionWorld.y.sub(height).abs().greaterThan(.018))
     // Even a black ceiling is darker than lit stone. Leaving bare stone at
     // the joint would trace a white line across that dark reflection.
     const grout=select(off,float(0),seams.mul(initialLevel.passes===3?.26:.62))
-    return mix(base.mul(grout.oneMinus()),seen.mul(bright),select(off,float(0),strength))
+    const streak=lamps.mul(low.oneMinus().pow(5).mul(.9).add(.05)).mul(gloss).mul(valid).mul(polish).mul(grain.mul(.5).add(.6)).mul(finish?.polish??.86).mul(.34)
+    return mix(base.mul(grout.oneMinus()),seen.mul(bright),select(off,float(0),strength)).add(select(off,vec3(0),streak.div(streak.mul(.55).add(1))))
   })() as Paint
   return {clip,gloss,height,polish}
 }
 
 export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>,halls:readonly (Pick<StationHall,'group'|'mirror'>&{/** Its group fills when the player comes near. */deferred?:boolean})[]=[]){
-  const target=new RenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
+  const target=new RenderTarget(1,1,{type:HalfFloatType,generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
   const {clip,gloss,height,polish}=mirror(pictureNode(target.texture))
   const eye=new PerspectiveCamera(),pass=new Scene(),ambient=new AmbientLight(0xfff7f1,3.3)
   pass.matrixAutoUpdate=false
@@ -144,7 +154,7 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
     cut.normal.set(0,1,0)
     cut.constant=-here.y-.023
     tiltNear(eye,cut.applyMatrix4(eye.matrixWorldInverse))
-    const [w,h]=high?[640,360]:[256,144]
+    const [w,h]=initialLevel.passes===3?[960,540]:high?[640,360]:[256,144]
     if(target.width!==w){
       target.setSize(w,h)
       display.rebind()
@@ -152,9 +162,11 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
     const shown=[...here.stone].filter(o=>o.visible)
     for(const o of shown)o.visible=false
     pass.children=[ambient,here.room,...actors()]
+    mirroring.value=1
     try{
       drawReflection(display,pass,eye,target)
     }finally{
+      mirroring.value=0
       pass.children=[ambient]
       for(const o of shown)o.visible=true
     }

@@ -1,8 +1,9 @@
 import type {MeshBasicMaterial} from 'three'
-import {cos,exp,float,length,fwidth,materialColor,mix,positionWorld,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {cos,exp,float,length,fwidth,materialColor,mix,positionWorld,smoothstep,step,uv,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {dress,ink} from '../../render/dress.js'
 import {grain} from '../../render/gpu/grain.js'
+import {ballast} from '../../render/gpu/ballast.js'
 import {alongTrack,ride} from '../../vehicles/saloon/mouth.js'
 
 /* The bore as somebody at a window of a train sees it on Ultra: sprayed concrete with its lumps, water that has run down it, and the light of the train's
@@ -26,5 +27,8 @@ const run=smoothstep(.6,.86,grain(vec2(at.x.mul(1.9),positionWorld.y.mul(.23))))
 const stained=mix(vec3(1),vec3(.42,.41,.4),run.mul(.8)).add(vec3(.32,.31,.28).mul(lime))
 const rough=paint.mul(relief).mul(stained).add(vec3(.2,.19,.175).mul(relief).mul(stained).mul(glow).mul(.42))
 const plain=paint.add(paint.mul(1.6).add(.012).mul(glow).mul(.6))
+const stones=ballast(positionWorld.xz,uv().y.abs())
+/** The stones that the track lies in. */
+export const bedded=(m:MeshBasicMaterial)=>dress(m,{colorNode:stones.colour.mul(ink.mul(1.35).add(glow.mul(.5))).mul(stones.height.mul(.5).add(.75))})
 /** Give the materials of a bore that light. Those with a picture are the rock. */
 export const bored=(m:MeshBasicMaterial)=>dress(m,{colorNode:m.map?rough:plain})

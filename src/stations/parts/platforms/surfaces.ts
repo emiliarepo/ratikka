@@ -1,5 +1,5 @@
 import {Mesh,MeshBasicMaterial,type Group} from 'three'
-import {Fn,abs,cameraPosition,cos,cross,dFdx,dFdy,dot,exp,floor,float,fract,fwidth,length,mix,modelWorldMatrixInverse,normalize,positionLocal,sign,sin,smoothstep,step,uv,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,cameraPosition,cos,cross,dFdx,dFdy,dot,exp,floor,float,fract,fwidth,length,max,min,mix,modelWorldMatrixInverse,normalize,positionLocal,sign,sin,smoothstep,step,uv,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {grain,grain3,speck} from '../../../render/gpu/grain.js'
@@ -17,9 +17,9 @@ const near=(size:number)=>one.sub(smoothstep(size*.25,size,pixel))
 const sight=positionLocal.sub(modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz)
 
 /** A terrazzo floor under many feet. `tiles` go into one repeat of its picture. */
-export const trodden=(base:V3,tiles:number)=>Fn(()=>{
+export const trodden=(base:V3,tiles:number,spread=.13)=>Fn(()=>{
   const at=place.mul(tiles).toVar(),tile=floor(at),p=positionLocal.xz
-  const own=speck(tile.add(.5)).mul(.13).add(.92),stone=speck(floor(p.mul(125))).toVar()
+  const own=speck(tile.add(.5)).mul(spread).add(.985-spread/2),stone=speck(floor(p.mul(125))).toVar()
   const chips=step(.86,stone).mul(.22).sub(step(stone,.2).mul(.3)).mul(near(.016)).add(1)
   // Dirt stays where few people walk, and the machine leaves long pale swathes.
   const dull=grain(p.mul(.55)).mul(.13).add(grain(p.mul(2.7)).mul(.09)).add(.87),spot=smoothstep(.83,.9,grain(p.mul(5.3))).mul(smoothstep(.55,.8,grain(p.mul(.8)))).mul(.22)
@@ -37,6 +37,18 @@ export const laidBricks=Fn(()=>{
   const rough=grain(place.mul(vec2(330,260))).sub(.5).mul(.36).add(grain(place.mul(vec2(95,60))).sub(.5).mul(.3)).mul(near(.02)).add(1)
   const lime=smoothstep(.72,.95,grain(place.mul(vec2(7,9)))).mul(grain(place.mul(vec2(60,46)))).mul(.17)
   return mix(painted.mul(tone).mul(hue).mul(edge).mul(rough),vec3(.4,.37,.33).mul(ink.g),lime)
+})() as V3
+
+/** Enamelled sheets, one to every whole number of its picture. Hands, shoulders and bags have left their marks on them. */
+export const enamelled=Fn(()=>{
+  const sheet=floor(place).toVar(),at=fract(place).toVar(),p=place.mul(vec2(1.1,.64)).toVar(),edge=at.min(at.oneMinus())
+  const own=speck(sheet.add(.5)).mul(.16).add(.9),other=speck(sheet.add(23.5))
+  const scuff=smoothstep(.52,.86,grain(p.mul(2.1)).mul(.7).add(grain(p.mul(7.3)).mul(.3))).mul(other.pow2().mul(.75).add(.08))
+  const wiped=grain(vec2(p.x.mul(9).add(p.y.mul(3)),p.y.mul(2))).mul(.09).add(.955)
+  const rim=smoothstep(0,.05,edge.x.min(edge.y)).mul(.3).add(.7)
+  const lit=smoothstep(.1,1,at.y).mul(.16).add(.9)
+  const coat=ink.mul(vec3(.8,.69,.26))
+  return mix(coat,coat.mul(vec3(.5,.52,.8)),scuff.mul(.75)).mul(own).mul(wiped).mul(rim).mul(lit)
 })() as V3
 
 /** Concrete as it came out of the boards. */
