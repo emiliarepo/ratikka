@@ -526,11 +526,11 @@ test('a car stays before the rails when '+(shared?'shared track':'a crossing')+'
   // The main roads are visible before the local exit comes into range.
   const focus={x:waiting?-400:-450,z:0}
   streets.advance(.1,[],focus,at)
-  assert.ok(flow.accept(0,123,'car',855,8))
+  assert.ok(flow.accept(0,126,'car',855,8))
   for(let i=1;i<=100;i++)streets.advance(.1,[],focus,at+i/10)
   const [car]=flow.visible(at+10,0,0)
   assert.ok(car&&car.x+2.25<5,JSON.stringify(car))
-  const behind={key:'2-0',s:55,speed:0,top:14,half:13,queuedBehind:123}
+  const behind={key:'2-0',s:55,speed:0,top:14,half:13,queuedBehind:126}
   if(!waiting)focus.x=-360
   for(let i=101;i<=260;i++)flow.advance(at+i/10,focus.x,0,[],waiting?[behind]:[])
   assert.ok(flow.visible(at+26,0,0)[0].x>65)
@@ -1086,9 +1086,9 @@ test('nobody lets a driver go first who stands there for a cyclist',()=>{
     streets.others=pair(6).slice(0,alone?1:2).map(b=>({...b,waitingFor:alone?undefined:b.waitingFor}))
     streets.advance(.1,[],focus,at)
     assert.ok(flow.accept(0,2,'car',880,6))
-    assert.ok(flow.accept(32,3,'car',870,4))
+    assert.ok(flow.accept(32,4,'car',870,4))
     for(let i=1;i<=200;i++)streets.advance(.1,[],focus,at+i/10)
-    const side=flow.visible(at+20,0,0).find(a=>a.id===3)!
+    const side=flow.visible(at+20,0,0).find(a=>a.id===4)!
     // If the cyclist waits for somebody in turn, that one could need the room.
     assert.equal(side.z>10,alone)
   }
@@ -1213,14 +1213,14 @@ test('nobody lets a driver go first who can only leave after them',()=>{
     streets.others=pair(6)
     streets.advance(.1,[],focus,at)
     assert.ok(flow.accept(0,2,'car',880,6))
-    assert.ok(flow.accept(32,3,'car',870,4))
+    assert.ok(flow.accept(32,4,'car',870,4))
     const slot=(id:number)=>flow['id'].indexOf(id)
     for(let i=1;i<=200;i++){
       // At another junction the way out of the first car leads back to the second.
-      if(ring)flow['refuse'](slot(2),slot(3))
+      if(ring)flow['refuse'](slot(2),slot(4))
       streets.advance(.1,[],focus,at+i/10)
     }
-    assert.equal(flow.visible(at+20,0,0).find(a=>a.id===3)!.z>10,ring)
+    assert.equal(flow.visible(at+20,0,0).find(a=>a.id===4)!.z>10,ring)
   }
 })
 
