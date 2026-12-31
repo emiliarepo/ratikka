@@ -31,6 +31,8 @@ function across({outline}:Room,from:number,to:number){
   }
   return low<high?[low,high] as const:undefined
 }
+/** White tiles below a white ceiling throw most of the light back. */
+const TILES=.8
 interface Way {from:number;to:number;sides:readonly [number,number];low:number;high:number}
 /** All covered ways in short pieces, and the bicycle garage behind its glass. */
 function* pieces():Generator<Way>{
@@ -57,7 +59,7 @@ export function tunnelRooms():LitRoom[]{
     // Two boxes may overlap where a tunnel bends or two meet. Each lamp belongs to one, and the other knows it as a neighbour's.
     const mine=all.filter(({u,v,source})=>!taken.has(source)&&within(u,v)).map(({source})=>source)
     for(const source of mine)taken.add(source)
-    out.push({x,z,cos,sin:-minus,u:(to-from)/2,v:(high-low)/2,low:floor,high:ceiling,sources:mine})
+    out.push({x,z,cos,sin:-minus,u:(to-from)/2,v:(high-low)/2,low:floor,high:ceiling,sources:mine,keeps:TILES})
   }
   return out
 }
