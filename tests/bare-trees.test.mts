@@ -93,6 +93,17 @@ test('the crown of a lime is closed in June, with a lit top and a deep shade ins
   }
   assert.ok(light(.8,.95)>light(.35,.5)*1.55,`${light(.8,.95)} on top, ${light(.35,.5)} below`)
 })
+test('snow lies on the upper side of bare twigs far away, and a crown is no ball of blossom',()=>{
+  for(const id of [0,lime]){
+    const {body}=paintTree(growTree(id),id,'winter')
+    let white=0,all=0
+    for(let q=Math.floor(HIGH*.45);q<HIGH*.95;q++)for(let p=0;p<ACROSS;p++){
+      const i=(q*ACROSS+p)*4,there=body[i+3]
+      white+=body[i+2]*there/255;all+=there
+    }
+    assert.ok(white>all*.05&&white<all*.45,`${species[id]} is white on ${(white/all).toFixed(2)} of its twigs`)
+  }
+})
 test('every form of a lime has an outline of its own',()=>{
   const wide=(form:number)=>{
     const {body}=paintTree(growTree(lime,form),lime,'summer')

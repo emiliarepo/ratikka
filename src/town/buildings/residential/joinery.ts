@@ -175,7 +175,9 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       // The foot of the house takes what wheels and boots throw up, and is wet for as long as the street.
       const stone=granite(grit,metres,pixel,one),low=one.sub(smoothstep(.02,.5,finish.w.add(grit(metres.mul(2.3)).x.sub(.5).mul(.3)))).toVar()
       const damp=u.rain.mul(one.sub(u.snow)).mul(one.sub(smoothstep(.2,1.5,finish.w))).toVar()
-      out.mulAssign(stone.paint.mul(threads(grit,metres,pixel).mul(-.3).add(1)).mul(one.sub(damp.mul(.34))))
+      // A band over a shop is washed with its windows, so the rain has drawn little on it.
+      const runs=shut?select(finish.w.greaterThan(2.9),-.1,-.3):float(-.3)
+      out.mulAssign(stone.paint.mul(threads(grit,metres,pixel).mul(runs).add(1)).mul(one.sub(damp.mul(.34))))
       // Dry dirt from the street, in grains, up to where the splashes reach.
       const splash=smoothstep(.3,.62,low.mul(.75).add(grit(metres.mul(31)).x.sub(.5).mul(.5)).add(.02))
       out.assign(mix(out,vec3(.105,.089,.072).mul(grit(metres.mul(27).add(5)).y.mul(.7).add(.65)),splash.mul(.6)))

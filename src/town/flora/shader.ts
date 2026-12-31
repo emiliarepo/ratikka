@@ -38,6 +38,8 @@ export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.3
   reach:number(bareReach()),sparing:number(sparing()),
   /** 1 where the shrubs near the eye are grown leaf by leaf. */
   low:number(),
+  /** 1 while a whole year goes by. The trees keep the green of summer in their own colour then. */
+  passing:number(),
   /** Goes up with every other sheet of leaves. */
   sheet:number(),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
@@ -204,7 +206,9 @@ export class LeafLight extends PhysicalLightingModel {
       sky.mulAssign(mix(vec3(1),mix(vec3(1.5,1.55,1.6),vec3(2.8,2.6,2.8),evergreen),open.oneMinus().mul(max(evergreen.mul(u.broadleaf),leafy.mul(u.autumn.oneMinus())))))
     if(crown&&before&&this.blade){
       // Only the top of each mass sees the sky. Below it is the light that a few leaves have let through, and further in there is hardly any.
-      const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(.21,.26,.14),vec3(1.17,1.155,1),seen.pow(1.15))
+      const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(.21,.26,.14),vec3(1.17,1.155,1),seen.pow(1.15)).toVar()
+      // A closed sky shines from all sides into the gaps between the masses, and through each leaf from behind, more yellow than it came.
+      if(initialLevel.passes===3&&u.sky)inside.assign(mix(inside,mix(vec3(.62,.6,.36),vec3(1.88,1.74,1.42),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
       const autumn=mix(vec3(1),vec3(1.7,1.15,.6),u.autumn.mul(seen.oneMinus()).mul(crown.needles.oneMinus())),fill=u.sky?streetFill(u.sky,positionWorld):float(1)
       sky.assign(mix(sky.mul(mix(.22,1,seen)),before.mul(fill).mul(inside).mul(autumn).mul(mix(1,1.25,u.sky?u.sky.traced:float(0))),this.blade.is))
     }
@@ -344,6 +348,9 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
         const patch=sin(dot(origin.xz,vec2(.044,.075))).add(sin(dot(origin.xz,vec2(.13,-.04))))
         const group=mix(vec3(.72,.80,.76),vec3(1.16,1.07,.84),smoothstep(-1.3,1.3,patch))
         tint.mulAssign(mix(vec3(1),group,smoothstep(165,360,distance(origin.xz,cameraPosition.xz))))
+        // While a year goes by each of them turns yellow in its own week. The bare picture has no leaves to colour.
+        const week=fract(phase.mul(.73)).mul(.6)
+        tint.mulAssign(mix(vec3(1),vec3(3.2,1.45,.5),smoothstep(week,week.add(.4),u.autumn).mul(select(broad,1,0)).mul(step(.35,u.leaves)).mul(u.passing)))
       }
       // A tree's bearing depends on eye position only. Panning inside
       // the tram must not spin the crown or move its foot.

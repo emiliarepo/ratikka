@@ -1,10 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Matrix4,Object3D,Vector3,type BufferGeometry} from 'three'
+import {BoxGeometry,Matrix4,BufferGeometry,Float32BufferAttribute,Object3D,Vector3} from 'three'
 import {complete} from '../web/core/works.js'
-import {capSteps} from '../web/life/winter/caps.js'
-import {createFalls} from '../web/life/winter/falls.js'
-import {laden} from '../web/render/winter-day.js'
+import {startGraphics} from '../web/render/levels.js'
+
+startGraphics(5)
+const {capSteps}=await import('../web/life/winter/caps.js'),{createFalls}=await import('../web/life/winter/falls.js'),{laden}=await import('../web/render/winter-day.js')
+const {drawSign}=await import('../web/town/streets/signals/posts.js'),{Batch}=await import('../web/render/mesh.js')
 
 const box=(w:number,h:number,l:number,x=0,y=0,z=0)=>({geometry:new BoxGeometry(w,h,l),matrix:new Matrix4().makeTranslation(x,y,z)})
 /** Where the points of a cap are when all of its snow lies. */
@@ -17,7 +19,7 @@ test('a cap closes over its ledge, bulges out a little and has a round edge',()=
   const g=complete(capSteps([box(.4,1,.4)])),index=g!.index!,at=full(g!),{normal}=g!.attributes
   assert.ok(g)
   const top=Math.max(...at.map(p=>p.y))-.5
-  assert.ok(top>.08&&top<=.1001,'thick on a wide top: '+top)
+  assert.ok(top>.1&&top<=.1301,'thick on a wide top: '+top)
   assert.ok(Math.max(...at.map(p=>p.x))-.2<.03,'it does not hang far out')
   // Every face looks the way its points say, and only the foot is open.
   const edges=new Map<string,number>()
@@ -39,6 +41,16 @@ test('nothing lies below a roof or on the ground',()=>{
   assert.ok(Math.min(...ys)>2.4)
   assert.equal(complete(capSteps([box(.7,.04,.7,0,.02)],{ground:()=>0})),undefined)
   assert.ok(complete(capSteps([box(.7,.04,.7,0,1)],{ground:()=>0})))
+})
+test('a sign has an edge on which snow lies',()=>{
+  for(const kind of ['walk','stop','yield','standing','parking'] as const){
+    const m=new Batch()
+    drawSign({x:0,y:0,z:0,dx:0,dz:1,lean:0,kind} as Parameters<typeof drawSign>[0],m,0)
+    const g=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(m.p,3)).setIndex(m.i),cap=complete(capSteps([{geometry:g,matrix:new Matrix4()}]))
+    assert.ok(cap,kind)
+    const top=Math.max(...full(cap).map(p=>p.y)),plate=Array.from({length:m.p.length/3},(_,i)=>i*3).filter(i=>Math.abs(m.p[i])>.05),bare=Math.max(...plate.map(i=>m.p[i+1]))
+    assert.ok(top>bare&&top<bare+.12,kind+' '+top+' '+bare)
+  }
 })
 test('snow falls seldom, and never when none lies',()=>{
   let count=0

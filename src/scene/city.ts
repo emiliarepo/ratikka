@@ -72,6 +72,7 @@ import {planted} from '../town/places/karhupuisto/index.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
+import {autumnIn,type Year} from '../render/year.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {StreetChanges,streetLights} from './street.js'
@@ -132,7 +133,7 @@ type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
 type Frame={season:Season; date?:Date; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
-  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
+  year?:Year; walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
   tile:Tile
@@ -1165,13 +1166,13 @@ export class CityView {
     this.terrain.shared.rcHigh.value=this.mobile?this.level.shadows:this.level.detail===2
     this.flora.depth.value=this.mobile&&this.level.shadows?1:0
     this.flora.detail(this.deep)
-    this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
-    this.terrain.shared.late.value=ctx.season==='summer'?drought(ctx.date):0
-    this.blades.update(camera,this.active,this.level.grassReach,ctx.season)
+    this.terrain.shared.autumn.value=autumnIn(ctx)
+    this.terrain.shared.late.value=ctx.year||ctx.season==='summer'?drought(ctx.date):0
+    this.blades.update(camera,this.active,this.level.grassReach,ctx.year?'summer':ctx.season)
     this.beds?.update(camera,this.active,ctx.season)
-    const snowy=ctx.season==='winter',simple=this.mobile
-    this.banks.update(camera.position,this.active,snowy,simple)
-    this.eaves.update(camera.position,this.active,snowy,simple)
+    const snowy=!!ctx.year||ctx.season==='winter',simple=this.mobile
+    this.banks.update(camera.position,this.active,snowy,simple,undefined,ctx.year?.banks)
+    this.eaves.update(camera.position,this.active,snowy,simple,ctx.year?.snow)
     // Parked cars take their round bodies as one comes close.
     for(const {props,tile} of this.active.values()){
       if(props?.userData.parking)updateParking(tile,this.ground.parking?.empty(tile))

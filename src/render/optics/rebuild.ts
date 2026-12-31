@@ -4,7 +4,7 @@ import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoo
 import {number,pair} from '../gpu/nodes.js'
 import {mayChange,swapping} from '../gpu/marks.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
-import {onWiper,type CinemaUniforms} from './cinema.js'
+import {wiperAt,wiperBefore,type CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 
 type F=Node<'float'>
@@ -72,10 +72,12 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       far.assign(reversed?min(far,back):max(far,back))
     }
     const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
-    const p=space.ray(seen).mul(z).toVar(),old=then(p)
+    const p=space.ray(seen).mul(z).toVar()
+    // A wiper moves by itself. Without its own past a fast blade was as coarse as the smaller picture, and torn.
+    If(wiperAt(p,cinema),()=>{p.assign(wiperBefore(p,cinema))})
+    const old=then(p)
     const to=old.xy.div(max(old.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
-    // A wiper moves by itself, so what was seen at its place says nothing.
-    return vec4(select(old.w.greaterThan(0).and(onWiper(p,cinema).not()),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
+    return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
   })()
 
   /** A smooth look at the last picture that keeps its edges, in five reads. In motion each picture is a look at the one before, and with the
