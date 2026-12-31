@@ -79,14 +79,14 @@ export function terminusStands(routes:unknown):Stand[]{
     return {track,marks,part,leaves,line,ends:!leaves,doors:doorsOf(),doorsOf}
   })
 }
-export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,trains:CentralTrains|null=null,stands:readonly Stand[]=[],laid=false):
   ReturnType<typeof centralStation>&{showDepartures(routes:Routes,departures:Departures):void}{
   let signs:Signs
   // The railway draws the halls when its trains run. Without them the building stays closed.
   const station=centralStation(mobile,function*(){
     const front=yield* elielSteps(data?.supports||[])
     return {models:[yield* asemaSteps(!!data&&!!trains),yield* teatteriSteps(),front],
-      platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,mobile,front,trains,stands,()=>signs)}
+      platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,mobile,front,trains,stands,()=>signs,laid)}
   })
   return Object.assign(station,{
     /** Every track sign shows its next train from here. */
@@ -99,8 +99,8 @@ export function createTerminus(data: TerminusData | null | undefined,quality: nu
 }
 type Signs=((clock:number)=>TrackSigns)|undefined
 
-function* createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,mobile: boolean,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs){
-  const yard=data?yield* yardSteps(data,!!central):null,roof=yield* laiturikatosSteps()
+function* createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,mobile: boolean,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs,laid:boolean){
+  const yard=data?yield* yardSteps(data,!!central,laid):null,roof=yield* laiturikatosSteps()
   yield
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
   const models: Model[]=[bus,roof],stands=[...timetable]
