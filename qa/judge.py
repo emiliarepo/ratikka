@@ -21,12 +21,17 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from qa.immersion import SCENES, TAKE, fly, graphics_step, open_game  # noqa: E402
+from qa.immersion import SCENES, STREET as STREET_VIEW, TAKE, fly, graphics_step, open_game  # noqa: E402
 
-VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast')} | {
+# In shop-dusk a café lights the setts before it, and `across` measures that by the metres from its front.
+VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast', 'shop-dusk', 'street-rain-night', 'hero-still')} | {
+    'street-snowfall': fly(*STREET_VIEW, 15.5, 'snow', 'winter'),
     'kaivopuisto-overcast': fly([445, 1.7, 1728], [400, 4, 1800], 62, 15, 'overcast'),
     'kannelmaki-lowsun': fly([-3330, 1.7, -7892], [-3400, 26, -7925], 62, 10, 'clear', 'autumn'),
     'parked-car': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 11),
+    'parked-rain': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 13, 'rain', 'autumn'),
+    'helsinginkatu-rain': fly([700, 1.7, -1962], [790, 3, -1975], 62, 13, 'rain'),
+    'kannelmaki-rain': fly([-3330, 1.7, -7892], [-3400, 1.7, -7925], 62, 13, 'rain', 'autumn'),
     'doorway': fly([7689.127, 1.7, -6463.358], [7705.775, 27.775, -6465.515], 62, 13),
 }
 # Fields of the picture, from its upper left corner: x, y, width and height as shares.
@@ -42,6 +47,13 @@ SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {
                    'yellow wall': (.835, .2, .02, .1), 'in the arch': (.96, .38, .03, .05)},
     'doorway': {'paving in the sun': (.4, .78, .1, .1), 'grass': (.1, .62, .06, .05), 'ground in the shade': (.6, .9, .06, .05), 'pillar': (.925, .5, .015, .2)},
 }
+# Rooms of Helsinki Central, each by day and by night.
+HALLS = {
+    'west-hallway': ([-297.7, 5.9, -196.1], [-299.6, 5.4, -220]), 'great-hall': ([-247.7, 6.1, -131.6], [-249.1, 8.6, -101.4]),
+    'long-hall': ([-281.2, 6.1, -140.3], [-242.4, 7.6, -145.9]), 'restaurant': ([-264, 6.1, -127.7], [-280.8, 5.6, -113.8])}
+VIEWS |= {f'{name}-{when}': fly(eye, aim, 66, hour, 'clear', season) for name, (eye, aim) in HALLS.items() for when, hour, season in (('day', 13, 'summer'), ('night', 22, 'winter'))}
+ROOM = {'floor': (.4, .85, .2, .1), 'floor further on': (.45, .62, .1, .04), 'left wall': (.04, .3, .08, .12), 'right wall': (.88, .3, .08, .12), 'above': (.4, .04, .2, .06)}
+SPOTS |= {name: ROOM for name in VIEWS if name.rpartition('-')[0] in HALLS}
 LUM = np.array([.2126, .7152, .0722])
 # Less paint than this is glass, a hole or black rubber, and its light cannot be told from what it mirrors.
 PAINT = .02
@@ -124,7 +136,9 @@ def table(films, spots):
         cut = np.s_[int(y*high):max(int(y*high)+1, round((y+h)*high)), int(x*wide):max(int(x*wide)+1, round((x+w)*wide))]
         good = counts[cut]
         if not good.any():
-            raise SystemExit(f'{name}: no paint there')
+            # One spot of glass must not end a whole run.
+            print(f'{name}: no paint there, left out')
+            continue
         live, traced = (one[cut][good].mean(0) for one in alone)
         off, warm = float(stops(live@LUM, traced@LUM)), float(stops(live[0]/live[2], traced[0]/traced[2]))
         seen = [one[cut].reshape(-1, 3).mean(0)@LUM for one in whole]
@@ -135,12 +149,43 @@ def table(films, spots):
     return rows
 
 
+def across(films, fov=62, steps=(2, 3, 4, 6, 8, 10, 12)):
+    """The light on level ground by the metres from the front in the middle of the picture, live and traced. The camera looks level to the sides."""
+    whole, alone, counts = lights(films)
+    high, wide = counts.shape
+    tall = np.tan(np.radians(fov/2))
+    x, y = np.meshgrid(((np.arange(wide)+.5)/wide*2-1)*tall*wide/high, (1-(np.arange(high)+.5)/high*2)*tall)
+    ray = np.stack([x, y, -np.ones_like(x)], -1)
+    at = ray/np.linalg.norm(ray, axis=-1, keepdims=True)*films['paint'][..., 3:].astype(float)
+    normal, near = films['faces'][..., :3].astype(float), counts & (films['paint'][..., 3] < 25)
+    # The ground as a plane tells which way is up for the camera.
+    ground = near & (normal[..., 1] > .85)
+    up = np.linalg.svd(at[ground]-at[ground].mean(0), full_matrices=False)[2][2]
+    up *= np.sign(up[1])
+    middle = np.zeros_like(counts)
+    middle[int(high*.15):int(high*.5), int(wide*.35):int(wide*.65)] = True
+    front = at[near & middle & (np.abs(normal[..., 1]) < .15)]
+    flat = front-np.outer(front@up, up)
+    out = np.cross(up, np.linalg.svd(flat-np.median(flat, 0), full_matrices=False)[2][0])
+    out *= -np.sign(np.median(flat@out)) or 1
+    metres, rows = (at-np.median(flat, 0))@out, {}
+    side = np.abs(x/tall*high/wide) < .35
+    for step in steps:
+        cut = ground & side & (np.abs(metres-step) < .4)
+        if cut.sum() > 50:
+            rows[step] = [round(float((one[cut]@LUM).mean()), 4) for one in (*alone, *whole)]
+    return rows
+
+
 def read(folder, against=None, only='*'):
     for path in sorted(folder.glob(only+'.npz')):
         name, films, spots = path.stem, dict(np.load(path)), SPOTS.get(path.stem, {})
         shown = [Image.open(folder/f'{name}-{one}.jpg') for one in ('live', 'traced')]
         picture(films, shown, spots).save(folder/f'{name}-judge.jpg', quality=88)
         rows, older = table(films, spots), {}
+        if name == 'shop-dusk':
+            for far, (live, traced, seen, real) in across(films).items():
+                print(f'  {far:3} m from the front: light {live/traced:.2f} of the traced one, seen {seen/real:.2f}', live, traced)
         if against and (against/path.name).exists():
             older = table(dict(np.load(against/path.name)), spots)
         (folder/f'{name}.json').write_text(json.dumps(rows, indent=1))
@@ -176,8 +221,6 @@ def main():
         # One day for all runs, or each has other clouds, and under cloud those are worth half a stop.
         page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16), day='2026-06-21')
         page.evaluate(code)
-        # The calendar draws a day by lot for each opening, and two runs would have two suns.
-        page.evaluate('()=>{player.stage.calendar.fixed=false}')
         for name in [name for name in VIEWS if name in (args.names or VIEWS)]:
             films, shown, told = take(page, name, args.samples, args.seconds)
             np.savez_compressed(args.out/f'{name}.npz', **{k: v.astype(np.float16) for k, v in films.items()})

@@ -36,7 +36,7 @@ export interface Stance {
   umbrella:Goal|null
   /** Pedal angle of a cyclist. */
   gait:number
-  /** Where the palms of somebody with shopping bags are, in metres in their own frame. */
+  /** Where the palms grip a bag, lead or controller, in metres in their own frame. */
   palms:readonly [Palm,Palm]
 }
 
@@ -241,12 +241,14 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const forward=stoop*(look.legs?.73+.27*stride:.45+.55*stride)
   const forwardLean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
     (footing?.bow??0)
-  const pitch=actor.sky?lerp(Math.min(0,forwardLean),.056+.012*own,watching):forwardLean
+  // The driver leans towards the left wing of the desk. Keep the
+  // gaze on the track while the left shoulder comes forward.
+  const pitch=actor.driving?-.27:actor.sky?lerp(Math.min(0,forwardLean),.056+.012*own,watching):forwardLean
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.
   const follow=busy||sitting?0:actor.shoulders??(heed?.24*heed[0]*heed[2]:0)
-  const wring=(.05+.07*arms+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+follow,slant=.01*sway*idle-tilt*(fit&&rest?.78:.45)-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
+  const wring=actor.driving?-.22:(.05+.07*arms+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+follow,slant=actor.driving?.18:.01*sway*idle-tilt*(fit&&rest?.78:.45)-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
     // A heavy walker rolls over the foot that stands, a sore leg makes the body dip, and one bag pulls the other shoulder up.
     +.05*(rock-1)*moving*Math.sin(gait-1.88)-.09*limp*moving*Math.max(0,Math.sign(limp)*Math.cos(gait))+(laden?.05*(Number(!!hands?.right)-Number(!!hands?.left)):0)
   // The neck bends to follow the screen, with the shoulders over the hips.
@@ -268,7 +270,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const window=rider&&still&&actor.windowSide?lerp(around,-actor.windowSide*((quiet?.8:.74)+.12*glance),outside):around
   // A look is a direction in the street. Counter the lean of the
   // shoulders so that even a stooping passenger can see down the road.
-  const levelLook=fit&&rest&&!bow&&!actor.driving
+  const levelLook=actor.driving||fit&&rest&&!bow
   const steady=levelLook?.018+.032*Math.cos(time+beat)+.28*chin-lean-.13*air.wet-.04*air.cold:free
   let nod=gaze?gaze[1]-(levelLook?lean:0):cycling?.32:texting?lerp(steady,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):steady,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
   let answering=actor.mate?talks:0
@@ -291,10 +293,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // A passenger beside the glass can lean towards it. An aisle seat
   // gets the same glance without the displacement across its neighbour.
   const towards=quiet&&byWall?side*(.78*outside+doze):0
-  const level=moving||heed?turn-wring*.9:turn,upright=.043*sway*(1-moving)-(sitting?0:slant*.8)-.165*towards
+  const level=actor.driving?turn-wring:moving||heed?turn-wring*.9:turn,upright=actor.driving?-slant:.043*sway*(1-moving)-(sitting?0:slant*.8)-.165*towards
   // Cold and rain pull the shoulders up to the ears.
   const hunch=.014*air.cold+.012*air.wet
-  const drop=fit?.035*ease((17-look.age)/7.5):0
+  const drop=fit?lerp(.018,.035,ease((17-look.age)/7.5)):0
   transform(torso,.029*towards,headPivot[1]-HIP-hunch*.6-drop-.005*Math.abs(towards),headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
   transform(torso,.013*towards,.505-drop*.5,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
@@ -415,7 +417,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const cup=fit&&sitting&&look.cup&&s===1
     let pocket=0,fold=0
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
-    if(goal){
+    if(goal&&actor.driving){
+      // Knuckles over the controller, fingers around the far side.
+      palm=1.47;curl=1.34;elbowOut=.32
+    }else if(goal){
       // Things of an errand and a lead have a handle.
       curl=actor.routine||actor.dog?1.35:.5;share=reach
     }
@@ -561,9 +566,13 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle)
       if(curl>1){
         // The palm goes beside what it holds, so that the fingers can close around it.
-        const {elements:e}=transform(relaxed[1],0,-FORE,0,0,s*palm,0,1,1,1,hand[i])
-        const clear=(k:0|1|2)=>goal![k]+share*(e[k]*s*FIST[0]+e[4+k]*(FIST[1]*palmed-REACHED))
-        reachArm(scaleOnly,torso,s,[clear(0),clear(1),clear(2)],h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle)
+        // Near full extension the wrist turns as the elbow opens.
+        // Recalculate the grip once more for the long reach to a lever.
+        for(let pass=0;pass<(actor.driving?2:1);pass++){
+          const {elements:e}=transform(relaxed[1],0,-FORE,0,0,s*palm,0,1,1,1,hand[i])
+          const clear=(k:0|1|2)=>goal![k]+share*(e[k]*s*FIST[0]+e[4+k]*(FIST[1]*palmed-REACHED))
+          reachArm(scaleOnly,torso,s,[clear(0),clear(1),clear(2)],h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle)
+        }
       }
       upper[i].copy(relaxed[0]);fore[i].copy(relaxed[1])
     }
@@ -590,7 +599,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       transform(null,e[12],e[13],e[14],0,yaw,0,h,h,h,hand[i])
       hand[i].multiply(frameCup)
     }
-    if(load||actor.dog){
+    if(load||actor.dog||actor.driving){
       const {elements:e}=hand[i],held=stance.palms[i]
       for(let k=0;k<3;k++)held[k]=e[12+k]-e[k]*s*FIST[0]-e[4+k]*FIST[1]*palmed
     }

@@ -43,6 +43,12 @@ export const whiteIn=(light:V3,share:Share)=>{
   const {r,g,b}=max(light,1e-4).toVar(),gain=vec3(max(log2(g.div(r)),0),0,log2(r.add(g).div(2).div(b))).mul(node(share)).toVar()
   return gain.sub(log2(dot(exp2(gain),weights)))
 }
+/** The same among lamps, for all three colours alike. Blue alone turned white walls below warm lamps pink. What is left of the warmth is a candle's, not a sunset's. */
+export const LAMPS=.7
+export const whiteOf=(light:V3,share:Share)=>{
+  const c=max(light,1e-4).toVar(),gain=log2(vec3(dot(c,weights)).div(c)).mul(node(share)).toVar()
+  return gain.sub(log2(dot(exp2(gain),weights)))
+}
 /** The film of phones and Balanced. */
 export const plain=filmOf(1.55)
 /** The one film of High and Ultra, for noon, cloud, rain, dusk and night. Hours and weather differ by the light and by how far the eye opens, never by the film:

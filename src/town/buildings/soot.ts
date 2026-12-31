@@ -46,7 +46,7 @@ export function lived({p,pixel,grains,worn,foot,head,n,rendered}:Place&{foot:F;h
   const soot=exp(max(0,foot).mul(-.24)).mul(cloud.z.mul(.55).add(.5)).toVar(),green=smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.1,.5,foot.add(hand.x.sub(.5).mul(.4)))),exp(max(0,head).mul(-4)))).mul(smoothstep(.35,.7,hand.w))
   return {
     paint:vec3(1).mul(mix(1,shade,mended)).mul(edge.mul(-.34).add(1)).mul(mix(vec3(1),vec3(.76,.71,.655),bare.mul(.85)))
-      .mul(mix(vec3(1),vec3(.62,.595,.56),soot.mul(worn.mul(.6).add(.1)).mul(exp(max(0,foot).mul(-.35))))).mul(mix(vec3(1),vec3(.6,.72,.45),green.mul(.75)))
+      .mul(mix(vec3(1),vec3(.62,.595,.56),soot.mul(worn.mul(.6).add(.24)).mul(exp(max(0,foot).mul(-.35))))).mul(mix(vec3(1),vec3(.6,.72,.45),green.mul(.75)))
       .mul(vec3(cloud.x.sub(.5).mul(.075).add(1)).add(vec3(.035,.005,-.035).mul(cloud.y.sub(.5)))).mul(hand.y.sub(.5).mul(.035).add(1)).toVar(),
     /** How much of its colour has gone. */
     faded:max(smoothstep(-.1,.8,n.z).mul(smoothstep(2,11,foot)).mul(cloud.w.mul(.5).add(.5)).mul(worn).mul(.32),mended.mul(.4)),

@@ -133,13 +133,15 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   }
   // A belt goes on over a shop. Its board may cover the lower part.
   function belt(low:number,top:number,d:number,col:Colour){
-    const from=Math.max(low,cap+.01)
+    const from=modelled()?low:Math.max(low,cap+.01)
     if(top-from>.05)band((from+top)/2,top-from,d,col)
   }
-  if(b.ratu===360){
+  if(modelled()&&coursed({...b,top}).course){
+    // The moulding of trim.ts runs along the whole front.
+  }else if(b.ratu===360){
     belt(line+h-.135,line+h+.135,.25,trim)
     belt(line+h-.235,line+h-.135,.18,shade)
-  }else if(!modelled()||!coursed({...b,top})){
+  }else{
     belt(line-.05,line+.14,office?.14:.29,office?modelled()?wall.clone().multiplyScalar(.72):iron:trim)
     belt(line-.138,line-.055,.18,shadow)
   }

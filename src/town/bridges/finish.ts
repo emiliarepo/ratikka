@@ -59,7 +59,7 @@ const look={moisture:hold('deckMoisture'),patina:hold('deckPatina'),near:hold('d
   recess:hold('deckRecess'),speck:hold('deckSpeck'),scatter:hold('deckScatter'),grain:hold('deckGrain'),
   snow:hold('deckSnow'),ice:hold('deckIce'),drift:hold('deckDrift'),
   /** Whether this is a carriageway that one function paints here and on the ground, and how smooth tar makes it. */
-  driven:hold('deckDriven'),tar:hold('deckTar'),lean:property('vec2','deckLean')}
+  driven:hold('deckDriven'),tar:hold('deckTar'),/** How far rain closes over its stones. */closed:hold('deckClosed'),lean:property('vec2','deckLean')}
 
 function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
   const q=p.div(size).toVar(),footprint=pixel.div(size).toVar()
@@ -127,7 +127,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),spread=fwidth(q).toVar(),beside=kind==='PITKA'?fwidth(lane).toVar():vec2(0)
   const buried=float(0).toVar()
   const road=initialLevel.passes===3&&kind!=='PAVERS'?carriageway():null
-  if(initialLevel.passes===3)for(const share of [look.driven,look.tar])share.assign(0)
+  if(initialLevel.passes===3)for(const share of [look.driven,look.tar,look.closed])share.assign(0)
   const side=abs(lane.x),driven=kind==='SECONDARY'?among(id,7,31):kind==='PITKA'?side.lessThan(6.95):strip.equal(0)
   If(id.greaterThan(0),()=>{
     // Match the grain and broad changes of binder age on the banks.
@@ -156,6 +156,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
         albedo.assign(road.albedo)
         look.lean.assign(road.lean.mul(1.25))
         look.tar.assign(road.tar)
+        look.closed.assign(road.closed)
         look.driven.assign(1)
       })
     }
@@ -296,7 +297,7 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   If(look.soaked.greaterThan(0),()=>{
     const {speck,scatter,grain,tone,recess}=look,p:V2=world.xz
     const dry=directDiffuse.add(grainLight(directSpecular)).add(indirectDiffuse).add(indirectSpecular).toVar()
-    const film=wetPaving(u,u.grains.value,initialLevel.passes===3?dry.div(look.damp):dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,...initialLevel.passes===3?{held:mix(rain,max(rain,.9),begins)}:{}})
+    const film=wetPaving(u,u.grains.value,initialLevel.passes===3?dry.div(look.damp):dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,...initialLevel.passes===3?{held:mix(rain,max(rain,.9),begins),setts:one.sub(look.driven),closed:look.closed}:{}})
     directDiffuse.assign(mix(dry,film,look.soaked))
     for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
   })

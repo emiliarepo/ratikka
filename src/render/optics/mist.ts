@@ -1,9 +1,11 @@
 import {HalfFloatType,NoColorSpace,RGBAFormat,type Data3DTexture,type PerspectiveCamera} from 'three'
 import {Storage3DTexture as Grid,type Node,type TextureNode} from 'three/webgpu'
-import {Fn,If,Loop,clamp,dot,exp,float,globalId,int,length,max,min,mix,pow,smoothstep,sqrt,texture3D,textureStore,uint,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,clamp,dot,exp,exp2,float,globalId,int,length,max,min,mix,pow,smoothstep,sqrt,texture3D,textureStore,uint,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Clouds} from '../clouds.js'
 import type {Display} from '../gpu/display.js'
 import {matrix,number} from '../gpu/nodes.js'
+import {initialLevel} from '../levels.js'
+import {rimmed} from '../sky.js'
 import {storm} from '../storm.js'
 import {besides,softSun} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
@@ -19,9 +21,17 @@ type V3=Node<'vec3'>
 const WIDE=160,HIGH=90,DEEP=64,GROUP=8
 const MISTY=260
 
+/** The even haze of the city, which the last pass lays over everything: how thick it is up to `reach` metres, and how much less higher up. */
+export const evenHaze=(reach:F)=>max(0,reach.sub(5)).mul(smoothstep(12,155,reach)),HAZE_UP=27
+/** What the sun gives that haze on Ultra: all of it in the open, and nothing in the shade of a street. `way` is the look in the world. */
+export const sunnyHaze=(sky:SkyUniforms,way:V3,facing:F)=>
+  mix(rimmed(sky,way.mul(vec3(1,0,1)),sky.airTint),sky.sunlight,sky.lowSun.mul(pow(facing,6).mul(.58).add(pow(facing,20).mul(.28))))
+/** Metres of that haze that know their shade. */
+export const KNOWN=MISTY
+
 /** The air between the eye and the city, in a coarse grid that follows the view. One walk away from the eye adds up what
- * the sun lights in each cell, and how much of the view low mist leaves. The even haze of the whole city is not in
- * it: the sky already has that haze, and the last pass gives it to everything else. The last pass looks up its pixel
+ * the sun lights in each cell, and how much of the view low mist leaves. Of the even haze of the whole city it has only what the sun
+ * adds: the sky already has that haze, and the last pass gives it to everything else. The last pass looks up its pixel
  * once. Sunbeams end where a house stands in the sun, and low mist lies on the water. The glow around lamps
  * comes from lamps.ts alone: a cell is wider than a lamp. */
 export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUniforms,u:OpticsUniforms,clouds:Clouds,
@@ -41,6 +51,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
     const start2=u.distantClip.mul(vec4(0,0,0,1)).xyz.toVar(),along2=u.distantClip.mul(vec4(way,0)).xyz.toVar()
     const eye=toWorld.mul(vec4(0,0,0,1)).xyz.toVar(),out=toWorld.mul(vec4(way,0)).xyz.toVar()
     const gathered=vec3(0).toVar(),left=float(1).toVar(),before=float(0).toVar()
+    const gold=initialLevel.passes===3?sunnyHaze(sky,out,facing).sub(sky.airShade).toVar():undefined,dim=float(0).toVar()
     Loop(DEEP,({i}:{i:Node<'int'>})=>{
       const w=float(i).add(.5).div(DEEP).toVar(),t=w.mul(w).mul(MISTY).mul(long).toVar(),span=t.sub(before).toVar(),mid=before.add(span.mul(.5)).toVar()
       const p=eye.add(out.mul(mid)).toVar(),lit=float(0).toVar()
@@ -80,6 +91,12 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
       const lost=float(1).sub(exp(thick.mul(span).negate())).toVar()
       const glow=mix(airTint,sunlight,haze.mul(lit)).mul(lost).toVar()
       glow.addAssign(sunlight.mul(lit).mul(span).mul(near.mul(exp(mid.div(-31))).div(31).add(far.mul(exp(mid.div(-190))).div(190))))
+      // The haze of a low sun is gold only where the sun falls into it. All of it was, and in January a wall in the shade stood behind a veil of peach.
+      if(gold)If(u.scattering.greaterThan(0),()=>{
+        const thicker=evenHaze(t).sub(evenHaze(mid.mul(2).sub(t))).mul(sky.air).mul(exp2(max(0,p.y).div(-HAZE_UP))).max(0).toVar()
+        glow.addAssign(gold.mul(lit).mul(exp(dim.negate()).mul(float(1).sub(exp(thicker.negate())))))
+        dim.addAssign(thicker)
+      })
       gathered.addAssign(glow.mul(left))
       left.mulAssign(float(1).sub(lost))
       textureStore(grid,uvec3(cell.x,cell.y,uint(i)),vec4(gathered,left)).toStack()

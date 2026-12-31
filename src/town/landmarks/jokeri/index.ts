@@ -1,5 +1,6 @@
-import {Fn,abs,attribute,cameraPosition,dot,float,floor,fract,max,mix,normalWorldGeometry,normalize,positionWorld,reflect,smoothstep,step,vec3} from 'three/tsl'
+import {bool,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,max,mix,normalWorldGeometry,normalize,positionWorld,reflect,smoothstep,step,vec3} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
+import {withPane} from '../../../render/gpu/marks.js'
 import {number} from '../../../render/gpu/nodes.js'
 import {shopGlazing,skyAt,tones} from '../../../render/rainlight/shaders.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
@@ -70,6 +71,7 @@ function maunula({box}:Builder,i:number,w:number,y:number,h:number){
 function glazing(mall:boolean,night:ReturnType<typeof number>){
   const material=new LitMaterial()
   material.colorNode=vec3(.017,.027,.039)
+  material.outputNode=withPane(bool(true))
   material.emissiveNode=Fn(()=>{
     const tint=attribute<'vec3'>('color','vec3')
     const eye=normalize(cameraPosition.sub(positionWorld)),n=normalWorldGeometry

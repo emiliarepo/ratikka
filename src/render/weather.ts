@@ -268,7 +268,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   /** How much more light of lamps the picture gets than one of the street. */
   shutter:number(1),
   canopyLight:triple(1.34,1.36,1.38),
-  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),/** How far a bridge hangs over the eye on Ultra. */decked:number(),adaptation:number(),film:number(),
+  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),/** The same air where no sun gets in. */airShade:colour(),cover:number(),/** How far a bridge hangs over the eye on Ultra. */decked:number(),adaptation:number(),film:number(),
 })
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
@@ -576,7 +576,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
         const rake=u.raking.value
         const dust=strength*look.open*(1-night)*(.00114+.00087*rake)
         u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
-        u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
+        u.airTint.value.copy(u.airShade.value.copy(u.horizon.value).lerp(u.skyMid.value,.64)).lerp(u.sunlight.value,.61*rake)
       }
       if(webGPU(renderer)){
         const rake=u.raking.value*(1-clearDay)

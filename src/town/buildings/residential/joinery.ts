@@ -13,7 +13,7 @@ import {initialLevel} from '../../../render/levels.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {SOAKS,deepened,rainedOn} from '../../../render/soak.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
-import {behindGlass,mirroring,sheetOver} from '../../../render/gpu/marks.js'
+import {behindGlass,mirroring,sheetOver,withPane} from '../../../render/gpu/marks.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {LONE,isOpen,type Hours} from '../../../render/shop-hours.js'
 import {LIGHTS} from '../shopfronts/looks.js'
@@ -84,7 +84,7 @@ export function yields(ready:F,camera:V3){
 const MADE:Readonly<Record<string,readonly [r:number,g:number,b:number,rough:number]>>={
   plaster:[0,0,0,.9],wood:[0,0,0,.55],putty:[0,0,0,.62],sheet:[.24,.255,.265,.5],white:[.62,.6,.55,.5],cloth:[0,0,0,.95],
   leaf:[.045,.12,.032,.45],pot:[.4,.16,.075,.7],iron:[.035,.037,.04,.5],glow:[1,.62,.26,.6],bulb:[1,.74,.42,.5],
-  frame:[0,0,0,.45],oak:[.28,.15,.07,.5],linen:[.7,.64,.54,.9],ink:[.03,.03,.034,.5],cream:[.76,.69,.55,.7],red:[.42,.05,.035,.55],teal:[.04,.2,.22,.4],goods:[0,0,0,.85],canvas:[0,0,0,.92],boards:[0,0,0,.42],tiles:[0,0,0,.35],chalk:[.72,.72,.68,.9],amber:[.62,.33,.07,.5],rose:[.62,.3,.32,.6],sky:[.3,.43,.52,.4],granite:[0,0,0,.8],door:[0,0,0,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],
+  frame:[0,0,0,.45],oak:[.28,.15,.07,.5],linen:[.7,.64,.54,.9],ink:[.03,.03,.034,.5],cream:[.76,.69,.55,.7],red:[.42,.05,.035,.55],teal:[.04,.2,.22,.4],goods:[0,0,0,.85],canvas:[0,0,0,.92],boards:[0,0,0,.42],tiles:[0,0,0,.35],chalk:[.72,.72,.68,.9],amber:[.62,.33,.07,.5],rose:[.62,.3,.32,.6],sky:[.3,.43,.52,.4],granite:[0,0,0,.8],door:[0,0,0,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],dirt:[.068,.059,.047,.96],moss:[.06,.085,.028,.9],steel:[.21,.22,.215,.55],
 }
 /** What stands behind the glass, where little of the day arrives and the lamp of the room does. */
 const INDOORS:ReadonlySet<string>=new Set(['white','cloth','leaf','pot','glow'])
@@ -284,7 +284,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   })()
   room.emissiveNode=shining
 
-  solid.outputNode=room.outputNode=withSwap(shown)
+  solid.outputNode=withSwap(shown,withPane(flags.x.greaterThan(.5)))
+  room.outputNode=withSwap(shown,withPane(bool(true)))
 
   const pane=Object.assign(new MeshBasicNodeMaterial(),{maskNode})
   // A grille is there only while its shop is shut.

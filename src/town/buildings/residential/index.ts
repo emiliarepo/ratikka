@@ -330,7 +330,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     if(stands.length)group.add(...stands)
     const digits=plates.length?numbers?.mesh(plates):undefined
     if(digits)group.add(digits)
-    if(fitter?.units.length)units?.offer(tile.key,fitter.units)
+    if(fitter&&(fitter.units.length||fitter.crowds.length))units?.offer(tile.key,fitter.units,fitter.crowds)
     if(refresh){
       if(winter!==builtForWinter||dark!==builtForDark||festive!==builtForFeast)refresh()
       seasonal.add(refresh)
