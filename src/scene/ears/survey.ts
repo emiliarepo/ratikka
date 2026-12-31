@@ -111,6 +111,8 @@ export interface Still extends Spot {id:number;roll:number}
 const RAYS=24,STEP=3,FAR=75,WALLS=4,MOST=6,REACH=22
 /** Energy that the hall of the engine gives each ear of a clap of one. */
 const HALL=.25
+/** What one ear gets of a sound in the open next to a place without a head. The echo must not get more. */
+const EARED=.52
 /** A number from 0 to 1 that belongs to a place. */
 export function roll(x:number,z:number,salt=0){
   let h=Math.imul(Math.round(x)*73856093^Math.round(z)*19349663^salt*83492791,0x9e3779b1)
@@ -185,7 +187,7 @@ export class Survey{
     if(!this.exactly||!known)return
     const {room}=this
     room.tail=Math.min(2.4,tail)
-    room.echo=Math.sqrt(late/(HALL*Math.min(1,.1+tail)))
+    room.echo=Math.sqrt(EARED*late/(HALL*Math.min(1,.1+tail)))
     this.keep()
   }
   private keep(){const {tail,echo,dull,wide}=this.room;Object.assign(this.open,{tail,echo,dull,wide})}

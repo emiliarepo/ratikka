@@ -13,8 +13,8 @@ import {wav} from './replay.mjs'
 
 const RATE=48000,HZ=30,BLOCK=128,SIZE=192,SECONDS=32
 /** When the tram rests, opens, begins to shut and leaves, in seconds, and how it drives. */
-const RESTS=15.5,OPENS=16.4,SHUTS=21,LEAVES=23,PACE=9,BRAKE=1.1,PULL=1
-interface Scene {/** A bridge over the stop, which no stop of the city has: two walls and a deck of stone. */bridge?:boolean;route:string;stop?:string;s?:number;aside?:number;season?:string;weather?:string;lying?:number;wet?:number;fall?:number;hour?:number;city?:number}
+const TIMES=[15.5,16.4,21,23] as const,DRIVE=[9,1.1,1] as const
+interface Scene {/** A bridge over the stop, which no stop of the city has: two walls and a deck of stone. */bridge?:boolean;/** When it rests, opens, shuts and leaves, and that somebody walks in its way then. */times?:readonly [number,number,number,number];/** Its speed, how hard it brakes and how hard it pulls. */drive?:readonly [number,number,number];seconds?:number;route:string;stop?:string;s?:number;aside?:number;season?:string;weather?:string;lying?:number;wet?:number;fall?:number;hour?:number;city?:number}
 /** Places for the ears only. The game itself knows none of them. */
 export const scenes:Record<string,Scene>={
   narrow:{route:'3-1',stop:'Iso Roobertinkatu'},
@@ -23,6 +23,8 @@ export const scenes:Record<string,Scene>={
   park:{route:'2-1',stop:'Auroran sairaala'},
   snow:{route:'3-1',stop:'Iso Roobertinkatu',season:'winter',weather:'snow',lying:1,fall:.5},
   rain:{route:'3-1',stop:'Iso Roobertinkatu',season:'autumn',weather:'rain',wet:1,fall:.4,aside:2.9},
+  // From far away to round the corner, in one piece.
+  whole:{route:'5-1',stop:'Aleksanterinkatu',times:[14,14.7,18,19.2],drive:[7,1.3,1.2],seconds:31},
 }
 
 export async function open(stage:string,web:string){
@@ -61,7 +63,7 @@ export async function open(stage:string,web:string){
 type World=Awaited<ReturnType<typeof open>>
 
 /** What the driver does, and metres from where the tram stops. */
-export function driven(t:number){
+export function driven(t:number,[RESTS,OPENS,SHUTS,LEAVES]:Scene['times']&{}=TIMES,[PACE,BRAKE,PULL]:Scene['drive']&{}=DRIVE){
   const left=RESTS-t,braking=PACE/BRAKE
   if(left>braking)return {s:-(PACE*PACE/2/BRAKE+(left-braking)*PACE),speed:PACE,traction:.1,brake:0,doors:0}
   if(left>0)return {s:-BRAKE*left*left/2,speed:BRAKE*left,traction:0,brake:.7,doors:0}
@@ -70,6 +72,8 @@ export function driven(t:number){
   const up=Math.min(gone,PACE/PULL)
   return {s:PULL*up*up/2+(gone-up)*PACE,speed:PULL*up,traction:gone<PACE/PULL?.8:.1,brake:0,doors:0}
 }
+/** The engine turns down what the browser's own head makes louder. */
+const TURN=.7
 /** Turns a place to its side by delay and shade, in the way of the thread on a phone. The browser has a measured head for that. */
 class Head{
   private readonly line=new Float32Array(BLOCK+64)
@@ -89,8 +93,8 @@ class Head{
     for(let i=0;i<BLOCK;i++){
       this.near+=a*(x[i]-this.near)
       this.far+=b*(line[64+i-n]*(1-u)+line[63+i-n]*u-this.far)
-      close[i]+=(.72+.28*p)*this.near
-      away[i]+=.72*(1-.62*p)*this.far
+      close[i]+=(.72+.28*p)/TURN*this.near
+      away[i]+=.72*(1-.62*p)/TURN*this.far
     }
   }
 }
@@ -122,7 +126,7 @@ export function weighted(x:Float32Array){
 export const level=(x:ArrayLike<number>,a=0,b=x.length)=>{let sum=0;for(let i=Math.round(a);i<b;i++)sum+=x[i]**2;return 100+10*Math.log10(sum/Math.max(1,b-a)+1e-14)}
 
 /** The frames of an arrival: what the ears of the game find in each step. */
-export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',weather='clouds',lying=0,wet=0,hour=13,city=.5,fall=0,bridge}:Scene,hears:(sound:Placed)=>boolean=()=>true){
+export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',weather='clouds',lying=0,wet=0,hour=13,city=.5,fall=0,bridge,times=TIMES,drive=DRIVE}:Scene,hears:(sound:Placed)=>boolean=()=>true){
   const {createEars,Trackbed,carSpec,tiles,active,around,route:lineOf,surface}=world,route=lineOf(key),place=s??route.stops.find(({name})=>name===stop)?.s
   if(place===undefined)throw Error('No stop '+stop)
   const side=route.stops.find(({name})=>name===stop)?.side??1,rest=place-12,here=route.pose(place-4,side*aside)
@@ -151,12 +155,16 @@ export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',wea
   const bed=new Trackbed(key),ears=createEars({city:{active,horizon:null,ground:{tiles,surface}},fleet:{visible:[seen],player:null},life,stations:()=>stations,stops:[],fronts:undefined,bed:()=>bed} as unknown as Parameters<typeof createEars>[0])
   const move=(id:number,at:number,off:number,speed:number,more:object)=>{const p=route.pose(Math.max(1,Math.min(route.length-1,at)),off);return {id,x:p.x,y:p.y,z:p.z,yaw:Math.atan2(-p.tx,-p.tz)+(speed<0?Math.PI:0),speed:Math.abs(speed),...more}}
   return (t:number):SoundFrame=>{
-    const now=driven(t),p=route.pose(rest+now.s)
+    const now=driven(t,times,drive),p=route.pose(rest+now.s)
     Object.assign(entry,{s:rest+now.s,speed:now.speed,doors:now.doors})
     seen.dist=(p.x-eye.x)**2+(p.z-eye.z)**2
     // A car that comes when the tram has gone, somebody who walks by behind, and two who stand and talk.
     life.roadUsers=[move(21,place-235+8*t,-side*3.2,8,{kind:'car',type:'car'})]
     life.people=[move(31,place-24+1.35*t,side*(aside+1.6),1.35,{pose:'walk'}),move(33,place+3,side*(aside+.8),0,{pose:'stand'}),move(35,place+3.9,side*(aside+.9),0,{pose:'stand'})]
+    if(times!==TIMES){
+      life.roadUsers=[]
+      life.people.push({...move(41,place+20,side*(5-1.2*(t-times[3])),1.2,{pose:'walk'})})
+    }
     life.wildlife.visible=[{species:'pigeon',seed:.31,...spot(route.pose(place+9,side*(aside+3)))}]
     const place0={dt:1/HZ,view:'walk' as const,weather:weather as NonNullable<SoundFrame['weather']>,hour,season,fall,wind:.12,doors:0}
     const heard=ears.listen({...place0,game:{walking:true,clock:hour*3600+t},camera:{matrixWorld:{elements}},density:city,watery:0,below:0,hall:false} as unknown as Parameters<typeof ears.listen>[0])
@@ -185,7 +193,7 @@ export function measured(world:World,source:typeof sources[string],r:number,seco
     return {dt:1/HZ,time:t,view:'exterior',city:0,wind:0,placed:t<.2?[]:placed,room}
   })
   // What a source says at one metre, before the engine leaves room for the browser's head and this one turns it.
-  const x=Float32Array.from({length:out.length/2},(_,i)=>(out[2*i]+out[2*i+1])/2/.72/.7/Math.max(.05,volume[Math.floor(i/BLOCK)])),a=weighted(x),n=RATE/8
+  const x=Float32Array.from({length:out.length/2},(_,i)=>(out[2*i]+out[2*i+1])/2/.72/Math.max(.05,volume[Math.floor(i/BLOCK)])),a=weighted(x),n=RATE/8
   let most=-99,peak=0
   for(let i=n;i+n<=a.length;i+=n/2)most=Math.max(most,level(a,i,i+n))
   for(const v of x.subarray(n))peak=Math.max(peak,Math.abs(v))
@@ -206,7 +214,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
   }
   mkdirSync(to,{recursive:true})
   for(const name of names.length?names:Object.keys(scenes)){
-    const step=arrive(world,scenes[name],only?sound=>only.includes(sound.kind)||only.includes(sound.type??''):undefined),{out}=play(world,SECONDS,step)
+    const step=arrive(world,scenes[name],only?sound=>only.includes(sound.kind)||only.includes(sound.type??''):undefined),{out}=play(world,scenes[name].seconds??SECONDS,step)
     writeFileSync(`${to}/${name}.wav`,wav(out))
     const mono=Float32Array.from({length:out.length/2},(_,i)=>(out[2*i]+out[2*i+1])/2),a=weighted(mono),of=(from:number,until:number)=>level(a,from*RATE,until*RATE).toFixed(1)
     console.log(name.padEnd(10),'far',of(1,4),'near',of(7,9),'draws in',of(11,14),'stands',of(18.5,20.5),'leaves',of(24,27),'gone',of(29,31.5),'peak',out.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(2))

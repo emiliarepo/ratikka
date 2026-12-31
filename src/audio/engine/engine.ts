@@ -7,7 +7,7 @@ import {Bird,Event,Water} from './nature.js'
 import {Breath,Crowd,Steps,Talk,floors} from './people.js'
 import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
-import {Around,Blur,Hall,Shell,beyond,cabin,street} from './room.js'
+import {Around,Blur,Ground,Hall,Shell,beyond,cabin,street} from './room.js'
 import {Things} from './things.js'
 import {Tram,machines} from './tram.js'
 import {Voice} from './voice.js'
@@ -24,6 +24,8 @@ const PANE=2
 const ROLLS=1.4
 /** How much farther apart the two sides of the street are heard in a car, and how much the car itself surrounds the ears. */
 const ASIDE=.45,AROUND=.24
+/** How much of the lowest tones outside stands around the ears. */
+const ROUND=.7
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
 const LEAN=.5
 /** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
@@ -150,6 +152,8 @@ export class Engine{
   private readonly weather:Weather
   private readonly hall:Hall
   private readonly second?:Hall
+  private readonly ground?:Ground
+  private readonly direct=new Float32Array(BLOCK)
   private readonly room:Hall
   private readonly shell:Shell
   private readonly around:Around
@@ -188,7 +192,7 @@ export class Engine{
     this.flank=new Flank(rate)
     this.weather=new Weather(rate,new Noise(4177))
     this.hall=new Hall(rate,street,3)
-    if(!turned)this.second=new Hall(rate,beyond,3)
+    if(!turned){this.second=new Hall(rate,beyond,3);this.ground=new Ground(rate)}
     this.room=new Hall(rate,cabin)
     this.room.to(.07,3200)
     this.shell=new Shell(rate)
@@ -289,8 +293,9 @@ export class Engine{
     this.finish(goal,dt)
   }
   private places(){
-    const {now,w,out,indoors,openLeft,openRight,echoes,turned,nowhere,left,right,wallLeft,wallRight,rough}=this
+    const {now,w,out,indoors,openLeft,openRight,echoes,turned,nowhere,left,right,wallLeft,wallRight,rough,direct}=this
     out.fill(0)
+    direct.fill(0)
     wallLeft.fill(0)
     wallRight.fill(0)
     indoors.fill(0)
@@ -320,7 +325,9 @@ export class Engine{
       }
       const inside=wanted&&now[o+S.indoor]>0
       voice.run(sound,left,right,wallLeft,wallRight,inside?indoors:out,now,inside?0:echoes,wanted,turned,inside?4:14,inside?1:open,leaves)
+      if(!inside)for(let i=0;i<BLOCK;i++)direct[i]+=voice.straight[i]
     }
+    if(w[W.inside]<.5)this.ground?.run(direct,left,right,ROUND)
     for(const [ear,blurs] of rough.entries()){
       const to=ear?openRight:openLeft
       let x:Float32Array=ear?wallRight:wallLeft
@@ -440,11 +447,13 @@ export class Engine{
       echo*=Math.SQRT1_2
       for(let i=0;i<BLOCK;i++){hall.left[i]+=second.left[i];hall.right[i]+=second.right[i]}
     }
+    // Out in the open the two ears share less of it than in a car.
+    const both=this.turned?.31:.17+.14*inside,own=Math.sqrt(1-both*both)
     for(let i=0;i<BLOCK;i++){
       const l=openLeft[i]+weather.left[i]+echo*hall.left[i],r=openRight[i]+weather.right[i]+echo*hall.right[i]
       // What comes from everywhere still reaches both ears in part.
-      openLeft[i]=.95*l+.31*r
-      openRight[i]=.95*r+.31*l
+      openLeft[i]=own*l+both*r
+      openRight[i]=own*r+both*l
     }
     const loud=w[W.shell]
     if(inside>.02){

@@ -120,6 +120,23 @@ export class Around{
     }
   }
 }
+/** The lowest tones come up from the ground on all sides. Each ear gets the same with another turn of its waves, so one speaker loses nothing. */
+export class Ground{
+  private readonly blur:readonly Blur[]
+  private readonly low:readonly [Low,Low]
+  private readonly deep=new Float32Array(BLOCK)
+  constructor(rate:number){
+    this.blur=[.0113,.0197,.0293].map(s=>new Blur(s*rate))
+    this.low=[new Low(rate,240),new Low(rate,240)]
+  }
+  run(input:Float32Array,left:Float32Array,right:Float32Array,much:number){
+    const {deep,low:[a,b]}=this
+    for(let i=0;i<BLOCK;i++)deep[i]=b.run(a.run(input[i]))
+    let x:Float32Array=deep
+    for(const blur of this.blur)x=blur.run(x)
+    for(let i=0;i<BLOCK;i++){left[i]+=much*x[i];right[i]-=much*x[i]}
+  }
+}
 /** Out in the city, once more in the city, and inside a car. Eight lines hold so few pitches that a long tail rings like a pipe, so a computer hears two halls at once. In a room this small each echo comes back within milliseconds. Lengths that share a
  * step agree on one pitch, and then the room sings it over everything, whatever the wheels do. */
 export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],beyond=[.0251,.0317,.0349,.0447,.0509,.0601,.0641,.0827],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
