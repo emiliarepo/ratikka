@@ -359,7 +359,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'ice-rink',
     name:'Rautatientori Jääpuisto winter skating rink',
     location:'Rautatientori',
-    x:-57,y:1.83,z:-50,yaw:1.96,radius:120,lamps:0.4,
+    x:-60.5,y:1.8,z:-51.9,yaw:1.96,radius:120,lamps:0.4,
     gate:{seasons:['winter'],fromHour:10,toHour:22},
     timeline:createTimeline([
       {phase:'glide',duration:6},
