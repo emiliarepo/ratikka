@@ -189,6 +189,11 @@ a tram section at both ends of each track segment, even across a search cell bou
   arrival beyond that stop includes the wait until departure. A player can set off early, so
   drivers leave room for that even with the doors open.
 - Trams count from as far away as they could matter, section by section.
+- A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
+  is still winding round a terminal loop. A tram that a player drives may be faster.
+- **The queue in front of a tram goes first.** Twenty seconds before the tram arrives, the first driver on its track gets
+  priority at the junction, and so does everyone whose cars fill the way out. A driver who stays in front of the
+  tram for others to cross further on may leave as soon as those will be off the tracks before the tram can come.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
 and a road blocker once a second. The first count covers the ridden tram up to arrival. The second covers

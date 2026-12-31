@@ -52,6 +52,7 @@ function lay(row:Float32Array,at:number,values:readonly number[]){
 const LANE=0,TURN=1
 const short=48        // metres of road too short to hold a queue
 const margin=2         // seconds between the rear of a car and a tram
+const notice=20       // seconds before a tram comes, in which the queue on its track gets to go first
 export const beyond=80         // metres past the last car in sight that trams are known
 const canStopBeforeTurn=(rest:number,speed:number)=>rest>speed*speed/3.4
 const setback=.6      // distance from the junction to the stop line
@@ -1283,10 +1284,28 @@ export class Flow{
   // Whether somebody still needs a car to stay in front of a tram.
   private keeps(i:number){
     for(const [j,plan] of this.plans)if(plan.behind.has(i)){
-      if(!this.over(j,plan))return true
+      if(!this.over(j,plan)&&!this.ahead(j,plan))return true
       plan.behind.clear()
     }
     return false
+  }
+  // Whether a car will be off its tracks before any tram can come, even if nobody holds the trams back any more.
+  private ahead(j:number,plan:{zones:Set<number>;turns:readonly number[]}){
+    const c=this.cars,l=this.links,trams=this.trams.map(t=>t.stop?{...t,stop:undefined}:t),half=c.half[j]
+    if(c.v[j]<1)return false
+    let k=c.link[j],at=-c.s[j],top=7
+    for(let n=0;n<8&&k>=0;n++){
+      const turn=this.kind[k]===TURN
+      if(turn)for(let q=l.first[k];q<=l.first[k]+l.count[k];q++)top=Math.min(top,Math.max(2,l.v[q]))
+      for(const z of this.under(j,k))if(plan.zones.has(z.id))for(const h of z.hits){
+        const rear=at+h.out+half
+        if(rear>0&&!clears(h,trams,this.takes(j,rear,top)+margin,z.along&&h.same))return false
+      }
+      at+=l.length[k]
+      const from=k
+      k=turn?this.goal[k]:plan.turns.find(t=>this.source[t]===from)??(this.held[j]>=0&&this.source[this.held[j]]===from?this.held[j]:-1)
+    }
+    return true
   }
   /** How far the trams on a track may drive while somebody in front of them drives round a junction. */
   limit(key:string,from:number){
@@ -1338,9 +1357,14 @@ export class Flow{
       if(left>20||this.held[i]>=0)continue
       for(const zone of this.under(i,k))if(zone.along)for(const h of zone.hits)if(h.same&&c.s[i]+c.half[i]>h.in+2.25&&c.s[i]-c.half[i]<h.out+.75){
         const rear=h.from+c.s[i]-c.half[i]-h.in
-        if(this.trams.some(t=>t.key===h.key&&t.s<rear&&reaches(t,rear)<12))this.pressed.add(i)
+        if(this.trams.some(t=>t.key===h.key&&t.s<rear&&reaches(t,rear)<notice))this.pressed.add(i)
         if(this.wait[i]>=1&&left<3)at.push([h.key,rear,i])
       }
+    }
+    // The queue in front of a tram can only leave once the cars that fill its way out have left. They go first too.
+    for(const i of this.pressed){
+      const t=c.v[i]<.05&&this.kind[c.link[i]]===LANE?this.goalOf(i):-1,b=t<0?-1:this.goal[t],first=b<0?-1:this.head[b]
+      if(first>=0&&c.v[first]<.05&&this.full(i,b))this.pressed.add(first)
     }
     this.trams=this.trams.map(t=>{
       let stop:readonly [number,number]|undefined
