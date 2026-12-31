@@ -17,6 +17,7 @@ import {snowFill} from '../street-snow.js'
 import type {SkyUniforms} from '../weather.js'
 import {wind} from '../wind.js'
 import type {Passer} from './air.js'
+import {inStrip} from './bow.js'
 
 /** The snow of a storm around the eye, as deep as it really lies. A field on the graphics card counts it: it falls, the wind takes it from open
  * places and lays it down in the lee of whatever stands there, wheels cut tracks that fill in again, and a plough clears its lane and leaves a
@@ -146,14 +147,14 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   /** Where wheels and feet pass all day. Their wake keeps a street thinner than its edges, and no line of theirs is straight. */
   const worn=(p:V2)=>{
     const marks=rutAt(p.add(grain(p,1.3).xy.sub(.5).mul(.24))) as unknown as V4
-    return vec2(smoothstep(.1,.32,marks.r),smoothstep(.12,.5,marks.g)).toVar()
+    return vec2(smoothstep(.1,.32,marks.r),smoothstep(.12,.5,marks.g)).mul(blizzard.rest.mul(-.9).add(1)).toVar()
   }
   const settled=(p:V2,place:V4,deep:F,used:V2)=>{
     // It lies in long low drifts along the wind with steps across it, a few hands high between hollows that are nearly bare.
     const q=vec2(dot(p,blizzard.way),dot(p,vec2(blizzard.way.y.negate(),blizzard.way.x))).toVar(),bend=grain(q,9.1).z.sub(.5).mul(2.2).toVar()
     const long=grain(vec2(q.x.mul(.3),q.y.add(bend)),4.7).x,steps=grain(vec2(q.x.add(bend),q.y.mul(.4)),2.1).y
     const uneven=smoothstep(.22,.8,long).mul(1.05).add(smoothstep(.3,.75,steps).mul(.42)).add(.3)
-    const lee=place.x,most=deep.mul(uneven).mul(place.w.max(0).mul(-.72).add(1)).mul(used.x.mul(-.62).add(1)).mul(used.y.mul(-.42).add(1)).add(lee.mul(.62).mul(smoothstep(0,DEPTH,deep).mul(1.2).min(1)))
+    const lee=place.x,most=deep.mul(mix(uneven,uneven.mul(.35).add(.95),blizzard.rest)).mul(place.w.max(0).mul(-.72).add(1)).mul(used.x.mul(-.62).add(1)).mul(used.y.mul(-.42).add(1)).add(lee.mul(.62).mul(smoothstep(0,DEPTH,deep).mul(1.2).min(1)))
     return select(place.w.lessThan(-.5),0,most) as F
   }
   const move=Fn(()=>{
@@ -215,6 +216,11 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   const place=varyingProperty('vec3','driftAt'),lean=varyingProperty('vec2','driftLean')
   const deepAt=(p:V2)=>(texture(snow as unknown as GpuTexture,p.div(SPAN)).level(float(0)) as unknown as V4)
   const facing=varyingProperty('float','driftRim')
+  /** The ground below the snow at a place between cells, in the same channels as in `lie`, with its height in the second one alone. */
+  const groundAt=(p:V2)=>{
+    const q=p.div(CELL).sub(.5).toVar(),cell=floor(q).toVar(),f=q.sub(cell).toVar(),at=(x:number,y:number)=>loadAt(lie as unknown as GpuTexture,cell.add(vec2(x,y))).toVar(),[a,b,c,d]=[at(0,0),at(1,0),at(0,1),at(1,1)],land=(v:V4)=>v.y.add(v.z)
+    return vec4(a.x,mix(mix(land(a),land(b),f.x),mix(land(c),land(d),f.x),f.y),0,min(min(a.w,b.w),min(c.w,d.w)))
+  }
   const material=new SheenMaterial(light=>{
     light.indirectDiffuse.mulAssign(streetFill(u,place))
     snowFill(light,one,u)
@@ -255,7 +261,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     const p=place.xz,here=deepAt(p).toVar(),fine=grain(p,.03).x,broad=grain(p,1.1).y
     // It ends in crumbs, and not in a line.
     const ends=grain(p,.045).x.mul(.007).add(grain(p,.4).y.mul(.008)).add(grain(p,.009).z.mul(.013)).add(.001).toVar()
-    Discard(here.x.lessThan(ends))
+    Discard(here.x.lessThan(ends).or(inStrip(p)))
     // The street shines through where it is thin, wet and grey, so its end is no edge.
     const thin=smoothstep(.026,0,here.x.sub(ends)).toVar()
     const tone=vec3(...SNOW).mul(fine.mul(.05).add(broad.mul(.05)).add(.93)).toVar()
@@ -301,6 +307,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   lip.normalNode=normalize(cameraViewMatrix.mul(vec4(bends.x.add(grain(place.xz,.21).x.sub(.5).mul(.3)),1,bends.y.add(grain(place.xz,.21).y.sub(.5).mul(.3)),0)).xyz)
   lip.colorNode=Fn(()=>{
     const p=place.xz
+    Discard(inStrip(p))
     Discard(upon.lessThan(grain(p,.7).x.mul(.13).add(grain(p,.12).y.mul(.05)).add(.28)))
     return vec3(...SNOW).mul(grain(p,.03).x.mul(.05).add(grain(p,1.1).y.mul(.05)).add(.93)).mul(mix(vec3(1),vec3(.62,.69,.79),smoothstep(.2,1.1,bends.length())))
   })()
@@ -337,7 +344,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   return {
     mesh,
     /** The depth of the snow at a place, and how far it is pressed, for other shaders. */
-    deepAt,
+    deepAt,groundAt,
     /** Tracks of those who drove here before. They are pressed as soon as the street lies there. */
     tread(tracks:readonly Passer[]){earlier.push(...tracks)},
     /** Once a picture, before the scene. `ground` and `standing` are what the map from above shows, asked for only when it is drawn. */

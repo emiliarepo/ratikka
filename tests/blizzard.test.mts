@@ -55,3 +55,9 @@ test('A film can hurry the snow, and the gusts keep their pace',()=>{
   let last=plan.gust(at(0),18)
   for(let t=0;t<=28;t+=1/60){const now=plan.gust(at(t),18+t);assert.ok(Math.abs(now-last)<.03);last=now}
 })
+
+test('After about one storm in three no tram has run yet, and the same storm always says the same',()=>{
+  const many=Array.from({length:2000},(_,i)=>new BlizzardPlan(i+1)),share=many.filter(plan=>plan.rests).length/many.length
+  assert.ok(share>.3&&share<.4,String(share))
+  for(const plan of many.slice(0,50))assert.equal(new BlizzardPlan(plan.seed).rests,plan.rests)
+})

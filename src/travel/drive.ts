@@ -66,6 +66,8 @@ const LOOKS=8,LEAST=.2,PLANS=.9
 const PLACE=7
 
 export class Cab implements CabState {
+  /** What deep snow before the front takes from the speed, in m/s². */
+  wading=0
   readonly scorecard: ShiftTracker
   readonly coffee: Coffee
   route: Route
@@ -213,7 +215,7 @@ export class Cab implements CabState {
       if(this.wheels.effort||this.wheels.force)this.wheels.rest()
       return
     }
-    const rolling=resistance(v,ground.curvature)
+    const rolling=resistance(v,ground.curvature)+this.wading
     const force=this.wheels.step(dt,v,this,b=>{
       const at=this.s+dir*b.at
       return gripAt(this.rail(at),at,PLACE)

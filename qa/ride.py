@@ -103,6 +103,12 @@ RIDES = {
     # A snowstorm from its first flakes until the light opens. `blizzard` is its second at which the ride begins.
     **{f'blizzard-cab-{at}': drive('12-0', 700, 14, 'overcast', 'winter', seconds=8, speed=8, blizzard=at) for at in (30, 110, 220, 340, 540)},
     **{f'blizzard-walk-{at}': walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', seconds=8, still=True, blizzard=at) for at in (30, 110, 220, 340, 540)},
+    # The first tram through deep untouched snow: from the pavement before it, from the cab, and behind it.
+    **{f'bow-{light}-{name}': ride for light, sky in {'dusk': dict(hour=15.9, weather='overcast', season='winter', blizzard=455, untouched=True),
+                                                      'sun': dict(hour=10, weather='clear', season='winter', blizzard=640, untouched=True)}.items() for name, ride in {
+        'street': glide('12-1', 1400, 10, seconds=8, path=[(0, (1462, 6.2, 1.5), (1425, 0, 1.2), 46), (3, (1462, 6.2, 1.5), (1446, .8, .9), 50), (4.6, (1463, 6.2, 1.5), (1460, .8, .8), 62), (8, (1464, 6.2, 1.5), (1492, .5, .8), 58)], **sky),
+        'cab': drive('12-1', 1400, seconds=8, speed=10, **sky),
+        'behind': glide('12-1', 1400, 10, seconds=8, path=[(0, (1392, 3.1, 1.9), (1412, 0, .4), 56), (8, (1440, 2.6, 1.7), (1466, 0, .4), 56)], **sky)}.items()},
     # The whole storm in one shot without a cut: its snow gathers twelve times as fast, and all else keeps its pace.
     'blizzard-long-walk': walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', seconds=28, still=True, blizzard=18, hurry=12),
     'blizzard-long-cab': drive('12-0', 420, 14, 'overcast', 'winter', seconds=28, speed=8, blizzard=18, hurry=12),
@@ -131,7 +137,7 @@ START = """async ([v,quality])=>{
   // So does the quiet night.
   if(s.hush)s.hush.lots.fixed=v.hush??false
   // A snowstorm too.
-  if(s.blizzard)Object.assign(s.blizzard.lots,{fixed:v.blizzard??false,hurry:v.hurry??1})
+  if(s.blizzard)Object.assign(s.blizzard.lots,{fixed:v.blizzard??false,hurry:v.hurry??1,rests:!!v.untouched})
   // And the day on which the houses put out their flags.
   if(s.flags)s.flags.lots.fixed=v.flags?new Date(v.flags):false
   // The scene reads how wet the street is while it is prepared.

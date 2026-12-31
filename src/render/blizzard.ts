@@ -14,6 +14,8 @@ export const blizzard={
   on:number(),hard:number(),gust:number(),
   /** Metres of its snow on open, level ground. It stays for the rest of the ride. */
   deep:number(),
+  /** Whether nobody has driven or walked there since it began, from 0 to 1. Then it lies even and deep over streets and tracks. */
+  rest:number(),
   /** The way that it blew, one metre long. Drifts and white walls keep it when the wind turns later. */
   way:pair(-.8,-.6),
   /** Metres that the driven snow has gone. */

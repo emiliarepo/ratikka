@@ -12,6 +12,8 @@ export const LENGTH=OPENS[1]
 const APART=[7,17] as const,BLOWS=[5,10] as const
 /** The share of them that hide everything for a moment. */
 const HARDEST=.27
+/** The share of storms in which the trams have stood still. */
+const RESTS=.35
 
 const ramp=(t:number,[from,to]:readonly number[])=>smooth((t-from)/(to-from))
 /** The sum of `ramp` from the beginning to `t`. */
@@ -23,11 +25,14 @@ const sum=(t:number,[from,to]:readonly number[])=>{
 export class BlizzardPlan {
   /** The way it blows, one metre long, with x to the east and z to the south. Such storms come in from the open sea. */
   readonly way:Readonly<{x:number;z:number}>
+  /** In some storms no tram has run for hours when the player comes, and the snow lies untouched. */
+  readonly rests:boolean
   private readonly gusts:{at:number;long:number;hard:number}[]=[]
   constructor(readonly seed=1){
     const roll=random(seed*7919+29),from=Math.PI*.19+mix(-.75,.75,roll())
     this.way={x:-Math.cos(from),z:-Math.sin(from)}
     for(let t=20;t<LENGTH;t+=mix(...APART,roll()))this.gusts.push({at:t,long:mix(...BLOWS,roll()),hard:roll()<HARDEST?1:.45+.3*roll()})
+    this.rests=random(seed*104729+7)()<RESTS
   }
   /** How hard it snows, from 0 to 1. */
   hard(t:number){return ramp(t,BEGINS)*(1-ramp(t,EASES))}
@@ -57,6 +62,8 @@ export class BlizzardLots {
   fixed?:number|false
   /** A film can let the snow gather this many times as fast. The gusts keep their pace. */
   hurry=1
+  /** And whether the snow lies untouched. */
+  rests?:boolean
   private drawn?:number|false
   private begun=false
   private number?:number
