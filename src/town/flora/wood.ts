@@ -1,5 +1,5 @@
 import {DoubleSide} from 'three'
-import type {Node} from 'three/webgpu'
+import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
   output,positionGeometry,positionView,property,referenceAttribute,round,select,sign,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {raised} from '../../render/dress.js'
@@ -199,7 +199,7 @@ export class WoodMaterial extends SheenMaterial {
         if(cleared){
           // The storm pressed clumps of it into the bark of the side that it met, more of them low down. They fall off within hours.
           const world=vec4(out,0).mul(cameraViewMatrix).xyz.toVar(),beside=vec2(world.x.mul(laidBy.y).sub(world.z.mul(laidBy.x)).mul(radius).add(kind.y.mul(61)),place.y).toVar()
-          const speck=(x:number,y:number)=>texture(grit,beside.mul(vec2(x,y)).div(256)) as unknown as Node<'vec4'>
+          const speck=(x:number,y:number)=>(texture(grit).sample(beside.mul(vec2(x,y)).div(256)) as unknown as TextureNode).grad(right.mul(vec2(x,y)).div(256),down.mul(vec2(x,y)).div(256)) as unknown as Node<'vec4'>
           const fine=speck(27,17).toVar(),clump=speck(7,3.1).x.mul(.65).add(fine.y.mul(.35)),meets=dot(world.xz,laidBy).negate()
           const deep=meets.mul(.75).add(clump.mul(1.8)).add(exp(height.mul(-.35)).mul(.35)).sub(rough.mul(.25)).add(piled.mul(.55)).sub(2.1).toVar()
           const stuck=smoothstep(0,.12,deep).mul(thick).mul(u.broadleaf.oneMinus()).toVar()
