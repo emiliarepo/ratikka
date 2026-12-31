@@ -212,6 +212,8 @@ export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from
   }
 }
 
+/** Tells whoever follows the light by itself how smooth this floor is. The joints are dull. */
+export const polished=<M extends object>(material:M,stone:Texture)=>Object.assign(material,{polish:mix(.42,.17,smoothstep(.07,.31,texture(stone,uv()).g))})
 /** Roughness spreads distant images. Individual slabs differ in polish,
  * while the dull joints lose nearly all the reflected light. */
 export function polishedStone(stone:Texture,level:number){

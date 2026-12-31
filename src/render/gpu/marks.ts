@@ -117,7 +117,9 @@ const clear=(m:Finish)=>m.transparent&&(m.isMeshStandardNodeMaterial?!m.roughnes
 const surfaces=()=>initialLevel.passes>=2
 type Finish=NodeMaterial&{emissiveNode?:Node|null;roughness?:number;shininess?:number;isMeshStandardNodeMaterial?:boolean;isMeshPhongNodeMaterial?:boolean;isMeshLambertNodeMaterial?:boolean;
   /** How much of a point is a leaf, and how much is clear glass. */
-  translucent?:Node<'float'>;glazed?:Node<'float'>;roughnessNode?:Node|null}
+  translucent?:Node<'float'>;glazed?:Node<'float'>;
+  /** How rough a polished floor is that draws its mirror by itself. */
+  polish?:Node<'float'>;roughnessNode?:Node|null}
 /** The shape is the first two parts of the way that a surface faces in the world. The third holds its roughness, METAL times seven steps of metal and LEAFY,
  * below zero where it faces down along Z. It is zero where nothing is known but the light, as for the sky. */
 function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
@@ -136,7 +138,7 @@ function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
         return
       }
       const metal=material.isMeshStandardNodeMaterial?metalness:float(0)
-      const rough=material.isMeshStandardNodeMaterial?roughness:material.isMeshPhongNodeMaterial?sqrt(float(2).div(shininess.add(2))):float(1)
+      const rough=material.isMeshStandardNodeMaterial?roughness:material.isMeshPhongNodeMaterial?sqrt(float(2).div(shininess.add(2))):material.polish??float(1)
       const finish=(material.glazed?mix(rough,GLASS,step(.5,material.glazed)):rough).clamp(GLASS,1).add(metal.clamp(0,1).mul(7).round().mul(METAL)).add(material.translucent?material.translucent.round().mul(LEAFY):0)
       const shape=vec3(normalWorld.xy,finish.mul(mix(-1,1,step(0,normalWorld.z))))
       out.assign(vec4(select(outputMode.lessThan(-12.5),material.emissiveNode||'emissive' in material?emissive:vec3(0),select(outputMode.lessThan(-11.5),shape,diffuseColor.rgb)),alpha))
