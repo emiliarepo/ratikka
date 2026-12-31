@@ -1,6 +1,7 @@
 import {Group,type PerspectiveCamera} from 'three'
 import {readHouses,FarHouses} from '../../town/far/houses.js'
-import {FarLand,GAPS,paintRegion} from '../../town/far/ground.js'
+import {FarLand} from '../../town/far/ground.js'
+import {GAPS,paintRegion} from './region.js'
 import {shoreLight} from '../../town/far/shore.js'
 import {inflate} from '../../town/ground/skyline-squares.js'
 import {readLight} from '../../ui/map/light.js'

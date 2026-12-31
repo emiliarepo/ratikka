@@ -1,20 +1,14 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {float,floor,hash,max,mix,positionGeometry,positionWorld,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
-import {CompactWays,trace} from '../../ui/map/compact.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
 import type {RegionalRelief} from '../../render/land.js'
 import type {SkyUniforms} from '../../render/weather.js'
+import {LIT} from './houses.js'
 
 type F=Node<'float'>
 type V4=Node<'vec4'>
-/** Metres between two points of a shore, a wood and a street that are kept. */
-export const GAPS={sea:5,water:6,green:14,main:5} as const
-/** Half the width of a large street, and how far the light of a lamp reaches on the ground. */
-const STREET=13,POOL=21
-/** Steps of the picture for the light of one lamp right below it. The root of it is stored, so that a dark street keeps its shades. */
-export const LIT=150
 /** The map has whole metres of height below this, as `hills` in the relief has them: half a metre to a step, from 8 m below the sea. */
 const HEIGHT=.5,BELOW=-8
 /** So many metres of dark forest and sea lie around the survey, until the haze has them. */
@@ -24,60 +18,6 @@ const BEYOND=42000
 const AIR=6.8e-5,THICK=.42,PLAIN=.0006
 /** So many times as far as in the street one sees from high above. `haze` is the one down there. */
 export const farSight=(haze:number)=>Math.max(1,haze/(AIR*Math.max(1,haze/PLAIN)**THICK))
-
-/** What lies on the ground of the whole region, as a picture: water, greenery, large streets and the light of lamps. */
-export function* paintRegion(ways:CompactWays,bounds:readonly number[],lamps:Iterable<readonly [x:number,z:number,power:number]>,texel:number):Generator<void,T.DataTexture>{
-  const [left,top,right,bottom]=bounds,wide=Math.round((right-left)/texel),high=Math.round((bottom-top)/texel)
-  const canvas=new OffscreenCanvas(wide,high),ink=canvas.getContext('2d',{willReadFrequently:true})
-  if(!ink)throw Error('No picture of the region')
-  ink.fillStyle='#000'
-  ink.fillRect(0,0,wide,high)
-  ink.setTransform(1/texel,0,0,1/texel,-left/texel,-top/texel)
-  ink.globalCompositeOperation='lighter'
-  ink.lineJoin='round'
-  let done=0
-  const sea=new Path2D()
-  for(const {kind,points,ends} of ways.batches){
-    for(let i=0;i<ends.length;i++){
-      const from=i?ends[i-1]:0
-      if(kind==='sea'){trace(sea,points,from,ends[i],0);sea.closePath();continue}
-      const path=new Path2D()
-      trace(path,points,from,ends[i],0)
-      if(kind==='main'){ink.strokeStyle='#00f';ink.lineWidth=STREET;ink.stroke(path)}
-      else{ink.fillStyle=kind==='green'?'#0f0':'#f00';ink.fill(path)}
-      if(++done%400===0)yield
-    }
-  }
-  ink.fillStyle='#f00'
-  ink.fill(sea,'evenodd')
-  yield
-  const light=new Float32Array(wide*high),reach=Math.ceil(POOL/texel)+1
-  done=0
-  for(const [x,z,power] of lamps){
-    const u=(x-left)/texel-.5,v=(z-top)/texel-.5,a=Math.round(u),b=Math.round(v)
-    for(let j=Math.max(0,b-reach);j<=Math.min(high-1,b+reach);j++)for(let i=Math.max(0,a-reach);i<=Math.min(wide-1,a+reach);i++){
-      const far=Math.hypot(i-u,j-v)*texel/POOL
-      if(far<1)light[j*wide+i]+=power*(1-far*far)**2
-    }
-    if(++done%4000===0)yield
-  }
-  const data=new Uint8Array(4*wide*high),rows=256
-  for(let y=0;y<high;y+=rows){
-    const n=Math.min(rows,high-y),part=ink.getImageData(0,y,wide,n).data
-    for(let i=0,o=4*wide*y,l=wide*y;i<part.length;i+=4,o+=4,l++){
-      data[o]=part[i];data[o+1]=part[i+1];data[o+2]=part[i+2]
-      data[o+3]=Math.min(255,Math.round(LIT*Math.sqrt(light[l])))
-    }
-    yield
-  }
-  const map=new T.DataTexture(data,wide,high)
-  map.minFilter=T.LinearMipmapLinearFilter
-  map.magFilter=T.LinearFilter
-  map.generateMipmaps=true
-  map.anisotropy=8
-  map.needsUpdate=true
-  return map
-}
 
 /** The ground of the whole region: the relief of the survey, with that picture on it. */
 export class FarLand {
@@ -134,7 +74,7 @@ export class FarLand {
     const plain=mix(vec3(.022,.036,.021),mix(mix(town,lawn,max(green,wood)),vec3(.115,.117,.12),street),kept).mul(grain.mul(.24).add(.88))
     m.colorNode=mix(plain,vec3(.66,.72,.77),u.snow.mul(mix(float(.86),float(.42),wood)).mul(street.mul(.45).oneMinus()))
     // The sea has a plane of its own. A lake is only here, and mirrors the sky.
-    const pool=what.a.mul(255/LIT).pow(2).mul(street.mul(.55).add(.42)).mul(kept)
+    const pool=what.a.mul(255/LIT).pow2().mul(street.mul(.55).add(.42)).mul(kept)
     m.emissiveNode=vec3(1,.66,.32).mul(pool).mul(u.night).mul(this.lamps).mul(u.shutter).mul(mix(plain.add(.05),vec3(.6),u.snow.mul(.7)))
     const away=xz.sub(this.middle).length() as unknown as F
     m.maskNode=away.greaterThan(this.inner).and(water.lessThan(.5)) as unknown as Node<'bool'>

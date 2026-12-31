@@ -28,7 +28,7 @@ INIT = """async ()=>{
   const {startGraphics}=await import('/render/levels.js')
   startGraphics(5)
   const T=await import('three'),{createSky}=await import('/render/weather.js'),{installFilm}=await import('/render/film.js')
-  const {FarHouses,readHouses}=await import('/town/far/houses.js'),{FarLand,GAPS,farSight,paintRegion}=await import('/town/far/ground.js')
+  const {FarHouses,readHouses}=await import('/town/far/houses.js'),{FarLand,farSight}=await import('/town/far/ground.js'),{GAPS,paintRegion}=await import('/scene/above/region.js')
   const {readLight}=await import('/ui/map/light.js'),{createLampDots}=await import('/render/optics/lamp-dots.js'),{shoreLight}=await import('/town/far/shore.js')
   const open=async name=>new Response((await fetch('/city/'+name)).body.pipeThrough(new DecompressionStream('gzip')))
   const spent={},clock=(name,from)=>{spent[name]=Math.round(performance.now()-from)}
