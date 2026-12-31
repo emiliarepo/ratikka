@@ -8,6 +8,7 @@ import type {Shape} from '../../../render/gpu/lit.js'
 import {tones} from '../../../render/rainlight/shaders.js'
 import {initialLevel} from '../../../render/levels.js'
 import {lampFace} from './gleam.js'
+import {gatherLight,ownLight,type Lit,type Opening} from './own-light.js'
 import {flightNear} from '../escalator/banks.js'
 import {bandRed,bandWhite} from './symbols.js'
 import type {stationFrame} from './frame.js'
@@ -15,6 +16,8 @@ import type {stationFrame} from './frame.js'
 type Frame=Pick<ReturnType<typeof stationFrame>,'world'|'length'>
 type Room='diffuse'|'central'|'vault'|'island'|'covered'|'open'
 
+/** Ultra lights a hall from its own lamps and from the panes that let the day in. */
+export interface Own {half:number;openings?:readonly Opening[];sky?:Node<'float'>}
 const width=512,depth=128,across=48
 type Field={map:DataTexture;origin:[number,number,number];axes:[number,number,number,number]}
 const fields=new WeakMap<Object3D,Field>()
@@ -35,7 +38,7 @@ export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,ro
 /** Project the luminous faces of the actual ceiling fittings onto the platform.
  * Red is irradiance, green and blue point back towards the lamps, alpha is
  * contact under seats, cabinets and bins. One texel covers about 30 cm. */
-export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture){
+export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture,own?:Own){
   const central=room==='central',western=room==='island',outside=room==='open'
   const [x,y,z]=frame.world([0,0,0]),[ux,,uz]=frame.world([frame.length,0,0]),[vx,,vz]=frame.world([0,0,across])
   const det=(ux-x)*(vz-z)-(uz-z)*(vx-x)
@@ -44,6 +47,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
   const at=(a:number,b:number)=>[(a-x)*axes[0]+(b-z)*axes[1],(a-x)*axes[2]+(b-z)*axes[3]+.5]
   // A single long fitting can cover thousands of texels. Bound both the scan and the projection.
   let lights=0,texels=0
+  const lamps:Lit[]=[]
   for(const mesh of group.children){
     if(!(mesh instanceof Mesh&&mesh.geometry.userData.stationPanels&&!mesh.material.map&&!mesh.material.transparent))continue
     const {position:p,color:c}=mesh.geometry.attributes
@@ -61,7 +65,10 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
       if(!light&&(w>3.5||t>3.5||w<.08||t<.08))continue
       const area=Math.abs((a-d)*(g-k)-(b-e)*(f-j))*Math.abs(det)*.5
       if(area<.0001)continue
-      if(light)lights++
+      if(light){
+        lights++
+        if(own)lamps.push({along:(l+r)/2*frame.length,height:h,across:((bottom+top)/2-.5)*across,long:w,wide:area/Math.max(.05,w)})
+      }
       // Small pendant lamps have tighter beams than continuous fittings.
       const broad=outside||room==='covered'
       const spread=broad?.69:western&&area<.1?.32:.45
@@ -101,6 +108,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
   const map=new DataTexture(pixels,width,depth)
   map.minFilter=map.magFilter=LinearFilter
   map.needsUpdate=true
+  const block=own&&initialLevel.passes===3?yield* gatherLight(lamps,frame.length,own.half,own.openings):undefined
   fields.set(group,{map,origin:[x,y,z],axes})
   // Survey coordinates are local to the station mesh, including at Kalasatama.
   const offset=positionLocal.xz.sub(vec2(x,z))
@@ -121,6 +129,13 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
       const power=sample.r.toVar()
       const ends=end.mul(.36).add(.64)
       const source=smoothstep(1.24,1.8,ink.g)
+      if(block&&own){
+        const far=1/Math.hypot(ux-x,uz-z),across3=vec3(place.x.mul(frame.length),h,place.y.sub(.5).mul(across))
+        const lit=ownLight(block,across3,[(ux-x)*far,(uz-z)*far],own.sky,own.openings?.[0]?.across).toVar()
+        // The boxes are painted a little darker on their sides already.
+        const raised=mix(float(1.5),float(1.38),paving)
+        return mix(base.mul(lit).mul(raised).mul(contact),lampFace(base.mul(1.45)),source)
+      }
       if(central||room==='vault'||room==='diffuse'){
         const inside=smoothstep(5,9,abs(h)).oneMinus()
         // Broad white reflectors return light to the gaps between fittings.
@@ -155,7 +170,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
     })()
     steady(dress(m,{colorNode:m.map?light:litFascia(light)}))
   }
-  return ()=>{fields.delete(group);map.dispose()}
+  return ()=>{fields.delete(group);map.dispose();block?.map.dispose();block?.day?.dispose()}
 }
 
 /** One moving crowd crosses many platforms. Bind the field of the visible room. */
