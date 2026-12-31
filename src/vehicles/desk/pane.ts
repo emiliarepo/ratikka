@@ -90,7 +90,7 @@ function worn(view:V3):V3{
   const night=skyLight.mul(openSky).oneMinus().toVar()
   If(night.greaterThan(.02),()=>{
     const n=normalize(vec3(pane.y.mul(p.x).mul(-2),pane.x.negate(),1)).toVar(),ray=reflect(view,n).toVar()
-    const gives=one.sub(abs(dot(view,n))).pow(5).mul(.92).add(.08).mul(night).toVar()
+    const gives=one.sub(abs(dot(view,n)).min(1)).pow(5).mul(.92).add(.08).mul(night).toVar()
     const back=float(1.75).sub(p.z).div(ray.z.max(.05)).toVar(),wall=p.add(ray.mul(back)).toVar(),soft=(edge:F)=>smoothstep(-.012,.012,edge)
     // Three panes over the partition, with its posts between them.
     const glazing=soft(wall.y.sub(1.98)).mul(soft(float(2.9).sub(wall.y))).mul(soft(wall.x.add(1.02))).mul(soft(float(.56).sub(wall.x))).mul(soft(abs(wall.x.sub(.17)).sub(.02)))
