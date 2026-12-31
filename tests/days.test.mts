@@ -166,3 +166,11 @@ test('no two days of a week look alike, and rare skies stay rare',()=>{
     for(const kind of ['torn','rows','veil','hooks','bank'] as const)assert.ok(Math.abs(share(skies,kind)-share(chance,kind))<.08,`${season} ${weather} ${kind}: ${share(skies,kind)} by date, ${share(chance,kind)} by chance`)
   }
 })
+
+test('a ride past midnight takes the sky of the next date slowly',()=>{
+  for(const live of [false,true])for(let d=1;d<28;d++){
+    const days=createDays(dice(3)),at=(minutes:number)=>days.step(60,{season:'summer',weather:'clouds',height:-.05,hour:(23+(50+minutes)/60)%24,live,date:new Date(Date.UTC(2026,6,d,20,50+minutes))})
+    let last=at(0)
+    for(let m=1;m<240;m++){const now=at(m);assert.ok(apart(now,last)<.3,`${d} July, ${m} minutes: ${apart(now,last)} in a minute`);assert.equal(now.field,last.field);last=now}
+  }
+})
