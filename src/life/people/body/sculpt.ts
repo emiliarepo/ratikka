@@ -689,8 +689,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         x*=1+flute;z*=1+flute
         y-=hem*extra*(seated?.12+.25*ease(-z/.12):1)
         if(seated){
-          z*=1-.28*hem
-          z-=.025*ease((Math.abs(x)-.02)/.08)*hem
+          // Only the front folds across the lap. The back follows the
+          // cushion below, outside the trouser waistband.
+          const lap=hem*ease((.06-z)/.1)
+          z*=1-.28*lap
+          z-=.025*ease((Math.abs(x)-.02)/.08)*lap
         }
       }
       z=sitBack(y,z,Math.max(0,Math.min(1,(.91-y)/.082)))
@@ -763,18 +766,18 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const tuck=ease((.22-y)/.062)
     x-=tuck*.49*(x-side*.092)
     z*=1-.48*tuck
-    if(!seated){
-      // A coat hem follows the stride. Taper the covered waist inside it
-      // before the two legs start pulling in opposite directions.
-      const tucked=ease((y-(coat?.729:.83))/(coat?.119:.085))
-      x*=1-(.16+.045*form)*tucked
-      z*=1-(.21+.08*form)*tucked
-    }
+    const tucked=seated?ease((y-.786)/.097):ease((y-(coat?.729:.83))/(coat?.119:.085))
     if(seated&&y>.75){
       // The seam slackens underneath the pelvis and the seat flattens the back.
       z=sitBack(y,z,Math.max(0,Math.min(1,(down-.05)/.1)))
       y+=.028*ease((.04-Math.abs(x))/.04)*bump(y,.81,.051)
     }
+    // Tuck the waistband after flattening the seat, or both layers
+    // end up on the same plane. The bent hip needs more clearance
+    // and even a long coat now ends just above the thigh.
+    const clearance=seated?.075:0
+    x*=1-(.16+.045*form+clearance)*tucked
+    z*=1-(.21+.08*form+clearance)*tucked
     const bone:Skin=down>.3?joint(down-.44,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin')):
       Math.abs(x)<.023&&down<.11?[limb(-1,'hip'),limb(1,'hip'),ease((x+.023)/.046)]:
       joint(down-.05,.10,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
