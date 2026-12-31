@@ -81,6 +81,8 @@ export interface Blade {
   vein:F
   /** On a hedge, a shrub or a weed. It stands in the open light, and has no crown around it whose shade would have to be made up for. */
   low?:boolean
+  /** On a weed, which stands down in the lawn and has no more of the sky than the grass around it. */
+  weed?:boolean
 }
 /** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
 const THROUGH=vec3(1.85,1.65,.75)
@@ -114,7 +116,7 @@ export class LeafLight extends PhysicalLightingModel {
       // The side that the sun shines on is a dull green, and the other one glows. So bright and dark leaves lie side by side.
       const {is,upper,seen,far,vein}=this.blade,slant=dot(upper,toLight).toVar(),front=step(0,slant.mul(seen)).toVar()
       const single=mix(THROUGH.mul(vein.mul(-.55).add(1)),vec3(1),front).mul(slant.abs())
-      const crowd=vec3(facing.mul(.36).add(.3)).add(THROUGH.mul(through.mul(through).mul(.42)))
+      const crowd=vec3((this.blade.weed?saturate(dot(up(),toLight)):facing).mul(.36).add(.3)).add(THROUGH.mul(through.mul(through).mul(.42)))
       lit.assign(mix(lit,mix(single,crowd,far),is))
       if(initialLevel.deep&&this.sun===toLight)lit.mulAssign(sunk)
       // Only the upper side is glossy.
@@ -163,12 +165,14 @@ export class LeafLight extends PhysicalLightingModel {
     const open=saturate(dot(normalView,this.sun).mul(.56).add(.47).add(dot(normalView,up()).mul(.28))).toVar()
     const {indirectDiffuse:sky}=(builder.context as {reflectedLight:Light}).reflectedLight
     const grey=vec3(dot(sky,vec3(.24,.62,.14)))
-    sky.assign(mix(sky,grey,float(.39).sub(open.mul(.21))).mul(mix(vec3(.80,.84,.86),this.u.canopyLight,open)))
+    sky.assign(mix(sky,grey,float(.39).sub(open.mul(.21))).mul(this.blade?.weed?vec3(1):mix(vec3(.80,.84,.86),this.u.canopyLight,open)))
     If(u.depth.greaterThan(0),()=>{
       // Light passes from leaf to leaf, so summer shade stays a deep green.
       const needles=step(2,cell).mul(step(cell,3)),bright=smoothstep(.3,.6,spray)
       sky.mulAssign(mix(vec3(1),vec3(1.9,2.1,1.4),u.depth.mul(bright.oneMinus()).mul(step(cell,4)).mul(needles.oneMinus()).mul(open.oneMinus())))
     })
+    // The picture gives a leaf the light that comes from one side. A weed is thin and stands between the blades, which are green and shade the other side.
+    if(this.blade?.weed&&u.sky)sky.mulAssign(mix(vec3(1),vec3(.62,.78,.85),u.sky.traced))
     // Light bounced from the surrounding autumn leaves reaches the shaded
     // side of the crown as well. Keep the sky on bark and evergreen needles.
     const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())

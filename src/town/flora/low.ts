@@ -8,6 +8,7 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {blow,wind,yields} from '../../render/wind.js'
 import {byKind,type Row} from './bark.js'
+import {initialLevel} from '../../render/levels.js'
 import {LOW_FADE,LeafLight,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {herbs,thicketSteps,type Ground,type Shoots} from './thicket.js'
 
@@ -215,10 +216,10 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
 }
 
 class LowMaterial extends SheenMaterial {
-  constructor(private readonly _u:FloraUniforms,private readonly _bark:F){super();this.side=DoubleSide}
+  constructor(private readonly _u:FloraUniforms,private readonly _bark:F,private readonly _weed:boolean){super();this.side=DoubleSide}
   override setupLightingModel(){
     const seen=faceDirection as unknown as F
-    return new LeafLight(this._u,float(1),float(.7),true,false,{is:float(1).sub(this._bark),upper:normalFlat.mul(seen),seen,far:varyingProperty('float','lowFar'),vein:float(0),low:true})
+    return new LeafLight(this._u,float(1),float(.7),true,false,{is:float(1).sub(this._bark),upper:normalFlat.mul(seen),seen,far:varyingProperty('float','lowFar'),vein:float(0),low:true,weed:this._weed})
   }
 }
 
@@ -234,7 +235,7 @@ export function createLow(u:FloraUniforms){
     return {size:share.pow(-.5),stays:smoothstep(rank.mul(.85),rank,share)}
   }
   function leaves(weeds:boolean){
-    const bark=varyingProperty('float','lowBark'),m=new LowMaterial(u,bark)
+    const bark=varyingProperty('float','lowBark'),m=new LowMaterial(u,bark,weeds)
     m.positionNode=Fn(()=>{
       const root=attribute<'vec4'>('root','vec4'),way=attribute<'vec4'>('way','vec4'),sort=attribute<'float'>('sort','float'),ink=attribute<'vec4'>('ink','vec4'),p=positionGeometry
       const own=fract(root.w.mul(7919.3)).toVar(),other=fract(own.mul(37.7)).toVar(),away=distance(root.xz,eyes).toVar(),{size,stays}=reach(away,root.w)
@@ -270,7 +271,9 @@ export function createLow(u:FloraUniforms){
       // Deep between the shoots it is nearly dark.
       return vec4(ink.mul(weeds?1:tint.w.mul(.78).add(.22)),1)
     })()
-    m.normalNode=weeds?normalize(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz):normalize(mix(normalFlat,normalize(out),far.mul(.5).add(.35)))
+    // The picture finds the light of the houses around by the side of a leaf that it shows, and shares it out against the light that the
+    // leaf has. One that was lit as if it lay flat below the sky took both, and glowed yellow in the shade across from a sunlit wall.
+    m.normalNode=weeds?initialLevel.passes===3?normalFlat:normalize(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz):normalize(mix(normalFlat,normalize(out),far.mul(.5).add(.35)))
     m.roughnessNode=mix(.6,.9,far)
     return steady(m)
   }
