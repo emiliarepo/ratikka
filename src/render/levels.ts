@@ -88,6 +88,10 @@ export const pavementBudget={
 // A lost graphics device can end a phone session. Limit both saved and new choices.
 export const coarsePointer=globalThis.matchMedia?.('(pointer:coarse)').matches??false
 export const limitedMemory=coarsePointer
+/** High and Ultra grow the trees near the eye twig by twig. */
+export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
+/** Metres from the eye to where a flat picture has taken the place of a grown tree. In a dense wood it does so earlier. */
+export const bareReach=()=>initialLevel.deep?68:52
 /** Distance in metres from the eye to a moving car with a separate driver's head. */
 export const driverReach=()=>initialLevel.deep?10:0
 /** Metres of detail left out of the shadow of a vehicle's body. A point of a phone's sun map is 15 cm wide. */
