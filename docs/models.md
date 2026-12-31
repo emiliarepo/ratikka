@@ -15,7 +15,7 @@ Keep clocks, random numbers and the order of sets out of a script. `tests/test_m
 
 `kit.save` packs it and `readModel` in [models.ts](../src/render/models.ts) reads it. Each point has its place in 16 bits for each axis, its normal in two numbers of 16 bits, and one byte each for:
 
-- **open**: how much of the sky it sees. The kit works it out with 80 rays, up to `REACH` metres. Shade changes only at points, so put some where a shape meets another.
+- **open**: how much of the sky it sees. The kit works it out with 80 rays, up to `REACH` metres. Shade changes only at points, so put some where a shape meets another. Name the material of smooth panels in `SHEETS`: their corners are measured outside of a strip that covers them, and none is much darker than its neighbours.
 - **wear**: 1 on convex edges tighter than about 3 mm, 0 where it is flat or hollow. An attribute `wear` on the shape says it by hand.
 - **material**: a name. The file knows no colours.
 
