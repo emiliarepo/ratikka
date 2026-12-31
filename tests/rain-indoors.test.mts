@@ -25,6 +25,8 @@ test('every drawing of rain on the ground asks for the insides of the vehicles',
     display.render(scene,new PerspectiveCamera())
     const rooms=drawings.filter(code=>code.includes(`vec4<f32>, ${MOST_BODIES} >`)).length
     assert.ok(rooms>0,((drawing as Mesh).material as Material).name+' falls through the roofs of trams')
+    // Between a roof and the street behind it the metres jump, and a slope across that jump looks like level ground: every edge of a car had pale dots.
+    assert.ok(!drawings.some(code=>/dpd[xy]/.test(code)),((drawing as Mesh).material as Material).name+' asks normalAt which way the ground faces')
   }
   splashes.dispose()
 })
