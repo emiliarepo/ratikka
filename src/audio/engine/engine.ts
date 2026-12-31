@@ -5,7 +5,7 @@ import {Flank} from './flank.js'
 import {Midnight,SECTORS} from './midnight.js'
 import {Bird,Event,Water} from './nature.js'
 import {Breath,Crowd,Steps,Talk,floors} from './people.js'
-import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
+import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,RATTLE,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
 import {Around,Blur,Ground,Hall,Shell,beyond,cabin,street} from './room.js'
 import {Things} from './things.js'
@@ -251,6 +251,7 @@ export class Engine{
       else if(what===FOOT)this.slots[a]?.foot(b,c,d,this.soles(b),w[W.cold])
       else if(what===OWN_FOOT)this.shoes.land(b,c,d,this.soles(b),w[W.cold])
       else if(what===TRAM_BELL)this.bell()
+      else if(what===RATTLE)this.trams[a]?.rattle(b)
       else if(what===NOTCH)this.notch(a)
       else if(what===BIKE_BELL){if(a<0)this.bike.bell();else this.slots[a]?.ring(b)}
     }

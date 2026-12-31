@@ -6,6 +6,7 @@ import { batch, threshold, type Batch } from '../artic/geometry.js';
 import type { Opening } from '../saloon/sunlight.js';
 import { follows } from '../saloon/daylit.js';
 import { modelled } from '../../render/models.js';
+import { loosen, quiver } from '../shiver.js';
 
 export type { CarSection };
 export type Materials = TramMaterials & {
@@ -230,7 +231,7 @@ export function wall(
 // Only rewrite the small dynamic vertex ranges while a door is moving.
 export function combineLeaves(section: CarSection, materials: Materials, moves: Move[]): Move {
   const leaves = section.group.children.filter((o) => o.name.endsWith('leaf'));
-  const writers: (() => void)[] = [];
+  const writers: (() => void)[] = [], leavesOf: T.Mesh[] = [];
   for (const name of ['paint', 'glass'] satisfies (keyof Materials)[]) {
     const geo = new T.BufferGeometry(),
       indices: number[] = [];
@@ -263,6 +264,7 @@ export function combineLeaves(section: CarSection, materials: Materials, moves: 
     const mesh = new T.Mesh(geo, materials[name]);
     mesh.name = name;
     mesh.userData.door = true;
+    leavesOf.push(loosen(mesh, 'door'));
     mesh.castShadow = mesh.receiveShadow = name === 'paint';
     mesh.frustumCulled = false;
     section.group.add(mesh);
@@ -286,6 +288,8 @@ export function combineLeaves(section: CarSection, materials: Materials, moves: 
   for (const g of leaves) g.removeFromParent();
   let last: number | undefined;
   return (f) => {
+    // Paint and glass are one door.
+    for (const mesh of leavesOf) mesh.position.x = quiver(leavesOf[0]);
     if (last === f) return;
     for (const move of moves) move(f);
     for (const write of writers) write();

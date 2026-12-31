@@ -70,6 +70,11 @@ export class Trackbed {
     }
     return lo
   }
+  /** The grain of the running surface from about -1 to 1, in lumps `long` metres apart. `way` 0 lifts both wheels, and 1 one more than the other. */
+  grain(s:number,long:number,way:0|1){
+    const seed=this.seed^(21+2*way)
+    return .7*waves(seed,s/long)+.5*waves(seed^1,s/long/.56)
+  }
   shape(s:number,out:Unevenness){
     const {seed,upkeep:{wave}}=this
     out.up=wave*(waves(seed^11,s/9)+.4*waves(seed^12,s/3.7))

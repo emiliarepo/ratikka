@@ -6,7 +6,7 @@ import type {Put} from './index.js'
 import type {Spot} from './survey.js'
 
 /** A tram as the ears take it: where it is on its route and what its driver does. */
-export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** Sand that falls and wheels that slip, from 0 to 1. */sand?:number;slip?:number;far:number}
+export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** Sand that falls and wheels that slip, from 0 to 1. */sand?:number;slip?:number;/** A blow of its doors in this picture. */rattle?:number;far:number}
 /** One of the few trams that have a sound of their own. */
 class Machine{
   uid=''
@@ -120,6 +120,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         if(inside){
           const {gain,cut}=floorOf(view,part)
           sound.indoor=true
+          if(part===3)sound.rattle=tram.rattle
           sound.gain=gain
           sound.cut=cut
           // The floor carries the wheels at the other end better than the air does.

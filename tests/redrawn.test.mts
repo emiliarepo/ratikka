@@ -15,7 +15,7 @@ startGraphics(5)
 const {createDisplay}=await import('../web/render/gpu/display.js')
 
 async function stand(){
-  const card=createCard(),shaders:string[]=[]
+  const card=createCard(),shaders:string[]=[],mixes:(GPUBlendState|undefined)[]=[]
   card.plug()
   const ask=navigator.gpu.requestAdapter
   navigator.gpu.requestAdapter=async()=>{
@@ -25,6 +25,8 @@ async function stand(){
     adapter.requestDevice=async()=>{
       const device=await make(),shader=device.createShaderModule.bind(device)
       device.createShaderModule=what=>{shaders.push(what.code);return shader(what)}
+      const pipeline=device.createRenderPipeline.bind(device)
+      device.createRenderPipeline=what=>{mixes.push([...what.fragment?.targets??[]][0]?.blend);return pipeline(what)}
       return device
     }
     return adapter
@@ -35,7 +37,7 @@ async function stand(){
   const place=scenePicture(320,180)
   display.setRenderTarget(place)
   const draw=()=>{display.beginFrame();display.render(scene,eye)}
-  return {display,draw,marked(){const n=shaders.filter(code=>/\* 1\.28/.test(code)).length;shaders.length=0;return n},
+  return {display,draw,place,mixes,marked(){const n=shaders.filter(code=>/\* 1\.28/.test(code)).length;shaders.length=0;return n},
     add(paint:Mesh['material']){const mesh=new Mesh(new PlaneGeometry(2,2),paint);scene.add(mesh);return mesh}}
 }
 const drawn=()=>new CanvasTexture(document.createElement('canvas'))
@@ -77,4 +79,16 @@ test('the display hears when a picture is drawn anew, and not when it is first s
   speed.needsUpdate=true
   draw()
   assert.equal(display.redrawn,true)
+})
+
+test('a pane leaves the mark of what stands behind it, and only where there are marks',async()=>{
+  const {display,draw,place,mixes,add}=await stand()
+  add(new MeshStandardMaterial({transparent:true,opacity:.2,depthWrite:false}))
+  const alpha=()=>{mixes.length=0;draw();return mixes.map(mix=>mix?.alpha)}
+  assert.deepEqual(alpha(),[{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'}],'a mirror needs to know how much it holds')
+  const city=scenePicture(320,180)
+  assert.equal(city.texture.format,place.texture.format)
+  city.texture.userData.marks=2
+  display.setRenderTarget(city)
+  assert.deepEqual(alpha(),[{srcFactor:'zero',dstFactor:'one',operation:'add'}])
 })

@@ -1,3 +1,4 @@
+import { loosen, quiver } from '../shiver.js';
 import {complete} from '../../core/works.js';
 import * as T from 'three';
 import { batch, type Rect } from './batch.js';
@@ -178,7 +179,7 @@ export function* trainSteps({ stock: model = 'sm5', line = 'I', destination = 'L
     mesh.receiveShadow = true;
     (sections&&section!==undefined?sections[section]:group).add(mesh);
     if(!s)shells.push(mesh);
-    if (s && dir !== undefined) leaves.push({ mesh, s, dir });
+    if (s && dir !== undefined) leaves.push({ mesh: loosen(mesh, 'door'), s, dir });
   }
   let disposed = false;
   return {
@@ -187,7 +188,7 @@ export function* trainSteps({ stock: model = 'sm5', line = 'I', destination = 'L
       state.value.set(T.MathUtils.clamp(night, 0, 1), {both: 1, white: 2, red: 3, none: 0}[lamps] * (leading ? 1 : -1));
       for (const { mesh, s, dir } of leaves) {
         const t = s === side ? T.MathUtils.clamp(doors, 0, 1) : 0;
-        mesh.position.set(s * 0.109 * Math.min(1, t * 8), 0, dir * 0.681 * Math.max(0, (t - 0.125) / 0.875));
+        mesh.position.set(s * 0.109 * Math.min(1, t * 8) + quiver(mesh), 0, dir * 0.681 * Math.max(0, (t - 0.125) / 0.875));
       }
     },
     dispose() {
