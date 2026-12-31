@@ -35,7 +35,7 @@ async function stand(){
   const place=scenePicture(320,180)
   display.setRenderTarget(place)
   const draw=()=>{display.beginFrame();display.render(scene,eye)}
-  return {display,draw,marked(){const n=shaders.filter(code=>/\* 1\.15/.test(code)).length;shaders.length=0;return n},
+  return {display,draw,marked(){const n=shaders.filter(code=>/\* 1\.28/.test(code)).length;shaders.length=0;return n},
     add(paint:Mesh['material']){const mesh=new Mesh(new PlaneGeometry(2,2),paint);scene.add(mesh);return mesh}}
 }
 const drawn=()=>new CanvasTexture(document.createElement('canvas'))

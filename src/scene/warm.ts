@@ -28,12 +28,13 @@ export function unsent(display:Pick<Display,'holds'>&Partial<Pick<Display,'behin
 
 /** Build the shaders of what the first picture of a journey shows on a phone, behind the loading cover.
  * Three does this in small steps and lets the page breathe between them.
- * `again` has the reflections drawn anew, and `tidy` makes room before much arrives. */
-export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=>Promise<unknown>=async()=>{},rest=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms))){
+ * `again` has the reflections drawn anew, and `tidy` makes room before much arrives. `sift` tells what the picture needs. */
+export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=>Promise<unknown>=async()=>{},rest=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms)),
+  sift?:(eye:Camera)=>Promise<(o:Object3D)=>boolean>|undefined){
   /** Run a whole frame, but only collect what one of its views of the city would
    * draw. The list has to be taken at that moment: right after it, rooms that are
    * far away show again and Three would put all of them on the graphics card. */
-  function collect(view:number,frame:()=>void,note:(step:string)=>void){
+  function collect(view:number,frame:()=>void,note:(step:string)=>void,keep?:(o:Object3D)=>boolean){
     const {render}=display
     let seen=0,tidying=false,ready:Promise<void>|undefined
     again()
@@ -43,7 +44,7 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
         const batch='shader view '+(view+1)
         note(batch+' start')
         // Three reports work items, several of which can share a pipeline.
-        ready=display.compileAsync(root,eye,null,({loaded,total})=>{
+        const build=()=>display.compileAsync(root,eye,null,({loaded,total})=>{
           if(loaded===1||loaded===Math.ceil(total/2)||loaded===total-1)
             note(`${batch} ${total-loaded}/${total} left`)
           // Hundreds of megabytes of text pass through here. Let it go on the way and not only at the end.
@@ -51,13 +52,28 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
             tidying=true
             void tidy().finally(()=>{tidying=false})
           }
-        }).then(()=>note(batch+' done'))
+        })
+        ready=(keep?display.withKeep(keep,build):build()).then(()=>note(batch+' done'))
       }
       // This picture shows the same materials.
       else if(root.name!=='Rainlight')render.call(display,root,eye)
     }
     try{frame()}finally{display.render=render}
     return ready
+  }
+  /** What the picture has to wait for. Mirrors have eyes of their own, and `sift` knows which it wants. */
+  async function needed(frame:()=>void){
+    let keep:Promise<(o:Object3D)=>boolean>|undefined
+    const {render}=display
+    display.render=(root,eye)=>{
+      if(root===scene){
+        display.render=render
+        try{keep??=sift?.(eye)}finally{display.render=stand}
+      }else if(root.name!=='Rainlight')render.call(display,root,eye)
+    }
+    const stand=display.render
+    try{frame()}finally{display.render=render}
+    return keep
   }
   /** Safari sends nothing to the graphics card before the shaders that were ordered earlier are done. All pictures and shapes
    * of the street would then arrive at once at the end, with a copy of each on its way, which is more than a phone has room
@@ -101,9 +117,11 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
     // Mirrors look other ways than the eye does. Three can prepare one view at a time.
     note('pictures')
     await send(frame,note)
+    const keep=sift&&await needed(frame)
+    if(sift)note('what the picture needs')
     let view=0
     const next=()=>display.alone(async()=>{
-      const ready=collect(view++,frame,note)
+      const ready=collect(view++,frame,note,keep)
       await ready
       return !!ready
     })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,InstancedBufferGeometry,Vector3} from 'three'
+import {Group,Mesh,InstancedBufferGeometry,Vector3} from 'three'
 import {createWake,puddle} from '../web/life/winter/wake.js'
 import {random} from '../web/core/random.js'
 import {skyUniforms} from '../web/render/weather.js'
@@ -29,6 +29,29 @@ test('wheels throw up more water the faster they roll, and none from a dry stree
   assert.deepEqual(thrown(17,dry),{count:0,shown:false})
   assert.deepEqual(thrown(1,rain),{count:0,shown:false})
   assert.deepEqual(thrown(17,rain,90),{count:0,shown:false},'too far away to see')
+})
+
+test('drops fall from the roof of a tram at a stop in the rain, on the side of the eye, and none do in winter',t=>{
+  t.mock.method(Math,'random',random(7))
+  const group=new Group
+  group.position.set(3,0,0)
+  group.userData.eaves=[1.2,2.7]
+  group.updateMatrixWorld()
+  const tram={entry:{uid:1,key:'none',s:0,speed:0},train:{sections:[{length:9,group}]}}
+  const falls=(weather:Weather,at:Vector3)=>{
+    const wake=createWake(new Map,{},{u:skyUniforms()},undefined,undefined,{live:true,add(){}}),{mesh}=wake
+    assert(mesh instanceof Mesh&&mesh.geometry instanceof InstancedBufferGeometry)
+    for(let i=1;i<=30;i++)wake.update(i/30,1/30,weather,at,[],[tram])
+    const {born,motion,look}=mesh.geometry.attributes,found=[]
+    for(let i=0;i<born.count;i++)if(motion.getW(i)>0&&look.getZ(i)===5)found.push([born.getX(i),born.getY(i),born.getZ(i)])
+    wake.dispose()
+    return found
+  }
+  const drops=falls(rain,new Vector3(0,1.7,0))
+  assert(drops.length>15&&drops.length<100,String(drops.length))
+  for(const [x,y,z] of drops)assert(Math.abs(x-1.78)<.01&&Math.abs(y-2.7)<.01&&Math.abs(z)<=4.5,`${x} ${y} ${z}`)
+  assert.equal(falls({...rain,season:'winter'},new Vector3(0,1.7,0)).length,0)
+  assert.equal(falls(rain,new Vector3(-30,1.7,0)).length,0,'too far away to see')
 })
 
 test('puddles stay in their places and dry up with the street',()=>{

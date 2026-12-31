@@ -93,7 +93,7 @@ export function addressOf({address,id}:Building){
   return number
 }
 /** How far a cloth awning reaches out from the wall, and how high its front edge hangs above the shop. */
-export const AWNING={out:1.21,high:2.49}
+export const AWNING={out:1.21,high:2.36}
 /** What hangs over the window of this shop. A small screen draws fewer. */
 export const awningOf=(shops:StreetRow['shops'],shop:StreetRow['shops'][number],detailed:boolean)=>detailed||eatery(shop.kind)?looksOf(shops)[shops.indexOf(shop)].awning:0
 

@@ -51,6 +51,7 @@ import {StationBatch} from './station-batch.js'
 import {woodRoofs,type WoodRoof} from './wood-roof.js'
 import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
+import {initialLevel} from '../../render/levels.js'
 import {roomLight} from '../../render/room-light.js'
 import {furnish,openLamps} from './platform-fittings.js'
 import {signedBerths,type Berth} from './berths.js'
@@ -319,9 +320,11 @@ function portal({z,y,posts,tracks}:Portal,m:Batch){
 function span({points,road,axes,direction=[0,1],thickness:thick,piers=[]}:Span,m:Batch){
   const rim=points.slice(0,-1)
   const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
+  // The dark olive has the shade below a bridge painted in. On Ultra the light itself finds that shade, so there it is plain concrete.
+  const below=initialLevel.passes===3?stone:0x696759
   for(const h of [0,-thick]){
     const offset=m.p.length/3
-    for(const a of rim)m.vertex(lift(a,h),h?0x696759:0x756d62)
+    for(const a of rim)m.vertex(lift(a,h),h?below:0x756d62)
     for(const [a,b,c] of faces)m.i.push(offset+a,offset+c,offset+b)
   }
   for(let i=1;i<points.length;i++){
