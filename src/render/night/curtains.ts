@@ -126,7 +126,7 @@ export function createCurtains(leaves:number,fine:boolean){
     // Low down the air takes the blue and then the green away.
     const clear=exp(vec3(.05,.085,.15).negate().div(max(up,.02).add(.02))).mul(smoothstep(-.005,.05,up))
     // Only the first two sheets are there before it folds, and the rings only for the crown.
-    const there=mix(mix(select(part.x.lessThan(.5),1,0) as unknown as F,1,folds),crown,round)
+    const there=mix(mix(select(part.x.lessThan(.5),2.4,0) as unknown as F,1,folds),crown,round)
     return vec4(light.mul(along).mul(mix(.14,1,surge)).mul(ends).mul(part.y).mul(lights).mul(there).mul(patches.mul(.75).oneMinus()).mul(clear),1)
   })()
   const mesh=new Mesh(shape,material),scene=new Scene()

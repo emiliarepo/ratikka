@@ -51,6 +51,7 @@ import {createSignals} from '../town/streets/signals/index.js'
 import {dryHalls,sheltered} from '../town/landmarks/asema/hall-plan.js'
 import {createSharing} from '../travel/sharing/index.js'
 import {trackbeds} from '../travel/trackbeds.js'
+import {createHarbour} from '../town/water/boats/harbour.js'
 import {createMarine} from '../town/water/boats/index.js'
 import {createArcs,type Runner} from '../life/winter/arcs.js'
 import {pressed,pressWires,restWires} from '../town/track/wires/lift.js'
@@ -822,6 +823,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(idle)await idle()
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats,sky.lift)
+  const harbour=initialLevel.compact?undefined:createHarbour({surface:(x,z,y)=>city.ground.surface(x,z,y),clear:(x,y,z)=>city.banks.clearOfTracks(x,y,z),ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)},
+    marine.sea,()=>[...city.active.values()].map(({tile})=>tile))
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   shelteredBy(optics.cover)
   const caps=cleared?createCaps((x,z,y)=>city.ground.surface(x,z,y)):undefined,falls=cleared?createFalls({puffs:winter.puffs,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
@@ -841,20 +844,21 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The street and its walking routes can load after the first journey starts.
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
   scene.add(marine.group)
+  if(harbour)scene.add(harbour.group)
   life.board=people=>fleet.board(people)
   life.group.add(hetki.group,scenes.group,winter.puffs.mesh,arcs.mesh,wake.mesh)
   if(litter)life.group.add(litter.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
   const rideShapes=()=>[...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]
-  for(const root of [fleet.group,yard.group,farTrains.group,life.group,marine.group,signals.group])shadows.moving.add(root)
+  for(const root of [fleet.group,yard.group,farTrains.group,life.group,marine.group,...harbour?[harbour.group]:[],signals.group])shadows.moving.add(root)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
   // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
   // in the 544x312 planar sea reflection; active near/mid trees remain reflected.
   const {terrain,buildings,trees,objects,bridges,landmarks}=city.layers
   const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
-    fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
+    fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,...harbour?[harbour.group]:[],
     bridges,...landmarks.children.filter(o=>!rooms.some(room=>room===o))]
   // The street first comes into use on leaving a train underground. Send one
   // group at a time through the same shaders and target as the street view.
@@ -1647,6 +1651,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }else speech.cancelVisit()
     }
     marine.update(ctx,camera.position)
+    harbour?.update({clock:ctx.clock??ctx.time,season:ctx.season,day:ctx.day,snow:ctx.season==='winter'},camera.position,city.changed)
     weatherFX(ctx,game,passes,camera,vehicles)
     rainlight.update(ctx,level.rainlight,heavyAdvance||tileBuilt,life.group.visible?life.life.pedestrians:undefined)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||

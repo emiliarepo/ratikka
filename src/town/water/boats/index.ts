@@ -1,11 +1,12 @@
 import type {SkyTime} from '../../../render/weather.js'
+import {boatAfloat} from '../../../core/calendar.js'
 import {falling} from '../../../render/wetness.js'
 export type MarineKind='ferry'|'launch'|'sloop'
 export interface MarineMark {x:number;z:number;kind:string;lit:boolean}
 type Cubic=readonly [number,number,number,number,number,number,number,number]
 interface MarineRoute {id:string;kind:MarineKind;speed:number;segments:readonly Cubic[]}
 interface Pose {x:number;z:number;heading:number;phase:number}
-export interface MarineFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;clock?:number;hour:number;season:string;night?:number}
+export interface MarineFrame extends Pick<SkyTime,'weather'|'turning'|'day'> {time:number;clock?:number;hour:number;season:string;night?:number}
 interface MarineData {sea:number;routes:MarineRoute[];marks:MarineMark[]}
 function record(value:unknown):value is Record<string,unknown>{
   return !!value&&typeof value==='object'&&!Array.isArray(value)
@@ -222,7 +223,7 @@ export function createMarine(data?:unknown,lift?:Lift) {
       locate(ctx.clock??ctx.time,pose)
       const d2=(pose.x-eye.x)**2+(pose.z-eye.z)**2
       const sail=route.kind==='sloop', ferry=route.kind==='ferry'
-      root.visible=d2<(ferry?2100:1250)**2 && !(sail&&(rough&&!ctx.turning||ctx.hour<6||ctx.hour>=22))
+      root.visible=d2<(ferry?2100:1250)**2 && !(!ferry&&ctx.day?.known&&!boatAfloat(ctx.day,.6)) && !(sail&&(rough&&!ctx.turning||ctx.hour<6||ctx.hour>=22))
       if(!root.visible)continue
       boat.away=d2
       detail(d2<(ferry?340:170)**2)
@@ -264,5 +265,5 @@ export function createMarine(data?:unknown,lift?:Lift) {
     markMat.dispose()
     lanternMat.dispose()
   }
-  return {group,update,dispose}
+  return {group,sea,update,dispose}
 }

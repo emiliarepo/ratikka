@@ -131,6 +131,9 @@ export const sledgesOut=({yday}:Day)=>within(yday,on(12,5),on(3,20))
 export const lightsUp=({yday}:Day,one=0)=>within(yday,on(11,20)+Math.floor(one*20),on(1,13)+Math.floor(one*one*9))
 /** The works of light of the winter, which stay until the days are long again. */
 export const worksOfLight=({yday}:Day)=>within(yday,on(11,25),on(2,15))
+/** Small boats go into the water from the end of April, and come ashore from the end of September. `one` is from 0 to 1 for each boat, and by
+ * November the last one stands under its cover. */
+export const boatAfloat=({yday}:Day,one:number)=>within(yday,on(4,25)+Math.floor(one*35),on(9,25)+Math.floor(one*35))
 /** Ice cream is on the boards. */
 export const iceCream=({yday}:Day)=>within(yday,on(4,25),on(9,15))
 

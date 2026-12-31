@@ -169,8 +169,9 @@ export function* clutter(tile:Tile,walls:readonly Site[],stops:readonly Stop[],c
     const l=Math.hypot(a-x,b-z),tx=(a-x)/l,tz=(b-z)/l
     for(const e of entries){
       const seed=hash(x+tx*e,z+tz*e,9)
-      if(chance(seed,1)>.16)continue
-      for(const u of [e+1.25,e-1.25])if(u>.4&&u<l-.4&&put('sledge',x+tx*u-tz*.36,z+tz*u+tx*.36,tx,tz,{x:-tz,z:tx},seed,undefined,true))break
+      if(chance(seed,1)>.09)continue
+      search:for(const from of [.36,.6])for(const u of [e+1.25,e-1.25,e+1.8,e-1.8,e+2.4,e-2.4])
+        if(u>.4&&u<l-.4&&put('sledge',x+tx*u-tz*from,z+tz*u+tx*from,tx,tz,{x:-tz,z:tx},seed,undefined,true))break search
     }
   }
   return out
