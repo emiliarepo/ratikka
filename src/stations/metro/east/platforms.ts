@@ -1,4 +1,4 @@
-import {onScreen} from '../../../render/levels.js'
+import {initialLevel,onScreen} from '../../../render/levels.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {arrivalBoards} from '../../parts/platforms/wayfinding.js'
 import type { Batch, Point } from '../../parts/platforms/frame.js'
@@ -122,7 +122,8 @@ export function kurviEnds(b:Batch,start:number,end:number,half:number,enamel:num
     }
     b.box(end+.206,2.45,z,.144,.045,1.24,pale)
     b.box(end+.205,.12,z,.151,.078,1.24,0x414446)
-    if(end-start<14)continue
+    // The machine on Ultra brings its own goods.
+    if(end-start<14||initialLevel.passes===3)continue
     const x=(start+end)/2-(end-start)*.02,v=s*(half+.8)
     for(let j=0;j<4;j++)for(let i=0;i<6;i++){
       const u=x-.294+i*.104,h=.857+j*.188

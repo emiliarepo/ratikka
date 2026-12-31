@@ -8,3 +8,6 @@ Kamppi, Hakaniemi and Sörnäinen have the floors, panels and concrete of today:
 The eastern branches of the Metro have the floors, benches and columns of the real stations on Ultra, from the peach tiles of Puotila to the speckled granite of Kontula.
 Metro trains beside a roofed platform are orange instead of pink on Ultra.
 Grass no longer grows on the open tracks of the Metro.
+On Ultra, Vuosaari has its white roof of glass and steel. On a sunny day the bars throw long stripes over the platform, which move with the hour and are gone when it is grey.
+On Ultra, Puotila has its coloured windows, Kontula its metal ceiling, Siilitie its large round skylights, and Myllypuro and Rastila the stone beside their tracks.
+The drinks machines and wooden benches of Sörnäinen and Itäkeskus look like real ones on Ultra, and the crystals of Kamppi are long, dark and sharp.
