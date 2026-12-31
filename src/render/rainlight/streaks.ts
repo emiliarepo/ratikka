@@ -1,15 +1,17 @@
 import {LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,mix,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,luminance,max,min,mix,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
 import {number,triple} from '../gpu/nodes.js'
+import {underLamps} from '../gpu/lamplight.js'
 import {FAR,HIGH,LONG,ROWS,around,aroundEye,sheet,smooth,viewOf} from './around.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** Radians from the lowest to the highest row, and where the lowest lies. Below the feet of the houses there is only street. */
-const HEIGHT=Math.PI/2,LOW=-.12
+/** Radians from the lowest to the highest row, and where the lowest lies. An eye 4 m up looks down on headlights and shop windows, and on a wet night the
+ * street lost them with less room below the horizon. */
+const HEIGHT=mix(Math.PI/2,1.87,underLamps.wet),LOW=mix(-.12,-.6,underLamps.wet)
 const TAPS=16,LEVELS=7
 /** How wide a streak is beside its height. */
 const SIDE=.35
@@ -18,6 +20,8 @@ const SIDE=.35
  * slabs like a fire. */
 export const outshines=(light:F,sky:F)=>light.sub(sky.mul(.9)).sub(.2).sub(smoothstep(.42,.7,sky)).max(0)
 
+/** What a wet night leaves of the light of a plain wall in the road, and how many times more a white light counts there. */
+const WALL=.12,LAMP=24
 /** Texels from the middle of a lamp, each way, that still lie inside it. */
 const CORE=1.6
 /** Seconds in which most of a new view has come in. */
@@ -51,7 +55,10 @@ export function createStreaks(sky:V3){
     const strong=max(light.r,max(light.g,light.b)).toVar(),over=outshines(strong,max(sky.r,max(sky.g,sky.b)))
     // Tail lamps and signals are small, and nothing else in the street has their colour. A window is far less pure.
     const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),signal=smoothstep(.75,.92,pure).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
-    const now=vec4(light.mul(min(over.mul(gain).add(1),signal.mul(150).add(30).div(strong.max(.001)))),near).toVar()
+    // A plain wall is hundreds of times darker than a lamp, but the picture holds both at nearly the same value. On a wet night that covered the whole road
+    // in the brown of the fronts. So what is below white goes down hard there, and what is white counts many times.
+    const seenAs=luminance(light),wall=mix(1,max(smoothstep(.3,.8,seenAs).pow2().mul(1-WALL).add(WALL),signal),underLamps.wet),lamp=smoothstep(.7,1.1,seenAs).mul(underLamps.wet).mul(LAMP)
+    const now=vec4(light.mul(min(over.mul(gain.add(lamp)).add(1),signal.mul(150).add(30).div(strong.max(.001)))).mul(wall),near).toVar()
     const back=q.sub(beforeEye).toVar(),turned=vec2(atan(back.z,back.x).div(2*Math.PI).add(.5),atan(back.y,length(back.xz)).sub(LOW).div(HEIGHT).oneMinus().clamp(1/ROWS,1-1/ROWS))
     return mix(before.sample(turned).level(float(0)) as unknown as Node<'vec4'>,now,comes)
   })())
@@ -59,7 +66,7 @@ export function createStreaks(sky:V3){
     const y=float(1).sub(place.y).mul(ROWS).toVar(),level=floor(log2(float(ROWS).div(float(ROWS).sub(y)))).add(1).toVar()
     const rows=exp2(level).toVar(),top=floor(y.sub(ROWS).add(float(2*ROWS).div(rows))).mul(rows).toVar(),sum=vec4(0).toVar()
     // Seen along the ground a stone that leans aside moves the picture far less than one that leans towards the eye.
-    const aside=rows.mul(SIDE*LONG*HEIGHT/(2*Math.PI*ROWS)).toVar(),soft=max(0,log2(rows.div(2*TAPS)))
+    const aside=rows.mul(HEIGHT).mul(SIDE*LONG/(2*Math.PI*ROWS)).toVar(),soft=max(0,log2(rows.div(2*TAPS)))
     Loop(TAPS,({i}:{i:Node<'int'>})=>{
       const off=fract(float(i).mul(.618).add(.31)).sub(.5).toVar()
       sum.addAssign(map.sample(vec2(place.x.add(off.mul(aside).div(LONG)),top.add(rows.mul(float(i).add(.5).div(TAPS))).div(ROWS))).level(soft) as unknown as Node<'vec4'>)
@@ -102,7 +109,7 @@ export function streakAt(map:TextureNode,p:V3,way:V3,tall:F){
     d.assign(from.add(ahead.mul(t)))
   }
   // Near its foot a lamp post is mirrored sharply, as the smear grows with the way from the stone.
-  const wide=log2(tall.mul(t).mul(length(ahead)).div(length(d).max(.3)).div(HEIGHT/ROWS)).clamp(1,LEVELS-1).toVar()
+  const wide=log2(tall.mul(t).mul(length(ahead)).div(length(d).max(.3)).div(HEIGHT).mul(ROWS)).clamp(1,LEVELS-1).toVar()
   const level=floor(wide).toVar(),part=fract(wide).toVar(),last=part.mul(part).mul(.5).toVar()
   // Few stones lean far. Those carry the ends of the line. A lamp is so much brighter than the street that a copy may only come or go at
   // no weight at all, or the line ends in a straight cut.

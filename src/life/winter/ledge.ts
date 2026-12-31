@@ -34,7 +34,7 @@ export const upon=(high:number,z:number)=>high*round(...CUT,z)*round(...TAIL,z)-
  * the roof that is left of any bank. */
 export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:readonly (readonly [number,number])[]){
   const one=float(1),grains=texture(u.grains.value)
-  const at=varyingProperty('vec3','ledgeAt'),lie=varyingProperty('vec4','ledgeLie'),facing=property('vec3','ledgeFacing'),shade=property('float','ledgeShade'),clean=property('float','ledgeClean')
+  const at=varyingProperty('vec3','ledgeAt'),lie=varyingProperty('vec4','ledgeLie'),outward=varyingProperty('vec2','ledgeOutward'),facing=property('vec3','ledgeFacing'),shade=property('float','ledgeShade'),clean=property('float','ledgeClean')
   const read=(uv:V2)=>grains.sample(uv) as unknown as Node<'vec4'>,still=(uv:V2)=>grains.sample(uv).level(float(0)) as unknown as Node<'vec4'>
   const rise=([a,b]:readonly [number,number],z:F)=>{const t=one.sub(z.sub(a).div(b-a).clamp(0,1));return one.sub(t.mul(t))}
   /** Shoe prints, one or none to a square, each its own way round: 1 at the bottom. */
@@ -70,12 +70,14 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     // Clods that broke off the face lie along its foot, large ones and twice as many small ones.
     const foot=smoothstep(-1,-1.15,across).toVar(),fallen=rolled(here.xz.mul(1.9).add(7)).z.mul(foot).mul(.62)
     const lump=rolled(here.xz).z.mul(foot.mul(.35).add(1)).add(fallen).mul(smoothstep(-1.75,-1.4,across)).mul(smoothstep(1.9,2.25,across).oneMinus()).mul(min(1,mix(from.w,to.w,along).mul(8))).mul(mix(smoothstep(.01,.07,here.w),smoothstep(-.05,-.03,here.w),foot)).mul(away.oneMinus()).toVar()
+    outward.assign(mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),along))
     at.assign(here.xyz.add(vec3(0,lump,0)))
     lie.assign(vec4(here.w.add(lump),across,away,here.w.add(lump).add(smoothstep(KERB-.06,KERB+.03,across).mul(STEP))))
     return at
   })()
   const colorNode=Fn(()=>{
-    const p=at.xz,pixel=length(fwidth(p)).toVar(),smooth=normalize(normalWorldGeometry).toVar(),close=one.sub(lie.z).toVar()
+    // Seen from above a steep face has no room for lumps, and they would hang down it like cloth. So the way down counts as well.
+    const p=at.xz.add(outward.mul(lie.w)).toVar(),pixel=length(fwidth(p)).toVar(),smooth=normalize(normalWorldGeometry).toVar(),close=one.sub(lie.z).toVar()
     const coarse=read(p.mul(9/256)).toVar(),fine=read(p.mul(61/256)).toVar(),old=read(p.mul(1.7/256)).toVar()
     // A plough leaves broken lumps, most of them towards the road. Where people step over it they are trodden down.
     const broken=crushed(p,dFdx(p),dFdy(p),pixel),rough=smoothstep(-.1,1.1,lie.y).mul(-.62).add(1).mul(fresh.mul(-.7).add(1)).mul(close).toVar(),open=broken.open.mul(rough).toVar()
@@ -88,7 +90,8 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
       print.assign(prints(p).mul(back))
       slope.addAssign(vec2(prints(p.add(vec2(.025,0))),prints(p.add(vec2(0,.025)))).mul(back).sub(print).mul(.7).mul(near).add(rolled(p).xy.negate().mul(near).mul(.7)))
     })
-    facing.assign(normalize(smooth.add(vec3(slope.x,0,slope.y))))
+    const steep=one.sub(smooth.y).clamp(0,1),down=dot(slope,outward).mul(steep).toVar(),level=slope.sub(outward.mul(down))
+    facing.assign(normalize(smooth.add(vec3(level.x,down,level.y))))
     // A closed sky has no sun to shape it, only a brighter side.
     shade.assign(facing.y.mul(.42).add(.62).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.3).add(1)).mul(print.mul(.14).oneMinus()).mul(open.mul(.85).add(1).clamp(.38,1.22)))
     // Wheels throw brown water at its foot, less of it the higher up. Feet carry grit over the rest, and where it is thin the stone shows.
@@ -98,9 +101,10 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     const streak=smoothstep(.45,.62,read(vec2(lie.y.mul(4.3).add(old.x.mul(3)),old.w.mul(9)).div(256)).x.mul(.55).add(old.z.mul(.45))).mul(smoothstep(-.1,1.2,lie.y).oneMinus().mul(.8).add(.2))
     // Every snowfall and every load of sand left a layer, and the blade cut through them.
     const face=smoothstep(-.6,-.34,lie.y.add(old.y.sub(.5).mul(.16))).oneMinus().mul(smoothstep(.72,.92,smooth.y).oneMinus()).mul(close).toVar()
-    const layer=smoothstep(.44,.58,read(vec2(p.x.add(p.y).mul(1.3),lie.w.mul(31).add(old.z.mul(5))).div(256)).x).mul(face).toVar()
-    shade.mulAssign(layer.mul(-.2).add(1))
-    const dirt=max(max(front.mul(low.mul(.92).add(.08)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).add(streak.mul(.22)).add(layer.mul(.42)).sub(open.mul(.3)).clamp(0,1).mul(fresh.mul(.85).oneMinus()).toVar()
+    // Lumps break them up, and only here and there one shows.
+    const layer=smoothstep(.4,.72,read(vec2(p.x.add(p.y).mul(1.7),lie.w.mul(19).add(old.z.mul(4)).add(broken.high.mul(34))).div(256)).x).mul(smoothstep(.42,.62,old.w.mul(.6).add(coarse.w.mul(.4)))).mul(face).toVar()
+    shade.mulAssign(layer.mul(-.12).add(1))
+    const dirt=max(max(front.mul(low.mul(.92).add(.08)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).add(streak.mul(.22)).add(layer.mul(.34)).sub(open.mul(.3)).clamp(0,1).mul(fresh.mul(.85).oneMinus()).toVar()
     clean.assign(one.sub(dirt.mul(.8)))
     const lit=u.night.mul(dirt).mul(-.34).add(1)
     return mix(vec3(...SNOW).mul(coarse.x.mul(.12).add(fine.x.mul(.1)).add(.88)),mix(vec3(.36,.32,.275),vec3(.13,.106,.084),front.mul(low)).mul(coarse.x.mul(.4).add(.8)),dirt).mul(lit)

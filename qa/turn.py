@@ -1,6 +1,7 @@
 """Take turns with work that fills the computer: python3 qa/turn.py browser|heavy|quick [--urgent] [--alone] COMMAND...
 
-First come, first served, for all worktrees of this repository together. `browser` is for anything that opens one,
+First come, first served, for all worktrees of this repository together. Urgent jobs go first, but not before one that
+has waited 45 minutes. `browser` is for anything that opens one,
 `heavy` for city builds, long tests and films. What takes under half a minute needs no turn. Keep a turn to a few minutes, and never put one kind inside the other.
 `quick` is one more browser for pictures without a city, such as qa.lineup. It ends a command after 90 seconds.
 `build` is what `npm run build` and `npm run typecheck` take by themselves.
@@ -36,6 +37,8 @@ SLOTS = {'browser': (2, 3), 'heavy': (2, 3), 'quick': (1, 1), 'tests': (1, 1), '
 QUICK = 90
 # With fewer GB than this free, the next browser or type check could end somebody's browser.
 LOW = 3
+# Seconds after which an ordinary job counts as urgent, or a busy night of urgent ones would keep it waiting for ever.
+PATIENCE = 45 * 60
 if WINDOWS:
     # Measured with 12 GB on the card and 32 GB beside it. A fourth browser fills both and gains nothing.
     SLOTS['browser'] = (3, 3)
@@ -129,6 +132,14 @@ def turn(folder, kind, urgent=False, has_room=room, step=1, alone=False):
     try:
         while True:
             with door(folder):
+                if name[0] == '1' and time() - began > PATIENCE:
+                    name = '0' + name[1:]
+                    if WINDOWS:
+                        file.close()
+                    ticket = ticket.rename(line / name)
+                    if WINDOWS:
+                        file = ticket.open('w')
+                        lock(file)
                 others = [p for p in line.iterdir() if p != ticket and held(p)]
                 running = sum(p.name.startswith('run-') for p in others)
                 before = [p.name for p in others if p.name.startswith('run-') or p.name < name]
