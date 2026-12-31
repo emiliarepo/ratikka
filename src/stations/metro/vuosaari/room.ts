@@ -1,7 +1,7 @@
 import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {type CanvasTexture,ClampToEdgeWrapping,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
-import {Batch,type Point} from '../../parts/platforms/frame.js'
+import {Batch,type Point,type Station} from '../../parts/platforms/frame.js'
 import {drawApproach,drawCanopy} from '../../parts/access/approach.js'
 import {cladWall,floorJoints,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../../parts/platforms/hall-finish.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
@@ -13,6 +13,9 @@ import {letSunIn,rastilaRoof,roofBay,vuosaariRoof} from './glass-roof.js'
 import type {Opening} from '../../parts/platforms/own-light.js'
 import {colouredWindows,rockFace} from './beside.js'
 import type {Layout} from './layout.js'
+import {bin,mapCase} from '../../parts/platforms/belongings.js'
+import {islandDirectory} from '../../parts/platforms/information.js'
+import {layStains} from '../../parts/platforms/stains.js'
 
 const ultra=initialLevel.passes===3
 const steel=0x878e94,white=0xe7e6de,black=0x24282d,red=0xc62528
@@ -28,7 +31,7 @@ const finishes:Record<'buried'|'glazed',Finish>={
     wall:{outer:0xa9adae,inner:0xb8bbba,joint:0x8b9091,pitch:1.5,base:0x55595c},
     ceiling:{color:0xdededa,joint:0xbcbcb7,pitch:1.8,lamp:'strip'}},
 }
-export function* room({world,station,ends,half,length,dx,dz,span,furniture,approach}:Layout,group=new Group()){
+export function* room({world,station,ends,half,length,dx,dz,span,furniture,approach}:Layout,group=new Group(),line:readonly Station[]=[station]){
   const free:(()=>void)[]=[]
   const solid=new Batch(world),glass=new Batch(world)
   const box=solid.box.bind(solid)
@@ -173,8 +176,13 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
     for(const side of [-1,1])
       solid.quad([l,4.4,side*4.1],[r,4.4,side*4.1],[r,4.4,side*9.9],[l,4.4,side*9.9],0xbab7b0,[1,1,1,1])
   }
-  for(const {x,z=0,seat} of furniture){
+  for(const {x,z=0,seat,kind} of furniture){
     yield
+    if(kind){
+      if(kind==='bin')bin(solid,x,z)
+      else mapCase(solid,x)
+      continue
+    }
     if(ultra){
       if(seat)slatBench(solid,x)
       else if(buried)column(solid,x,0,.3,4.42,0xbdb9b0,1.95)
@@ -421,6 +429,12 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
   const lamplight=yield* platformLightSteps(group,{world,length},undefined,buried?'covered':'open',undefined,{half:half(length/2),openings,beyond:9.9})
   if(lamplight)free.push(lamplight)
   sunny?.()
+  if(ultra){
+    free.push(islandDirectory(group,world,station,line,furniture.filter(f=>f.kind==='map').map(f=>f.x)))
+    // Feet leave their marks below the benches, and no two of them look alike.
+    free.push(yield* layStains(group,world,furniture.filter(f=>f.seat).flatMap(({x},i)=>[
+      {x:x+(i%3-1)*.4,z:i%2?.62:-.7,long:1.9+i%4*.3,wide:.8},{x:x-.5+(i%2)*.9,z:i%2?-.55:.6,long:.9,wide:.6}]),.004))
+  }
   return {group,update(){for(const draw of cars)draw()},dispose(){
     for(const release of free)release()
     for(const map of labels.values())map.dispose()

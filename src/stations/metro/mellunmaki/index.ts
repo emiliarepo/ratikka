@@ -22,6 +22,9 @@ import {metalCeiling} from './kontula-ceiling.js'
 import {stoneBank} from './bank.js'
 import {initialLevel} from '../../../render/levels.js'
 import {column,layPaving,pavings,slatBench} from '../../parts/platforms/slabs.js'
+import {bin,drain,mapCase} from '../../parts/platforms/belongings.js'
+import {islandDirectory} from '../../parts/platforms/information.js'
+import {signSymbol,signPaper} from '../../parts/platforms/symbols.js'
 
 const ultra=initialLevel.passes===3
 const steel=0x505963,aluminium=0xc6cbca,white=0xfffbea,red=0xe63c26,glass=0x699eae
@@ -39,6 +42,11 @@ function hallStyle(station:string,labels:string):HallStyle{
     fascia:d?0x7f98ae:0xe2e2dd,floor:0xb2afa6,joint:0x918e86,ceiling:{color:0xc4c5c2,joint:0x8f9291,pitch:1.8,lamp:labels==='AB'?'spot':'strip'}}
 }
 
+// Where the platform map stands, and where there is room for a bench besides those of every level.
+const maps:Record<string,readonly number[]>={[myllypuro]:[20,68,116],[kontula]:[8,45.5,104,128],[mellunmaki]:[20,80,128]}
+const benches:Record<string,readonly number[]>={[kontula]:[56,89]}
+const extra=(id:string)=>ultra?benches[id]??[]:[]
+
 function supports({length,banks}:Plan){
   const positions:number[]=[]
   for(let x=2;x<length;x+=4){
@@ -47,7 +55,7 @@ function supports({length,banks}:Plan){
   return positions
 }
 
-function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts'],columns:number[]){
+function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts'],columns:number[],line:readonly Station[]){
   const {world,length,half,banks,station}=plan
   const solid=new Batch(world),windows=new Batch(world),box=solid.box.bind(solid)
   const signs=signPanels<string>((c,text,h)=>{
@@ -63,6 +71,15 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   const hung=ultra&&station.id===kontula,old=ultra&&terminal
   // The signs of Mellunmäki hang over the platform in lit cases.
   const boards=signPanels<string>((c,_,h)=>hallStrip(c,0,h,station.fi,station.sv))
+  const marks=signPanels<'escape'|'lift'>((c,kind,h)=>{
+    c.fillStyle=signPaper;c.fillRect(0,0,1024,h)
+    const signs=kind==='escape'?['←','escape','→'] as const:['↑','lift','access','M'] as const
+    const wide=1024/signs.length,s=Math.min(wide,h)
+    for(const [i,symbol] of signs.entries()){
+      if(kind==='escape'){c.fillStyle='#009c59';c.fillRect(i*wide,0,wide,h)}
+      signSymbol(c,symbol,i*wide+(wide-s)/2,(h-s)/2,s)
+    }
+  })
   const tile=mylly?0xb7b8b2:terminal?0x9b7667:0xd9d4c9
   function slab(l:number,r:number,back:number,front:number,y:number,holes:Bank[],color:number){
     const cuts=holes.flatMap(b=>[
@@ -157,6 +174,12 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   if(hung){
     const open=upper.flatMap(b=>[[Math.min(b.x,b.end)-.1,Math.max(b.x,b.end)+.1],[b.lift-1.1,b.lift+1.1]] as const)
     const whole=gaps(0,length,open),beside=gaps(0,length,whole)
+    // Green ways out and blue lifts stand in the white of the band between the names.
+    for(const side of [-1,1])for(let x=11;x<length-8;x+=16){
+      const z=side*(half-.32)-side*.012
+      marks.face([x+side*.47,2.985,z],[x-side*.47,2.985,z],.3,'escape')
+      marks.face([x+3.4+side*.6,2.985,z],[x+3.4-side*.6,2.985,z],.3,'lift')
+    }
     metalCeiling(solid,[...whole.map(([a,b])=>[a,b,true] as const),...beside.map(([a,b])=>[a,b,false] as const)],half,roof-.235,length,(a,b,h)=>signs.face(a,b,h,station.fi+'   '+station.sv))
   }else for(const [a,b] of lined)if(b-a>4)hallCeiling(solid,{l:a,r:b,back:old?-half-3.7:-half-.15,front:old?half+3.7:half+.15},roof-.235,
     ultra?{color:mylly?0xb9b3a4:terminal?0x7b756d:0x85888b,joint:mylly?0x9c9585:terminal?0x6d6760:0x4c5053,pitch:mylly?1.6:2.2,lamp:'spot'}:
@@ -170,6 +193,29 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       for(let x=0;x<length-1;x+=1.2)box(x,roof-.31,z,.075,.09,3.8,steel)
       for(const inset of [-1.25,0,1.25])box(length/2,roof-.34,z+inset,length,.12,.08,steel)
     }
+  }
+  const rows=[...columns.filter(x=>x%12===2),...extra(station.id)],boardsUp=maps[station.id]
+  if(ultra){
+    for(const x of boardsUp)mapCase(solid,x)
+    for(const x of rows){
+      // One bin on each side of the column, or beside the thinner posts of Myllypuro.
+      for(const z of mylly?[.3]:terminal?[-.46]:[-.33,.33])bin(solid,x+(mylly?1.28:1.12),z)
+      if(hung)drain(solid,x-2.3,0)
+    }
+  }
+  for(const x of extra(station.id)){
+    solid.box(x+1.12,0,0,.42,roof-.38,.3,0x8f9294)
+    slatBench(solid,x-.35,2.1)
+  }
+  // The columns of Kontula carry the telephone for emergencies.
+  if(hung)for(const x of rows)for(const s of [-1,1]){
+    const at=x+1.12+s*.216
+    solid.box(at,.98,0,.014,1.02,.22,0xb4b7b9)
+    solid.box(at+s*.01,1.52,0,.014,.12,.09,0xb3221f)
+    solid.box(at+s*.012,1.55,0,.014,.06,.05,0xf4f4f0)
+    solid.box(at,2.16,0,.02,.17,.3,0xeceff0)
+    solid.box(at,2.33,-.075,.02,.15,.15,0xc6271f)
+    solid.box(at,2.33,.075,.02,.15,.15,0x1c6fb8)
   }
   for(const x of columns){
     yield
@@ -382,15 +428,15 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       {l:b.lift-1.04,r:b.lift+1.04,back:-2.27,front:-.43}])
     clean.push(yield* layPaving(group,world,[0,length],()=>half,mylly?pavings.myllypuro:terminal?pavings.mellunmaki:pavings.kontula,.004,holes))
   }
-  if(old){
-    const rows=columns.filter(x=>x%12===2)
+  if(ultra){
     // A bench collects its marks on the side where people put their feet, and no two of them look alike.
     const marks=rows.flatMap((x,i)=>[
       {x:x-.35+(i%3-1)*.4,z:i%2?.62:-.7,long:1.9+i%4*.3,wide:.8},{x:x-.7+(i%2)*.8,z:i%2?-.55:.6,long:.9,wide:.6},{x:x+1.12,z:.05,long:1.1,wide:1}])
     clean.push(yield* layStains(group,world,marks,.004))
-    clean.push(yield* layDust(group,world,[-1,1].map(s=>({from:0,to:length,front:s*(half+3.76-sillDepth/2),back:s*(half+3.72),y:sill}))))
+    if(old)clean.push(yield* layDust(group,world,[-1,1].map(s=>({from:0,to:length,front:s*(half+3.76-sillDepth/2),back:s*(half+3.72),y:sill}))))
   }
-  clean.push(yield* boards.finishing(group,world))
+  clean.push(yield* boards.finishing(group,world),yield* marks.finishing(group,world))
+  if(ultra)clean.push(islandDirectory(group,world,station,line,boardsUp))
   if(ultra&&station.id===kontula)clean.push(yield* mural(group,world,length,half+3.68))
   clean.push(yield* solid.finishing(group),yield* windows.finishing(group,.32),yield* signs.finishing(group,world))
   const lamplight=yield* platformLightSteps(group,{world,length},undefined,'covered',undefined,{half,openings:mylly||terminal?sideWindows(length,half+3.7,1,mylly?4:3.6):undefined})
@@ -404,7 +450,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   }}
 }
 
-export function createMellunmakiStations(stations:readonly Station[],surfaceKey='15-0',directions?:readonly MetroDirection[],defer=false){
+export function createMellunmakiStations(stations:readonly Station[],surfaceKey='15-0',directions?:readonly MetroDirection[],defer=false,line=stations){
   const group=new Group(),walks=new Map<string,MappedStationWalk>(),obstacles:Obstacle[]=[]
   const rooms=stations.filter(s=>[myllypuro,kontula,mellunmaki].includes(s.id)).map(station=>{
     const plan=stationPlan(station),columns=supports(plan),{walk,lifts}=stationWalk(plan)
@@ -412,7 +458,10 @@ export function createMellunmakiStations(stations:readonly Station[],surfaceKey=
       const [wx,,wz]=plan.world([x+u,0,0])
       obstacles.push({stationId:station.id,x:wx,z:wz,radius:.49})
     }
-    const room=stationInterior(plan.world([plan.length/2,0,0]),defer,g=>build(plan,g,lifts,columns))
+    const stand=(x:number,radius:number)=>{const [wx,,wz]=plan.world([x,0,0]);obstacles.push({stationId:station.id,x:wx,z:wz,radius})}
+    for(const x of extra(station.id))for(const u of [-.9,0,.9])stand(x+u,.49)
+    if(ultra)for(const x of maps[station.id])stand(x,.57)
+    const room=stationInterior(plan.world([plan.length/2,0,0]),defer,g=>build(plan,g,lifts,columns,line))
     room.group.name=station.fi
     group.add(room.group)
     walks.set(station.id,walk)
