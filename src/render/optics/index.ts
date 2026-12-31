@@ -489,5 +489,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
-  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
+  return {supported,/** What the city is drawn into. */city:hdr,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
 }

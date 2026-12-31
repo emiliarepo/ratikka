@@ -94,11 +94,12 @@ import {pane as windowPane} from '../render/rainlight/shaders.js'
 import {createSurroundings} from '../render/rainlight/views.js'
 import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
-import {createHold} from '../render/hold.js'
+import {createHold,type Drawn} from '../render/hold.js'
 import {createEyes} from '../render/unseen.js'
 import {watchSea} from '../render/unseen-sea.js'
 import {createSettle} from '../render/settle.js'
-import {createWarmup} from './warm.js'
+import {buildEarly,firstGuess,firstOfViews,firstShadows} from './early.js'
+import {createWarmup,type View} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../town/ground/files.js'
 import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../travel/session.js'
@@ -784,6 +785,28 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
   for(const eye of surroundings.cameras)screen.around.add(eye)
+  /** What stands in for shapes of the city until their own shaders are ready. */
+  let standIns=(_:readonly Drawn[]):T.Mesh[]=>[]
+  /** The first picture of the chosen journey, once it has been rehearsed. */
+  let foreseen:{views:readonly View[];rest:readonly View[]}|undefined
+  if(limitedMemory&&idle&&launch&&begins&&post&&display.api==='WebGPU'){
+    fitCity()
+    const eye=camera.clone(),{terrain,buildings}=city.layers
+    const look=()=>{
+      if(foreseen){
+        const {views,rest}=foreseen,[first]=views
+        return first?[...firstOfViews([...views,{...first,drawn:standIns(first.drawn)}]),...level.shadows&&!shadows.dark?firstShadows([scene,...shadows.joined()],first.eye):[],...firstOfViews(rest)]:[]
+      }
+      const pose=chosen()?.pose
+      if(!pose)return []
+      eye.position.set(pose.x-12*pose.tx,pose.y+4,pose.z-12*pose.tz)
+      eye.lookAt(pose.x+20*pose.tx,pose.y+3,pose.z+20*pose.tz)
+      display.adopt(eye)
+      return firstGuess([sky.sky,sky.water,fleet.player.group],[terrain,buildings,track.railLayer],eye,optics.city)
+    }
+    void buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !!idle},o=>display.alone(()=>shadows.ahead(scene,camera,o)))
+      .then(built=>note(built+' shaders built in the planner'),error=>console.warn('No shaders were built in the planner',error))
+  }
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
@@ -893,6 +916,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
   const rideShapes=()=>[...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]
   for(const root of [fleet.group,yard.group,farTrains.group,life.group,marine.group,...harbour?[harbour.group]:[],signals.group])shadows.moving.add(root)
+  fitLife()
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
   // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
@@ -992,31 +1016,36 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     display.getSize(laid)
     return laid.x===innerWidth&&laid.y===innerHeight&&camera.aspect===innerWidth/innerHeight&&dense===devicePixelRatio
   }
+  /** What the graphics step asks of the city, whatever the size of the picture. Shaders depend on it. */
+  function fitCity(){
+    city.setLevel(level)
+    if(level.shadows&&!display.shadowMap.enabled)startSun()
+    display.shadowMap.enabled=level.shadows
+    const {shadowSize}=level
+    if(sky.sun.shadow.mapSize.x!==shadowSize)sky.sun.shadow.mapSize.set(shadowSize,shadowSize)
+    sky.sharpen(level.deep,level.reflections,!level.compact)
+  }
+  function fitLife(){
+    life.detail=level.detail
+    setSmallCrowd(!level.crowd)
+    life.mobile=level.compact
+  }
   function resize(){
     dense=devicePixelRatio
     level=levelAt(settings.graphics-reduction)
     fetchScans()
     const px=innerWidth*innerHeight
-    city.setLevel(level)
     adaptive=canSharpen(level,devicePixelRatio,px)
     // A turned phone or a hidden address bar keeps the pace it has found.
     const chosen=[adaptive,level.shadows].join()
     if(chosen!==paced)cadence.reset(level.shadows)
     paced=chosen
     sharper=undefined
-    const shadowRes=level.shadowSize
     display.setPixelRatio(drawingRatio(level,devicePixelRatio,px,cadence.ratio))
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
-    if(level.shadows&&!display.shadowMap.enabled)startSun()
-    display.shadowMap.enabled=level.shadows
-    if(sky.sun.shadow.mapSize.x!==shadowRes){
-      sky.sun.shadow.mapSize.set(shadowRes,shadowRes)
-    }
-    life.detail=level.detail
-    setSmallCrowd(!level.crowd)
-    sky.sharpen(level.deep,level.reflections,!level.compact)
-    life.mobile=level.compact
+    fitCity()
+    fitLife()
     city.force=true
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
@@ -1107,6 +1136,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       },
     }:undefined)
   city.hold=hold
+  standIns=hold.standIns
   const settle=createSettle(async()=>{
     const began=performance.now()
     await hold.gather(0,o=>within(o,fleet.player.group),4000)
@@ -1927,6 +1957,27 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       deep:blizzard.muffles,lying:lying.value,cold:dry?0:rime.value,city:dry?.2:T.MathUtils.lerp(trafficBed,.95,air),wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
+  /** Set up the chosen journey as Ride would, and find out what its first picture shows. Ride sets it up again. */
+  async function rehearse(same:()=>boolean){
+    const choice=begins?.()
+    if(!choice||!limitedMemory||!post||display.api!=='WebGPU')return
+    const goes=async()=>{await idle?.();return !!idle&&same()}
+    resize()
+    game.start({mode:'ride',key:choice.key,index:choice.index,time:settings.time??undefined})
+    if(game.stock==='valmet')return
+    if(!await goes())return
+    lens.free=null
+    lens.reset()
+    fleet.setRoute(game.key,game.number,game.stock)
+    if(!await goes())return
+    fleet.warm(routes[game.key],game.stock)
+    if(!await goes())return
+    cityOnly=true
+    try{frame(0,{})}finally{cityOnly=false}
+    if(!await goes())return
+    const seen=await warm.ahead(()=>{frame(0,{})})
+    if(idle&&same())foreseen=seen
+  }
   /** Build the streets where the journey on the trip page would begin, and those of the next choice, until one is pressed. */
   async function waitThere(){
     let last=''
@@ -1938,6 +1989,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       last=place.name
       ready=false
+      foreseen=undefined
       const same=()=>chosen()?.name===last
       await city.approach(place.pose,async()=>{await idle?.();return same()})
       if(!same()){
@@ -1949,6 +2001,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       tidied=performance.now()
       void tidy().then(()=>{ready=same()})
       await idle?.()
+      await rehearse(same)
     }
   }
   // All of this serves any journey, and so do the cars and the people. The rest depends on the one that is chosen.
