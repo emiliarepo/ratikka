@@ -590,8 +590,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       if(surrounded){
         // A driver has only the desk close by. A rider has the whole saloon, and there it fades with the distance, or a line would cut the floor.
         const own=select(seated,one.sub(smoothstep(4,14,z)),select(aboard.and(cinema.blade.w.greaterThanEqual(.5)).and(z.lessThan(2.4)),1,0)).toVar()
-        c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(own).add(1))
-        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),sunny))
+        // A room of the Metro needs none of this, and at the mouth of a tunnel what the street guesses for it would jump about on the seats.
+        const housed=seated.and(cinema.housed.greaterThan(.5))
+        c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own)).add(1))
+        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,sunny)))
       }
       else{
       // On a clear day the grid of bounced light has most of this already.

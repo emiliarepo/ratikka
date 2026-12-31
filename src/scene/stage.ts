@@ -163,7 +163,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
-  cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
+  cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; carriage?:CinemaFrame['carriage']; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   /** Whether houses hide who stands here. */ covered?(x:number,y:number,z:number):boolean
   contactHeight(p:{x:number; y:number; z:number}):number
@@ -512,6 +512,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     platform:0,roof:0,
     /** The detailed trains around the eye, the player's own first. */
     trains:[] as readonly MovingCar[],
+    /** The car that the eye sits in. */
+    carriage:undefined as CinemaFrame['carriage'],
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -1435,7 +1437,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // This far down the sun, the rain, the lamps and the wet ground have all faded out. One whole
     // update has to say so before the street may rest, or the last of each would stay on.
     const deep=(ctx.below??0)>.99,atStation=onBoard==='sealed'||onBoard==='sealed-warm'
-    if(passes===3&&inMetro)ctx.cars=metroNetwork?.trains
+    if(passes===3&&inMetro){
+      ctx.cars=metroNetwork?.trains
+      ctx.carriage=metroNetwork?.carriage
+    }
     if(metroNetwork&&onBoard&&onBoard!=='full'&&(!atStation||deep&&rested)){
       // The streets above stream in throughout the bore. They go to the graphics card
       // only near its mouth, so that the first street frame does not upload the entire view.
