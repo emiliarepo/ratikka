@@ -124,6 +124,17 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 - In winter snow lies on every plain surface that looks up, because models know nothing of winter (`snowCaps` in `render/gpu/lit.ts`). It stays at 0 in the street, where floors under a roof look up as well.
 - Every window lights and goes dark at a time of its own, from the tables in `render/lit-windows.ts`. The street uses the same times, so what is lit from above is lit from the pavement.
 
+## A year in 30 seconds
+
+`YearFilm` in `src/scene/year/` shows a whole year in one take, on High and Ultra.
+
+- `src/render/year.ts` has the whole time line. A day of the year gives the share of leaves, snow, sand and so on, and a second of the film gives the weather and the hour. `ctx.year` carries it to everything that is drawn. Without it the game has its four seasons as before.
+- Each leaf, blade and patch changes at a moment of its own. The form is `smoothstep(n*.7,n*.7+.3,share)`, where `n` belongs to that patch. It is exactly 0 and 1 at the ends, so both ends are the picture of the season.
+- `optics/exposure.ts` lays the pictures of the last 0.7 seconds on each other in linear light, after the history and before glow and lens. The camera has to stand still. What moves becomes a streak, and what waits is solid.
+- The sky takes two seconds or more to clear or to close, and there are three nights. `tests/year.test.mts` holds both.
+- `place.ts` chooses the bench by rule: a stop within 420 metres, the most trees in the picture, and no track within 2.4 metres of the eye.
+- On Ultra a second album holds the bare picture of each far tree. It is painted when the film starts and thrown away after it.
+
 ## Deep frost
 
 What a clear, still winter night and morning look like is not an event. `temperature` in [frost.ts](../src/render/frost.ts) knows the air by season, hour, cloud and wind, and all of it hangs on two numbers that it gives. `frost` is ice in the air, from about 13 degrees of frost. `rime` is hoarfrost, from about 8. Snow, cloud and wind take both away, and tunnels have neither. Such nights are rare in Helsinki. So `Spells` in the same file draws once per ride how cold this winter is. One winter ride in four has a deep frost, and the clear nights of the others stay between about 4 and 12 degrees of frost, with a little hoarfrost and no pillars. While the game follows the real weather, the air is as cold as the weather station reads. Checks and films have a usual winter unless they ask for `frost`. Ask `temperature` for anything else that freezes, smokes, squeaks or thaws.

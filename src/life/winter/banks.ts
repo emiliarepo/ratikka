@@ -560,8 +560,8 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
       return true
     },
     get heaps(){let n=0;for(const bed of beds.values())n+=bed.count;return n},
-    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Tile}>,on:boolean,simple:boolean,now=performance.now()){
-      group.visible=on
+    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Tile}>,on:boolean,simple:boolean,now=performance.now(),/** How high they stand while a year goes by. */share=1){
+      group.visible=on&&share>0
       if(plainly!==simple||!on){
         for(const [key,bed] of beds)drop(key,bed)
         plainly=simple
@@ -596,7 +596,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
           const away=distance(part,eye,SIZE/PARTS),form=whole.visible?-1:limits().filter(limit=>away>=limit).length
           part.forms.forEach((mesh,i)=>{mesh.visible=i===form})
         }
-        const y=-DEPTH*(1-bed.up)**2
+        const y=-DEPTH*(1-bed.up*share)**2
         bed.up=Math.min(1,bed.up+seconds/RISE)
         for(const mesh of drawn(bed))if(mesh.position.y!==y){
           mesh.position.y=y

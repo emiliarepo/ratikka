@@ -25,7 +25,9 @@ export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:num
   outside?:boolean}
 export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;/** A car of the Metro that the eye sits in on Ultra. Its glass stays dry. */roofed?:number;below?:number;carriage?:Pick<Cabin,'x'|'y'|'z'|'tx'|'tz'|'along'>;tracking?:boolean;still?:boolean
   /** The hours pass by in this picture, far below the eye. */
-  hours?:boolean}
+  hours?:boolean
+  /** Seconds that lie on each other in this picture, and since the one before. The camera has to stand still. */
+  exposed?:{seconds:number;step:number}}
 
 const SHUTTER=1/160
 /** From a seat beside a window the eye is slower than a camera. What stands close by streaks as far as it moves in a sixtieth of a second, so the

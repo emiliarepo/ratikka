@@ -16,7 +16,7 @@ import {underLamps} from '../../render/gpu/lamplight.js'
 import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {JOINT,crushed,sink,sweep,untouched,snowedIn} from '../../render/cleared-snow.js'
-import {cleared} from '../../render/winter-day.js'
+import {cleared,thawed} from '../../render/winter-day.js'
 import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving,street as streetProbe} from '../../render/rainlight/shaders.js'
 import {settledAt} from '../../render/stir/settled.js'
 import {showing} from '../../render/rainlight/around.js'
@@ -233,9 +233,12 @@ export function createGround(u:GroundUniforms){
   }
   const nearPaint=(kind:Exclude<GroundKind,'far'>)=>Fn(()=>{
     const {rough,spec,moisture,wet,patina,near,snow:lies}=look
-    look.cover.assign(u.snow)
     look.wetness.assign(u.rain)
-    const world=positionLocal.toVar(),p=world.xz.toVar(),reach=distance(cameraPosition,world).toVar()
+    const world=positionLocal.toVar(),p=world.xz.toVar()
+    // Every patch goes white at a moment of its own. In winter all of them are.
+    const turn=noise(p.mul(.9)).mul(.45).add(noise(p.mul(.11)).mul(.35)).add(noise(p.mul(7.3)).mul(.2)).mul(.7)
+    look.cover.assign(smoothstep(turn,turn.add(.3),u.snow))
+    const reach=distance(cameraPosition,world).toVar()
     const rise=initialLevel.passes===3?steepness(world):float(0)
     // Only the tiles of mapped streets know how far it is to a kerb.
     const stones=initialLevel.passes===3&&kind==='edges'
@@ -338,7 +341,7 @@ export function createGround(u:GroundUniforms){
       // The film lifts whatever lies below a lamp, and dirty slush would come out white.
       if(initialLevel.passes===3)for(const tone of [swept.tone,swept.clean])tone.mulAssign(u.night.mul(swept.dirt).mul(-.34).add(1))
       // From here on bare stone is as bare as in autumn, with its own joints, water and mirrors.
-      look.cover.assign(swept.cover.mul(u.snow))
+      look.cover.assign(swept.cover.mul(u.snow.mul(40).min(1)))
       // Stones that will come through the rim are soaked, and what follows has to know that before it knows the stones.
       const bare=look.cover.oneMinus()
       look.wetness.assign(u.rain.mul(initialLevel.passes===3?select(swept.known.greaterThan(.5).and(swept.high.lessThan(.02)),1,bare):bare))
@@ -934,9 +937,9 @@ export function createGround(u:GroundUniforms){
     // Snow that nobody has touched is uneven too: it fell from trees, thawed and froze again, and dogs ran over it.
     const uneven=initialLevel.passes===3&&cleared
     const verges=initialLevel.compact||cleared?120:100
-    If(u.snow.greaterThan(.5).and(reach.lessThan(verges)).and(inland(id).not()),()=>{
+    If(u.snow.greaterThan(0).and(reach.lessThan(verges)).and(inland(id).not()),()=>{
       const heaped=(share:F)=>{
-        const {high,open,lean}=crushed(p,across,down,max(pixel.x,pixel.y)),close=smoothstep(30,44,reach).oneMinus().mul(share).toVar()
+        const {high,open,lean}=crushed(p,across,down,max(pixel.x,pixel.y)),close=smoothstep(30,44,reach).oneMinus().mul(share).mul(u.snow).toVar()
         look.lean.assign(mix(look.lean,lean.mul(.5),close))
         look.drift.mulAssign(open.mul(.34).mul(close).add(1))
         return high
@@ -978,9 +981,10 @@ export function createGround(u:GroundUniforms){
           }else if(rim)If(id.equal(9).not(),()=>{spill.mulAssign(along(g5))})
           else spill.mulAssign(along(g5))
         })
+        spill.mulAssign(u.snow)
         albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.2).add(.86)),spill))
-        lies.assign(max(lies,spill.mul(u.snow)))
-        if(cleared)look.cover.assign(max(look.cover,spill.mul(u.snow)))
+        lies.assign(max(lies,spill))
+        if(cleared)look.cover.assign(max(look.cover,spill))
       })
     })
     if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(u.snow.lessThan(.3)),()=>{
@@ -993,6 +997,20 @@ export function createGround(u:GroundUniforms){
         // In summer the wind finds hardly any.
         const leaf=fallenLeaves({p,share:border.mul(autumn.mul(.5).add(.012)),pixel:width,chance})
         albedo.assign(mix(albedo,leaf.colour,leaf.covered.mul(one.sub(smoothstep(.012,.049,width)))))
+      })
+    })
+    // In March the sand of the whole winter lies on all paving, most of it along the edges, and the grass is flat, dark and wet.
+    if(!initialLevel.compact)If(thawed.greaterThan(0).and(reach.lessThan(120)),()=>{
+      const bare=thawed.mul(lies.clamp(0,1).oneMinus()).toVar()
+      If(vegetation,()=>{
+        const flat=mix(vec3(.05,.043,.024),vec3(.15,.122,.066),fines.r.mul(.55).add(patina.mul(.45)))
+        albedo.assign(mix(albedo,flat,bare.mul(smoothstep(.2,.55,speck.mul(.4).add(patina.mul(.6))).mul(.4).add(.5))))
+      }).ElseIf(paved,()=>{
+        const edge=max(drainage,occlusion.mul(4)).max(high.select(one.sub(curb),0)).clamp(0,1)
+        const film=smoothstep(.3,.75,patina.mul(.45).add(speck.mul(.25)).add(scatter.mul(.2)).add(edge.mul(.5))).mul(.55).add(.25)
+        const grains=smoothstep(.55,.8,fines.r.add(edge.mul(.12))).mul(smoothstep(.02,.07,footprint).oneMinus()).mul(.5)
+        const sand=mix(vec3(.3,.28,.25),vec3(.42,.39,.34),fines.g).mul(moisture.mul(-.45).add(1))
+        albedo.assign(mix(albedo,sand,max(film,grains).mul(bare)))
       })
     })
     // Adjacent steps share a winding centre line. Each sole has a

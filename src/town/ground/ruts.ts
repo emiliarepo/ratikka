@@ -566,6 +566,30 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
   ruts.needsUpdate=true
 }
 
+/** The marks of bare ground, those of a cleared street in snow, and how much of the second the map shows. */
+let ends:{bare:Uint8Array;snowy:Uint8Array;share:number;x:number;z:number}|undefined
+/** While a whole year goes by the eye stands still. Both maps are drawn once, and then one turns into the other little by little.
+ * Without a share the usual map comes back. What was repaired in the road stays, as snow lies on top of it. */
+export function wheelYear(share:number|undefined,tiles:ReadonlyMap<string,Tile>,eye:Eye,rails?:Rails,walks?:Walks,levels?:Levels){
+  if(share===undefined){
+    if(ends){ends=undefined;pending=undefined;loaded.clear();before={x:Infinity,z:Infinity}}
+    return
+  }
+  const last=ruts.image.data!
+  if(!ends||Math.hypot(ends.x-eye.x,ends.z-eye.z)>STRAY||[...laid].some(([key,tile])=>tiles.get(key)!==tile)){
+    pending=undefined
+    const drawn=(winter:boolean)=>{for(const _ of redraw(tiles,eye,winter,rails,walks,levels));return new Uint8Array(last)}
+    const snowy=drawn(true)
+    ends={snowy,bare:drawn(false),share:0,x:eye.x,z:eye.z}
+  }
+  rutFresh.value=1
+  if(share===ends.share)return
+  ends.share=share
+  const {bare,snowy}=ends
+  for(let k=0,n=SIDE*SIDE*DEPTH;k<n;k+=DEPTH)for(let c=k;c<k+2;c++)last[c]=bare[c]+(snowy[c]-bare[c])*share
+  ruts.needsUpdate=true
+}
+
 // Build the next map off screen. Swap it together with its centre so no half-drawn tracks appear.
 let pending:Generator<void>|undefined
 /** The eye may go this far from the middle of the map, in metres, before a new one is drawn. */
