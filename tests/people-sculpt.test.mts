@@ -638,12 +638,46 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
   }
 })
 
+test('resting fingers touch the trouser legs without sinking into them',()=>{
+  const ray=new Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3()
+  for(const id of [108,111,1486,107,44755,67]){
+    const look=lookOf(id,'autumn',{proportions:true})
+    look.bag='none'
+    const body=sculpt(model,look,true)!
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',hands:{},windowSide:1},look,20,0,b,0,undefined,undefined,body.fit)
+    for(const side of [-1,1]){
+      const fingers:Vector3[]=[],leg=new Map<number,Vector3>()
+      for(let v=0;v<body.vertices;v++){
+        const bone=body.skin[v*4]
+        if(bone===limb(side,'fingers'))fingers.push(posedPoint(body,b,v))
+        if(bone===limb(side,'thigh')||bone===limb(side,'knee'))leg.set(v,posedPoint(body,b,v))
+      }
+      // Measure from above the thigh. Closest-point distance alone
+      // would pass even with the whole first joint below the cloth.
+      let gap=Infinity
+      for(let i=0;i<body.index.length;i+=3){
+        const a=leg.get(body.index[i]),b=leg.get(body.index[i+1]),c=leg.get(body.index[i+2])
+        if(!a||!b||!c)continue
+        for(const p of fingers){
+          ray.origin.set(p.x,1,p.z)
+          if(ray.intersectTriangle(a,b,c,false,hit))gap=Math.min(gap,p.y-hit.y)
+        }
+      }
+      assert.ok(gap>=-.005&&gap<=.01,`hand ${side} on rider ${id} clears the thigh by ${gap} m`)
+    }
+  }
+})
+
 test('the whites have shade near both corners and under the upper lid',()=>{
   for(const id of [693,1486,434,206]){
     const {color}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
     for(const side of [-1,1]){
       const root=model.get('head')!.groups.find(g=>g.name==='globe '+side)!.start
       const light=(v:number)=>color[4*(root+v)+1]
+      // From the aisle only the crescent next to the iris is visible.
+      // Let that crescent carry light nearly as well as the centre.
+      for(const v of [18,26])assert.ok(light(v)>.96*light(22),`white at the side ${light(v)}, centre ${light(22)}`)
       assert.ok(light(22)>light(7)*1.3)
       assert.ok(light(15)<light(22)*.85&&light(29)<light(22)*.85)
     }
@@ -730,6 +764,24 @@ test('the waistband stays inside the winter coat through a stride',()=>{
       // Allow one isolated 6 mm sample per view at a silhouette edge.
       assert.ok(holes<=8)
     }
+  }
+})
+
+test('seated jackets and coats cover the waistband at the sides and back',()=>{
+  for(const id of [12,113,44755])for(const driving of [true,false]){
+    const look=lookOf(id,'winter',{driving,proportions:true,tall:1})
+    look.top=driving?'jacket':'coat'
+    look.bottom='jeans'
+    const form=sculpt(model,look,true)!
+    const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices)
+    for(let i=0;i<under.length;i++){
+      const y=form.position[i*4+1]/UNIT
+      body[i]=Number(y>.59&&y<1.28)
+      under[i]=Number(form.color[i*4+3]===stuffs.denim&&y>.89)
+    }
+    const {through,holes}=faults({form,under,body},look,{id,pose:'sit',driving},0)
+    assert.equal(through,0,`exposed waistband on ${id} in a ${look.top}`)
+    assert.ok(holes<=8,`${holes} missing samples on ${id} in a ${look.top}`)
   }
 })
 
@@ -1851,6 +1903,28 @@ test('season changes the clothes but keeps the close face, build and page',()=>{
     }
   }
   for(const item of ['cap','sunhat','tee','shorts','shirt','dress','midi','hoodie'])assert.ok(summer.has(item))
+})
+
+test('the nape has a shallow groove between the muscles and shade under the skull',()=>{
+  for(const id of [96,64798,184]){ // tee, shirt, jacket
+    const {position:p,color,skin}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    const section:number[]=[],top:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.skin||skin[i]!==bones.neck&&skin[i+1]!==bones.neck)continue
+      const y=p[i+1]/UNIT
+      if(p[i+2]/UNIT<.012||p[i]<0||p[i]/UNIT>.036)continue
+      if(Math.abs(y-1.482)<.005)section.push(i)
+      if(y>1.5&&y<1.53)top.push(color[i+1])
+    }
+    const byWidth=section.sort((a,b)=>Math.abs(p[a])-Math.abs(p[b]))
+    const centre=byWidth[0],ridge=byWidth.at(-1)!
+    assert.ok(section.length>=2&&top.length>0,`nape on ${id}: ${section.length} and ${top.length}`)
+    // Measure the relief against a round neck of about 46 mm radius.
+    const depth=(i:number)=>Math.sqrt((.046*UNIT)**2-p[i]**2)
+    const round=depth(centre)-depth(ridge)
+    assert.ok(p[centre+2]-p[ridge+2]<round-.001*UNIT,`round nape on ${id}`)
+    assert.ok(color[centre+1]<color[ridge+1]&&Math.max(...top)<color[ridge+1])
+  }
 })
 
 test('the throat and the skin above a round collar face the sun together',()=>{

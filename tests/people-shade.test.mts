@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,darkHair,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,clothRoll,darkHair,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -61,7 +61,7 @@ test('all twelve skin tones keep their hue and saturation under blue sky and war
 })
 
 test('ceiling strips light the cheek above the jaw while daytime fill stays even',()=>{
-  const receive=(level:number,up:number)=>valueOf(ceilingLight(float(level),float(up)))[0]
+  const receive=(level:number,up:number)=>valueOf(ceilingLight(float(level),float(up),float(1),float(1.55)))[0]
   for(const up of [-1,0,1])assert.equal(receive(.19,up),1)
   const jaw=receive(.74,-.55),cheek=receive(.74,0),brow=receive(.74,.55)
   assert.ok(jaw>.2&&jaw<cheek*.6&&cheek<1&&brow>1&&brow<1.4)
@@ -98,6 +98,31 @@ test('the crown of dark hair reflects less white light than blond hair',()=>{
   assert.ok(shade(.03)>shade(.12)&&shade(.12)>shade(.2))
   assert.equal(shade(.45),0)
   assert.equal(shade(.015,0),0)
+})
+
+test('sunlit workwear keeps the folds, reflective stripe and yellow dye distinct',()=>{
+  const receive=(sun:number,dye:number,fold=1,worn=1)=>{
+    const roll=clothRoll(float(Math.sqrt(dye)),float(worn))
+    return sun*dye*fold/valueOf(sunDivisor(float(0),float(0),float(sun),true,undefined,roll))[0]
+  }
+  const yellow=ink(0xd9dc35)[1],stripe=ink(0xc9cfbc)[1]
+  assert.equal(receive(.6,yellow),.6*yellow)
+  assert.equal(receive(4,.07),4*.07)
+  assert.equal(receive(4,yellow,1,0),4*yellow)
+  assert.ok(receive(4,yellow)>receive(4,stripe))
+  assert.ok(receive(4,yellow)>receive(2,yellow)&&receive(4,yellow)<2*yellow)
+  assert.ok(Math.abs(receive(4,yellow,.7)/receive(4,yellow)-.7)<1e-6)
+})
+
+test('sun from the side leaves the white of an eye in the shade of its lid',()=>{
+  const receive=(sun:number,height=1.6,wet=1)=>{
+    const roll=eyeRoll(float(wet),float(height))
+    return sun/valueOf(sunDivisor(float(0),float(.2),float(sun),true,undefined,roll))[0]
+  }
+  assert.equal(receive(.8),.8)
+  assert.equal(receive(4,.6),4) // A dog’s nose shares the wet material.
+  assert.equal(receive(4,1.6,0),4)
+  assert.ok(receive(2)>1&&receive(4)>receive(2)&&receive(4)<1.4)
 })
 
 test('blond strands stay distinct in direct sun and keep their colour in shade',()=>{
@@ -191,4 +216,17 @@ test('the exposed neck inside a round collar takes the same light as the face',(
     found++
   }
   assert.ok(found>=12)
+})
+
+test('overhead strips leave detail on a raised hand without dimming a cheek or sleeve',()=>{
+  const receive=(up:number,skin:number,y:number,level=.74)=>valueOf(ceilingLight(float(level),float(up),float(skin),float(y)))[0]
+  for(const up of [-1,-.5,0,.5,1]){
+    const face=receive(up,1,1.55)
+    assert.equal(receive(up,0,.86),face)
+    assert.equal(receive(up,1,.86,.19),1)
+    if(up<=0)assert.equal(receive(up,1,.86),face)
+  }
+  const hand=receive(1,1,.86)
+  assert.ok(hand>receive(0,1,.86)&&hand<1,`upward hand takes ${hand} times the light`)
+  assert.ok(receive(.6,1,1.09)<hand)
 })

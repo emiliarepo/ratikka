@@ -72,5 +72,5 @@ export function shopPane(drawing:V3,ink:Node<'float'>,hours:Hours,sky?:SkyUnifor
     If(share.greaterThan(0),()=>{image.assign(street())})
     return image
   })()
-  return {colour,glow:burning.add(initialLevel.passes===3||initialLevel.compact?mirror:mirror.mul(one.sub(row.z.oneMinus().mul(sky?.night??float(0)).mul(.8)))),there:taped.not().or(ink.greaterThan(.5))}
+  return {colour,glow:burning.add(initialLevel.passes===3||initialLevel.compact?mirror:mirror.mul(one.sub(row.z.oneMinus().mul(sky?.night??float(0)).mul(.8)))),there:taped.not().or(ink.greaterThan(.5)),window:glazed.greaterThan(.5)}
 }

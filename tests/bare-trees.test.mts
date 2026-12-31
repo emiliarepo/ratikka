@@ -6,7 +6,7 @@ import {property,uniform} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
 import {RINGS} from '../web/town/flora/timber.js'
 import {bareTree,evergreen,formsOf,grainOf,habits} from '../web/town/flora/habits.js'
-import {growTree,growWood,paintTree} from '../web/town/flora/nursery.js'
+import {LIFTED,MOST,growTree,growWood,paintTree} from '../web/town/flora/nursery.js'
 import {grow} from '../web/town/flora/grow.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {bareReach,bareTrade} from '../web/town/flora/shader.js'
@@ -46,16 +46,49 @@ test('every stem grows out of its parent and is no thicker',()=>{
 test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
   const known=JSON.parse(readFileSync(new URL('../compiler/crowns.json',import.meta.url),'utf8')) as Record<string,number[]>
   for(const id of kinds){
-    for(let form=0;form<formsOf(id,4);form++){
+    for(let form=0;form<formsOf(id,MOST);form++){
     const [tree]=bareTree(id,form),{position}=tree.attributes,{radius}=grainOf(tree),name=species[id]
     for(let i=0;i<position.count;i++){
       const y=position.getY(i),row=Math.min(19,Math.max(0,Math.floor(y*20))),far=Math.hypot(position.getX(i),position.getZ(i))
-      assert.ok(y>=-.03&&y<=1.01,`${name} ends at ${y}`)
+      assert.ok(y>=-.08&&y<=1.01,`${name} ends at ${y}`)
       // The trunk leans a little, and no list of crowns holds it.
       if(y<habits[id].base+.05||radius(i)>.004)continue
       assert.ok(far<=Math.max(...known[name].slice(Math.max(0,row-1),row+2))+.004,`${name} reaches ${far.toFixed(3)} at ${y.toFixed(2)}`)
     }
     }
+  }
+})
+
+test('a trunk goes a metre into the ground, and no thick stem ends as an open pipe',()=>{
+  for(const id of kinds){
+    const {position,rings}=growTree(id),low=position.reduce((least,v,i)=>i%4===1?Math.min(least,v):least,0)/32767
+    assert.ok(low*15<-.8,`${species[id]} ends ${(low*15).toFixed(2)} m below the ground`)
+    // Every edge of round wood that only one triangle has lies in the ground or inside another stem, never around the end of a trunk.
+    const {index,twigs,wood}=rings[0],trunk=growWood(id)[0],end=trunk.points[trunk.points.length-1],thick=trunk.radii[trunk.radii.length-1]
+    if(thick<.004)continue
+    let over=0
+    for(let i=twigs;i<wood;i++){
+      const [x,y,z]=[0,1,2].map(k=>position[index[i]*4+k]/32767)
+      if(Math.hypot(x-end.x,y-end.y,z-end.z)<thick*.6&&Math.hypot(x-end.x,y-end.y,z-end.z)>thick*.3)over++
+    }
+    assert.ok(over>=32,`${species[id]} is open where it divides`)
+  }
+})
+
+test('a lime or maple of a street is as wide as another one, with its low boughs gone over the road and small gaps in its crown',()=>{
+  for(const id of [1,7]){
+    const wide=(form:number,low:number,high:number,road=false)=>{
+      let most=0
+      for(const {points,order} of growWood(id,form))if(order)for(const {x,y,z} of points)if(y>=low&&y<high&&(!road||x<-Math.abs(z)))most=Math.max(most,Math.hypot(x,z))
+      return most
+    }
+    for(let form=LIFTED;form<MOST;form++){
+      assert.ok(wide(form,.4,.8)>wide(0,.4,.8)*.85,`${species[id]} ${form} is ${wide(form,.4,.8).toFixed(3)} wide`)
+      assert.ok(wide(form,.1,.3,true)<wide(0,.1,.3)*.5,`${species[id]} ${form} hangs over the road`)
+    }
+    // Only Ultra has more leaves.
+    const [deep,plain]=[true,false].map(more=>growTree(id,0,more).rings.map(({index})=>index.length))
+    assert.ok(deep[1]>plain[1]*1.15,`${deep[1]} ${plain[1]}`)
   }
 })
 

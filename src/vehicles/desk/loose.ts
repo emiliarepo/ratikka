@@ -18,7 +18,7 @@ type Piece=readonly [rate:number,damping:number,long?:number]
 const pieces:Record<'cord'|'keys'|'coat',readonly Piece[]>={cord:[[7.6,.05]],keys:[[6.6,.05,.2],[16,.07]],coat:[[4.4,.2]]}
 const GRAVITY=9.81
 /** Keys that turn back this far out of line with their band strike each other, as loud as they get at `FULL`, and not again for so many seconds. */
-const STRIKES=.12,FULL=.45,APART=1.6
+const STRIKES=.21,FULL=.55,APART=1.6
 /** On a fast straight track they swing to and fro in one rhythm and hang together. They strike only when they go this many times farther than they
  * did in the last seconds. */
 const MORE=1.4,LAST=5

@@ -4,6 +4,8 @@ import type {Display} from '../gpu/display.js'
 import {COLOUR,GLOW,SHAPE} from '../gpu/marks.js'
 import {scenePicture} from '../gpu/passes.js'
 import type {Grown,Lump} from '../optics/lumps.js'
+import {roomRows} from '../optics/rooms.js'
+import {exposure as opens} from '../optics/photographer.js'
 import type {Sky} from '../weather.js'
 import {bodiesOf,joinTrees,lumpsAround,type Body,type Patch} from './near.js'
 import {opened} from './meter.js'
@@ -22,7 +24,7 @@ const PARCEL=32
 /** Milliseconds after which the first light may start with the shapes that are there, and how many it needs at least. */
 const EARLY=900,SOME=24
 /** Numbers in `Now`. */
-const NUMBERS=72
+const NUMBERS=76
 /** How far the shade is lifted: 0 leaves it as dark as it is, and at 1 there would be none. */
 const LIFT=.2
 /** Bytes of what the light meter reads. */
@@ -162,8 +164,11 @@ export class RealLight {
   private build(trace:GPUComputePipeline,settle:Record<Step,GPUComputePipeline>){
     const {device,size:{x:w,y:h}}=this,{display}=this.place,points=w*h
     const now=this.keep(device.createBuffer({label:'Real light, now',size:NUMBERS*4,usage:BUFFER.UNIFORM|BUFFER.COPY_DST}))
-    const lamps=display.lamps?.list,films=['dull','shiny','paint','glow','faces'].map(name=>this.store(points*16,'Real light, '+name))
-    const buffers=[now,this.store(lamps?.data.byteLength??16,'Real light, lamps',lamps?.data),...films]
+    const street=display.lamps?.list.data??new Float32Array(4),{rows,rooms,used}=roomRows(this.place.camera.position),lit=new Float32Array(street.length+used*4),films=['dull','shiny','paint','glow','faces'].map(name=>this.store(points*16,'Real light, '+name))
+    lit.set(street)
+    lit.set(rows.subarray(0,used*4),street.length)
+    this.indoors=[street.length/4,rooms]
+    const buffers=[now,this.store(lit.byteLength,'Real light, lamps',lit),...films]
     const sheet=(label:string,more=0)=>this.keep(device.createTexture({label,size:[w,h],format:'rgba16float',usage:SHEET.TEXTURE_BINDING|SHEET.STORAGE_BINDING|more}))
     const [a,b]=[0,1].map(i=>({light:sheet('Real light, even '+i,SHEET.COPY_SRC),shine:sheet('Real light, sheen '+i)}))
     const steps=Array.from({length:ROUNDS},(_,i)=>{
@@ -174,7 +179,7 @@ export class RealLight {
     const all=films.map(buffer=>({buffer}))
     // A layout has only what its step reads, so each step gets its own part of the list.
     const read=(name:Step,list:readonly number[])=>device.createBindGroup({layout:settle[name].getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:now}},...list.map(i=>({binding:i+1,resource:all[i]}))]})
-    this.reads={begin:read('begin',[0,1,2,3]),even:read('even',[2,4]),finish:read('finish',[2,3]),meter:read('meter',[0,1,2,3])}
+    this.reads={begin:read('begin',[0,1,2,3]),even:read('even',[2,4]),finish:read('finish',[2,3,4]),meter:read('meter',[0,1,2,3])}
     const views=(name:Step,from:typeof a|undefined,to:typeof a,step?:GPUBuffer)=>device.createBindGroup({layout:settle[name].getBindGroupLayout(1),entries:[
       ...from?[{binding:0,resource:from.light.createView()},{binding:1,resource:from.shine.createView()}]:[],{binding:2,resource:to.light.createView()},
       ...name==='finish'?[]:[{binding:3,resource:to.shine.createView()}],...step?[{binding:4,resource:{buffer:step}}]:[]]})
@@ -242,6 +247,8 @@ export class RealLight {
     if(from)this.device.queue.writeTexture({texture:picture},from.paint as Uint8Array<ArrayBuffer>,{bytesPerRow:across*8},[across*2,across])
     return picture.createView()
   }
+  /** Where the lamps of rooms begin in the list, and how many rooms there are. */
+  private indoors=[0,0]
   private tell(row=0,rows=0){
     const {numbers:n,size,work}=this,{camera,sky,display}=this.place,{u,sun}=sky,lamps=display.lamps?.list,way=new Vector3().copy(sun.position).sub(sun.target.position).normalize()
     const shines=sun.intensity>.004&&!!sun.shadow.map
@@ -250,8 +257,9 @@ export class RealLight {
     n.set([size.x,size.y,row,rows,this.samples,this.samples%4,BOUNCES,lamps?.lit?1:0,lamps?.corner.x??0,lamps?.corner.y??0,lamps?.lamps??0,lamps?.panes??0],28)
     n.set(sun.shadow.matrix.elements,40)
     const {r,g,b}=u.hazeTint.value
-    n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT],56)
+    n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT,opens.value||1],56)
     n.set(this.street,68)
+    n.set(this.indoors,72)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
   }
   /** One frame: some rows of the next sample, and the picture as it is now. Tells whether there was one. */

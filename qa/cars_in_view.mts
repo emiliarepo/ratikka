@@ -13,7 +13,7 @@ import {Ground,hydrate} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {type TrafficData} from '../web/life/traffic/index.js'
 import {CityView} from '../web/scene/city.js'
-import {roof} from '../web/ui/photo/roofs.js'
+import {roof} from '../web/town/buildings/roofs.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
 import {loadTiles,openRegion} from './region.mjs'
 

@@ -2,6 +2,7 @@ import {initialLevel} from '../../render/levels.js'
 import {streetLight} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
+import {outputMode} from '../../render/gpu/marks.js'
 import {sides,traced,tracesAt} from '../../render/traces.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
@@ -92,10 +93,11 @@ export const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
 
 /** What cloud leaves of the colour of asphalt, setts and track beds. */
 const DULL=initialLevel.passes===3?1:.46
-/** So steeply rough stone looks up the street at the least, and half as wide as it looks. */
-const STREET_UP=.35
-/** How far it looks to either side, as a share of the way ahead. One look is some .25 wide. */
-const STREET_ASIDE=.16
+/** What a road of roughness .58 mirrors when seen along the ground, by the formula that Three has for the sun: half of it comes from less than .13 to the side
+ * and a fifth from beyond .4, and most from .14 to .9 above the horizon. Each look is about a third as wide as it is `tall`. */
+const STREET_LOOKS=[{aside:0,up:.4,tall:.75,part:.5},{aside:-.38,up:.5,tall:1.1,part:.25},{aside:.38,up:.5,tall:1.1,part:.25}] as const
+/** How rough wet slabs and setts are. */
+const FILM=.24
 export function createGround(u:GroundUniforms){
   const {sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // Where streets are cleared, snow and water are not the season of the whole picture but what lies at one place.
@@ -1535,8 +1537,8 @@ export function createGround(u:GroundUniforms){
       If(showing.greaterThan(0).and(facing.mul(level).greaterThan(.01)).and(u.night.lessThan(1)),()=>{
         const by=facing.mul(level).mul(one.sub(u.night)).toVar(),seen=vec3(0).toVar()
         // Grains lean aside too. With one look the strip of sky between two rows of houses lay on the road as a band with sharp edges.
-        for(const turn of [-STREET_ASIDE,STREET_ASIDE])
-          seen.addAssign(groundStreak(normalize(vec3(view.x.add(view.z.mul(turn)).negate(),max(abs(view.y),STREET_UP),view.z.sub(view.x.mul(turn)).negate())),float(STREET_UP*2)).mul(.5))
+        for(const {aside,up,tall,part} of STREET_LOOKS)
+          seen.addAssign(groundStreak(normalize(vec3(view.x.add(view.z.mul(aside)).negate(),max(abs(view.y),up),view.z.sub(view.x.mul(aside)).negate())),float(tall)).mul(part))
         seen.mulAssign(luminance(u.horizon).div(max(luminance(seen),1e-4)).min(1))
         const mirror=seen.mul(share.x.mul(.04).add(share.y)).mul(one.sub(look.loose)).mul(one.sub(lies)).mul(one.sub(look.soaked))
         light.indirectSpecular.assign(mix(light.indirectSpecular,mirror,by))
@@ -1652,7 +1654,9 @@ export function createGround(u:GroundUniforms){
   // One node for all tiles, or Three would write the whole shader once more for each of them.
   const position=facetPosition(u.grains.value,rock),plain=mix(look.rough,.9,look.snow)
   // Gravel and the edges of setts turn inside one pixel, and a lamp in smooth wet stone would light single pixels of them.
-  const finish=initialLevel.compact?plain:plain.pow(4).add(unevenness(look.lean).mul(2)).pow(.25).min(1)
+  const calm=initialLevel.compact?plain:plain.pow(4).add(unevenness(look.lean).mul(2)).pow(.25).min(1)
+  // Whoever follows the light by itself looks at each pixel hundreds of times, so there the stone is as smooth as it is. A film of rain fills its pores.
+  const finish=initialLevel.compact?calm:select(outputMode.lessThan(-10.5),mix(plain,plain.min(FILM),look.soaked.clamp(0,1).mul(step(plain,.72))),calm)
   function near(map:Texture,at:Vector3,skin:{map:Texture;at:Vector3},edgeMap:Texture|null,facets:boolean){
     const m=new GroundMaterial(map,at,nearLight)
     m.rock=skin.map

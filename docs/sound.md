@@ -78,6 +78,8 @@ A car is so small that its echoes come back within 3 to 10 ms. If their lengths 
 | What rushes past the window | [rush.ts](../src/scene/ears/rush.ts) | Masts, signs, trees, shelters, piers and vehicles within 5.5 m of the car. A short push of air, deeper from something big and higher at speed, on the side where it stands. A bridge overhead gives one at each end |
 | Relays, contactors, the valve of the compressor | [tram.ts](../src/audio/engine/tram.ts) | Relays with doors and brakes. Contactors only in the old cars, one after the other as they start |
 | The contactor of a cabinet in the street | `relay` in [things.ts](../src/audio/engine/things.ts) | Where the lamps of a district come on, within 900 m and never nearer than 9 m |
+| What the mains hum | [hum.ts](../src/audio/engine/hum.ts), placed by [hush.ts](../src/scene/ears/hush.ts) | From 21 to 5 o'clock, not on phones: lit shops with their fans, one stop and one grille within 22 m. 100 Hz and what lies above it, so soft that nobody notices |
+| A heavy breaker and a car alarm far off | `drop` and `alarm` in [things.ts](../src/audio/engine/things.ts) | Winter nights. Each has a place in the city and arrives after its distance at 343 m/s, softer and duller the farther away it is |
 | Sand and slipping wheels | [tram.ts](../src/audio/engine/tram.ts) | From the front wheels, for as long as the train says so |
 | A train far away | [long-distance](../src/vehicles/long-distance/index.ts) | Up to 900 m, where houses and the noise of the day leave something of it |
 
@@ -140,7 +142,7 @@ In a car the wheels, the fan and the voices behind come from around the ears (`A
 
 `node qa/replay.mjs RIDE.heard.json.gz OUT.wav` makes the sound of a ride again without a browser, with `--without` and `--only` to find what clicks. `qa.ride --log` writes the file. [`tests/stop-sound.test.mts`](../tests/stop-sound.test.mts) holds the order of a stop.
 
-`node qa/arrival.mjs STAGE OUT` lets a tram arrive at stops of the real city and writes 32 s of each: a narrow street, a square, an underpass, a park, snow and rain. It needs no browser. `--web OLD` plays another build, and `--levels` measures every source alone at 1, 10 and 50 m.
+`node qa/arrival.mjs STAGE OUT` lets a tram arrive at stops of the real city and writes 32 s of each: a narrow street, a square, an underpass, a park, snow and rain. It needs no browser. `--web OLD` plays another build, and `--levels` measures every source alone at 1, 10 and 50 m. `node qa/winter_sound.mjs STAGE OUT street above` plays a late winter night on the pavement and 700 m over it, and prints how loud each band is around its middle.
 
 What is small must stay below what is large. The loudest eighth of a second at one metre, in dB(A):
 
@@ -299,7 +301,7 @@ The three MP3s in `web/audio/raves` come from the owner’s Phase Garden project
 
 Each series of the Metro has [its own voice](../src/audio/metro/trains.ts): bass, body, wheels, rail and air as bands of noise, and the notes of its motors. [The track](../src/travel/metro/track.ts) says how it sounds at a place. Tunnel, bridge, curves, braking stretches and the width of a platform come from the map. The welds are the ones that rock the cars. How rough a stretch of rail is belongs to the place too, but is invented, for nobody has measured it. The noise is different on each side, so it stands around the ears. A knock is the rail first, then the carriage a little later and lower. A phone leaves out the lowest bass and the hum of the motors, the second side of the noise and the long echoes.
 
-In a car the rolling hides whatever is not hard. A crossing therefore strikes the floor several times harder than its bend says (`BLOW`), and the body answers 14 ms later and lower. Small knocks are lifted towards it while the wheels roll (`LIFT`), and the even part of the rolling is 4 dB softer than its physics (`EVEN`). About 175 axles a minute meet something hard on line 12. Before that lift 25 of these stood 6 dB out of the half second around them in a minute of the noon cab, and 50 with it, while the ride as a whole measures the same. A tram that stands is 12 to 15 dB quieter than one at 40 km/h.
+In a car the rolling hides whatever is not hard. A crossing therefore strikes the floor several times harder than its bend says (`BLOW`), and the body answers 14 ms later and lower. Each axle also has a hard edge between 600 and 1500 Hz (`EDGE`), 6 to 7 dB over the rolling in an X54 and 4 to 6 dB in a Valmet. Small knocks are lifted towards it while the wheels roll (`LIFT`), and the even part of the rolling is 4 dB softer than its physics (`EVEN`). About 175 axles a minute meet something hard on line 12. Before that lift 25 of these stood 6 dB out of the half second around them in a minute of the noon cab, and 50 with it, while the ride as a whole measures the same. A tram that stands is 12 to 15 dB quieter than one at 40 km/h.
 
 What to measure a ride against: real trains move by 2 to 4 dB over 4-second averages while they drive on steadily, and trams by up to 7. Above 500 Hz the two sides agree by less than .4. Knocks and doors rise within 13 to 30 ms and take 150 to 550 ms to fall by 10 dB. In a tram 40 Hz lies about 10 to 19 dB below 125 Hz.
 

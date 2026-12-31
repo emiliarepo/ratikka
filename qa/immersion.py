@@ -212,7 +212,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     for(let i=0;i<240&&(i<12||s.display.missed);i++){s.frame(1e-3,{});await new Promise(requestAnimationFrame)}
   }
   const gl=s.gl
-  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  if(gl.getError()||s.city.failed.size)throw Error('Failed scene '+[...s.city.failed,...s.display.faults??[]].join(' ').slice(0,1500))
   const {x,y,z}=s.camera.position,r=s.display.info.render
   return {x,y,z,settled:waited<3000,calls:r.drawCalls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
 }"""
@@ -264,7 +264,7 @@ MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
     }
     old.push(y)
   }
-  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  if(gl.getError()||s.city.failed.size)throw Error('Failed scene '+[...s.city.failed,...s.display.faults??[]].join(' ').slice(0,1500))
   return {shimmer:+(total/n).toFixed(3),jumps:+(100*worst/n).toFixed(3)}
 }"""
 DRIVES = [('12-0', 700, 'cab', 13, 'clear', 'summer'), ('12-1', 7000, 'cab', 13, 'clear', 'summer'),
@@ -331,6 +331,8 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None, hei
         # On a busy computer the graphics card can answer too late. The game then draws with WebGL 2, which looks different.
         if os.environ.get('FALLBACK') or page.evaluate("player.stage.display.api??'WebGPU'") == 'WebGPU':
             keep_step(page)
+            # Every ride draws a real day of its season, so two pictures of eleven in January had a red sun and a white one.
+            page.evaluate('()=>{const {calendar}=player.stage;if(calendar)calendar.fixed=false}')
             return page
         del errors[heard:]
     raise SystemExit('The game got no WebGPU twice and drew with WebGL 2, so no picture was taken. Run it again when the computer is less busy.')

@@ -200,7 +200,7 @@ export function* x34Steps({
   }
   update();
   const { x, y, z } = spec.driver;
-  cabIn(a, { eye: spec.driver, desk: 1.45, top: 2.64, crew: number });
+  cabIn(a, { eye: spec.driver, desk: 1.45, top: 2.64, crew: number, controls: controls?.desk });
   const driverEye = { section: 0, position: new T.Vector3(x, y, z), yaw: 0, pitch: driverSeat.pitch };
   const passenger = seats.find((s) => s.section === 0 && s.x > 0.8 && s.facing === 1)!;
   return {

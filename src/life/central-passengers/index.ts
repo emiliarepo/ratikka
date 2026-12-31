@@ -1,3 +1,7 @@
+import {texture,vec4} from 'three/tsl'
+import {dress} from '../../render/dress.js'
+import {initialLevel} from '../../render/levels.js'
+import {tracedHere} from '../../render/optics/rooms.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import type {Position} from '../../vehicles/saloon/index.js'
@@ -32,8 +36,11 @@ function contacts(group:Group,count:number){
   }
   const map=new DataTexture(pixels,32,32)
   map.needsUpdate=true
+  const material=new MeshBasicMaterial({map,transparent:true,depthWrite:false})
+  // Each figure has a shade of its own below the feet, and in traced light that is enough.
+  if(initialLevel.passes===3)dress(material,{colorNode:vec4(0,0,0,texture(map).a.mul(tracedHere().oneMinus()))})
   const mesh=new InstancedMesh(new PlaneGeometry(.89,1.15).rotateX(-Math.PI/2),
-    new MeshBasicMaterial({map,transparent:true,depthWrite:false}),count)
+    material,count)
   mesh.frustumCulled=false
   group.add(mesh)
   return mesh

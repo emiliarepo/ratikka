@@ -14,7 +14,7 @@ export class Beyond{
     this.cars=Array.from({length:CARS},()=>({left:0,long:1,loud:0,side:0,heavy:false,road:new Band(rate,420,.7),haze:new Low(rate,600),wheels:new Low(rate,120),thud:new Low(rate,85),bump:0,fall:0}))
   }
   /** `city` is how busy it is, from 0 to 1. */
-  run(left:Float32Array,right:Float32Array,city:number){
+  run(left:Float32Array,right:Float32Array,city:number,still=1){
     const {noise,rate}=this,dt=BLOCK/rate
     this.wait-=dt*(.25+.75*city)
     if(this.wait<=0){
@@ -38,7 +38,7 @@ export class Beyond{
       if(car.heavy&&noise.chance(dt*.9)){car.bump=noise.between(.4,1);car.fall=Math.exp(-1/(rate*noise.between(.03,.09)))}
       let e=was
       for(let i=0;i<BLOCK;i++){
-        const x=noise.next(),s=car.loud*Math.sqrt(city)*(e+=step)*(2.2*car.haze.run(car.road.run(x))+2.6*car.wheels.run(x)+22*car.thud.run(x*(car.bump*=car.fall)))
+        const x=noise.next(),s=still*car.loud*Math.sqrt(city)*(e+=step)*(2.2*car.haze.run(car.road.run(x))+2.6*car.wheels.run(x)+22*car.thud.run(x*(car.bump*=car.fall)))
         left[i]+=l*s
         right[i]+=r*s
       }
