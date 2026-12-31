@@ -1,7 +1,8 @@
 import './core/arrived.js'
 import {askAhead} from './core/ahead.js'
 import {part,recovering,restart} from './core/part.js'
-import {liveTitle,recommended,startGraphics,startingReduction,validLevel} from './render/levels.js'
+import {avoidsWebGPU,offersWebGPU} from './render/gpu/device.js'
+import {levels,limitGraphics,liveTitle,recommended,startGraphics,startingReduction,validLevel} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
 import {opening} from './core/browser.js'
 import type {MetroStart} from './travel/metro/journey.js'
@@ -388,10 +389,16 @@ answerLongPress(document)
 // Many files of the game build something for the graphics step while they load, so choose it before the first of them comes.
 const preferred=getItem('preferences'),wish=plain(preferred)?preferred.graphics:undefined,step=validLevel(wish)?wish:recommended
 startGraphics(step-startingReduction(step))
-if(shouldBypass())void boot()
+// Only Ultra needs to know this early what the browser can do.
+const settled=levels[step].deep?(async()=>{
+  limitGraphics(!new URLSearchParams(location.search).has('webgl')&&!avoidsWebGPU()&&await offersWebGPU((navigator as {gpu?:GPU}).gpu,{powerPreference:'high-performance',featureLevel:'compatibility'}))
+  startGraphics(step)
+})():undefined
+if(shouldBypass())void Promise.resolve(settled).then(()=>boot())
 else{
   const shell=mountShell()
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  requestAnimationFrame(()=>requestAnimationFrame(async()=>{
+    await settled
     shell.preload()
     if(!shell.launch)void boot(shell)
   }))

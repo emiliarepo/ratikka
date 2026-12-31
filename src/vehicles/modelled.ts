@@ -2,6 +2,7 @@ import {BufferAttribute,BufferGeometry,Color,Group,Matrix4,Mesh,Vector3,type Mat
 import {complete,type Work} from '../core/works.js'
 import type {Model} from '../render/models.js'
 import type {Finish} from './artic/geometry.js'
+import {PANEL,PANELS} from './artic/polish.js'
 
 /** What a material of a model is in the game. `surface` is the code that the paint of a tram knows, and `worn` the colour where hands and brushes
  * have rubbed an edge. */
@@ -11,6 +12,28 @@ export type Coats=Readonly<Record<string,Coat>>
 export interface Placed {part:string;level?:number;at?:Matrix4}
 type Finishes=Readonly<Record<Coat['finish'],Material>>
 interface Lists {p:Float32Array;n:Float32Array;c:Float32Array;s:Uint8Array;i:Uint32Array;points:number;corners:number}
+
+/** Points of a shape that hang together, by a number for each such sheet. Colours meet within a sheet, so what lies at one place is one point. */
+function sheets(position:Float32Array,index:ArrayLike<number>){
+  const count=position.length/3,up=new Uint32Array(count),there=new Map<number,number>()
+  const root=(i:number)=>{while(up[i]!==i)i=up[i]=up[up[i]];return i}
+  for(let i=0;i<count;i++){
+    // Tenths of a millimetre, for up to 3 m to each side, 1 m below the rails and 20 m along. That many still fit in a whole number.
+    const at=(k:number,least:number)=>Math.round((position[3*i+k]+least)*1e4),key=(at(0,3)*1e5+at(1,1))*4e5+at(2,20),first=there.get(key)
+    up[i]=first??i
+    if(first===undefined)there.set(key,i)
+  }
+  for(let i=0;i<index.length;i+=3)for(const k of [1,2]){
+    const a=root(index[i]),b=root(index[i+k])
+    if(a!==b)up[Math.max(a,b)]=Math.min(a,b)
+  }
+  const names=new Map<number,number>()
+  return up.map((_,i)=>{
+    const own=root(i),name=names.get(own)??names.size
+    names.set(own,name)
+    return name
+  })
+}
 
 const spot=new Vector3(),still=new Matrix4()
 
@@ -36,11 +59,14 @@ export function* coatedSteps({materials,parts}:Model,placed:readonly Placed[],co
     }
     for(let i=0;i<shape.index.length;i+=3)size(own[shape.material[shape.index[i]]]!.finish).corners+=3
   }
-  const lists=new Map<Coat['finish'],Lists>()
+  const lists=new Map<Coat['finish'],Lists>(),known=new Map<unknown,Uint32Array>()
+  let turn=0
   for(const [finish,{points,corners}] of sizes)lists.set(finish,{p:new Float32Array(3*points),n:new Float32Array(3*points),c:new Float32Array(3*points),
     s:new Uint8Array(points),i:new Uint32Array(corners),points:0,corners:0})
   for(const {part,level=0,at=still} of placed){
-    const {position,normal,open,wear,material,index}=parts.get(part)![level],now=new Uint32Array(open.length),mirrored=at.determinant()<0
+    const {position,normal,open,wear,material,index}=parts.get(part)![level],now=new Uint32Array(open.length),mirrored=at.determinant()<0,sheet=known.get(position)??sheets(position,index)
+    known.set(position,sheet)
+    turn+=11
     for(let i=0;i<open.length;i++){
       const kind=material[i],coat=own[kind]!,colour=bare[kind]!,rubbed=worn[kind],to=lists.get(coat.finish)!,k=to.points++,o=3*k
       now[i]=k
@@ -51,7 +77,7 @@ export function* coatedSteps({materials,parts}:Model,placed:readonly Placed[],co
       to.c[o]=(colour.r+(rubbed?rubbed.r-colour.r:0)*rub)*shade
       to.c[o+1]=(colour.g+(rubbed?rubbed.g-colour.g:0)*rub)*shade
       to.c[o+2]=(colour.b+(rubbed?rubbed.b-colour.b:0)*rub)*shade
-      to.s[k]=coat.surface??0
+      to.s[k]=(coat.surface??0)+PANEL*(1+(sheet[i]*7+turn)%PANELS)
     }
     for(let i=0;i<index.length;i+=3){
       const to=lists.get(own[material[index[i]]]!.finish)!

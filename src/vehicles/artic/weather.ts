@@ -3,6 +3,8 @@ import { abs, float, floor, fract, length, max, min, mix, select, smoothstep, sq
 import { grain, speckAt } from '../../render/gpu/grain.js';
 import { pixel } from '../saloon/wear.js';
 import { carRain, roofSnow } from '../cars/paintwork.js';
+import { rainClock } from '../../render/rain/air.js';
+import { axle } from './polish.js';
 
 export { carRain };
 type F = Node<'float'>;
@@ -14,6 +16,12 @@ const film = () => mix(vec3(0.088, 0.072, 0.056), vec3(0.34, 0.35, 0.36), roofSn
 /** Edges that hold water back and let it go in drops: the gutter, the panels over the windows, their sills, and the edge of the skirt.
  * As the height of the edge, how far below it the marks reach, and how dark they are. */
 const edges = [[2.905, 0.22, 0.4], [2.38, 0.16, 0.22], [1.143, 0.5, 0.46], [0.56, 0.3, 0.4]] as const;
+
+/** Where the wheels throw what lies on the rails: up behind each of them, both ways, as the car runs both ways. */
+const thrown = (p: V3, clouds: F) => {
+  const far = abs(abs(p.z.sub(axle)).sub(1.35)).toVar();
+  return smoothstep(0.1, 1.15, far.add(clouds.mul(0.35))).oneMinus().mul(smoothstep(0.25, 1.05, p.y.add(clouds.mul(0.5)).sub(0.2)).oneMinus());
+};
 
 /** What wind, water and wheels leave on the paint. `p` is a place on the body and `along` how far it is along the wall there. */
 export function streaked(paint: V3, p: V3, along: F, flat: F) {
@@ -39,7 +47,9 @@ export function streaked(paint: V3, p: V3, along: F, flat: F) {
   // The wheels throw their water behind the bogies, and it dries in clouds.
   const clouds = grain(vec2(along.mul(1.7), p.y.mul(3.3))).mul(0.6).add(grain(vec2(along.mul(6.1), p.y.mul(11))).mul(0.4)).toVar();
   const low = smoothstep(0.2, 1.15, p.y.add(clouds.mul(0.4)).sub(0.2)).oneMinus();
-  const share = marks.add(low.mul(clouds.mul(0.5).add(0.12))).add(clouds.mul(0.035)).mul(flat).clamp(0, 0.75)
+  // The brush of the washing hall misses the hollows and leaves long pale bands along the car.
+  const washed = grain(vec2(along.mul(0.55), p.y.mul(23))).mul(0.6).add(grain(vec2(along.mul(1.3), p.y.mul(61))).mul(0.4)).sub(0.45).max(0);
+  const share = marks.add(low.mul(clouds.mul(0.62).add(0.14).add(roofSnow.mul(0.16)))).add(thrown(p, clouds).mul(clouds.mul(0.6).add(0.2))).add(clouds.mul(0.035)).add(washed.mul(0.09)).mul(flat).clamp(0, 0.75)
     // Rain washes the thin film away and darkens the rest.
     .mul(carRain.mul(-0.35).add(1)).toVar();
   const light = max(paint.x, max(paint.y, paint.z));
@@ -70,8 +80,21 @@ export function beaded(paint: V3, sky: V3, p: V3, along: F, flat: F) {
   return out;
 }
 
+/** The row of drops that hang from the edge of a roof at the height `edge`. Each swells until it falls, and the wind of a ride shakes them off early. */
+export function hanging(paint: V3, sky: V3, p: V3, along: F, edge: F, flat: F, ride: F) {
+  const close = smoothstep(0.0012, 0.0034, pixel).oneMinus().mul(carRain).mul(flat).toVar();
+  const cell = along.div(0.027).toVar(), column = floor(cell).toVar(), luck = speckAt(vec3(column, 3, 11)).toVar(), other = speckAt(vec3(column, 7, 5)).toVar();
+  const ripe = fract(rainClock.mul(luck.mul(0.16).add(0.07)).add(other)).toVar(), size = ripe.sqrt().mul(0.0062).add(0.0022).mul(abs(ride).mul(-0.55).add(1)).toVar();
+  // It is round below and drawn out to the edge above.
+  const from = vec2(fract(cell).sub(0.5).sub(luck.sub(0.5).mul(0.5)).mul(0.027), edge.sub(p.y).sub(size.mul(0.5))).toVar();
+  const at = from.div(vec2(size, size.mul(1.35))).toVar(), inside = smoothstep(0.75, 1.05, length(at)).oneMinus().mul(step(other, 0.72)).mul(close).toVar();
+  // A drop turns the street upside down: the light of the sky lies in its foot, and its top is dark.
+  const foot = smoothstep(-0.1, 0.85, at.y), glint = smoothstep(0.1, 0.32, length(at.sub(vec2(-0.3, -0.25)))).oneMinus();
+  return mix(paint, paint.mul(0.5).add(sky.mul(foot.mul(1.1).add(glint.mul(1.6)))), inside);
+}
+
 /** Whether a place is on a wall that water runs down, from 0 to 1, and how far along it is. */
 export function onWall(normal: V3, p: V3) {
   const across = abs(normal.x), forward = abs(normal.z);
-  return { flat: smoothstep(0.5, 0.85, sqrt(across.mul(across).add(forward.mul(forward)))), along: select(across.greaterThan(forward), p.z, p.x.add(40)) };
+  return { side: step(forward, across), flat: smoothstep(0.5, 0.85, sqrt(across.mul(across).add(forward.mul(forward)))), along: select(across.greaterThan(forward), p.z, p.x.add(40)) };
 }

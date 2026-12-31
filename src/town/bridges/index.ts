@@ -1,9 +1,12 @@
 import {complete} from '../../core/works.js'
 import type {RenderBridge} from './profile.js'
 import type {Finish,DeckUniforms} from './finish.js'
-import {deckFinish,studyWeather,underDeck} from './finish.js'
+import {barred,deckFinish,veiled,studyWeather,underDeck} from './finish.js'
 import {dress,painted} from '../../render/dress.js'
+import {holdsThin} from '../../render/slim.js'
+import {initialLevel} from '../../render/levels.js'
 import {frosts,rimed} from '../../render/rime.js'
+import {seaworn} from '../../render/waterline.js'
 import {Group,Mesh,MeshStandardMaterial,DoubleSide,Vector3,type Camera,type MeshStandardMaterialParameters} from 'three'
 import {batch, texture, frame} from './mesh.js'
 import {deck} from './deck.js'
@@ -35,7 +38,9 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
   // The girders are warm from below, where the water is open. Stays are thin, and turn white all around. Trams shake most
   // of it off the railing, which would stripe the view from a seat in white otherwise.
-  const frosted=(share:number)=>frosts()?dress(material(),{colorNode:rimed(painted,share)}):undefined
+  const frosted=(share:number)=>frosts()?dress(material(),{colorNode:seaworn(rimed(painted,share))}):undefined
+  // Piers and abutments that stand in the sea carry the mark of its waves.
+  const inSea=(own:MeshStandardMaterial)=>initialLevel.deep?dress(own,{colorNode:seaworn(painted)}):own
   const plain=frosted(.42)??material(),thin=frosted(.95)??plain,rail=frosted(.45)??plain
   const tower=material({emissive:0xffd9ae,emissiveIntensity:0}),cable=bridges.find(b=>b.kind==='cable')
   if(cable){
@@ -44,10 +49,11 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   }
   const materials={
     plain, fine:rail, stay:thin, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
-    pave:paving('PAVERS'),stone:material({map:texture('stone')}),
-    fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
+    pave:paving('PAVERS'),stone:inSea(material({map:texture('stone')})),
+    ...holdsThin()&&{veil:veiled(material({transparent:true,depthWrite:false,forceSinglePass:true,roughness:.49}))},
+    fins:holdsThin()?barred(material({alphaToCoverage:true,roughness:.49}),texture('fins')):material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower,
-    pier:material({emissive:0xffe6c1,emissiveIntensity:0}),
+    pier:inSea(material({emissive:0xffe6c1,emissiveIntensity:0})),
     beacon:material({emissive:0xff1404}),
     lamp:material({emissive:0xffe6c6,emissiveIntensity:0}),
     strip:material({emissive:0xffd9a8,emissiveMap:texture('strip'),emissiveIntensity:0})
@@ -63,16 +69,15 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   }
   const fine=group.children.filter((o):o is Mesh=>o instanceof Mesh&&o.name.endsWith(' / fine')),eye=new Vector3()
   // The cables stay as long as the fine work around them, whose box reaches farther.
-  const stays=new Map(fine.map(mesh=>[mesh,group.getObjectByName(mesh.name.replace(/fine$/,'stay'))]))
+  const stays=new Map(fine.map(mesh=>[mesh,['stay','cables'].map(part=>group.getObjectByName(mesh.name.replace(/fine$/,part)))]))
   function update({time=0,night=0,weather:sky}:Lighting={},camera?:Camera){
     if(camera){
       eye.setFromMatrixPosition(camera.matrixWorld)
       const reach=FINE*camera.projectionMatrix.elements[5]/WIDE
       // A bridge stands where it was built.
       for(const mesh of fine){
-        const stay=stays.get(mesh)
         mesh.visible=mesh.geometry.boundingBox!.distanceToPoint(eye)<reach
-        if(stay)stay.visible=mesh.visible
+        for(const stay of stays.get(mesh)??[])if(stay)stay.visible=mesh.visible
       }
     }
     if(!weather){u.t.value=time;u.rain.value=u.falling.value=sky==='rain'?1:0}

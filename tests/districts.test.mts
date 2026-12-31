@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {classifyDistrict,DISTRICT_PROFILES,resolveFacadeSpec,type DistrictId} from '../web/town/buildings/residential/districts.js'
+import {classifyDistrict,DISTRICT_PROFILES,resolveFacadeSpec,coursed,type DistrictId} from '../web/town/buildings/residential/districts.js'
 import {fitsWallSpan,layout,type Residence} from '../web/town/buildings/residential/layout.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
-import {clearRuns} from '../web/town/buildings/residential/trim.js'
+import {clearRuns,decorateWalls} from '../web/town/buildings/residential/trim.js'
 import {paintedWalls} from '../web/town/buildings/index.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 import * as T from 'three'
@@ -126,8 +126,8 @@ test('resolveFacadeSpec honours Helsinki Building Register facade materials (bri
 })
 
 // Every box of the trim batch with its centre, its half width along the wall and its height.
-function trimBoxes(buildings:unknown[],x=-576,z=-3072){
-  const kit=createResidential()
+function trimBoxes(buildings:unknown[],x=-576,z=-3072,fronts?:unknown){
+  const kit=createResidential(fronts)
   const tile={
     key:'test',x,z,i:0,k:0,factor:1,dim:194,version:1,
     h:new Int16Array(193*193),ground:new Uint8Array(194*194),blocked:new Uint8Array(Math.ceil(193*193/8)),
@@ -170,6 +170,92 @@ test('district trim never crosses a painted window or door',()=>{
     }
     assert.ok(checked>3,`${kind} keeps its trim`)
   }
+})
+
+test('no band of a wall runs across the window or the door of a shop',()=>{
+  const [x,z]=[-576,-3072],b={...boxBuilding(0,0,26,14,20,{kind:'office',year:1980,floors:5}),facade:'concrete'}
+  b.rings=[[[[x+96-13,z+96-7],[x+96+13,z+96-7],[x+96+13,z+96+7],[x+96-13,z+96+7]]]]
+  const painted=paintedWalls(b,x+96,z+96)!,wall=painted.walls.find(w=>w.hi-w.lo>25)!,a=wall.at(wall.lo,0),c=wall.at(wall.hi,0)
+  /** The bands on this wall at the first floor and at the second, with the shops standing `y` above the foot of the house. */
+  const bands=(y:number)=>{
+    const shop={y,width:7,kind:'cafe',name:'Kahvila'},fronts={[b.id]:[{wall:[a.x,a.z,c.x,c.z],shops:[{...shop,x:5,id:'n1'},{...shop,x:19,id:'n2'}],doors:[],street:null}]}
+    const on=trimBoxes([b],x,z,fronts).flatMap(({p,s,dx,dz})=>{
+      const u=(p.x-a.x)*wall.dx+(p.z-a.z)*wall.dz,out=-(p.x-a.x)*wall.dz+(p.z-a.z)*wall.dx
+      return dx*wall.dx+dz*wall.dz>.99&&Math.abs(out)<.3&&s.x>1.5&&s.y<.5?[{from:u-s.x/2,to:u+s.x/2,y:p.y}]:[]
+    })
+    return [1,2].map(j=>on.filter(o=>Math.abs(o.y-j*painted.storey)<.05))
+  }
+  const [level,above]=bands(.5)
+  assert.ok(level.length&&level.every(o=>[5,19].every(at=>o.to<=at-3.5+.01||o.from>=at+3.5-.01)),'on a nearly level street the shops cover the line between the floors')
+  assert.ok(above.some(o=>o.to-o.from>20))
+  // The street has climbed so far that the line would run across the glass.
+  const [low,next]=bands(painted.storey-2)
+  assert.deepEqual(low,[])
+  assert.ok(next.some(o=>o.to-o.from>20),'the floors above keep theirs')
+})
+
+/** A plaster house of 26 m from before the war, and what `decorateWalls` puts on its long wall with these shops, each from one side to the other. */
+function moulded(climb=0){
+  const [x,z]=[-576,-3072],b={...boxBuilding(0,0,26,14,20,{kind:'functional',year:1936,floors:6}),facade:'plaster'}
+  b.rings=[[[[x+96-13,z+96-7],[x+96+13,z+96-7],[x+96+13,z+96+7],[x+96-13,z+96+7]]]]
+  const painted=paintedWalls(b,x+96,z+96)!,wall=painted.walls.find(w=>w.hi-w.lo>25)!,a=wall.at(wall.lo,0),c=wall.at(wall.hi,0),tile={key:'test',x,z,i:0,k:0,factor:1,dim:194,h:new Int16Array(193*193),ground:new Uint8Array(194*194),blocked:new Uint8Array(4657),edgePixels:{},props:[],plants:[],buildings:[b]} as unknown as Tile
+  const spec=resolveFacadeSpec({x,z,kind:b.kind,facade:b.facade,year:b.year,floors:b.floors,seed:b.seed})
+  assert.ok(spec.stringCourse)
+  // Along the wall the street rises by `climb` centimetres a metre.
+  for(let i=0;i<tile.h.length;i++)tile.h[i]=climb*(i%193-83)
+  const put=(y:number,shops:readonly (readonly [number,number])[])=>{
+    const out:{part:string;from:number;to:number;y:number;top:number}[]=[]
+    const fit=(part:string,[px,py,pz,dx,dz]:readonly number[],[w,h]:readonly number[],{wide=1}:{wide?:number}={})=>{
+      const u=(px-a.x)*wall.dx+(pz-a.z)*wall.dz
+      if(wide===1&&dx*wall.dx+dz*wall.dz>.99&&Math.abs((pz-a.z)*wall.dx-(px-a.x)*wall.dz)<.3)out.push({part,from:u-w/2,to:u+w/2,y:py,top:py+h})
+      return []
+    }
+    const row={wall:[a.x,a.z,c.x,c.z],shops:shops.map(([l,h],i)=>({x:(l+h)/2,y,width:h-l,kind:'cafe',name:'Kahvila',id:'n'+i})),doors:[],street:null}
+    decorateWalls(b,b,tile,true,[],spec,[row],{fit} as unknown as Parameters<typeof decorateWalls>[7])
+    return out
+  }
+  return {put,storey:painted.storey}
+}
+
+test('the moulded ledge of Ultra keeps off the glass of shops too, and no short piece hangs beside one',()=>{
+  const {put,storey}=moulded()
+  /** The metres of ledge with a shop from 2 to 9 m and one from `from` to 23 m, `y` above the foot of the house. */
+  const ledge=(y:number,from:number)=>put(y,[[2,9],[from,23]]).filter(o=>o.part==='course').reduce((sum,o)=>sum+o.to-o.from,0)
+  const level=storey-3.2
+  assert.ok(Math.abs(ledge(level,16)-6.3)<.4,'a long piece between two shops stays')
+  assert.equal(ledge(level,11),0,'a short one goes')
+  assert.equal(ledge(storey-2,16),0,'none runs across the glass')
+})
+
+test('between two shops the stone foot of a house is one piece at one height from frame to frame',()=>{
+  const {put}=moulded(6)
+  let whole=0
+  // Where a window of the cellar is in the way there is none.
+  for(let left=6;left<16;left+=.5){
+    const on=put(.6,[[2,left],[left+2.4,23]]).filter(o=>o.from>left-.5&&o.to<left+2.9),foot=on.filter(o=>/^(rock|slab)-/.test(o.part)),caps=on.filter(o=>o.part==='plinth')
+    for(const o of [...foot,...caps])assert.ok(Math.abs(o.from-left)<.02&&Math.abs(o.to-left-2.4)<.02,`a pier from ${left} has a stone from ${o.from} to ${o.to}`)
+    assert.equal(new Set(caps.map(o=>o.y)).size,caps.length?1:0)
+    if(foot.length)whole++
+  }
+  assert.ok(whole>5,`only ${whole} piers have a foot`)
+})
+
+test('the thin bands of an office cast nothing into the shadow map, and its wall is told to paint their shade',()=>{
+  const [x,z]=[-576,-3072],b={...boxBuilding(0,0,26,14,20,{kind:'office',year:1975,floors:6}),facade:'concrete'}
+  b.rings=[[[[x+96-13,z+96-7],[x+96+13,z+96-7],[x+96+13,z+96+7],[x+96-13,z+96+7]]]]
+  assert.deepEqual(coursed(b),{course:false,bands:true})
+  assert.equal(coursed({...b,type:'block'}).bands,false,'a block has a trim of its own')
+  const tile={key:'test',x,z,i:0,k:0,factor:1,dim:194,h:new Int16Array(193*193),ground:new Uint8Array(194*194),blocked:new Uint8Array(4657),edgePixels:{},props:[],plants:[],buildings:[b]} as unknown as Tile
+  const spec=resolveFacadeSpec({x,z,kind:b.kind,facade:b.facade,year:b.year,floors:b.floors,seed:b.seed})
+  type Batch=Parameters<typeof decorateWalls>[4]
+  const solids:Batch=[],thin:Batch=[],tall=({0:m}:Batch[number])=>Math.abs(m.elements[5]-.34)<.001&&Math.abs(Math.hypot(m.elements[8],m.elements[10])-.07)<.001
+  decorateWalls(b,b,tile,true,solids,spec,undefined,{fit:()=>[]} as unknown as Parameters<typeof decorateWalls>[7],thin)
+  assert.ok(thin.length>4&&thin.every(tall))
+  assert.equal(solids.filter(tall).length,0)
+  // High keeps them in the one batch that it draws.
+  const plain:Batch=[]
+  decorateWalls(b,b,tile,true,plain,spec)
+  assert.ok(plain.some(tall))
 })
 
 test('a sloping foundation leaves the coping level and adds no windows or doors',()=>{

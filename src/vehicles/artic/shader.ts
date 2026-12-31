@@ -7,6 +7,7 @@ import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,cross,dFdx,dFdy,diffuseC
 import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
 import {showing} from '../../render/rainlight/around.js'
+import {lacquerMirror} from '../../render/rainlight/trace.js'
 import {SheenMaterial,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
@@ -18,7 +19,8 @@ import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/s
 import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,gleaming,lampsByDay,mirrored,nestled,roomLight,ruling,sheet,streaking,toDoor,toEntry} from '../saloon/daylit.js'
 import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
-import {beaded,carRain,onWall,streaked} from './weather.js'
+import {beaded,carRain,hanging,onWall,streaked} from './weather.js'
+import {PANEL,bentRay,deepened,dragged,evenPanel,glossy,heading,lines,sunIn,vivid,wetNight} from './polish.js'
 import {modelled} from '../../render/models.js'
 import {lying} from '../../render/materials.js'
 import {flowing,rivulets} from '../../render/rain/walls.js'
@@ -26,7 +28,7 @@ import {grain} from '../../render/gpu/grain.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
-interface Coat {daylight:{value:number};/** 1 while the eye is outside the vehicle. */outdoors:{value:number};atlas:Texture;mark:Vector3;stable:boolean;room:Room}
+interface Coat {daylight:{value:number};/** How far the wind of the ride drags the rain back, in metres for each metre that it falls. */drag:{value:number};/** 1 while the eye is outside the vehicle. */outdoors:{value:number};atlas:Texture;mark:Vector3;stable:boolean;room:Room}
 type Sum=Parameters<Parameters<typeof seen>[0]>[0]
 class TramMaterial extends SheenMaterial {
   constructor(readonly coat:Coat,shape:ConstructorParameters<typeof SheenMaterial>[0]){super(shape)}
@@ -44,7 +46,10 @@ const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const outdoorsNow=ownNumber<TramMaterial>(m=>m.coat.outdoors.value)
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
-const one=float(1),surface=varying(attribute<'float'>('surfaceId','float'))
+const one=float(1),coded=varying(attribute<'float'>('surfaceId','float'))
+/** The number of a panel, which a model brings on top of the code of its surface. */
+const numbered=floor(coded.add(.5).div(PANEL)),surface=modelled()?coded.sub(numbered.mul(PANEL)):coded
+const drag=ownNumber<TramMaterial>(m=>m.coat.drag.value).mul(heading)
 
 // A small fixed pitch error per pane, independent of the camera.
 const paneRay=()=>{
@@ -75,12 +80,14 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
     a.assign(min(.89,rim.mul(.27).add(mix(.50,.70,pane.live))))
     if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
       // A true mirror needs the share that glass has: little of what falls straight on it, and most along the side.
-      const share=pow(one.sub(facing.clamp(0,1)),5).mul(.86).add(.12).toVar()
+      const share=pow(one.sub(facing.clamp(0,1)),5).mul(.8).add(mix(.12,.19,daylight)).toVar()
+      // By day the street stands in far more light than the saloon, and a picture shows both alike.
+      reflected.assign(mix(reflected.mul(daylight.mul(.5).add(1)),vivid(reflected,one),daylight.oneMinus().mul(.45)))
       a.assign(share.mul(.62).add(.38))
       sum.assign(lit.mul(.05).add(reflected.mul(share)).div(a))
       // Rain on the outside of the pane: round drops and rivers before the lit saloon.
       if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(18)),()=>{
-        const {flat,along}=onWall(normalLocal,place),at=along.toVar(),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),bare=sum.toVar(),run=rivulets(at,place.y,pixel)
+        const {flat,along,side}=onWall(normalLocal,place),at=dragged(along,place.y,side,drag).toVar(),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),bare=sum.toVar(),run=rivulets(at,place.y,pixel)
         If(length(positionView).lessThan(9),()=>{sum.assign(beaded(sum,sky,place,at,flat))})
         sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
         // Water holds back a little of what lies behind it.
@@ -456,9 +463,11 @@ const saloon=seen((sum,light)=>{
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
+    const soiled=float(0).toVar()
     if(modelled()){
       const {flat,along}=onWall(normalLocal,p),dirt=streaked(sum,p,along.toVar(),flat.mul(coat.mul(.7).add(.3)))
       share.mulAssign(one.sub(dirt.share.mul(.7)))
+      soiled.assign(dirt.share)
       sum.assign(dirt.paint)
     }
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
@@ -477,8 +486,30 @@ const saloon=seen((sum,light)=>{
     // Polish is on the coloured sheets and, from end to end between the windows, on black glass. The bellows have none.
     const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(openSky).toVar()
     // Sprayed paint is never as flat as glass.
-    const street=truly(ray,()=>image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03),band.lessThan(.001)).toVar()
-    sum.assign(coated(street).add(street.mul(band)))
+    const rough=()=>{
+      const street=truly(ray,()=>image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03),band.lessThan(.001)).toVar()
+      sum.assign(coated(street).add(street.mul(band)))
+    }
+    if(!modelled()){rough();return}
+    // Rubber, dull plastic and grey bellows are dark and have no colour of their own. All else is lacquered.
+    const bright=max(rgb.r,max(rgb.g,rgb.b)),pigment=bright.sub(min(rgb.r,min(rgb.g,rgb.b))).div(bright.max(.001))
+    If(showing.greaterThan(0).and(coat.greaterThan(.3)).and(bright.greaterThan(.21).or(pigment.greaterThan(.35))).and(length(positionView).lessThan(75)),()=>{
+      const {along,side}=onWall(normalLocal,p),wet=carRain.mul(smoothstep(10,22,length(positionView)).oneMinus()).toVar(),lean=float(0).toVar(),cover=float(0).toVar(),dark=daylight.oneMinus().toVar()
+      If(wet.greaterThan(.02),()=>{
+        const run=rivulets(dragged(along,p.y,side,drag),p.y,pixel)
+        lean.assign(run.lean)
+        cover.assign(run.cover.mul(wet))
+      })
+      const {ray,facing}=bentRay({normal:normalView,p,along,panel:select(numbered.greaterThan(.5),numbered,evenPanel(p.z)),aged:valmet,run:{lean,cover}})
+      // On a round edge a pixel holds a whole street, and one lamp of it would sparkle.
+      const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
+      // Dirt lies over the clear coat and takes its shine.
+      const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(openSky).toVar()
+      const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning)),dark).toVar()
+      street.addAssign(lines(ray,p.y,along).mul(dark))
+      const sunlit=smoothstep(.12,.5,max(light.directDiffuse.r,max(light.directDiffuse.g,light.directDiffuse.b)).div(max(rgb.r,max(rgb.g,rgb.b)).max(.03))).mul(daylight)
+      sum.assign(sum.mul(skirt).mul(.9).mul(wetNight(p.y,dark)).mul(deepened(rgb,daylight,mix(.65,.75,calm))).mul(share.oneMinus()).add(street.mul(share)).add(sunIn(ray,sunlit).mul(share)))
+    }).Else(rough)
   })
   // The desk and the bulkhead of the old tram screen its cab floor from both the sky and the saloon.
   If(valmet.greaterThan(.5).and(p.z.lessThan(-3.42)).and(p.y.lessThan(1.5)).and(p.y.greaterThan(.89)).and(abs(p.x).lessThan(.8)).and(length(positionView).lessThan(2.14)),()=>{
@@ -486,10 +517,12 @@ const saloon=seen((sum,light)=>{
     sum.assign(rgb.mul(shade).mul(daylight.mul(.62).add(.38)).add(sum.mul(.12)))
   })
   if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(22)).and(surface.lessThan(1.5).or(surface.greaterThan(BLACK-.5))),()=>{
-    const {flat,along}=onWall(normalLocal,p),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),at=along.toVar()
+    const {flat,along,side}=onWall(normalLocal,p),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),at=dragged(along,p.y,side,drag).toVar()
     If(length(positionView).lessThan(9),()=>{sum.assign(beaded(sum,sky,p,at,flat))})
     const run=rivulets(at,p.y,pixel)
     sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
+    // Where the roof ends over the windows of the X54, the X34 and the old tram. At night the drops hold the light of the street.
+    If(length(positionView).lessThan(7),()=>{sum.assign(hanging(sum,sky.add(vec3(.5,.41,.28).mul(daylight.oneMinus())),p,along,mix(mix(2.737,2.692,calm),3.0115,valmet),flat,drag))})
   })
 })
 
@@ -508,8 +541,8 @@ const interiorLight=tunnelled(light=>{
 })
 
 /** Paint and glass of one vehicle. `stable` is the calmer glass of the X34. */
-export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room,outdoors:Coat['outdoors']):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
-  const own:Coat={daylight,outdoors,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
+export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room,outdoors:Coat['outdoors'],drag:Coat['drag']):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
+  const own:Coat={daylight,outdoors,drag,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
   const paint=new TramMaterial(own,interiorLight)
   paint.side=DoubleSide
   paint.roughnessNode=finish
@@ -518,5 +551,5 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   paint.userData.panels=true
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,roughness:.16,forceSinglePass:true})
-  return {paint:steady(paint,atlas,daylight,outdoors,...initialLevel.compact?[]:[streetSun.edition],...follows()?[sheet()]:[]),glass:steady(glass,atlas,daylight,outdoors)}
+  return {paint:steady(paint,atlas,daylight,outdoors,drag,...initialLevel.compact?[]:[streetSun.edition],...follows()?[sheet()]:[]),glass:steady(glass,atlas,daylight,outdoors,drag)}
 }
