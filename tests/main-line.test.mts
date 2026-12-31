@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {HALL,switchback,switchbacks} from '../web/stations/rail/dixi-ways.js'
 import {test} from 'node:test'
-import {Group} from 'three'
+import {Group,Ray,Vector3} from 'three'
 import {finish} from '../web/stations/rail/ground-cuts.js'
 import {platformLift,stationLifts} from '../web/stations/rail/station-lifts.js'
 import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/stations/rail/main-line.js'
-import {accessDeck} from '../web/stations/rail/access.js'
+import {bridgeEnd,stairOpenings,accessDeck} from '../web/stations/rail/access.js'
 import {Batch,xyz} from '../web/render/mesh.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 
@@ -208,4 +208,27 @@ test('Lift shafts reach both landings with the platform or sea level as the orig
     assert.ok(Math.abs(Math.min(...heights)-(frame==='haaga'?22:21.95))<1e-6)
     assert.ok(Math.abs(Math.max(...heights)-(28.81+(frame==='haaga'?2.79:2.8)))<1e-6)
   }
+})
+
+test('a railway end wall opens around the flight, keeping the stone at either side and below it',()=>{
+  const wall=new Batch()
+  const stairs=stairOpenings([{id:'flight',points:[[0,1,-5],[0,5,5]],width:2,steps:24,covered:false}])
+  bridgeEnd(wall,[-6,7,0],[6,7,0],0,stairs)
+  const hit=(x:number,y:number,d:number)=>{
+    const ray=new Ray(new Vector3(x,y,-d),new Vector3(0,0,d))
+    const at=(i:number)=>new Vector3().fromArray(wall.p,wall.i[i]*3)
+    for(let i=0;i<wall.i.length;i+=3)if(ray.intersectTriangle(at(i),at(i+1),at(i+2),false,new Vector3()))return true
+    return false
+  }
+  for(const d of [-1,1]){
+    for(const x of [-1,0,1])for(const y of [3,4.6,5.2])assert.ok(!hit(x,y,d))
+    for(const x of [-1.2,1.2])assert.ok(hit(x,4.6,d))
+    assert.ok(hit(0,2.5,d))
+    assert.ok(hit(0,6,d))
+  }
+  const ordinary=new Batch(),control=new Batch()
+  bridgeEnd(ordinary,[-6,12,0],[6,12,0],8,stairs)
+  bridgeEnd(control,[-6,12,0],[6,12,0],8,[])
+  assert.deepEqual(ordinary.p,control.p)
+  assert.deepEqual(ordinary.i,control.i)
 })
