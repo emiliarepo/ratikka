@@ -22,11 +22,15 @@ import {enamel,pane as sculptedPane,snowCap} from '../../../vehicles/cars/enamel
 import {FINEST,LINGER,rearEdge,roofLoad,sculpted} from '../../../vehicles/cars/sculpted.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
+import {DIPS} from '../../../render/gpu/beam.js'
+import {createPairs} from './pairs.js'
 import {PIN} from '../hitch.js'
 import type {FlowCar,Make} from './index.js'
 import {CLOSE,blinker,rolling,type Rolling} from './rolling.js'
 import type {Underfoot} from './underfoot.js'
 
+/** How strong both dipped lamps of a car are together on High and Ultra, and how many metres from the eye the last of their light lies. */
+const DIPPED=76,SEEN=130
 // Windows of the light shapes look as the see-through ones do from far away, so that nobody sees one change into the other.
 const glass=0x5d717c
 function van(near:boolean){
@@ -420,13 +424,13 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     if(close)windowByShape[shape]?.add(x,y,z,yaw,tilt,1,1,smoke,1,lean)
   }
   const rollInput:Rolling={id:0,x:0,z:0,yaw:0,speed:0,d:0},pinPos={x:0,y:0,z:0},lenses=[0,0,0,0]
-  const pools:Lamp[]=[]
+  const pools:Lamp[]=[],pairs=initialLevel.passes>1&&!initialLevel.compact?createPairs():undefined
   let count=0,now=0,reach=CLOSE
   return {
     group,pools,
     get count(){return count},
     /** `within` is how many metres away the round bodies start. */
-    reset(time=0,within=CLOSE){for(let i=0;i<all.length;i++)all[i].reset();turning?.reset();answers.fill(-1);sculptAnswers.clear();pools.length=0;count=0;now=time;reach=within},
+    reset(time=0,within=CLOSE){for(let i=0;i<all.length;i++)all[i].reset();turning?.reset();answers.fill(-1);sculptAnswers.clear();pools.length=0;count=0;pairs?.begin(time);now=time;reach=within},
     add(car:FleetCar,eye:{x:number;y:number;z:number},night:number){
       const a=glide?.place('car',car)??car
       const type:Make=a.type==='van'||a.type==='lorry'||a.type==='artic'||a.type==='bus'?a.type:'car',h=seed(a.id+311),pitch=a.pitch??0
@@ -493,20 +497,26 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       }
       // Use the lamp positions of the drawn body, including a turning
       // tractor. A pair of dipped beams merges on the road ahead.
-      if(night>.04&&a.d<58**2){
+      if(night>.04&&a.d<(pairs?SEEN:58)**2){
         const {front:[h,width,length],back:[red,tail,rear]}=lights[shape]
-        const power=night*(1-T.MathUtils.smoothstep(a.d,35**2,58**2))
+        const far=Math.sqrt(a.d),power=night*(1-T.MathUtils.smoothstep(a.d,35**2,58**2))
         const f=a.yaw+bend,rise=Math.sin(pitch)
         const u=Math.sin(f),v=Math.cos(f)
         const nose=artic?length-PIN:length
         const base=artic?PIN:0
         const fx=a.x-s0*base-u*nose,fz=a.z-c0*base-v*nose
         const heading=Math.atan2(-u,-v),fy=a.y+h+rise*length,fp=power*5
-        pools.push([fx-v*width,fy,fz+u*width,29,fp,.92,.95,1,heading])
-        pools.push([fx+v*width,fy,fz-u*width,29,fp,.92,.95,1,heading])
+        if(pairs){
+          const two=pairs.of(a.id,a.d),all=night*DIPPED*(1-T.MathUtils.smoothstep(far,SEEN*.6,SEEN))
+          if(two>0)for(const side of [-width,width])pools.push([fx+v*side,fy,fz-u*side,DIPS,all*two/2,.92,.95,1,heading,undefined,rise])
+          if(two<1)pools.push([fx,fy,fz,DIPS,all*(1-two),.92,.95,1,heading,undefined,rise])
+        }else{
+          pools.push([fx-v*width,fy,fz+u*width,29,fp,.92,.95,1,heading])
+          pools.push([fx+v*width,fy,fz-u*width,29,fp,.92,.95,1,heading])
+        }
         // The body hides the rear lenses and their reflections from the front.
         const seen=T.MathUtils.smoothstep((eye.x-a.x)*s0+(eye.z-a.z)*c0,-rear,rear)
-        if(seen>0){
+        if(seen>0&&power>0){
           const rx=a.x+s0*rear,ry=a.y+red-rise*rear,rz=a.z+c0*rear
           const rr=4+2*stop,rp=power*seen*(.26+.94*stop)
           pools.push([rx-c0*tail,ry,rz+s0*tail,rr,rp,1,.039,.012])
@@ -546,7 +556,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       }else lamp(spec,x,a.y,z,lit,pitch,dir,size,0,blur)
       if(!front&&a.braking&&type==='car'&&blur<1)third(a,a.y,topLamps[shape],pitch,1-blur)
     },
-    flush(){for(let i=0;i<all.length;i++)all[i].flush();near.finish()},
+    flush(){for(let i=0;i<all.length;i++)all[i].flush();near.finish();pairs?.finish()},
     /** The second half of a step, in the frame after an update. */
     step(){for(let i=0;i<all.length;i++)all[i].step()},
     dispose(){turning?.dispose();for(const m of all)m.dispose();glow.dispose();pane.dispose();busPane.dispose();carPane.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},

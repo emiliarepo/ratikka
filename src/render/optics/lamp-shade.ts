@@ -5,7 +5,8 @@ import type {Display} from '../gpu/display.js'
 import {Lamplight,WINDOW,underLamps} from '../gpu/lamplight.js'
 import {colour,four,number} from '../gpu/nodes.js'
 import {Pass,lightMap,pick,pictureNode,place} from '../gpu/passes.js'
-import {lanternLight} from '../gpu/street-pool.js'
+import {beamOf} from '../gpu/beam.js'
+import {POWER,lanternLight} from '../gpu/street-pool.js'
 import type {SkyUniforms} from '../weather.js'
 import {inOwnCar,type CinemaFrame,type CinemaUniforms} from './cinema.js'
 import type {Casters} from './distance.js'
@@ -148,10 +149,10 @@ export function createLampShade(display:Display,space:Space,sky:SkyUniforms,u:Op
           const sent=float(0).toVar()
           If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,free,light.w).mul(max(0,dot(n,l))))})
             .ElseIf(light.w.greaterThan(WINDOW),()=>{sent.assign(Lamplight.fromPane(at,light.w.sub(4+WINDOW),size(),p,n))})
+            .ElseIf(light.w.greaterThan(0),()=>{sent.assign(free.mul(free).mul(beamOf(l,light.w,reach,to.y)).mul(POWER).div(d.add(8)).mul(max(0,dot(n,l))))})
             .Else(()=>{
-              // Headlights and small lamps, as roughly as the light around knows them.
-              const turn=light.w.sub(4),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate()
-              sent.assign(free.mul(free).mul(select(light.w.equal(0),1,smoothstep(.02,.9,ahead))).mul(4.1).div(d.add(30)).mul(max(0,dot(n,l))))
+              // Small lamps, as roughly as the light around knows them.
+              sent.assign(free.mul(free).mul(4.1).div(d.add(30)).mul(max(0,dot(n,l))))
             })
           all.addAssign(bright(light.rgb).mul(sent))
         })

@@ -5,6 +5,8 @@ import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cam
 import {dryRooms,MOST_BODIES} from './dry.js'
 import {airDrift} from './rain/air.js'
 import type {Display} from './gpu/display.js'
+import {beamOf} from './gpu/beam.js'
+import {WINDOW} from './gpu/lamplight.js'
 import {number,pair,triple} from './gpu/nodes.js'
 import type {Cabin} from './optics/cinema.js'
 import type {Cover} from './optics/cover.js'
@@ -147,7 +149,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
           const delta=place.xyz.sub(at).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach)))).toVar()
           // A drop throws most light onwards, so rain shines between the eye and a lamp. A headlight only lights what is ahead of it.
           const onwards=dot(delta,sight).div(d.sqrt().max(.01)),ahead=mix(smoothstep(lens?.75:.2,.99,onwards).mul(4.6).add(lens?.3:1.1),lens?mix(smoothstep(.45,1,onwards).pow2().mul(1.9).add(.25),smoothstep(.2,1,onwards).add(.7),blizzard.hard):smoothstep(.2,1,onwards).add(.7),flakes)
-          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(ahead).mul(select(light.w.greaterThan(0),.03,1)))
+          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(ahead).mul(select(light.w.greaterThan(0),select(light.w.lessThan(WINDOW),beamOf(delta.div(d.sqrt().max(.01)),light.w,reach,delta.y,true).mul(.006),.03),1)))
         })
       })
       // A flake right before the eye is out of focus: wide, soft and faint.
