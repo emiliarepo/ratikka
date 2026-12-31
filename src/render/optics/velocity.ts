@@ -14,7 +14,7 @@ export type RoadBody={id:number;type?:Kind;x:number;y:number;z:number;yaw:number
   /** How far a lorry is turned from its trailer. */
   bend?:number
   /** The slope and the lean of the body as it is drawn, on its springs. */
-  tilt?:number;lean?:number}
+  tilt?:number;lean?:number;bob?:number}
 // Half length, half width and top of the moving body in metres. Stay below
 // the bus destination board. A bent lorry uses the heading of the trailer.
 type Size=readonly [number,number,number]
@@ -121,12 +121,12 @@ export function carMotion(){
       const valid=last?.type===type&&last.frame===frame-1
       if(last?.type!==type)road.set(a.id,last={type,frame,parts:own.map(()=>({at:new Vector3(),turn:new Quaternion()}))})
       last.frame=frame
-      spot.set(a.x,a.y,a.z)
+      spot.set(a.x,a.y+(a.bob??0),a.z)
       for(const [i,[half,width,top,ahead]] of own.entries()){
         const old=last.parts[i]
         turn.setFromEuler(angles.set(a.tilt??a.pitch??0,a.yaw+(i?a.bend??0:0),a.lean??0,'YXZ'))
         // The pin of a trailer carries the tractor.
-        if(i)spot.set(a.x-Math.sin(a.yaw)*PIN,a.y+Math.sin(a.pitch??0)*PIN,a.z-Math.cos(a.yaw)*PIN)
+        if(i)spot.set(a.x-Math.sin(a.yaw)*PIN,a.y+(a.bob??0)+Math.sin(a.pitch??0)*PIN,a.z-Math.cos(a.yaw)*PIN)
         spot.add(axis.set(0,0,-ahead).applyQuaternion(turn))
         delta.subVectors(old.at,spot)
         was.copy(old.turn)

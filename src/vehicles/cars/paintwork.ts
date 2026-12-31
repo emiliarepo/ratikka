@@ -17,6 +17,8 @@ export const roofSnow=number()
 export const muddy=number()
 /** How wet the cars are, from 0 to 1. */
 export const carRain=number()
+/** How hard it rains or snows on the glass right now, and the clock that the wipers go by. */
+export const falling=number(),wiperClock=number()
 
 type F=Node<'float'>
 /** Half the gap between two panels, in metres. */
