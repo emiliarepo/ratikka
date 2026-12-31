@@ -1,7 +1,7 @@
 import {Color,DoubleSide,DynamicDrawUsage,Group,InstancedBufferAttribute,InstancedBufferGeometry,LatheGeometry,Mesh,PlaneGeometry,Vector2,type BufferGeometry} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,abs,attribute,cameraPosition,cameraViewMatrix,cos,cross,dot,float,fwidth,max,mix,normalize,positionGeometry,positionWorld,select,sin,smoothstep,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {SheenMaterial} from '../../../render/gpu/lit.js'
+import {BACKLIT,SheenMaterial} from '../../../render/gpu/lit.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {blow,wind} from '../../../render/wind.js'
@@ -69,6 +69,7 @@ function clothOf(u:SkyUniforms){
     addLamplight(light,positionWorld,n)
   })
   material.side=DoubleSide
+  material.userData[BACKLIT]=true
   material.roughness=.86
   material.positionNode=place(at,down)
   material.normalNode=normalize(cameraViewMatrix.mul(vec4(n,0)).xyz)

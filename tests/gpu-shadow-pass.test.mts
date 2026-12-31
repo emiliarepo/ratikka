@@ -2,12 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,DoubleSide,FloatType,FrontSide,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,RedFormat,Scene,VSMShadowMap,type Material,type Object3D,type Side} from 'three'
 import {MeshLambertNodeMaterial,type Node} from 'three/webgpu'
-import {positionLocal,positionWorld,texture,uv,vec3,vec4} from 'three/tsl'
+import {float,positionLocal,positionWorld,texture,uv,vec3,vec4} from 'three/tsl'
 import {bePage,createCard,GONE} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {lightMap,scenePicture} from '../web/render/gpu/passes.js'
 import {createCasters} from '../web/render/optics/distance.js'
 import {createShadows} from '../web/render/shadows.js'
+import {skyUniforms} from '../web/render/weather.js'
 import {displays} from '../web/town/buildings/stone/display.js'
 
 bePage()
@@ -662,5 +663,36 @@ test('only Ultra draws nearby people together for the sunlight that gets through
   }finally{
     forget()
     startGraphics(previous)
+  }
+})
+
+test('a cloud takes the sun that shines through grass and cloth, on Ultra only and never from a wall',async()=>{
+  const {initialLevel,levels,startGraphics}=await import('../web/render/levels.js')
+  const {BACKLIT,LitMaterial}=await import('../web/render/gpu/lit.js'),{usePhoneLamps}=await import('../web/render/lamplight.js')
+  const previous=levels.indexOf(initialLevel),u=skyUniforms()
+  // Known in the shader by a number that nothing else has.
+  u.clouds.value={shading:float(1),through:(p:Node<'vec2'>)=>p.x.mul(.001).add(.7125)} as unknown as NonNullable<typeof u.clouds.value>
+  usePhoneLamps(false,u)
+  const asks=async(level:number,thin:boolean)=>{
+    startGraphics(level)
+    const {display,pipelines,reset}=await setup(),scene=new Scene(),cam=new PerspectiveCamera(50,16/9,.5,200),sun=new DirectionalLight(0xffffff,2)
+    cam.position.set(0,5,15);cam.lookAt(0,0,0)
+    sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+    createShadows(display,sun)
+    const material=new LitMaterial(),mesh=new Mesh(new BoxGeometry(),material)
+    if(thin)material.userData[BACKLIT]=true
+    mesh.receiveShadow=true
+    scene.add(sun,mesh)
+    reset();display.beginFrame();display.render(scene,cam)
+    const lit=pipelines.filter(p=>p.fCode.includes('textureSampleCompare'))
+    assert.ok(lit.length)
+    assert.ok(!lit.some(p=>p.fCode.includes('0.7125')),'once for each corner, not for each pixel')
+    return lit.some(p=>p.vCode.includes('0.7125'))
+  }
+  try{
+    assert.deepEqual([await asks(5,true),await asks(5,false),await asks(4,true)],[true,false,false])
+  }finally{
+    startGraphics(previous)
+    usePhoneLamps(false)
   }
 })
