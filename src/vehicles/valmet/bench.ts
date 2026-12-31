@@ -332,7 +332,7 @@ function fareTable(kit:CabKit){
   })
 }
 /** The mirror over the windscreen, and the one outside at the kerb. */
-const INNER:Looking={at:[.45,2.655,.3],tilt:.32,turn:-.21,half:[.114,.0565],bulge:1.5},OUTER:Looking={at:[1.32,2.366,.42],tilt:.13,turn:-.53,half:[.079,.158],bulge:.9}
+const INNER:Looking={at:[.45,2.655,.3],tilt:.32,turn:-.3,half:[.114,.0565],bulge:1.5},OUTER:Looking={at:[1.32,2.366,.42],tilt:.13,turn:-.53,half:[.079,.158],bulge:.9}
 /** A glass lies a little before the middle of its frame. */
 const before=({at:[x,y,z],...rest}:Looking,up:number):Looking=>({...rest,at:[x+up*Math.sin(rest.turn)*Math.cos(rest.tilt),y-up*Math.sin(rest.tilt),z+up*Math.cos(rest.turn)*Math.cos(rest.tilt)]})
 /** What hangs on the pillars and over the windscreen. */

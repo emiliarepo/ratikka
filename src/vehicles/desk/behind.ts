@@ -1,7 +1,7 @@
 import {BufferGeometry,Euler,Float32BufferAttribute,Matrix4,Mesh,Vector3} from 'three'
 import {Fn,If,abs,attribute,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
-import {speck} from '../../render/gpu/grain.js'
+import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {skyIn,streetSun,windowSun} from '../../render/rainlight/shaders.js'
@@ -28,7 +28,7 @@ export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
   const glazing=under(wall.y.sub(1.98),edge).mul(under(float(2.9).sub(wall.y),edge)).mul(under(wall.x.add(1.03),edge)).mul(under(float(.565).sub(wall.x),edge)).mul(under(abs(wall.x.sub(.17)).sub(.02),edge)).toVar()
   const side=select(d.x.greaterThan(0),float(1.06),float(-1.06)).toVar(),across=side.sub(from.x).div(d.x).toVar()
   const up=select(d.y.greaterThan(0),float(2.97),float(.91)).sub(from.y).div(d.y).toVar(),end=float(13).sub(from.z).div(d.z.max(.05)).toVar()
-  const far=min(across,min(up,end)).toVar(),q=from.add(d.mul(far)).toVar(),soft=far.mul(.0016).add(.002).toVar()
+  const far=min(across,min(up,end)).toVar(),q=from.add(d.mul(far)).toVar(),soft=far.mul(.0042).add(.003).toVar()
   const light=lamp.mul(night.mul(.8).add(.2)).add(vec3(skyIn).mul(openSky).mul(.45)).toVar(),room=vec3(.05,.052,.05).mul(light).toVar()
   If(far.equal(across),()=>{
     const beyond=from.add(d.mul(select(d.x.greaterThan(0),float(9),float(-9)).sub(from.x).div(d.x))).toVar(),post=abs(fract(q.z.div(1.484)).sub(.5)).mul(1.484)
@@ -37,14 +37,14 @@ export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
   }).ElseIf(far.equal(up),()=>{
     If(d.y.greaterThan(0),()=>{
       const tube=under(float(.075).sub(abs(q.x)),soft).mul(under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.02),soft)),joint=under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.008),soft)
-      room.assign(vec3(.46,.45,.39).mul(light).mul(joint.mul(.4).add(.6)).mul(exp(abs(q.x).mul(-.7))).add(lamp.mul(tube).mul(2.4)))
+      room.assign(vec3(.46,.45,.39).mul(light).mul(joint.mul(.4).add(.6)).mul(exp(abs(q.x).mul(-.7))).add(lamp.mul(tube.mul(1.3).add(exp(abs(q.x).mul(-7)).mul(.3)))))
     }).Else(()=>{room.assign(vec3(.06,.062,.06).mul(light).add(lamp.mul(.1).mul(smoothstep(.4,0,abs(q.x)))))})
   })
   // The rails under the ceiling, then the seats and the poles from the farthest to the nearest.
   const rail=float(2.743).sub(from.y).div(d.y).toVar(),over=from.x.add(d.x.mul(rail)).toVar()
   room.assign(mix(room,vec3(.5).mul(light),step(0,rail).mul(step(rail,far)).mul(under(float(.019).sub(min(abs(over.add(.188)),abs(over.sub(.59)))),soft))))
   for(let k=4;k>=0;k--){
-    const t=float(2.39+1.484*k).sub(from.z).div(d.z.max(.05)).toVar(),at=from.add(d.mul(t)).toVar(),wide=t.mul(.0014).add(.002).toVar(),there=step(t,far).mul(step(0,t)).toVar()
+    const t=float(2.39+1.484*k).sub(from.z).div(d.z.max(.05)).toVar(),at=from.add(d.mul(t)).toVar(),wide=t.mul(.003).add(.002).toVar(),there=step(t,far).mul(step(0,t)).toVar()
     // Two backs beside each other on the left, one on the right.
     const row=select(at.x.lessThan(0),abs(abs(at.x.add(.66)).sub(.215)),abs(at.x.sub(.83))).toVar(),back=under(float(.2).sub(row),wide).mul(under(float(1.96).sub(row.mul(row).mul(2.2)).sub(at.y),wide)).mul(there)
     room.assign(mix(room,vec3(.012,.1,.075).mul(light).mul(smoothstep(1.3,1.96,at.y).mul(.7).add(.3)),back))
@@ -59,11 +59,12 @@ const kerb=Fn(([from,d]:[V3,V3])=>{
   const t=float(1.15).sub(from.x).div(min(d.x,-.0001)).toVar(),at=from.add(d.mul(t)).toVar(),got=vec3(skyIn).mul(openSky).add(vec3(.5,.37,.23).mul(windowSun)).toVar()
   const ground=from.y.div(max(.0001,d.y.negate())).toVar(),lamps=vec3(.2,.13,.06).mul(night)
   const beyond=select(d.x.greaterThan(0),float(9).sub(from.x).div(max(d.x,.0001)),float(60)).min(60).toVar(),front=from.add(d.mul(beyond)).toVar()
-  const air=vec3(skyIn).mul(1.4).mul(openSky),seen=mix(houses(modelWorldMatrix.mul(vec4(front,1)).xyz),air,smoothstep(14,14.5,front.y)).toVar()
-  If(d.y.lessThan(0).and(ground.lessThan(beyond)),()=>{seen.assign(got.mul(.16).add(lamps.mul(.6)))})
+  const air=vec3(skyIn).mul(1.4).mul(openSky),seen=mix(houses(modelWorldMatrix.mul(vec4(front,1)).xyz).mul(.5),air,smoothstep(14,14.5,front.y)).toVar()
+  If(d.y.lessThan(0).and(ground.lessThan(beyond)),()=>{seen.assign(got.mul(grain(modelWorldMatrix.mul(vec4(from.add(d.mul(ground)),1)).xz.mul(.6)).mul(.03).add(.05)).add(lamps.mul(.35)))})
   If(d.x.lessThan(0).and(at.z.lessThan(24)).and(at.y.greaterThan(.3)).and(at.y.lessThan(3.1)),()=>{
-    const window=step(1.72,at.y).mul(step(at.y,2.75)).mul(step(.05,abs(fract(at.z.div(1.5)).sub(.5))))
-    const paint=select(at.y.greaterThan(1.71),vec3(.62,.36,.05),vec3(.01,.11,.06))
+    // The posts between the windows are lost in the row before they are finer than a pixel.
+    const post=smoothstep(.06,.04,abs(fract(at.z.div(1.5)).sub(.5))).mul(smoothstep(5,2,at.z)),window=step(1.76,at.y).mul(step(at.y,2.75)).mul(post.oneMinus())
+    const paint=select(at.y.greaterThan(1.71),vec3(.4,.23,.03),vec3(.008,.075,.042))
     seen.assign(mix(paint.mul(got.mul(.7).add(lamps)),vec3(.02,.024,.026).mul(got).add(lamp.mul(.5).mul(night)),window))
   })
   return seen
