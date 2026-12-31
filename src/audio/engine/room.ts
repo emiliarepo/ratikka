@@ -1,4 +1,5 @@
 import {BLOCK,Low,Modes} from './dsp.js'
+import {machines,type Machine} from './tram.js'
 
 const LINES=8,LEAST=.8
 /** Metres from wall to wall in the street that `street` is made for. */
@@ -102,6 +103,8 @@ export class Blur{
     return out
   }
 }
+/** How much more of the lowest tones comes from all around. */
+const DEEP=.45
 /** What fills a car comes from all of its walls and not from one point. Each ear gets the same sound with another smear of it, so nothing is lost where both are played as one. */
 export class Around{
   private readonly blur:readonly Blur[]
@@ -110,33 +113,50 @@ export class Around{
     this.blur=[.0031,.0073,.0127].map(s=>new Blur(s*rate))
     this.deep=new Low(rate,260)
   }
+  /** Returns the smeared sound. */
   run(input:Float32Array,left:Float32Array,right:Float32Array,much:number){
     for(const blur of this.blur)input=blur.run(input)
+    const {deep}=this,k=deep.k
+    let y=deep.y
     for(let i=0;i<BLOCK;i++){
-      // The lowest tones shake the whole car alike.
-      const x=much*(input[i]-this.deep.run(input[i]))
+      y+=k*(input[i]-y)
+      // The rumble under a floor stands around the ears more than anything else does.
+      const x=much*(input[i]+DEEP*y)
       left[i]+=x
       right[i]-=x
     }
+    deep.y=y
+    return input
   }
 }
 /** Out in the city, and inside a car. In a room this small each echo comes back within milliseconds. Lengths that share a
  * step agree on one pitch, and then the room sings it over everything, whatever the wheels do. */
 export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
 
+/** How a body takes up the shaking of its wheels, near 45, 70, 125, 180 and 300 Hz. Rubber and springs keep the lowest from it. */
+type Body=readonly [number,number,number,number,number]
+const usual:Body=[.06,1.7,4.4,.7,.8],bodies:Partial<Record<Machine,Body>>={
+  x34:[.1,.8,1,.7,1.2],valmet:[.1,2,2.4,.9,2.6],sparakoff:[.2,.9,1.5,.8,1]}
 /** The body of a car, which hums along with what shakes it. */
 export class Shell{
   private readonly modes:readonly [Modes,Modes]
   private readonly lows:readonly Low[]
+  private type=-1
   constructor(rate:number){
     this.modes=[new Modes(rate,5),new Modes(rate,5)]
-    this.modes[0].set([[43,7,.9],[71,8,1],[118,9,.7],[186,8,.5],[291,9,.15]])
-    this.modes[1].set([[46,7,.9],[67,8,1],[126,9,.7],[177,8,.5],[312,9,.15]])
     this.lows=[0,1,2,3].map(()=>new Low(rate,900))
   }
-  hum(input:Float32Array,left:Float32Array,right:Float32Array,scale:number){
+  become(type:number){
+    if(type===this.type)return
+    this.type=type
+    const [low,body,boom,drone,ring]=bodies[machines[type]]??usual
+    this.modes[0].set([[43,7,low],[71,8,body],[121,6,boom],[186,8,drone],[291,9,ring]])
+    this.modes[1].set([[46,7,low],[67,8,body],[130,6,boom],[177,8,drone],[312,9,ring]])
+  }
+  /** `other` is the same sound smeared, so that the two sides of the car do not shake alike. */
+  hum(input:Float32Array,other:Float32Array,left:Float32Array,right:Float32Array,scale:number){
     this.modes[0].run(input,left,scale)
-    this.modes[1].run(input,right,scale)
+    this.modes[1].run(other,right,scale)
   }
   /** Steel and glass keep out most of the street, and nearly all of what is high. */
   muffle(left:Float32Array,right:Float32Array,hz:number){

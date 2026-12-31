@@ -37,6 +37,11 @@ const CARRIES=135,BESIDE=15,APART=6
 const FADES=40
 /** Metres within which a tram is heard with everything on it. */
 const NEAR=32,MOST=3
+/** What holds the rails, in decibels of the wheels and of the ground: a lawn swallows them, stones and a slab throw them back. */
+const beds:Partial<Record<string,readonly [rough:number,ground:number]>>={meadow:[-3.5,-1.5],garden:[-3.5,-1.5],shrub:[-3,-1.5],ballast:[-1,-2.5],gravel:[-1,-2],
+  setts:[2.5,1],roadsetts:[2.5,1],granite:[1.5,1.5],concrete:[1,2],'concrete roadway':[1,2]}
+/** Metres until the ground is looked at again. */
+const STRETCH=7
 /** The number of the singing rails among the things. */
 const RAILS=4.9e8
 
@@ -48,9 +53,11 @@ export function awayFrom(eye:{x:number;y:number;z:number},view:SoundFrame['view'
 }
 
 /** The trams around the ears, each as its front, middle and end and the roof with its fans. */
-export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
+export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put,under:(x:number,y:number,z:number)=>string=()=>''){
   const machines=Array.from({length:MOST},()=>new Machine()),pose={} as Pose
   let runs=0
+  /** The ground under the ears' own tram, asked again after a few metres. */
+  const floor={s:NaN,rough:0,ground:0}
   const rail={uid:'',s:0,seen:0,far:Infinity,x:Infinity,z:Infinity}
   /** The place on the way of this tram that is nearest to the ears. It stays where it is until they walk on. */
   function besides({uid,route,s}:Heard,eye:Spot){
@@ -114,7 +121,16 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         sound.setts=route.bridgeAt(s+facing*at)?1:0
         sound.knocks=part<3?knocks[part]:undefined
         if(inside){
-          const {gain,cut}=floorOf(view,part)
+          if(part<3){
+            const at=s+facing*partAt(stock,part),laid=bed?.(route.key).laid?.(at)
+            if(!part&&!(Math.abs(at-floor.s)<STRETCH)){
+              const [rough,ground]=beds[under(p.x,p.y,p.z)]??[0,0]
+              Object.assign(floor,{s:at,rough,ground})
+            }
+            sound.rough=(laid?.rough??0)+floor.rough
+            sound.ground=(laid?.ground??0)+floor.ground+(sound.setts?3:0)
+          }
+          const {gain,cut}=floorOf(view,part,stock)
           sound.indoor=true
           sound.gain=gain
           sound.cut=cut

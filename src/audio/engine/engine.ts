@@ -23,7 +23,7 @@ const PANE=2
 /** How much of the own wheels fills the street around the car. */
 const ROLLS=1.4
 /** How much farther apart the two sides of the street are heard in a car, and how much the car itself surrounds the ears. */
-const ASIDE=.45,AROUND=.24
+const ASIDE=.45,AROUND=.24,HUMS=.2
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
 const LEAN=.5
 /** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
@@ -233,6 +233,8 @@ export class Engine{
       if(part===0||part===1||part===2){
         motion.bend[part]=now[o+S.bend]
         motion.bridge[part]=now[o+S.setts]
+        motion.rough[part]=now[o+S.rough]
+        motion.ground[part]=now[o+S.ground]
       }
     }
     for(let i=0;i<count;i++){
@@ -454,8 +456,9 @@ export class Engine{
         left[i]+=.34*room.left[i]*inside
         right[i]+=.34*room.right[i]*inside
       }
-      shell.hum(indoors,left,right,.2*inside)
-      this.around.run(indoors,left,right,AROUND*inside)
+      // The cab is a small room in front of the first bogie, and its floor shakes less.
+      shell.become(this.trams.find(({motion})=>motion.indoor)?.motion.type??0)
+      shell.hum(indoors,this.around.run(indoors,left,right,AROUND*inside),left,right,HUMS*inside*(w[W.inside]>1.5?.42:1))
     }
   }
   /** The ear gets used to a loud place and strains in a quiet one, and the volume has the last word. */

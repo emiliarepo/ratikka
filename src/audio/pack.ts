@@ -5,9 +5,9 @@ import {floors} from './engine/people.js'
 import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
 import {strength,things,type Thing} from './engine/things.js'
-import {machines} from './engine/tram.js'
+import {leaky,machines} from './engine/tram.js'
+import type {Placed,Room,SoundFrame,TramVoice} from './frame.js'
 import {seeded,unit} from './voices.js'
-import type {Placed,Room,SoundFrame} from './frame.js'
 
 const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors,thing:things}
 /** Loudness in dB at one metre, to choose whom the ears hear best. */
@@ -24,14 +24,14 @@ export function shellOf(view:SoundFrame['view'],doors:number){
   return {gain:(cab?.085:.1)+open*(cab?.2:.5),cut:(cab?640:720)*(1+open*(cab?4:9))}
 }
 /** What the floor and the walls of a car let in of its own wheels, and of what stands on its roof. */
-export const floorOf=(view:SoundFrame['view'],part:number)=>part===3?{gain:view==='cab'?.75:.95,cut:7000}:
-  view==='cab'?{gain:.12,cut:2900}:{gain:.14,cut:1500}
+export const floorOf=(view:SoundFrame['view'],part:number,stock:TramVoice='x54')=>part===3?{gain:view==='cab'?.75:.95,cut:7000}:
+  view==='cab'?{gain:.12,cut:2900}:{gain:.14,cut:leaky.has(stock)?4600:1300}
 
 /** The player's own tram when nobody says what else there is. */
 export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,brake=0,curvature=0,doors=0}:SoundFrame):Placed[]{
   const inside=view==='cab'||view==='saloon',eye=view==='cab'?partAt(stock,0)+2:0
   return [0,1,2,3].map(part=>{
-    const along=part===3?0:partAt(stock,part)-eye,{gain,cut}=inside?floorOf(view,part):{gain:1,cut:2e4}
+    const along=part===3?0:partAt(stock,part)-eye,{gain,cut}=inside?floorOf(view,part,stock):{gain:1,cut:2e4}
     return {id:part+1,kind:'tram',type:stock,machine:0,part,seed:1,indoor:inside,gain,cut,speed,power:unit(traction*Math.sign(speed||1)),brake:unit(brake),bend:curvature,doors,
       ...inside?{x:part===3&&view==='saloon'?1:0,y:part===3?.9:-1.7,z:part===3?-1:along*.35-.4}:{x:part===3?0:along,y:part===3?1.6:-1.2,z:2.2+distance}}
   })
@@ -208,6 +208,8 @@ export class Packer{
       packet[o+S.setts]=sound.setts??0
       packet[o+S.sand]=unit(sound.sand??0)
       packet[o+S.slip]=unit(sound.slip??0)
+      packet[o+S.rough]=sound.rough??0
+      packet[o+S.ground]=sound.ground??0
       if(!step||muted)continue
       const {knocks}=sound
       if(knocks)for(let j=0;j<knocks.length;j+=2)this.event(IMPACT,machine,part,knocks[j],knocks[j+1])

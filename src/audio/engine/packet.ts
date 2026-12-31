@@ -7,7 +7,7 @@ const world=['level','inside','shell','muffle','rain','wind','snow','city','leav
   'pedalling','riding','setts','roof','drum','tin','rockets','yaw','cold','soak','near left','near right','gap left','gap right','hush'] as const
 /** Where each number about the whole place stands. */
 export const W=index(world)
-const voice=['id','kind','type','part','machine','x','y','z','gain','cut','indoor','speed','power','brake','bend','doors','seed','amount','setts','sand','slip'] as const
+const voice=['id','kind','type','part','machine','x','y','z','gain','cut','indoor','speed','power','brake','bend','doors','seed','amount','setts','sand','slip','rough','ground'] as const
 /** Where each number about one sound stands. */
 export const S=index(voice)
 export const WALL_AT=world.length,VOICE_AT=WALL_AT+WALLS*4,VOICE=voice.length,EVENT_AT=VOICE_AT+VOICES*VOICE,EVENTS=40,EVENT=5

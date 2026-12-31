@@ -162,13 +162,13 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     sound.x=dx*right.x+dy*right.y+dz*right.z
     sound.y=dx*up.x+dy*up.y+dz*up.z
     sound.z=dx*ahead.x+dy*ahead.y+dz*ahead.z
-    sound.type=sound.machine=sound.part=sound.speed=sound.power=sound.brake=sound.bend=sound.doors=sound.setts=sound.amount=sound.knocks=sound.foot=sound.long=sound.pace=sound.sand=sound.slip=undefined
+    sound.type=sound.machine=sound.part=sound.speed=sound.power=sound.brake=sound.bend=sound.doors=sound.setts=sound.amount=sound.knocks=sound.foot=sound.long=sound.pace=sound.sand=sound.slip=sound.rough=sound.ground=undefined
     sound.indoor=sound.other=sound.ring=false
     sound.seed=0
     return sound
   }
   const rush=createRush(city.ground.tiles,happenings.add,stands,city.layers?.bridges)
-  const trams=createTrams(bed,put),events=createEvents(put,survey)
+  const trams=createTrams(bed,put,(x,y,z)=>city.ground.surface(x,z,y).kind),events=createEvents(put,survey)
   let midnight:ReturnType<typeof createMidnightEars>|undefined,claps:ReturnType<typeof createThunderEars>|undefined
   const cars:Traffic[]=[],near:Walker[]=[],cast:Heard[]=[]
 
