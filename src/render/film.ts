@@ -11,26 +11,29 @@ const weights=vec3(.2126,.7152,.0722),one=float(1)
  * around middle grey, which it keeps. There it is 1.3 times as steep as the light, as in the pictures of a camera, so that
  * shade is deep and sunlit stone stands out. Towards the light it gets steeper by `lift`, so that white stone in the sun is as
  * bright as the paper and still has its shape. Nothing is cut off before five times that light. */
-const white=1.005,lift=.16,grey=.18
-function unlifted(lit:number){return (Math.sqrt(1+4*lift*lit)-1)/(2*lift)}
+const white=1.005,grey=.18
+function unlifted(lit:number,lift:number){return (Math.sqrt(1+4*lift*lit)-1)/(2*lift)}
 export interface Film<V=Share>{
   /** A harder film leaves less of the shade and burns the sun sooner. */
   contrast:V
   half:V
+  /** How much steeper the curve gets above middle grey. That is where a street in the noon sun lies, while dusk lies below, so one film can have the punch of a
+   * noon and the open shade of an evening. */
+  lift:number
   /** How much the channels meet before the curve. They part again after it. A bright colour then pales on its way to white and keeps its
    * hue, where each channel by itself would turn orange into yellow and sky into cyan. Contrast deepens every colour, blue shade into navy,
    * so a harder film needs more of this, but plaster in the sun loses its colour by it. */
   meet:V
   /** How much further light above `KNEE` still climbs, all channels alike. Each doubling then adds the same step, so what is brighter than a
-   * white wall in the sun keeps its cream and runs to white slowly. White walls lie between .7 and 1.4. A knee below them took a third off the depth of their joints.
+   * white wall in the sun keeps its cream and runs to white slowly. White walls lie between .7 and 1.4. A knee below them takes a third off the depth of their joints.
    * 0 leaves it out. */
   climb:number
   /** How far strong warm and green colours stop short of the edge of what a screen can show. All the way, the sunlit red of a metro train
    * goes from 201 9 0 to 201 71 34, as in a photograph. Up to it the paint lost its folds and dirt. */
   soft:V
 }
-const part=.21,KNEE=1,LEAN=24,SPREAD=2
-export const filmOf=(contrast:number,meet=.27,climb=0,soft=0):Film<number>=>({contrast,half:grey/unlifted(grey/(white-grey))**(1/contrast),meet,climb,soft})
+const part=.21,KNEE=2,LEAN=24,SPREAD=2
+export const filmOf=(contrast:number,meet=.27,climb=0,soft=0,lift=.16):Film<number>=>({contrast,half:grey/unlifted(grey/(white-grey),lift)**(1/contrast),lift,meet,climb,soft})
 /** How far the white of the picture goes to that of the shade: where the view lies in the shade, and where it lies in the sun. All the way would turn
  * granite yellow, as a film multiplies what is left. In photographs paving in the sun is warm, so there is no white for the sun. */
 export const WHITE=[.6,.15] as const
@@ -43,8 +46,9 @@ export const whiteIn=(light:V3,share:Share)=>{
 /** The film of phones and Balanced. */
 export const plain=filmOf(1.55)
 /** The one film of High and Ultra, for noon, cloud, rain, dusk and night. Hours and weather differ by the light and by how far the eye opens, never by the film:
- * when noon had a harder one of its own, it looked like another game than dusk. Below the knee this is the film that evenings always had. */
-export const street=filmOf(1.55,.2,.5,1)
+ * when noon had a harder one of its own, it looked like another game than dusk. Up to middle grey this is the film that evenings always had, within three steps
+ * of 255. Above it is the hard film that noon had. */
+export const street=filmOf(1.5,.2,.6,1,.9)
 const inside=()=>initialLevel.passes>=2&&!initialLevel.compact?street:plain
 
 const node=(share:Share)=>typeof share==='number'?float(share):share
@@ -100,13 +104,13 @@ const uncalmed=(c:V3,soft:Share)=>{
   const l=max(dot(c,weights),1e-5).toVar()
   return max(mix(vec3(l),c,one.div(max(one.sub(greenless(c,l).mul(violet(l,soft))),.2))),0)
 }
-export const develop=(light:V3,{contrast,half,meet,climb,soft}:Film=inside())=>{
+export const develop=(light:V3,{contrast,half,lift,meet,climb,soft}:Film=inside())=>{
   const plain=pow(together(bent(light,climb),meet).div(node(half)).toVar(),vec3(node(contrast))).toVar(),lit=plain.mul(plain.mul(lift).add(1)).toVar()
   return clamp(calmed(eased(apart(lit.mul(white).div(lit.add(1)).toVar(),part).toVar(),soft).toVar(),soft),0,1)
 }
 const film=Fn(([colour,exposure]:[V3,Node<'float'>])=>develop(max(colour,0).mul(exposure).toVar()))
 /** The colour that the film turns into `wanted`, for signs that keep their own. */
-export const exposedBeforeFilm=(wanted:V3,{contrast,half,meet,climb,soft}:Film=inside())=>{
+export const exposedBeforeFilm=(wanted:V3,{contrast,half,lift,meet,climb,soft}:Film=inside())=>{
   const shown=together(uneased(uncalmed(clamp(wanted,0,.97).toVar(),soft).toVar(),soft).toVar(),part).toVar()
   const plain=sqrt(shown.div(vec3(white).sub(shown)).mul(4*lift).add(1)).sub(1).div(2*lift)
   return straight(max(0,apart(pow(plain,vec3(one.div(contrast))).mul(node(half)).toVar(),meet)).toVar(),climb)

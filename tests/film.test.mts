@@ -26,8 +26,12 @@ test('signs keep their own colours through the film',()=>{
 
 const screen=(light:readonly number[],film=street)=>valueOf(develop(vec3(...light as [number,number,number]),film)).map(v=>255*(v<.0031308?v*12.92:1.055*v**(1/2.4)-.055)) as [number,number,number]
 test('the one film leaves the evening as it was, and lets a white wall in the sun keep its joints and its cream',()=>{
-  // Dusk lies below the knee. Greys are the same there, and colours a little richer.
-  for(const l of [.005,.02,.06,.18,.4,1])assert.ok(Math.abs(screen([l,l,l])[0]-screen([l,l,l],plain)[0])<1.5,`${l}`)
+  // Nearly all of dusk lies below middle grey. A lit window lies above it and may be brighter than it was, never darker.
+  for(const l of [.005,.02,.06,.12,.18,.22])assert.ok(Math.abs(screen([l,l,l])[0]-screen([l,l,l],plain)[0])<3,`${l}`)
+  for(const l of [.3,.5,1,2,5])assert.ok(screen([l,l,l])[0]>screen([l,l,l],plain)[0]-1&&screen([l,l,l])[0]<screen([l,l,l],plain)[0]+13,`${l}`)
+  // A street in the noon sun lies above it and keeps the punch of the hard film that noon had: steps of 255 for a doubling of the light.
+  const doubled=(l:number,film=street)=>screen([l*1.41,l*1.41,l*1.41],film)[1]-screen([l/1.41,l/1.41,l/1.41],film)[1]
+  for(const [l,share] of [[.2,.86],[.3,.93],[.42,1],[.55,1]] as const)assert.ok(doubled(l)>share*doubled(l,filmOf(1.9,.14))&&doubled(l)>1.02*doubled(l,plain),`${l}: ${doubled(l)}`)
   const hard=filmOf(1.9,.14),wall=(k:number,film=street)=>screen([1.05*k,.98*k,.8*k],film),lit=wall(1),joint=wall(.75),before=wall(1,hard)
   assert.ok(lit[1]-joint[1]>11&&lit[1]-joint[1]>1.15*(before[1]-wall(.75,hard)[1])&&lit[1]>225&&lit[1]<240,`${lit} and ${joint}`)
   assert.ok(lit[0]-lit[2]>1.25*(before[0]-before[2]),`${lit}, and in the film that noon had ${before}`)
@@ -134,7 +138,7 @@ test('asphalt beside a car parked under trees is grey also where half of the vie
 test('at noon paving, a fair face, white cloth and a cloud lie apart, and cloth keeps its folds',()=>{
   // The eye opens to .75 of what it did in such a view when all of these lay between 192 and 229 of 255.
   const shown=(light:number)=>shownBy(vec3(0,0,0))([.75*light,.75*light,.75*light])[0],[shade,paving,face,cloth,cloud]=[.09,.45,.9,1.4,3].map(shown)
-  for(const [name,seen,least,most] of [['shade',shade,45,75],['paving',paving,145,175],['a face',face,200,222],['cloth',cloth,224,240],['a cloud',cloud,244,254]] as const)
+  for(const [name,seen,least,most] of [['shade',shade,45,75],['paving',paving,145,175],['a face',face,200,228],['cloth',cloth,224,246],['a cloud',cloud,246,254]] as const)
     assert.ok(seen>least&&seen<most,`${name} ${seen}`)
   assert.ok(cloth-shown(1.4*.75)>10,'a fold that gets a quarter less light shows')
 })
@@ -151,7 +155,7 @@ test('on a clear day shade is a little blue next to the sun, and cream plaster k
     assert.ok(g-r<=3&&g>=b-3,`${wall} becomes ${[r,g,b]}`)
   }
   const plaster=steps([1.42,1.3,.97].map(light=>.75*light))
-  assert.ok(plaster[0]>220&&plaster[0]<244,String(plaster[0]))
+  assert.ok(plaster[0]>220&&plaster[0]<247,String(plaster[0]))
   assert.ok(plaster[0]-plaster[2]>11,String(plaster))
   assert.ok(steps([4,4,4])[1]>240,String(steps([4,4,4])))
 })

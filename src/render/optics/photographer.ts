@@ -21,7 +21,7 @@ export const brightOf=(light:F):F=>{const l=min(light,CAP).toVar(),two=l.mul(l).
 /** How far a place lies in the dark as the eye shows it: the road and the underside of a bridge do, a street in the shade does not. */
 export const darkOf=(shown:F):F=>smoothstep(.045,.09,shown).oneMinus()
 /** What the bright parts should come to, and how far the camera closes for the sun in the view and opens where nothing is white. */
-const WHITES=.44,LEAST=.5,MOST=1.3
+const WHITES=.48,LEAST=.5,MOST=1.3
 /** How many times further it opens where dark fills the picture. Under a bridge half of the places are dark, in a street at noon a fifth. Then a small bright
  * opening may burn out, for the road under the deck has to be seen: 35 to 50 of 255. */
 const DARK=1.35

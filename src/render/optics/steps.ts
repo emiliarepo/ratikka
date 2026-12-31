@@ -28,7 +28,7 @@ type V4=Node<'vec4'>
 /** The desk of the driver, in metres from the eye. */
 const ABOARD=2.4
 export const opticsUniforms=()=>({
-  spill:number(),exposure:number(1),/** How many times more light from the sky and the walls around the eye finds on a clear day than there is. */lift:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
+  spill:number(),exposure:number(1),/** How many times more light from the sky and the walls around the eye finds on a clear day than there is. */lift:number(1),/** The same for shade as wide as a street, which a high sun leaves as it is. */deepLift:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),/** How many texels of the map of the sun its soft edge is wide. */sunRing:number(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),distantEnd:number(900),
@@ -356,7 +356,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           // The boxes of cars and trams are exact and have it in full. Between blades of grass and leaves the picture sees hollows everywhere, and a lawn turned black.
           // A car hides the sky in the picture and again as a box. That is one shade, so the darker of the two counts.
           const known=traced.rgb.div(traced.w).toVar(),hidden=min(1,luminance(known).div(max(luminance(even),.001))).max(.02)
-          const wide=deepShade(luminance(known).div(max(luminance(even),.001)),u.lift,smoothstep(.6,.9,abs(dot(n,u.vertical))))
+          const wide=deepShade(luminance(known).div(max(luminance(even),.001)),u.deepLift,smoothstep(.6,.9,abs(dot(n,u.vertical))))
           light.assign(mix(light,min(known.div(all),vec3(4)).mul(wide).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)).mul(pow(hidden,sky.lid.mul(.12))),traced.w))
           open.assign(mix(open,0,traced.w))
         })

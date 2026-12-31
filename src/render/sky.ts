@@ -16,6 +16,11 @@ const POLE=vec3(0,.8675,-.4975),NOON=vec3(0,.4975,.8675)
 /** Looks along the arc of a star. */
 const STEPS=9
 
+/** What the picture of a clear noon sky gets above the roofs, so that it comes out of the film as in photographs of the cathedral under a clear June sky: about 70 130 200
+ * above the dome and 110 170 220 beside the columns, against a sunlit white of 225. Red is the channel that a real sky lacks. With too much of it the sky turned grey and
+ * violet. The light that falls on the street, the haze and the edge of the sky stay as they are. */
+const JUNE=vec3(.55,.71,.76)
+
 type Rim=Record<'sunside'|'belt'|'rim'|'sunDir',Node<'vec3'>>
 const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
   const flat=d.xz.add(vec2(.0001,0)),sun=sunDir.xz.add(vec2(0,.0001))
@@ -102,7 +107,7 @@ export function createAir(u:SkyUniforms,grains:Texture){
   const gradient=Fn(([d]:[Node<'vec3'>])=>{
     const y=clamp(d.y,0,1)
     // Interpolate radiance more gently through the blue / amber transition.
-    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(u.sheer.mul(initialLevel.compact?7.3:3.3)).add(5.7))))
+    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(u.sheer.mul(initialLevel.compact?7.3:3.6)).add(5.7))))
     const a=mix(sqrt(u.horizon),sqrt(u.skyMid),air)
     const seen=rimmed(u,d,mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y)).toVar()).toVar(),{value:aloft}=u.aloft
     if(aloft)If(aloft.on.greaterThan(0),()=>{seen.assign(seen.mul(aloft.behind(d)).add(aloft.at(d)))})
@@ -138,6 +143,8 @@ export function createDome(u:SkyUniforms,grains:Texture){
     const d=normalize(varying(positionGeometry)).toVar()
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
+    const deep=initialLevel.passes>=2&&!initialLevel.compact?mix(vec3(1),JUNE,u.noon.mul(u.daylit).mul(smoothstep(.015,.42,h))).toVar():undefined
+    if(deep)col.mulAssign(deep)
     if(flat)col.assign(flat.streaks(d,h,col))
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
@@ -191,7 +198,7 @@ export function createDome(u:SkyUniforms,grains:Texture){
     col.assign(over.rgb)
     const through=mix(veil,1,amber.mul(flat?.76:.2)).toVar()
     col.addAssign(vec3(1,.88,.46).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
-    col.addAssign(glow(distSun).mul(mix(.53,1,through)))
+    col.addAssign(glow(distSun).mul(mix(.53,1,through)).mul(deep?mix(vec3(1),deep,smoothstep(.02,.3,distSun)):1))
     const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
     if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))
