@@ -2,6 +2,7 @@ import * as T from 'three'
 import {batch} from '../laiturikatos/frame.js'
 import {SHAPE,wideShow} from '../../adverts/wide-show.js'
 import type {TrackSigns} from './index.js'
+import {onMains} from '../../../render/dress.js'
 
 /** Three screens in front of the main entrance, between the first columns of the platform roof. The middle one has the
  * departures of the station on the side of the trains. */
@@ -35,7 +36,7 @@ function paper(w:number,h:number){
 export function createConcourseScreens(){
   const group=new T.Group()
   group.name='Asemahallin näytöt'
-  const show=wideShow(),board=paper(...BOARD),boardInk=new T.MeshBasicMaterial({map:board.map,toneMapped:false})
+  const show=wideShow(),board=paper(...BOARD),boardInk=onMains(new T.MeshBasicMaterial({map:board.map,toneMapped:false}))
   const casing=batch(group,new T.MeshLambertMaterial({vertexColors:true}))
   const lit=[show.material,boardInk].map(material=>batch(group,material))
   for(const x of bays){

@@ -7,6 +7,7 @@ import {cleared} from '../../render/winter-day.js'
 import {SNOW} from '../../render/materials.js'
 import {particles} from '../../render/particles.js'
 import {cornerSun} from '../../render/sun-at.js'
+import {mainsAt} from '../../render/mains.js'
 
 /** Breath, falling sand, sand lying on the rail, snow thrown by a plough, sparks, and lumps of snow that fall off a roof. Only Ultra has the last. */
 export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'|'steam'|'lump'
@@ -14,13 +15,15 @@ export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'|'steam'|'lump'
 export type Steam='door'|'skin'|'flue'
 const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark','steam','lump']
 
+/** How much of its light at night a puff keeps in a street without current. */
+const BY_STARS=.09
 /** White snow in the shade under a clear sky, beside the same in the sun. */
 const SHADE=vec3(.66,.74,.88)
 /** Everything small that drifts, falls or fades in winter. */
 export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
   const one=float(1)
   const at=varyingProperty('vec2','puffAt'),own=varyingProperty('vec2','puffOwn')
-  const alpha=varyingProperty('float','puffAlpha'),kind=varyingProperty('float','puffKind'),sunny=varyingProperty('float','puffSunny')
+  const alpha=varyingProperty('float','puffAlpha'),kind=varyingProperty('float','puffKind'),sunny=varyingProperty('float','puffSunny'),lamplit=varyingProperty('float','puffLamplit')
   const material=new NodeMaterial()
   Object.assign(material,{name:'Puffs',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
   material.vertexNode=Fn(()=>{
@@ -49,6 +52,7 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
         view.xy.addAssign(corner.xy.mul(size))
       })
       sunny.assign(cornerSun(view,born.y.sub(.1)))
+      lamplit.assign(mix(1,mix(BY_STARS,1,mainsAt(born.xz)),u.night))
       place.assign(cameraProjectionMatrix.mul(view))
     })
     return place
@@ -72,17 +76,17 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     r.greaterThan(1).discard()
     const flies=(rest:()=>void)=>cleared?If(kind.greaterThan(6.5),()=>{
       // It is dark below.
-      look.assign(vec4(vec3(...SNOW).mul(at.y.mul(.3).add(.72)).mul(mix(vec3(1),vec3(.25,.28,.34),u.night)),alpha.mul(smoothstep(0,.12,round))))
+      look.assign(vec4(vec3(...SNOW).mul(at.y.mul(.3).add(.72)).mul(mix(vec3(1),vec3(.25,.28,.34),u.night)).mul(lamplit),alpha.mul(smoothstep(0,.12,round))))
     }).Else(rest):rest()
     flies(()=>{If(kind.greaterThan(5.5),()=>{
       const soft=one.sub(max(r,0))
       const door=alpha.mul(.74).add(.26)
-      look.assign(vec4(mix(vec3(.94,.94,.96),vec3(1,.91,.76),door),alpha.mul(soft).mul(soft)))
+      look.assign(vec4(mix(vec3(.94,.94,.96),vec3(1,.91,.76),door).mul(lamplit),alpha.mul(soft).mul(soft)))
     }).ElseIf(kind.greaterThan(4.5),()=>{
       look.assign(vec4(mix(vec3(1,.86,.5),vec3(1,.36,.05),one.sub(alpha)),smoothstep(0,.3,alpha)))
     }).Else(()=>{
       const sandy=kind.greaterThan(.5).and(kind.lessThan(2.5)).or(kind.greaterThan(3.5)),soft=one.sub(max(r,0)).toVar()
-      look.assign(vec4(select(sandy,vec3(.52,.38,.21),vec3(.80,.85,.91)).mul(mix(1,.34,u.night)),
+      look.assign(vec4(select(sandy,vec3(.52,.38,.21),vec3(.80,.85,.91)).mul(mix(1,.34,u.night)).mul(lamplit),
         alpha.mul(select(kind.greaterThan(.5).and(kind.lessThan(1.5)),one,soft.mul(soft)))))
     })})
     // Snow, sand and breath in the shade are as blue as the snow there. A spark shines by itself, and steam from a door in the light of the hall.

@@ -3,6 +3,7 @@ import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import type {Lamp} from "../../../render/optics/lamps.js"
 import {Batch,group,paint,type Vertex,type LinePose} from '../../../render/mesh.js'
+import {onMains} from '../../../render/dress.js'
 
 export const replacedIds=['b786836','b832741']
 const metal=0x304047,steel=0xadb4ad,stone=0xb3a99b,lip=0xe6e1d4,red=0xc62224
@@ -95,7 +96,7 @@ function graphics(){
     return sign
   }
   return {name,menu,poster,wc,transit,bay,map,add(root: T.Group){
-    const mesh=batch.add(root,new T.MeshBasicMaterial({map}),'Tori · opasteet')
+    const mesh=batch.add(root,onMains(new T.MeshBasicMaterial({map})),'Tori · opasteet')
     if(!mesh)throw new TypeError('Empty Rautatientori sign geometry')
     mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     return mesh.material

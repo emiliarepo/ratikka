@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {onMains} from '../../../render/dress.js'
 
 // One small atlas of typeset lettering, no external artwork or fonts.
 export function signage(group:T.Group){
@@ -29,7 +30,7 @@ export function signage(group:T.Group){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide})
+  const mat=onMains(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide}))
   mat.forceSinglePass=true
   const xyz:number[]=[],uv:number[]=[],idx:number[]=[]
   function sign(x:number,y:number,z:number,w:number,h:number,l:number,t:number,r:number,b:number,turn=0){

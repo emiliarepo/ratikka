@@ -2047,6 +2047,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(level.scans!=='none'&&!scanned.value)throw Error('Missing street textures')
   }
   return {get level(){return level},far:{land:far.land,stored},places:()=>city.places,relief:(x:number,z:number)=>far.land.relief(x,z),
+    /** What belongs to houses and what stands in the streets, but in no layer of the city. */
+    homes:()=>[details.units?.group],kerbside:()=>[signals.group,marine.group,harbour?.group,yard.group,farTrains.group,...stationShapes()],
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,hush,blizzard,flags,days,photoDays,

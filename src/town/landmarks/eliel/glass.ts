@@ -3,7 +3,7 @@ import {drawnPicture} from '../../../render/drawn.js'
 // the panes come from the room and blind behind each one, in local space.
 import * as T from 'three'
 import {If,abs,atan,cameraPosition,clamp,dot,float,floor,fract,fwidth,min,mix,normalWorld,normalize,positionWorld,pow,reflect,sin,smoothstep,step,uv,vec3} from 'three/tsl'
-import {dress} from '../../../render/dress.js'
+import {dress,onMains} from '../../../render/dress.js'
 import {seen} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 
@@ -78,6 +78,6 @@ export function signage(){
   })
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const mat=new T.MeshBasicMaterial({side:T.DoubleSide,map,alphaTest:.32,toneMapped:false})
+  const mat=onMains(new T.MeshBasicMaterial({side:T.DoubleSide,map,alphaTest:.32,toneMapped:false}))
   return mat
 }

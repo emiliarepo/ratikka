@@ -135,7 +135,8 @@ export class AgesFilm extends Bird {
   private follow(){
     const {stage}=this.player,{x,z}=stage.camera.position,{city}=stage
     const fresh=this.plots.hold(city.ground.tiles,x,z)
-    if(this.fate.mark([city.layers.buildings,city.layers.landmarks],[city.layers.objects,city.layers.bridges,city.layers.trees,stage.track.wireLayer,stage.track.stops])||fresh)stage.display.rebind()
+    const {buildings,landmarks,objects,bridges,trees}=city.layers
+    if(this.fate.mark({houses:[buildings,...stage.homes()],landmarks:[landmarks],things:[objects,bridges,trees,stage.track.wireLayer,stage.track.stops,...stage.kerbside()]})||fresh)stage.display.rebind()
     // Behind the closed picture there is time for more than one tile.
     const until=performance.now()+(this.t<0?14:3)
     do this.sowing=this.wild.step(city.ground.tiles,x,z)

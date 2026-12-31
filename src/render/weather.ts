@@ -41,7 +41,7 @@ import {airAt,beamAt,dayAir,dayLook,veilBeam,blankAir,blankBeam,metered,risen,sh
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
 /** The share of the light of a clear night in the city that comes from its own lamps, and how much wider an eye opens without them. */
-const FROM_LAMPS=.5,WIDE_OPEN=2.3
+const FROM_LAMPS=.66,WIDE_OPEN=2.3
 /** A look over the whole city from high above. */
 export interface Overlook {
   /** The middle of what it shows. */

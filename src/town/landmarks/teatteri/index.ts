@@ -7,6 +7,7 @@ type Point = readonly [x:number,y:number,z:number]
 type Shaded = readonly [x:number,y:number,z:number,shade?:number]
 type Profile = readonly [height:number,widthRadius:number,depthRadius?:number,xShift?:number,zShift?:number]
 import {east,south,angle,centre,steps} from './ground.js'
+import {onMains} from '../../../render/dress.js'
 
 export const replacedIds=['b740009']
 
@@ -508,7 +509,7 @@ export function* teatteriSteps(){
       g.fillText(text,512,76,1010)
     })
     map.colorSpace=T.SRGBColorSpace
-    const part=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+    const part=new T.Mesh(new T.PlaneGeometry(w,h),onMains(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false})))
     part.position.set(0,y,z)
     group.add(part)
   }

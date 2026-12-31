@@ -1,5 +1,6 @@
 import {initialLevel} from '../../render/levels.js'
 import * as T from 'three'
+import {onMains} from '../../render/dress.js'
 
 /** Pictures of the wide screens, in the order they are shown. Each is in web/adverts with `laaja` before its name. */
 export const wide=['huomio','makkara','kotiin','pulut','jalkijuna','viikonloppu','laukku','tyhjaa'] as const
@@ -20,7 +21,7 @@ export function wideShow({shape=SHAPE,fade=0}={}){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8
-  const material=new T.MeshBasicMaterial({map,toneMapped:false})
+  const material=onMains(new T.MeshBasicMaterial({map,toneMapped:false}))
   const loaded=new Map<Wide,ImageBitmap|undefined>()
   let shown:Wide|undefined,wanted:Wide|undefined,next:Wide|undefined,gone=false
   let mix=0,painted=0,until=-Infinity,dark=0

@@ -4,6 +4,7 @@ import {MeshBasicMaterial,DoubleSide,ShapeUtils,Vector2,Vector3} from 'three'
 import {Batch,group,paint,lerp3,xyz,type Point} from '../../../render/mesh.js'
 import {list,numbers,record} from '../../../core/rc.js'
 import {inDoorway,onSouthStair} from '../../landmarks/tripla/stairs.js'
+import {onMains} from '../../../render/dress.js'
 
 type OutlinePoint=[u:number,v:number]
 type Pier=[u:number,v:number,base:number,top:number]
@@ -273,7 +274,7 @@ export function createPasilansilta(paths:unknown,weather?:PavingWeather|null,ope
   for(const line of lines)lower(yard,line)
   platforms(yard,data.islands)
   retainingWall(yard,lights,data.wall)
-  const solid=paint(),glow=new MeshBasicMaterial({side:DoubleSide,vertexColors:true})
+  const solid=paint(),glow=onMains(new MeshBasicMaterial({side:DoubleSide,vertexColors:true}))
   const pavingMaterial=deckMaterial(weather)
   const mesh=slab.add(root,pavingMaterial,'Pasilansilta · kansi',true)
   if(!mesh)throw new Error('Missing Pasila deck geometry')

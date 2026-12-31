@@ -17,6 +17,10 @@ const KINDS:readonly (readonly [RegExp,number])[]=[
 ]
 /** The kind of what has no name that says it. */
 const OTHER=1935
+/** The year of the landmarks beyond the map of plots, on which nobody can see from afar what stands: most towers of the skyline are about so old. */
+const TOWERS=1912
+export interface Layers {/** These go with their plots alone. */houses:readonly (Object3D|undefined)[];/** So do these, but their towers are seen from farther than the plots reach. */landmarks:readonly (Object3D|undefined)[]
+  /** These go with their kind too. */things:readonly (Object3D|undefined)[]}
 
 /** Tells each thing of the layers what becomes of it. Things on the plot of a house go with that house at the latest. */
 export function fates(){
@@ -29,8 +33,8 @@ export function fates(){
     return text+' '+(Array.isArray(material)?material.map(m=>m.name).join(' '):material?.name??'')
   }
   return {
-    /** `houses` go with their plots alone, and `things` with their kind too. True if there was something new. */
-    mark(houses:readonly (Object3D|undefined)[],things:readonly (Object3D|undefined)[],now=performance.now()){
+    /** Whatever stands in the scene and is missing here stays through all years. True if there was something new. */
+    mark({houses,landmarks,things}:Layers,now=performance.now()){
       if(!ages()||now<next)return false
       next=now+400
       const before=known.size
@@ -42,11 +46,12 @@ export function fates(){
         })
       }
       take(houses,()=>0)
+      take(landmarks,o=>{o.userData.built=TOWERS;return 0})
       take(things,o=>{const text=words(o);return KINDS.find(([is])=>is.test(text))?.[1]??OTHER})
       return known.size>before
     },
     clear(){
-      for(const o of known)delete o.userData.fate
+      for(const o of known){delete o.userData.fate;delete o.userData.built}
       known.clear()
     }
   }

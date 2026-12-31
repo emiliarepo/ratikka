@@ -1,4 +1,4 @@
-import {DataTexture,FloatType,NearestFilter,RGBAFormat,RGFormat,Vector2,type BufferGeometry,type InstancedMesh,type Material,type Mesh} from 'three'
+import {DataTexture,FloatType,NearestFilter,RGBAFormat,RGFormat,Vector3,type BufferGeometry,type InstancedMesh,type Material,type Mesh} from 'three'
 import {NodeMaterial,type Node,type NodeBuilder} from 'three/webgpu'
 import {If,abs,attribute,float,floor,int,ivec2,max,mix,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,property,referenceAttribute,select,smoothstep,texture,uniform,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from './levels.js'
@@ -33,16 +33,17 @@ export const running=number(),middle=pair(),now=number(2026)
  * they go at an even pace. */
 export const stillThere=(seed:F):F=>ages()?select(running.lessThan(.5),1,smoothstep(0,12,now.sub(seed.mul(120).add(1862)))) as unknown as F:float(1)
 /** The slot of the tile that a wall belongs to, and what becomes of the thing: 0 goes with the house whose plot it stands on, below 0 it stays as everything does that nobody marked,
- * and above it is the year in which its kind came to the city. */
-const own=uniform(new Vector2(),'vec2').onObjectUpdate(({object},self)=>
-  (self as unknown as {value:Vector2}).value.set(((object as Mesh|null)?.material as {slot?:number}|undefined)?.slot??0,(object?.userData.fate as number|undefined)??-1))
+ * and above it is the year in which its kind came to the city. The third is the year of a landmark that stands beyond the map of plots, or 0. */
+const own=uniform(new Vector3(),'vec3').onObjectUpdate(({object},self)=>
+  (self as unknown as {value:Vector3}).value.set(((object as Mesh|null)?.material as {slot?:number}|undefined)?.slot??0,(object?.userData.fate as number|undefined)??-1,(object?.userData.built as number|undefined)??0))
 
 export const houseAt=(slot:F,index:F)=>houses.load(ivec2(int(index),int(slot))) as unknown as V4
 /** The house at a place in metres, as its slot and its number there. The number 0 is no house. */
 export function plotAt(p:V2){
   const cell=floor(p).toVar(),at=cell.sub(floor(cell.div(SIDE)).mul(SIDE)),two=(plots.load(ivec2(at)) as unknown as V4).mul(255).add(.5).floor().toVar()
   const off=abs(cell.sub(middle))
-  return {slot:two.y,index:select(max(off.x,off.y).lessThan(SIDE/2-SIZE),two.x,0) as F}
+  const within=max(off.x,off.y).lessThan(SIDE/2-SIZE).toVar()
+  return {slot:two.y,index:select(within,two.x,0) as F,within}
 }
 /** The least storey of a house in metres, and what the next number stands for. */
 const LOW=2.64,FINE=.021
@@ -64,6 +65,8 @@ export const standing=referenceAttribute('instanceMatrix','mat4') as unknown as 
 export const GONE=-80
 /** Years over which all things of a kind go, and metres that they sink by until they are out of sight. */
 const SPREAD=9,DEEP=16
+/** The same metres for a landmark, spire and all. */
+const TALL=95
 /** Marks the materials of plants. They grow from their roots and are never cut. */
 export const plants=<M extends Material>(material:M)=>Object.assign(material,{grows:true})
 const grows=(m:unknown)=>!!(m as {grows?:boolean}|undefined)?.grows
@@ -90,6 +93,7 @@ NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder:NodeBuil
   If(owned?running.greaterThan(0):running.greaterThan(0).and(own.y.greaterThanEqual(0)),()=>{
     const world=(modelWorldMatrix as unknown as Node<'mat4'>).mul(vec4(local,1)).xyz.toVar(),at=owned?plotOf():plotAt(world.xz),{slot,index}=at,down=float(0).toVar()
     If(own.y.greaterThan(0),()=>{down.assign(smoothstep(own.y.sub(SPREAD),own.y,now).oneMinus().mul(DEEP))})
+    if('within' in at)If(own.z.greaterThan(0).and(at.within.not()),()=>{down.assign(smoothstep(own.z.sub(SPREAD),own.z,now).oneMinus().mul(TALL))})
     If(index.greaterThan(0),()=>{
       const house=houseAt(slot,index).toVar()
       down.assign(max(down,world.y.sub(house.x)))

@@ -2,7 +2,7 @@ import {
   Group, Matrix4, Mesh, BufferGeometry, Float32BufferAttribute, Color, DoubleSide,
   MeshBasicMaterial, CanvasTexture, SRGBColorSpace, type ColorRepresentation
 } from 'three'
-import {contactShade} from '../../render/dress.js'
+import {contactShade,onMains} from '../../render/dress.js'
 import {Slim,slimmed} from '../../render/slim.js'
 import {Batch,footprint} from '../../render/mesh.js'
 import {drawnPicture} from '../../render/drawn.js'
@@ -573,8 +573,8 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   printedBody.roughnessNode=rough
   const printed=rows??[{lines:[String(line)],destination,destinationSV}]
   const signMap=legible(drawnPicture(2048*scale,1024*scale,c=>drawSigns(c,name,nameSV,code,platform,printed,zone,scale)))
-  const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})
-  const ledDisplay=new MeshBasicMaterial({map:display.map,toneMapped:false})
+  const printedSigns=onMains(new MeshBasicMaterial({map:signMap,toneMapped:false}))
+  const ledDisplay=onMains(new MeshBasicMaterial({map:display.map,toneMapped:false}))
   const materials:[id:Part,mat:Material,texture?:CanvasTexture][]=[
     ['shade',contactShade()],['body',printedBody],['print',printedSigns,signMap],['leds',ledDisplay,display.map]
   ]
@@ -584,7 +584,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     const glass=new ShelterGlass(shelterFront(width,isIsland(code)),shelterBack(width),isIsland(code))
     Object.assign(glass,{vertexColors:true,side:DoubleSide,
       transparent:true,opacity:.26,depthWrite:false,roughness:.18,forceSinglePass:true})
-    lamps=new MeshBasicMaterial({vertexColors:true,toneMapped:false})
+    lamps=onMains(new MeshBasicMaterial({vertexColors:true,toneMapped:false}))
     materials.push(['glass',glass],['lamps',lamps])
   }
   for(const [id,mat] of materials) {

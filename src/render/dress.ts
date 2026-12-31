@@ -1,10 +1,10 @@
 import {DoubleSide,MeshLambertMaterial,MeshPhongMaterial,MeshStandardMaterial,type MeshBasicMaterial} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {abs,attribute,cross,dFdx,dFdy,dot,fwidth,length,materialColor,materialEmissive,max,normalViewGeometry,normalize,positionView,positionWorld,sign,sin,smoothstep,vec2} from 'three/tsl'
+import {abs,attribute,cross,dFdx,dFdy,dot,fwidth,length,materialColor,materialEmissive,max,mix,normalViewGeometry,normalize,positionView,positionWorld,select,sign,sin,smoothstep,varying,vec2,vec4} from 'three/tsl'
 import {headGlare} from './gpu/lamplight.js'
 import {steady} from './gpu/nodes.js'
 import {initialLevel} from './levels.js'
-import {mainsAt} from './mains.js'
+import {mains,mainsAt} from './mains.js'
 import {GlossMaterial,LitMaterial,SheenMaterial,type Shape} from './gpu/lit.js'
 
 type Plain=MeshBasicMaterial|MeshLambertMaterial|MeshPhongMaterial|MeshStandardMaterial
@@ -66,6 +66,15 @@ export function dress<M extends Plain>(material:M,nodes:Dress,shape?:Shape){
   material.customProgramCacheKey=()=>key
   material.needsUpdate=true
   return material
+}
+
+/** What a sign shows by itself without its lamps, in a winter night without current and under a storm by day. */
+const UNLIT=.012,BY_DAY=.5
+/** Gives a sign or a screen that shines by itself its place on the mains, so that it goes dark with its street. */
+export function onMains(material:MeshBasicMaterial){
+  if(initialLevel.detail<2)return material
+  const own=vec4(materialColor as unknown as Node<'vec4'>).toVar(),lit=mix(select(mains.on.greaterThan(0),UNLIT,BY_DAY),1,varying(mainsAt(positionWorld.xz)))
+  return dress(material,{colorNode:vec4((material.vertexColors?own.rgb.mul(ink):own.rgb).mul(lit),own.a)})
 }
 
 /** Surface gradient of a height in metres. Use the already filtered height, so no extra texture reads are needed. */
