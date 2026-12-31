@@ -3,6 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sin,smoothstep,step,texture,varying,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Lamplight} from '../gpu/lamplight.js'
+import {glint} from '../glint.js'
 import {MOST_BODIES,dryRooms,listed,within} from '../dry.js'
 import {number} from '../gpu/nodes.js'
 import type {Cabin} from '../optics/cinema.js'
@@ -124,8 +125,7 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
             const delta=source.xyz.sub(p).toVar(),d=delta.dot(delta).toVar(),reach=floor(source.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach))))
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(5)).mul(smoothstep(0,.98,delta.dot(sight).div(d.sqrt().max(.01))).mul(3).add(.7)).mul(select(glow.w.greaterThan(0),.05,1)))
           })
-          lit.mulAssign(1.7)
-          light.addAssign(lit.div(max(lit.x,lit.y,lit.z).mul(1.1).add(1)).mul(night))
+          light.addAssign(glint(lit.mul(1.7),.9).mul(night))
         })
         place.assign(cameraProjectionMatrix.mul(mv))
       })

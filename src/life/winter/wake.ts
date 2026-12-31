@@ -4,6 +4,7 @@ import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,c
   select,sin,smoothstep,sqrt,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Pose} from '../../core/route.js'
 import type {Lamplight} from '../../render/gpu/lamplight.js'
+import {glint} from '../../render/glint.js'
 import {particles} from '../../render/particles.js'
 import {BODY} from '../../render/rain/cars.js'
 import type {Cloud,Spray} from '../../render/rain/spray.js'
@@ -91,7 +92,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
           const onwards=smoothstep(.1,.98,dot(delta,sight).div(d.sqrt().max(.01))).mul(1.7).add(.3)
           lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(select(airy.or(kind.equal(2)).or(drip),onwards,1)).mul(select(light.w.greaterThan(0),.06,1)))
         })
-        lit.mulAssign(u.night)
+        lit.assign(glint(lit,select(airy,.6,.3)).mul(u.night))
       })
       place.assign(cameraProjectionMatrix.mul(view))
     })
