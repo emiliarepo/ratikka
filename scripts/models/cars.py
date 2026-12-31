@@ -241,7 +241,7 @@ class Car:
                 way, far = math.atan2(dx, dz), math.hypot(dx, dz)
                 wheel = near and any(s.arch-.45 < abs(z-axle) < s.arch+.17 for axle in s.axles)
                 if before[2] is not None:
-                    sum_ += abs(math.remainder(way-before[2], math.tau))/((.13 if self.van else .055) if near else .4)+far*((9 if self.van else 15) if wheel else 12 if near and not self.van and not s.axles[0] < z < s.axles[1] else 2.6)
+                    sum_ += abs(math.remainder(way-before[2], math.tau))/((.13 if self.van else .055) if near else .5)+far*((9 if self.van else 15) if wheel else 12 if near and not self.van and not s.axles[0] < z < s.axles[1] else 2.6)
                 if sum_ >= 1 and b-u > .04:
                     out.append(u)
                     sum_ = 0
@@ -616,6 +616,8 @@ class Car:
             o = sheet(rows, name)
             self.body.extend([o, mirrored(o)])
         def loop(outline):
+            if not near:
+                return
             # A tube of light follows the edge of the lamp, over a floor of small prisms.
             cx, cy = sum(p[0] for p in outline)/len(outline), sum(p[1] for p in outline)/len(outline)
             inset = lambda k, d: [self.sunk(self.flank, cx+(p-cx)*(1-k*.6), cy+(v-cy)*(1-k), d) for p, v in outline]
@@ -628,6 +630,8 @@ class Car:
         else:
             area = sum(p[0]*q[1]-q[0]*p[1] for p, q in zip(ring, ring[1:]+ring[:1]))
             loop(ring if area > 0 else ring[::-1])
+            if not near:
+                bar(.12, .9, .72, .9, 'glow')
             bar(.42, .9, .42, .62, 'amber')
             over = self.wrap(b+.012)
             if over:
@@ -886,8 +890,12 @@ class Car:
         self.body.append(tube(ring, .013, 'dash', sides=6 if near else 4, ends=False))
         self.body.append(box(hub, (.12, .1, .06), 'dash', .01))
         # Door linings, a shelf or a load floor, and what people leave in a car.
+        # The linings follow the body, which grows narrow behind the rear wheels.
+        along = [s.front-.1, *(mix(s.axles[1]-.1, s.back, k) for k in ((0, .3, .6, .8, 1) if near else (0, .5, 1)))]
+        across = [min(s.w-.12, *(s.lower(s.low.u(z), y)[0]-.07 for y in (belt-.1, belt-.02))) for z in along]
         for side in (-1, 1):
-            self.body.append(sheet([[(side*(s.w-.12), y, z) for z in ((s.back, s.front-.1) if side > 0 else (s.front-.1, s.back))] for y in (s.clear+.2, belt+.005)][::-1], 'cloth'))
+            row = list(zip(across, along))[::-side]
+            self.body.append(sheet([[(side*x, y, z) for x, z in row] for y in (s.clear+.2, belt+.005)][::-1], 'cloth'))
         self.body.append(sheet([[(k*(s.w-.3), belt+.01, z) for k in (1, -1)] for z in (benches[-1]+.16, max(benches[-1]+.2, s.heel-.28))], 'cloth'))
         self.body.append(box((.33, belt+.056, s.foot+.33), (.11, .006, .11), 'card', 0))
         if near and not self.van:
@@ -990,10 +998,13 @@ class Car:
         if near:
             for k in (-.14, -.1, -.06):
                 tread += [(r, k-.004), (r-.007, k-.003), (r-.007, k+.003), (r, k+.004)]
-        put([*tread, (r, -.032), (r-.005, -.015), (r-.018, -.004), (mix(r, rim, .3), .003), (mix(r, rim, .36), .0055), (mix(r, rim, .5), .006), (mix(r, rim, .56), .0035), (mix(r, rim, .8), .0025), (rim+.012, .0), (rim, -.012)], 'rubber')
-        put([(rim, -.012), (rim+.004, -.004), (rim-.004, .0), (rim-.012, -.006), (rim-.018, -.04), (rim-.03, -.13), (rim-.04, -.19)], alloy)
+        # Along the street a tyre and a rim need their outlines alone.
+        put([*tread, (r, -.032), (r-.005, -.015), (r-.018, -.004), (mix(r, rim, .3), .003), (mix(r, rim, .36), .0055), (mix(r, rim, .5), .006), (mix(r, rim, .56), .0035), (mix(r, rim, .8), .0025), (rim+.012, .0), (rim, -.012)] if near else
+            [(r*.8, -.215), (r, -.2), (r, -.03), (r-.014, -.004), (mix(r, rim, .45), .006), (rim, -.004)], 'rubber')
+        put([(rim, -.012), (rim+.004, -.004), (rim-.004, .0), (rim-.012, -.006), (rim-.018, -.04), (rim-.03, -.13), (rim-.04, -.19)] if near else [(rim, -.004), (rim-.012, -.006), (rim-.02, -.05), (rim-.04, -.19)], alloy)
         # The lip of the rim is bare metal, whatever colour the rest has.
-        put([(rim+.003, -.003), (rim-.002, .002), (rim-.009, .0), (rim-.013, -.008)], 'steel' if steel else 'alloy')
+        if near:
+            put([(rim+.003, -.003), (rim-.002, .002), (rim-.009, .0), (rim-.013, -.008)], 'steel' if steel else 'alloy')
         put([(rim-.03, -.15), (0, -.151)][0:2], 'void')
         spokes = self.style.get('spokes')
         if spokes:

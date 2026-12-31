@@ -2,6 +2,7 @@ import type {Ink} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
 import {dice,type Dice,type Fit} from './hall-kit.js'
 import {glowing} from './station-batch.js'
+import {stocked} from '../parts/passage/goods.js'
 
 /** Furniture of Helsinki Central, each piece drawn round its own middle with its front to `z`. All shapes are ours. */
 const oak=0xa5743f,oakDark=0x7d5129,walnut=0x55331d,steel=0xa7abac,iron=0x26282a,bronze=0x4a3a28,brass=0xb9904e,marble=0xe2ddd4,white=0xece9e2
@@ -74,43 +75,53 @@ export function plant(f:Fit,tall:number,seed:number,pot:number=0x3a3835){
 }
 export function chair(f:Fit,x:number,z:number,turn:number,kind:'cane'|'velvet'|'bent',ink:number){
   const c=Math.cos(turn),s=Math.sin(turn),q=(a:number,y:number,b:number)=>[x+a*c+b*s,y,z-a*s+b*c] as const
-  const leg=kind==='velvet'?brass:walnut
-  for(const a of [-.18,.18])for(const b of [-.17,.17])f.soft.beam(q(a*1.1,0,b*1.1),q(a,.45,b),.028,.028,leg)
-  f.soft.beam(q(0,.46,-.2),q(0,.46,.21),.42,kind==='velvet'?.1:.035,ink)
-  const n=initialLevel.compact?3:6
-  for(let i=0;i<n;i++){
-    const a=(i/(n-1)-.5)*2.1,b=((i+1)/(n-1)-.5)*2.1,e=(t:number,y:number)=>q(.24*Math.sin(t),y,-.03-.21*Math.cos(t))
-    if(kind==='velvet'){
-      f.soft.beam(e(a,.5),e(a,.84),.11,.07,ink)
-      continue
-    }
-    f.soft.beam(e(a,.46),e(a,.8),kind==='cane'?.075:.022,.018,kind==='cane'?0xc9a56c:walnut)
-    if(i<n-1)f.soft.beam(e(a,.82),e(b,.82),.03,.045,walnut)
+  const leg=kind==='velvet'?0x3a2a20:walnut,rich=!initialLevel.compact
+  for(const x of [-.18,.18])for(const b of [-.17,.17])f.soft.beam(q(x*1.12,0,b*1.18),q(x,.45,b),.02,.02,leg)
+  const arc=(t:number,y:number,out=0)=>q((.225+out)*Math.sin(t),y,-.02-(.2+out)*Math.cos(t))
+  /** A band of the back that follows its bend. A beam that lies keeps its height upright. */
+  const band=(y:number,high:number,thick:number,wide:number,n:number,ink:number,out=0)=>{
+    for(let i=0;i<n;i++)f.soft.beam(arc((i/n-.5)*wide,y,out),arc(((i+1)/n-.5)*wide+.02,y,out),thick,high,ink)
   }
+  if(kind==='velvet'){
+    f.soft.beam(q(0,.4,-.2),q(0,.4,.2),.4,.03,leg);f.soft.beam(q(0,.445,-.205),q(0,.445,.215),.43,.07,ink)
+    band(.665,.3,.045,2.5,rich?10:4,ink,.012);band(.82,.03,.055,2.5,rich?10:4,near(ink,dice(7),.02),.012)
+    return
+  }
+  f.soft.beam(q(0,.455,-.2),q(0,.455,.21),.41,.026,near(ink,dice(3),.02))
+  f.soft.beam(q(-.19,.3,0),q(.19,.3,0),.012,.012,leg)
+  const n=rich?8:3
+  for(let i=0;i<n;i++){const [x,y,z]=arc((i/(n-1)-.5)*1.9,.465);f.soft.post(x,y,z,i%(n-1)?.0065:.011,.34,i%(n-1)?0xb98f58:walnut,.0065,5)}
+  band(.815,.055,.02,2,rich?7:3,walnut)
 }
 /** A cup, a glass, a plate or nothing on a table. */
 function served(f:Fit,x:number,y:number,z:number,d:Dice){
-  const pick=d.next()
+  const pick=d.next(),glass=(a:number,b:number)=>{f.soft.post(x+a,y,z+b,.03,.004,0xd3dedd,.03,8);f.soft.post(x+a,y+.004,z+b,.004,.075,0xd3dedd,.004,5);f.soft.post(x+a,y+.079,z+b,.018,.075,0xdfe8e6,.034,round());if(pick>.45)f.soft.post(x+a,y+.082,z+b,.019,.03,0x7b2430,.028,round())}
+  if(!initialLevel.compact)glass(.11,.05)
   if(pick<.35){
     f.soft.post(x,y,z,.075,.012,white,.085,round());f.soft.post(x,y+.012,z,.03,.065,white,.042,round());f.soft.post(x,y+.066,z,.038,.002,0x3a2415,.005,8)
   }else if(pick<.6)f.soft.post(x,y,z,.03,.13,0xc9d6d6,.037,round())
   else if(pick<.8){f.soft.post(x,y,z,.1,.014,white,.12,round());f.soft.post(x,y+.014,z,.045,.04,0xb9793a,.03,8)}
 }
-export function table(f:Fit,{kind,chairs,lamp=false,ink=0x2f5b4c,seed}:{kind:'marble'|'oak';chairs:number;lamp?:boolean;ink?:number;seed:number}){
-  const d=dice(seed),r=kind==='marble'?.37:.4,top=.73
+/** A table on one foot, laid for whoever sits round it. */
+export function tableTop(f:Fit,kind:'marble'|'oak',lamp:boolean,seed:number){
+  const d=dice(seed),r=.37,top=.73
   f.whole(()=>{
     f.hard.post(0,0,0,.24,.025,iron,.2,round())
     f.hard.post(0,.025,0,.035,top-.05,iron,.03,8)
-    if(kind==='marble'){f.hard.post(0,top-.03,0,r,.03,marble,r,round());f.soft.post(0,top,0,r,.001,marble,.01,round());f.soft.post(0,top-.035,0,r+.006,.012,brass,r+.006,round())}
-    else{f.hard.box(0,top-.035,0,.74,.035,.74,oak)}
+    if(kind==='marble'){f.hard.post(0,top-.03,0,r,.03,marble,r,round()*2);f.soft.post(0,top,0,r,.001,marble,.01,round()*2);f.soft.post(0,top-.035,0,r+.006,.012,brass,r+.006,round()*2)}
+    else{f.hard.box(0,top-.035,0,.74,.035,.74,oak);f.soft.box(0,top-.06,0,.66,.025,.66,oakDark)}
   })
+  if(lamp)tableLamp(f,0,top,0)
+  else if(d.next()<.6)f.soft.box(.05,top,-.04,.09,.14,.012,near(0xe8dcc0,d))
+  for(const s of [-1,1])served(f,.05*s,top,.2*s,d)
+}
+export function table(f:Fit,{kind,chairs,lamp=false,ink=0x2f5b4c,seed}:{kind:'marble'|'oak';chairs:number;lamp?:boolean;ink?:number;seed:number}){
+  const d=dice(seed)
+  tableTop(f,kind,lamp,seed)
   for(let i=0;i<chairs;i++){
     const a=i*2*Math.PI/chairs+.3*(d.next()-.5),far=.62+.16*d.next()
     chair(f,far*Math.sin(a),far*Math.cos(a),a+Math.PI+.25*(d.next()-.5),kind==='marble'?'velvet':'cane',near(ink,d))
-    served(f,.2*Math.sin(a+.3),top,.2*Math.cos(a+.3),d)
   }
-  if(lamp)tableLamp(f,0,top,0)
-  else if(d.next()<.6)f.soft.box(.05,top,-.04,.09,.14,.012,near(0xe8dcc0,d))
 }
 export function tableLamp(f:Fit,x:number,y:number,z:number){
   f.soft.post(x,y,z,.05,.012,brass,.05,round())
@@ -120,20 +131,19 @@ export function tableLamp(f:Fit,x:number,y:number,z:number){
 /** Rows of bottles, tins and boxes on one shelf from `a` to `b`. */
 export function goods(f:Fit,a:number,b:number,y:number,z:number,room:number,inks:readonly number[],d:Dice){
   const rich=!initialLevel.compact
-  for(let x=a+.03;x<b-.05;){
-    const wide=(rich?.07:.16)+.1*d.next(),tall=room*(.45+.5*d.next()),ink=d.pick(inks),n=1+Math.floor(d.next()*(rich?4:2)),bottle=d.next()<.35
-    for(let k=0;k<n&&x<b-wide;k++,x+=wide+.008){
-      const deep=z-.03*d.next()
-      if(bottle&&rich){
-        f.soft.post(x+wide/2,y,deep,wide*.36,tall*.62,near(ink,d),wide*.36,6)
-        f.soft.post(x+wide/2,y+tall*.62,deep,wide*.36,tall*.33,near(ink,d),wide*.12,6)
-      }else{
-        f.soft.box(x+wide/2,y,deep,wide,tall,.15,near(ink,d))
-        if(rich)f.soft.box(x+wide/2,y+tall*.3,deep+.077,wide*.8,tall*.28,.002,d.pick([0xf3eee0,0xf0d98a,0x2b2d33]))
-      }
-    }
-    x+=.02+.06*d.next()
+  const {goods:packs,prices}=stocked(a,b,room,inks,d.next,!rich)
+  for(const {kind,x,wide,tall,deep,back,colour,label,lies} of packs){
+    const front=z+.075-back,ink=near(colour,d,.05)
+    if(!rich){f.soft.box(x,y,front-deep/2,wide,tall,deep,ink);continue}
+    if(lies)f.soft.box(x,y,front-deep/2,tall,wide,deep,ink)
+    else if(kind==='bottle'){
+      f.soft.post(x,y,front-wide/2,wide/2,tall*.6,ink,wide/2,7);f.soft.post(x,y+tall*.6,front-wide/2,wide/2,tall*.14,ink,wide*.17,7);f.soft.post(x,y+tall*.74,front-wide/2,wide*.17,tall*.26,ink,wide*.15,6)
+      f.soft.post(x,y+tall*.15,front-wide/2,wide*.51,tall*.27,label,wide*.51,7)
+    }else if(kind==='jar'||kind==='tin'){f.soft.post(x,y,front-wide/2,wide/2,tall,ink,wide/2,7);f.soft.post(x,kind==='jar'?y+tall*.84:y+tall*.25,front-wide/2,wide*.51,kind==='jar'?tall*.18:tall*.5,label,wide*.51,7)}
+    else{f.soft.box(x,y,front-deep/2,wide,tall,deep,ink);f.soft.box(x,y+tall*(kind==='book'?.7:.32),front+.001,wide*.8,tall*(kind==='book'?.12:.3),.002,label)}
   }
+  f.soft.box((a+b)/2,y-.033,z+.135,b-a,.034,.004,0xe4e2da)
+  if(rich)for(const {x,wide,sale} of prices)f.soft.box(x,y-.031,z+.139,wide,.03,.003,sale?0xe8c52a:0xfdfdfb)
 }
 export function shelves(f:Fit,width:number,levels:readonly number[],inks:readonly number[],seed:number,frame:Ink=oakDark){
   const d=dice(seed),top=(levels.at(-1)??1)+.42
@@ -337,4 +347,56 @@ export function wetFloor(f:Fit){
     f.soft.beam([-.09,.24,p(.24)],[0,.42,p(.42)],.018,.006,iron);f.soft.beam([.09,.24,p(.24)],[0,.42,p(.42)],.018,.006,iron)
     f.soft.beam([-.09,.24,p(.24)],[.09,.24,p(.24)],.006,.018,iron);f.soft.beam([-.03,.27,p(.27)],[.02,.34,p(.34)],.022,.006,iron)
   }})
+}
+/** A stand for coats with a few of them, and an umbrella that somebody forgot. */
+export function coatStand(f:Fit,seed:number){
+  const d=dice(seed)
+  f.whole(()=>{f.hard.post(0,0,0,.24,.03,iron,.2,round());f.hard.post(0,.03,0,.022,1.75,walnut,.018,8)})
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3,x=Math.cos(a),z=Math.sin(a)
+    f.soft.beam([0,1.6,0],[x*.17,1.72,z*.17],.02,.02,walnut)
+    if(d.next()<.3)continue
+    const ink=near(d.pick([0x2b3340,0x4a3a30,0x6b6f58,0x7c2f35,0x1f2226,0x8a7a62]),d),long=.75+.35*d.next()
+    f.soft.post(x*.17,1.68-long,z*.17,.12,long*.72,ink,.1,7);f.soft.post(x*.17,1.68-long*.28,z*.17,.1,long*.28,ink,.025,7)
+  }
+  f.soft.beam([.2,.02,.1],[.05,.85,.02],.03,.03,0x20262f)
+}
+/** The desk where guests are met: menus, a lamp, and the book with the tables. */
+export function hostDesk(f:Fit,ink:number){
+  f.whole(()=>{
+    f.hard.box(0,0,0,.72,.08,.5,iron);f.hard.box(0,.08,0,.68,.96,.46,ink);f.hard.box(0,1.04,0,.78,.035,.56,oakDark)
+    for(const x of [-.17,.17])f.soft.box(x,.2,.235,.28,.68,.012,near(ink,dice(5),.12))
+  })
+  f.soft.beam([-.1,1.085,.16],[-.1,1.13,-.14],.34,.02,0xe9e2d0);for(let i=0;i<5;i++)f.soft.box(.24,1.076+i*.012,-.02+i*.004,.2,.01,.3,i%2?0x5a2322:0x6b2b29)
+  tableLamp(f,-.3,1.075,-.12)
+}
+/** Two sofas back to back, with a trough of leaves on top between them. */
+export function divider(f:Fit,back:Fit,length:number,ink:number,seed:number){
+  banquette(f,length,ink,seed);banquette(back,length,ink,seed+1)
+  const d=dice(seed)
+  f.hard.box(0,0,-.37,length+.06,1.24,.14,walnut);f.hard.box(0,1.24,-.37,length+.12,.03,.24,oak);f.hard.box(0,1.27,-.37,length,.1,.16,0x2c2a28)
+  for(let i=0;i<(initialLevel.compact?length*3:length*11);i++){
+    const x=(d.next()-.5)*(length-.1),z=-.37+d.between(-.05,.05),h=.12+.2*d.next(),a=d.next()*7
+    f.soft.beam([x,1.36,z],[x+.13*Math.cos(a),1.36+h,z+.1*Math.sin(a)],.045,.006,d.pick(greens))
+  }
+}
+/** A ladder that leans on a wall. Somebody means to change a lamp. */
+export function ladder(f:Fit){
+  const at=(y:number):number=>.75*(1-y/3.1)+.05
+  f.whole(()=>{for(const s of [-1,1])f.hard.beam([s*.2,0,at(0)],[s*.2,3.1,at(3.1)],.03,.07,0xb9bcbc)})
+  for(let i=0;i<10;i++){const y=.28+i*.29;f.soft.beam([-.2,y,at(y)],[.2,y,at(y)],.03,.03,0xc9cccc)}
+}
+/** Buckets of cut flowers on steps, as they stand before a flower shop. */
+export function flowerBuckets(f:Fit,width:number,seed:number){
+  const d=dice(seed),blooms=[0xd9466b,0xf0c545,0xf3eee4,0x9b5bb0,0xe8763a,0xc62d3a]
+  f.whole(()=>{f.hard.box(0,0,-.16,width,.3,.3,oakDark);f.hard.box(0,0,.14,width,.05,.3,oakDark)})
+  for(const [y,z] of [[.3,-.16],[.05,.14]] as const)for(let x=-width/2+.16;x<width/2-.1;x+=.3){
+    const ink=d.pick(blooms),h=y+.26
+    f.soft.post(x,y,z,.085,.26,d.pick([0x8f979a,0x4a5157,0x5d6a4d]),.115,round())
+    for(let i=0;i<(initialLevel.compact?4:11);i++){
+      const a=i*2.4,r=.13*Math.sqrt(i/11),up=.16+.12*d.next(),p=[x+r*Math.cos(a),h+up,z+r*Math.sin(a)] as const
+      f.soft.beam([x+r*.4*Math.cos(a),h-.02,z+r*.4*Math.sin(a)],p,.008,.008,0x4f7d3c)
+      f.soft.post(p[0],p[1],p[2],.018,.035,near(ink,d,.14),.04,6);if(i%3===0)f.soft.beam([x,h,z],[x+r*1.7*Math.cos(a),h+up*.7,z+r*1.7*Math.sin(a)],.04,.005,0x4f7d3c)
+    }
+  }
 }

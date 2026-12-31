@@ -1,10 +1,12 @@
-import {MeshStandardNodeMaterial,type Node} from 'three/webgpu'
+import {MeshBasicNodeMaterial,MeshStandardNodeMaterial,type Node} from 'three/webgpu'
 import {skyLight} from '../web/render/sky-light.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {float,length,step,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,float,length,positionWorld,step,vec2,vec3,vec4} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {fragmentOf} from './fixtures/shader-uniforms.mjs'
+import type {Passer,RoadBody} from '../web/render/optics/velocity.js'
 import {Display} from '../web/render/gpu/display.js'
 import {LampLighting,Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
@@ -614,6 +616,28 @@ test('road motion tracks each passing body across changes of order and drops sta
     update(camera,[],1/hz,[{...car,x:10}])
     assert.equal(count.value,0)
   }
+})
+
+test('the street in the coat of a vehicle has a past of its own, and people and bicycles have none',async()=>{
+  const {carMotion,WIDE}=await import('../web/render/optics/velocity.js')
+  const {update,count,rows,passed}=carMotion(),camera=new T.PerspectiveCamera(),group=new T.Group()
+  const tram=[{train:{sections:[{group,length:8}],halfWidth:1.2},entry:{uid:'a'},dist:25}],place={y:0,z:-8,yaw:0,d:64}
+  const widths=(cars:typeof tram,users:RoadBody[],people:Passer[])=>{
+    const at=(x:number)=>{group.position.set(x,0,-8);return [users.map(a=>({...a,x})),people.map(a=>({...a,x}))] as const}
+    for(const [i,x] of [0,.1].entries()){const [u,p]=at(x);update(camera,cars,i/60,u,undefined,p)}
+    return Array.from({length:count.value},(_,i)=>rows[i*5+1].w)
+  }
+  const kinds=['car','van','bus','lorry','artic'] as const
+  const wide=[...widths(tram,[],[]),...kinds.flatMap(type=>widths([],[{...place,id:1,type,x:0}],[]))]
+  const slight=widths([],[],[{id:1,x:0,y:0,z:-8},{id:2,x:0,y:0,z:-8,pose:'cycle'}])
+  assert.equal(wide.length,7)
+  assert.equal(slight.length,2)
+  assert.ok(wide.every(w=>w>=WIDE),`${wide}`)
+  assert.ok(slight.every(w=>w<WIDE),`${slight}`)
+  // The shader tells them apart by the same width.
+  const material=new MeshBasicNodeMaterial()
+  material.outputNode=Fn(()=>vec4(passed(positionWorld).w))()
+  assert.match(fragmentOf(new T.Mesh(new T.BoxGeometry(),material)),new RegExp(`step\\( ${WIDE}`))
 })
 
 test('cars of the real traffic have a past, though their rows are filled again for each picture',async()=>{

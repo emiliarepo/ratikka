@@ -147,6 +147,35 @@ export const ramps:readonly (Room&{coping:(u:number)=>number})[]=[
     outline:[[WEST,-248.3],[-149.19,-248.05],[-149.19,-247.74,'lift'],[-151.31,-247.74],[-152.7,-247.3],[-162.1,-245.3],[-163.8,-245.14,'stairs'],[-165.8,-244.95],[-177,-243.9,'way'],[-177,-252.8],[-164.6,-253.8],[-150.6,-256.2],[WEST,-256.8,'mouth']]}
 ]
 
+/** The walls of a room: where each runs, which way it faces, and how far along the room it starts. */
+export function* walls({outline}:Room){
+  const area=outline.reduce((sum,[a,b],i)=>{const [p,q]=outline[(i+1)%outline.length];return sum+a*q-p*b},0)
+  let run=0
+  for(const [i,a] of outline.entries()){
+    const b=outline[(i+1)%outline.length],length=Math.hypot(b[0]-a[0],b[1]-a[1])
+    if(!length)continue
+    const du=(b[0]-a[0])/length,dv=(b[1]-a[1])/length,side=Math.sign(area)
+    yield {a,b,length,du,dv,nu:-dv*side,nv:du*side,run,side:a[2]}
+    run+=length
+  }
+}
+
+/** Lit posters in frames on the walls, near these places. */
+export const posters=[['w16759161-east',2,-245.2],['w16759161-east',5.2,-245.2],['w16759161-east',-3,-249.4],['w16759161-east',-6.2,-249.4],['w16759161-east',-19.4,-244.4],
+  ['w16759161-east',-21.6,-244.4],['w16759161-east',-26,-249.1],['w16759161-east',-36.5,-248.5],['w16759161-east',-52,-241],['w16759161-west',-75.6,-216.6],['w16759161-west',-76.9,-213.6],
+  ['w16759161-west',-79.2,-208.2],['w16759161-west',-81.9,-216],['w16759161-west',-83.2,-213.2],['w16759161-west',-84.4,-210.4]] as const
+/** The nearest wall to a place: the spot on it, the way it looks, and the wall left to both sides. */
+export function nearestWall(room:Room,u:number,v:number){
+  let best:{at:Spot,nu:number,nv:number,away:number,free:number}|undefined
+  for(const {a,length,du,dv,nu,nv,side} of walls(room)){
+    if(side)continue
+    const t=Math.max(0,Math.min(length,(u-a[0])*du+(v-a[1])*dv)),p=a[0]+du*t,q=a[1]+dv*t,away=Math.hypot(u-p,v-q)
+    if(!best||away<best.away)best={at:[p,q],nu,nv,away,free:Math.min(t,length-t)}
+  }
+  if(!best)throw Error('A tunnel without walls')
+  return best
+}
+
 const beside=(u:number,v:number,[a,b]:Corner,[p,q]:Corner)=>{
   const du=p-a,dv=q-b,t=Math.max(0,Math.min(1,((u-a)*du+(v-b)*dv)/(du*du+dv*dv||1)))
   return Math.hypot(u-a-t*du,v-b-t*dv)
