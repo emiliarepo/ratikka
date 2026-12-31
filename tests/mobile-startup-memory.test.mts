@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {plannerSteps,queueMobileStartup} from '../web/render/mobile-startup.js'
+import {CityView} from '../web/scene/city.js'
 
 test('mobile bulk startup serializes fetch/decode and yields a paint between assets',async()=>{
   const events:string[]=[]
@@ -97,4 +98,13 @@ for(const api of ['IdleCallback','AnimationFrame'])test(`planner waits for quiet
   await next
   assert.equal(ready,2)
   assert.equal(frames.size,0)
+})
+
+test('the planner builds the skyline whose files are still on their way',async()=>{
+  let left=0,built=0
+  const horizon={update(){},async ready(){left=3},get waiting(){return left>0},pump(){left--;built++}}
+  const city={select(){},generation:1,desired:new Map(),active:new Map(),failed:new Set(),lod:()=>({coarse:1}),mobile:true,
+    terminus:{underground:()=>true},rata:undefined,horizon}
+  await CityView.prototype.approach.call(city as unknown as CityView,{x:0,z:0,tx:1,tz:0} as never,async()=>true)
+  assert.equal(built,3)
 })

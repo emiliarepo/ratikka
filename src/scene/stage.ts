@@ -317,6 +317,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** Between the heavy parts of the build, have Safari let go of what they left behind. It does so beside the next part, and
    * waiting for it would take a second each time. */
   let tidied=performance.now()
+  /** The streets of the chosen stop stand and nothing is left over from building them. */
+  let ready=false
   const settleDown=async()=>{
     if(!idle)return
     if(performance.now()-tidied>=TIDY){
@@ -1137,7 +1139,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
     // What loading left behind goes while the tiles come, and what the tiles left before the first frame.
-    if(limitedMemory)void collect()
+    if(limitedMemory&&!ready)void collect()
+    ready=false
     const streetP=gameMode!=='menu'?prepareStreet():Promise.resolve()
     const fleetP=gameMode!=='menu'?prepareSurfaceFleet():Promise.resolve()
     // What a player would see change beside the track comes behind the cover, if it is quick.
@@ -1759,6 +1762,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         continue
       }
       last=name
+      ready=false
       const same=()=>{const now=begins();return !!idle&&now?.key===choice!.key&&now.index===choice!.index}
       await city.approach(route.pose(stop.s),async()=>{await idle?.();return same()})
       if(!same()){
@@ -1766,8 +1770,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         continue
       }
       story?.step('the first streets are ready')
-      // The streets of an earlier choice go now. A clean-up under way when a journey is pressed would hold it up for a second.
-      await settleDown()
+      // The streets of an earlier choice go now.
+      tidied=performance.now()
+      void tidy().then(()=>{ready=same()})
+      await idle?.()
     }
   }
   // All of this serves any journey, and so do the cars and the people. The rest depends on the one that is chosen.
@@ -1779,7 +1785,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   resize()
   progress(.65)
   await nextPaint()
-  await tidy()
+  if(!ready)await tidy()
   if(launch){
     title()
     // A Metro departure lights its trains before the first shared street frame.

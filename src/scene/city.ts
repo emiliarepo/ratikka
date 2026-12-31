@@ -1002,7 +1002,9 @@ export class CityView {
     await this.rata?.prepareTracks(p,async()=>{if(!await goes())await pause()})
     if(!await goes())return
     this.horizon.update(p.x,p.z,this.active,this.lod().coarse,this.mobile,8)
-    while(this.horizon.waiting&&await goes())this.horizon.pump(8,1)
+    // The files of the skyline come later, and until then nothing seems to wait.
+    await this.horizon.ready()
+    while(await goes()&&this.horizon.waiting)this.horizon.pump(8,1)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
