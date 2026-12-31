@@ -770,9 +770,9 @@ export function createGround(u:GroundUniforms){
         const west=rail(-9,0).or(rail(-4,0)),east=rail(9,0).or(rail(4,0))
         const enclosed=north.and(south).or(west.and(east))
         const bank=north.or(south).or(west).or(east)
-        // Even at a flat crest, keep the ballast colour between tracks.
-        // On the outer side leave the level pavement beside the bank.
-        shoulder.assign(select(enclosed,1,select(bank,smoothstep(.014,.067,slope),0)))
+        // Paving ends in a hard edge that is a little ragged. A green haze over slabs looks like paint.
+        const ragged=slope.add(speck.sub(.5).mul(.06)).add(fines.r.sub(.5).mul(.04))
+        shoulder.assign(select(enclosed.or(bank),smoothstep(.15,.175,ragged),0))
       }).Else(()=>{
         // Dry grass creeps onto the ballast from the outside of the
         // cutting. Vary the reach with the same field as the turf.

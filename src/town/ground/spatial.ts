@@ -1,3 +1,4 @@
+import {tidyCourts} from './courts.js'
 import {fenceWalls} from '../streets/fences/record.js'
 import {pasilaDeck} from '../bridges/pasila/surface.js'
 import {yards} from '../yards/plan.js'
@@ -242,7 +243,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
-  const packed=edges?bytes(edges):undefined,edgePixels=decodeEdges({factor,edges:packed,ground})
+  const packed=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k),edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
