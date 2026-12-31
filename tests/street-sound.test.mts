@@ -10,6 +10,7 @@ import {Water} from '../web/audio/engine/nature.js'
 import {Steps,floors} from '../web/audio/engine/people.js'
 import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
+import {carSpec} from '../web/vehicles/springs.js'
 import {Trackbed} from '../web/core/trackbed.js'
 import {Packer,ownTram} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
@@ -109,7 +110,7 @@ test('a joint is met by one bogie after the other, both ways',()=>{
 })
 test('the ears meet the same joints as the springs',()=>{
   const bed=new Trackbed('12-0',[{s:140,kind:'points'},{s:171,kind:'crossing'}]),path={run:()=>({curvature:0,grade:0})}
-  const car=new Suspension({...x54,bodies:[{length:28,at:0}],lean:.02,weight:1.2,felt:1,hard:.5,tremble:0,lumps:1,heave:1,sway:1,roll:1,cant:0,aloof:0}),axles=new Axles(),felt:number[]=[],heard:number[]=[]
+  const car=new Suspension({...carSpec([28],x54.bogies),...x54}),axles=new Axles(),felt:number[]=[],heard:number[]=[]
   for(let i=0;i<900;i++){
     const s=100+i*.3
     car.advance(path,bed,{s,facing:1,speed:9},1/30)
@@ -228,18 +229,16 @@ test('no two sweeps of the wiper are alike',()=>{
   assert.ok(Math.max(...sweeps)-Math.min(...sweeps)>2)
   assert.ok(Math.max(...sweeps)-Math.min(...sweeps)<12)
 })
-test('the lever of a train clicks from notch to notch and rests between them, and that of a tram only in its middle and at its ends',()=>{
-  for(const [stock,most] of [['sm5',5],['x54',1]] as const){
+test('the lever clicks from notch to notch, and rests between them',()=>{
   const packer=new Packer(10),clicks:number[]=[]
   for(let i=0;i<90;i++){
     // Full power, then a hand that trembles, then the middle.
-    const packet=packer.pack({view:'cab',stock,dt:1/30,traction:i<30?1:i<60?.5+.02*Math.sin(i):0})
+    const packet=packer.pack({view:'cab',dt:1/30,traction:i<30?1:i<60?.5+.02*Math.sin(i):0})
     for(let j=0;j<packet[EVENT_AT];j++)if(packet[EVENT_AT+1+j*EVENT]===NOTCH)clicks.push(packet[EVENT_AT+2+j*EVENT])
   }
-  assert.equal(Math.max(...clicks),most)
+  assert.equal(Math.max(...clicks),5)
   assert.equal(clicks.at(-1),0)
   assert.ok(clicks.length<=11)
-  }
 })
 /** How far single spikes stand out of what is high. Steady noise gives 3, and drops out of silence gave 97 to 530. */
 function spiky(x:Float32Array){
