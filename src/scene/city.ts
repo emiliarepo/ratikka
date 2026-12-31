@@ -1,10 +1,13 @@
+import {drought} from '../render/helsinki.js'
 import {updateParking} from '../town/ground/solids.js'
+import {fence} from '../town/buildings/walls.js'
 import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
 import type {EasternScene} from '../stations/metro/admission/scene.js'
+import {bareBeds} from '../stations/tunnel/alignment.js'
 import {createEastTracks} from '../stations/metro/east/tracks.js'
 import {platformOver} from '../stations/parts/platforms/paving.js'
 import type {createBranchLining} from '../stations/metro/east/branch-lining.js'
@@ -64,9 +67,12 @@ import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {blowing,type Squall} from '../render/wind.js'
 import {createBlades} from '../town/flora/blades.js'
+import {BED,createBeds} from '../town/flora/beds.js'
+import {planted} from '../town/places/karhupuisto/index.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
+import {autumnIn,type Year} from '../render/year.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {StreetChanges,streetLights} from './street.js'
@@ -109,6 +115,8 @@ export interface CityParts {
   metro?:MetroData
   /** The Metro of the regional city, whose tiles already hold the station grounds. */
   regional?:MetroData
+  /** The tracks beyond the trunk of the Metro. */
+  branches?:MetroData['directions']
   fit?:CityFit
   parts?:StationParts
   /** Builds what the stations add to the city. */
@@ -124,8 +132,8 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
-  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
+type Frame={season:Season; date?:Date; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
+  year?:Year; walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
   tile:Tile
@@ -310,6 +318,8 @@ export class CityView {
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
   blades:ReturnType<typeof createBlades>
+  /** Flower beds, plant by plant. A phone keeps their pictures. */
+  beds:ReturnType<typeof createBeds>|undefined
   banks:ReturnType<typeof createBanks>
   eaves:ReturnType<typeof createRoofs>
   horizon:ReturnType<typeof makeHorizon>
@@ -392,7 +402,7 @@ export class CityView {
 
   constructor(options:CityParts,base:Foundations=complete(cityFoundations(options))){
     const {scene,blendStreets,meta,horizon,weather,level,metro,regional,fit={},parts=new Set(),screen}=options
-    if(blendStreets)this.streets=new StreetChanges(remove)
+    if(blendStreets)this.streets=new StreetChanges(remove,!level.compact)
     this.level=level
     const {detail:quality,compact:mobile}=level
     this.screen=screen
@@ -538,9 +548,12 @@ export class CityView {
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
     this.hills=hills(horizon.land,weather.u,this.terrain)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,
-      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
+    this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
+      (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
+        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
     this.layers.terrain.add(this.blades.group)
+    this.beds=this.mobile?undefined:createBeds(this.flora.uniforms,this.terrain.removed,planted)
+    if(this.beds)this.layers.terrain.add(this.beds.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed,
       ({x,z})=>deckTops(this.ground.levels,x+SIZE/2,z+SIZE/2,SIZE/2).flatMap(({streets})=>streets),tile=>this.buildings.entrances.get(tile))
     this.eaves=createRoofs(this.terrain.shared)
@@ -826,6 +839,7 @@ export class CityView {
     yield
     const props=this.customTile?yield* this.customTile(tile,level):undefined
     if(props)made.push(props)
+    fence(tile,props?.userData.barriers,(i,k)=>this.ground.tiles.get(i+'_'+k))
     const ground=yield* this.terrain.shape(tile,level)
     yield
     // From here on everything happens in one picture.
@@ -886,6 +900,7 @@ export class CityView {
     let {plants}=tile
     for(const station of this.scenery)plants=station.plants?.({key:tile.key,plants})??plants
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
+    if(!this.mobile)plants=plants.filter(([x,,z,,kind])=>kind!=='flower'||surfaceId(tile,x,z)!==BED)
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&(this.level.compact||this.lod().high>34)
     const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
@@ -1161,11 +1176,13 @@ export class CityView {
     this.terrain.shared.rcHigh.value=this.mobile?this.level.shadows:this.level.detail===2
     this.flora.depth.value=this.mobile&&this.level.shadows?1:0
     this.flora.detail(this.deep)
-    this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
-    this.blades.update(camera,this.active,this.level.grassReach,ctx.season)
-    const snowy=ctx.season==='winter',simple=this.mobile
-    this.banks.update(camera.position,this.active,snowy,simple)
-    this.eaves.update(camera.position,this.active,snowy,simple)
+    this.terrain.shared.autumn.value=autumnIn(ctx)
+    this.terrain.shared.late.value=ctx.year||ctx.season==='summer'?drought(ctx.date):0
+    this.blades.update(camera,this.active,this.level.grassReach,ctx.year?'summer':ctx.season)
+    this.beds?.update(camera,this.active,ctx.season)
+    const snowy=!!ctx.year||ctx.season==='winter',simple=this.mobile
+    this.banks.update(camera.position,this.active,snowy,simple,undefined,ctx.year?.banks)
+    this.eaves.update(camera.position,this.active,snowy,simple,ctx.year?.snow)
     // Parked cars take their round bodies as one comes close.
     for(const {props,tile} of this.active.values()){
       if(props?.userData.parking)updateParking(tile,this.ground.parking?.empty(tile))

@@ -9,7 +9,7 @@ import { valmet } from '../web/vehicles/valmet/interior.js';
 
 // Geometry and state checks need only a canvas drawing sink. Browser QA exercises the actual atlas.
 const noop = () => {};
-const context = new Proxy({}, { get: (target, key) => Reflect.get(target,key) ?? noop });
+const context = new Proxy({}, { get: (target, key) => Reflect.get(target,key) ?? (/Gradient$/.test(String(key)) ? () => ({ addColorStop: noop }) : noop) });
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}});
 const close = (a:number, b:number, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
 const world = (s:ReturnType<typeof createValmet>['sections'][number], z:number) => s.group.localToWorld(new T.Vector3(0, 0, z));

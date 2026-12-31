@@ -1,3 +1,4 @@
+import {onScreen} from '../../../render/levels.js'
 import type {AlaHall} from './ala.js'
 import type {PesHall} from './finnoo-kaitaa.js'
 import type {EspooHall} from './espoo.js'
@@ -38,6 +39,8 @@ export interface StationProfile {
   seat:number
   ceiling:number
   accent:number
+  /** Built in the eighties, and it shows. */
+  worn?:boolean
   trackPanel:number
   vaultStyle:VaultStyle
   ceilingStyle:CeilingStyle
@@ -117,7 +120,7 @@ export const stationProfiles:Readonly<Record<string,StationProfile>>={
   },
   // Kamppi (1983 — pale shotcrete rock cavern, twin overhead ducts, light acoustic ceiling & slatted wood/glass cores)
   '1000102':{
-    id:'1000102',
+    id:'1000102',worn:true,
     vault:0xc8c2b9,tile:0xebe7df,lining:0xb48a62,seat:0xd9a373,ceiling:0xcfcac2,
     accent:0xa45b36,trackPanel:0x6e685f,
     vaultStyle:'twin-bore-smooth',ceilingStyle:'flat-baffle',pierStyle:'wall-arch',
@@ -141,7 +144,7 @@ export const stationProfiles:Readonly<Record<string,StationProfile>>={
   },
   // Hakaniemi (1982 — single-vault light-grey corrugated barrel arch, birch-wood & glazed-retail ticket hall)
   '1000105':{
-    id:'1000105',
+    id:'1000105',worn:true,
     vault:0x8e8d92,tile:0xdfded8,lining:0x8881a9,seat:0xd09451,ceiling:0xdad5c9,
     accent:0xc93320,trackPanel:0x5e5b64,
     vaultStyle:'narrow-barrel',ceilingStyle:'narrow-batten',pierStyle:'narrow-bench',
@@ -149,8 +152,8 @@ export const stationProfiles:Readonly<Record<string,StationProfile>>={
   },
   // Sörnäinen / Kurvi (1984 — twin-tube divided platform, glossy yellow enamel central wall, dark steel grid, raw shotcrete outer rock)
   '1000106':{
-    id:'1000106',
-    vault:0x686158,tile:0xc8c8c4,lining:0xf2b705,seat:0xd4ad6a,ceiling:0x272a2f,
+    id:'1000106',worn:true,
+    vault:0x686158,tile:0xc8c8c4,lining:0xf2b705,seat:onScreen(0xb58d52,0xd4ad6a),ceiling:0x272a2f,
     accent:0xe59d14,trackPanel:0x5b554e,
     vaultStyle:'twin-bore-rock',ceilingStyle:'kurvi-ribbed',pierStyle:'kurvi-enamel',
     concourse:{

@@ -109,6 +109,8 @@ export function pressWires(step:number,eye:{x:number;z:number},trams:Iterable<Pr
     ways[i].set(one.east,one.south,one.trail,one.moves)
   }
 }
+/** The shoes near the eye: where they are, which way they go and how much their wire moves. */
+export const shoes=():Iterable<Readonly<Shoe>>=>known.values()
 export function restWires(){
   known.clear()
   for(const place of places)place.w=0

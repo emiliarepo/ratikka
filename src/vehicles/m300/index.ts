@@ -76,6 +76,8 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
       if(stock==='M300')links.set(1,link.clone());
       links.set(2,link.clone());
       group.add(...links.values());
+      // A joint has the light of the car before it.
+      for (const [i, joint] of links) joint.userData.daylit = cars[i].shell.userData.daylit;
     }
     const forward = new T.Vector3(),
       right = new T.Vector3(),
@@ -151,7 +153,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
       setDestination,
       saloonLight,
       saloonShades,
-      stationLight(level: number) { lamps.value = level; },
+      stationLight(level: number, roof = 0) { lamps.value = level; lamps.roof = roof; },
       door,
       passengerDoorEye(index: number) {
         if (!Number.isInteger(index) || index < 0 || index >= geometry.doors.length) throw new RangeError(stock+' door index');

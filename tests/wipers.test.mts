@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,Vector3,type BufferGeometry} from 'three'
-import {startGraphics} from '../web/render/levels.js'
-import {wipers} from '../web/vehicles/artic/cab.js'
+import {levels,startGraphics} from '../web/render/levels.js'
+import {wipers,x54Nose} from '../web/vehicles/artic/cab.js'
+import {HUB,hubs,pairOfBlades,swing} from '../web/render/optics/cinema.js'
 import {wiper} from '../web/vehicles/x34/ends.js'
 
 function shapes(level:number,time:number){
@@ -37,5 +38,48 @@ test('a phone draws a wiper as a few flat strips',()=>{
   for(const {attributes,index} of shapes(1,.4)){
     assert.ok(index&&index.count<=300)
     assert.deepEqual(Object.keys(attributes),['position'])
+  }
+})
+
+test('the pair of blades wipes the glass before the driver down to its foot, and never the bodywork below',()=>{
+  startGraphics(levels.findIndex(l=>l.passes===3))
+  const nose=new Group(),pair=wipers(nose,16),{position}=pair.mesh.geometry.attributes,at=new Vector3()
+  /** The lowest point of the blades between two distances from the middle. Arms and hubs stand further from the glass. */
+  const lowest=(time:number)=>{
+    pair.refresh({weather:'rain',time})
+    let low=9,inner=9,outer=0
+    for(let i=0;i<position.count;i++){
+      at.fromBufferAttribute(position,i)
+      const off=16+.345*(at.y-.97)+.221*(at.x/1.062)**2-at.z
+      if(off>.016)continue
+      const x=Math.abs(at.x)
+      // A hub lies on the glass too, but it stays where it is.
+      if(Math.hypot(x-hubs(),at.y-HUB)<.05)continue
+      low=Math.min(low,at.y);inner=Math.min(inner,x);outer=Math.max(outer,x)
+    }
+    return {low,inner,outer}
+  }
+  const round=Array.from({length:39},(_,i)=>lowest(i*.04))
+  assert.ok(Math.min(...round.map(r=>r.low))>=x54Nose.foot,'a blade leaves the glass')
+  assert.ok(Math.max(...round.map(r=>r.low))<x54Nose.foot+.2,'the glass before the road stays wet')
+  assert.ok(Math.min(...round.map(r=>r.inner))<.01,'the blades meet')
+  assert.ok(Math.max(...round.map(r=>r.outer))>.88)
+})
+
+test('the picture knows how far each blade moves in one step',()=>{
+  startGraphics(levels.findIndex(l=>l.passes===3))
+  for(const [kind,arm] of [[1,pairOfBlades().arm],[2,.96]] as const){
+    const nose=new Group(),state={weather:'rain' as const},refresh=kind===1?wipers(nose,16).refresh:wiper(nose)
+    const at=(time:number)=>{
+      refresh({...state,time})
+      const {position}=(nose.children[0] as Mesh<BufferGeometry>).geometry.attributes
+      return Array.from({length:position.count},(_,i)=>new Vector3().fromBufferAttribute(position,i))
+    }
+    for(const time of [.1,.4,1.1]){
+      const from=swing(kind,time),to=swing(kind,time+.02),x=arm*(Math.sin(to)-Math.sin(from)),y=arm*(Math.cos(to)-Math.cos(from))
+      const was=at(time),is=at(time+.02),moved=was.filter((p,i)=>Math.abs(is[i].x-p.x-x*(kind===1?Math.sign(p.x):1))<1e-4&&Math.abs(is[i].y-p.y-y)<1e-4)
+      // Arms and hubs move less. Most points belong to the blade.
+      assert.ok(moved.length>was.length*.5,`kind ${kind} at ${time} s: ${moved.length} of ${was.length}`)
+    }
   }
 })

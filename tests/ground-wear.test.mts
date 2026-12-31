@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {LAWN_METRES,wearPicture,wearTexture} from '../web/town/ground/wear.js'
+import {LAWN_METRES,wearPicture,wearTexture} from '../web/render/wear.js'
 
 test('the wear of asphalt is the same each time, mostly plain, and repeats without a seam',()=>{
   const data=wearPicture(),side=Math.sqrt(data.length/2)

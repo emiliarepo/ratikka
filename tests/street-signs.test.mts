@@ -138,7 +138,7 @@ test('the board has feet down to the lowest paving allowed under it',()=>{
 })
 
 test('each display fits its own bay, leaves the entrance clear and yields to a narrow footway',()=>{
-  for(const [kind,piece] of Object.entries({cafe:'table',florist:'flowers',clothes:'rail',bakery:'crate',books:'board'})){
+  for(const [kind,piece] of Object.entries({cafe:'table',florist:'flowers',clothes:'rail',bakery:'table',greengrocer:'crate',books:'board'})){
     const row=shop(kind),sites=pavementSites(pavement(),[row],[],()=>true)
     const display=sites.find(s=>s.kind===piece)
     assert.ok(display,kind)
