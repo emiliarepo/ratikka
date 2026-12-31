@@ -36,8 +36,9 @@ import {M300_WIDTH} from '../vehicles/m300/geometry.js'
 import {enter,lookThrough} from '../vehicles/desk/driver.js'
 import {cars as trainCars} from '../travel/step-aside.js'
 import {createMetroSound} from '../audio/metro/index.js'
+import {MetroTrack} from '../travel/metro/track.js'
 import {MetroJourney} from '../travel/metro/journey.js'
-import {outOfService,platformOf,type MetroService} from '../travel/metro/service.js'
+import {outOfService,platformOf,type MetroRoute,type MetroService} from '../travel/metro/service.js'
 import type {MetroData} from '../travel/metro/data.js'
 import type {Stage} from './stage.js'
 import type {ClearGround} from './clearance.js'
@@ -220,7 +221,7 @@ function audioMix(context:AudioContext,caption:(line:string|null)=>void){
   const bus=context.createGain(),speech=context.createGain()
   bus.connect(limiter);speech.connect(limiter)
   limiter.connect(context.destination)
-  const sound=createMetroSound(context,bus,speech,caption)
+  const sound=createMetroSound(context,bus,speech,caption,!initialLevel.compact)
   let a=-1,b=-1
   return {context,bus,sound,
     level(settings:MetroSettings){
@@ -279,6 +280,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const exchange=createExchange(service,quality,seed,people)
   const wheels=createWheels(service,seed,people,freeFloor(data.stations,fixtures,stations.deferred,places))
   let mix:ReturnType<typeof audioMix>|undefined
+  const tracks=new Map<MetroRoute['direction'],MetroTrack>()
   const interiors=[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),east?.group,
     ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]]
   const displays=createDisplays(journey.service,quality,[
@@ -468,7 +470,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         const u=clamp(dx*p.tx+dz*p.tz,-44,44)
         const dist=Math.hypot(dx-u*p.tx,dz-u*p.tz)
         const pan=clamp(((dx-u*p.tx)*Math.cos(camera.rotation.y)-(dz-u*p.tz)*Math.sin(camera.rotation.y))/Math.max(dist,1),-1,1)
-        mix.sound.update({clock:j.clock,dt,view,speed:f.speed,doors:f.doors,muted:!audible,
+        let track=tracks.get(r.direction)
+        if(!track)tracks.set(r.direction,track=new MetroTrack(r.direction,r.stations))
+        // Off the main track nothing is known about the rails.
+        const known=f.path?undefined:track
+        mix.sound.update({clock:j.clock,dt,view,speed:f.speed,stock:car.model.geometry.stock,track:known,s:f.s,
+          ear:f.s+(eye.x-p.x)*p.tx+(eye.z-p.z)*p.tz,doors:f.doors,muted:!audible,
           acceleration:dt>0?clamp((f.speed-previousSpeed)/dt,-1.6,1.6):0,curvature:Math.hypot(a.tx-b.tx,a.tz-b.tz)/10,
           station:light,distance:own?0:Math.max(0,dist-1.6),pan:own?0:pan,manualDoors:j.mode==='drive',
           calls:!!own&&settings.calls&&settings.speech>0,next:own&&f.stop===undefined?r.stops[f.next]?.code:undefined})
