@@ -116,6 +116,19 @@ export function closedShops(hour:number){
 // The apparent sun is evaluated at 60.17°N, 24.94°E with the regional time
 // zone and four representative solar declinations. Clock and season are free.
 const LATITUDE=60.17,DEGREES=180/pi
+/** Metres between the places from which the texels of the sun map are counted. */
+const PIVOT=128
+const pivot=v3(0,0,0),across=v3(0,0,0),along=v3(0,0,0)
+/** Moves the middle of the sun map by less than a texel, so that a map that follows the eye keeps its points in place. `width` and `height` are the metres of
+ * one texel. The light turns all the time. Counted from the middle of the city, that alone pushed the points through a street 4 km away by a third of a
+ * metre a second, and every edge of a shadow swam. So they are counted from a place nearby. */
+export function steadyAim(aim:T.Vector3,toSun:T.Vector3,upright:T.Vector3,width:number,height:number){
+  across.crossVectors(upright,toSun).normalize()
+  along.crossVectors(toSun,across)
+  pivot.set(Math.round(aim.x/PIVOT)*PIVOT,0,Math.round(aim.z/PIVOT)*PIVOT)
+  const x=aim.dot(across)-pivot.dot(across),y=aim.dot(along)-pivot.dot(along)
+  return aim.addScaledVector(across,Math.round(x/width)*width-x).addScaledVector(along,Math.round(y/height)*height-y)
+}
 export function sunPosition(hour:number,season:Season,out=v3(0,0,0),date?:Date){
   const {declination:decl,noon}=sunDay(season,date),phi=LATITUDE/DEGREES
   const h=(hour-noon)*pi/12
@@ -234,7 +247,7 @@ const webGPU=(renderer:SkyRenderer):renderer is Display=>'api' in renderer&&rend
 
 /** `seaMask` is the text of the openings in the sea, and `hollows` are those that a level sea looks up. */
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:readonly Hollow[]=[]){
-  const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
+  const lightDir=v3(0,0,0)
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
     grains:{value:grit},
@@ -699,17 +712,13 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       // The directional light stops at a shallow angle below the disc.
       // Use its real axis even when the visible sun is below the horizon.
       lightDir.set(d.x,Math.max(d.y,.09),d.z).normalize()
-      right.crossVectors(box.up,lightDir).normalize()
-      up.crossVectors(lightDir,right)
-      const x=aim.dot(right),y=aim.dot(up)
-      aim.addScaledVector(right,Math.round(x/dx)*dx-x)
-      aim.addScaledVector(up,Math.round(y/dy)*dy-y)
+      steadyAim(aim,lightDir,box.up,dx,dy)
     }
     sun.position.copy(aim).addScaledVector(d,160)
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen,/** The sky as light, where WebGPU draws one. */around:panorama?.picture}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end

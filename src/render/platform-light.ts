@@ -6,6 +6,10 @@ import {ownTexture,ownTriple} from './gpu/nodes.js'
 import {lying,surfaceWater} from './materials.js'
 import {addLamplight,addStreaks} from './lamplight.js'
 import {roomLight} from './room-light.js'
+import {grain} from './gpu/grain.js'
+import {initialLevel} from './levels.js'
+import {rainFalls} from './optics/cover.js'
+import {SOAKS,deepened,rainedOn,streetWet} from './soak.js'
 import {paint} from './mesh.js'
 import type {Lamp} from './optics/lamps.js'
 import type {SkyUniforms} from './weather.js'
@@ -48,6 +52,9 @@ export function platformPaint(props:MeshLambertMaterialParameters={}){
   m.userData.platformLight=true
   return m
 }
+/** Slabs in the rain. Below the canopy they stay dry. */
+const wetted=(dry:Node<'vec3'>,outside:Node<'float'>)=>Fn(()=>deepened(dry,streetWet.mul(outside).mul(rainedOn(normalWorldGeometry.mul(faceDirection)))
+  .mul(rainFalls(positionWorld,grain(positionWorld.xz.mul(2.3)).sub(.5))).mul(SOAKS.concrete)))()
 interface Surface {field:ReturnType<typeof lampField>}
 const stand=new DataTexture()
 stand.minFilter=stand.magFilter=LinearFilter
@@ -92,8 +99,8 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
     if((m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial)&&m.userData.platformLight&&!('field' in m)){
       if(below&&!('roomTop' in m))roomLight(m,deck-STOREY/2,.45,1.2)
       const texel=materialColor as unknown as Node<'vec4'>
-      const pigment=m.vertexColors?painted:texel.rgb
-      dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(pigment.mul(shade),texel.a):pigment.mul(shade),emissiveNode:glow})
+      const pigment=m.vertexColors?painted:texel.rgb,skin=initialLevel.compact?pigment:wetted(pigment,smoothstep(-.8,0,p.y))
+      dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(skin.mul(shade),texel.a):skin.mul(shade),emissiveNode:glow})
     }
   })
   return ()=>field.map.dispose()

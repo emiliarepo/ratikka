@@ -1,7 +1,10 @@
+import {sizes} from '../yards/sizes.js'
 import {random} from '../../core/random.js'
 import {localSurface,surfaceId,type Tile} from '../ground/spatial.js'
+import {bedsOf} from '../yards/approach.js'
 import type {Work} from '../../core/works.js'
 import {riseAt,wildness,within} from './sward.js'
+import {BLADE,DEAD,SHRUBS,shootOf,shrubSort,VARIANTS} from './foliage.js'
 
 /** Metres along the side of the squares in which low plants are planted. */
 const CELL=12
@@ -10,19 +13,23 @@ const STEP=1/3,ACROSS=CELL/STEP
 /** Points beyond the edge of a cell that are looked at, so that neighbours agree about their hedges. */
 const RIM=8,WIDE=ACROSS+1+2*RIM
 const SHRUB=3,KERB=12
-/** Shoots to a square metre of hedge. */
-const SHOOTS=110
+/** Shoots to a square metre of hedge, by kind: more of those with small leaves. */
+const SHOOTS=[190,190,230,250,130,130]
 /** Pavement, granite, setts, concrete and asphalt walks, by their numbers in a tile. */
 const PAVED=new Set([6,10,11,19,23,24]),ROAD=new Set([7,22,25])
 /** Metres between the middle of a track and the nearest shoot, between it and a weed, and between it and cow parsley, whose heads would brush the trams. */
 const TRACK=2.3,VERGE=1.7,TALL=3.3
 
-export const kinds=['hawthorn','currant','spiraea','cotoneaster','dogwood'] as const
+export const kinds=SHRUBS
+/** What `sort` of a shoot adds to the number of its picture: one of a hedge that is kept ends where the shears went, and a long one stands exactly along its `way`. */
+export const KEPT=32,LONG=64
+/** Metres between two pieces of a long shoot, by kind. */
+const PIECE=kinds.map((_,kind)=>shootOf(shrubSort(kind),0).long*BLADE[kind]*.62)
 export const herbs=['dandelion','clover','plantain','tuft','clock','buttercup','yarrow','daisy','parsley'] as const
 /** Cow parsley is as tall as a child and leans in the wind. */
 const PARSLEY=herbs.indexOf('parsley')
 /** Where shoots stand and which way they look. `root` holds the place and the rank, from 0 for the last to go; `way` the
- * direction and how much sky there is; `sort` the kind, or the size of a weed. */
+ * direction and how much sky there is; `sort` the picture of a shoot with `KEPT` or `LONG`, or the size of a weed. */
 export interface Shoots {n:number;root:Float32Array<ArrayBuffer>;way:Float32Array<ArrayBuffer>;sort:Float32Array<ArrayBuffer>}
 export interface Thicket {
   /** The dark inside of the hedges, in the world. `inside` holds the height above the ground, the share of the full height and the kind. */
@@ -68,7 +75,7 @@ function gather(rows:number[][],r:()=>number):Shoots {
   return {n,root,way,sort}
 }
 
-export type Ground=Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'|'shift'|'walls'>
+export type Ground=Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'|'shift'|'walls'>&{props?:Tile['props'];buildings?:unknown}
 /** What grows low in one cell: hedges and shrubs on their beds, and weeds in lawns, along kerbs and at the foot of walls. Tracks come as in
  * `sowSteps`. `taken` says whether something lies over a place or the ground is gone there. */
 export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number[],taken:(x:number,z:number)=>boolean):Work<Thicket>{
@@ -85,9 +92,13 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
   // How far each point lies inside its bed, in steps.
   const deep=new Float32Array(WIDE*WIDE),place=(n:number)=>[x0+(n%WIDE-RIM)*STEP,z0+(Math.floor(n/WIDE)-RIM)*STEP] as const
   let any=false
+  // A planted hedge is on no map. It is a narrow bed of its own.
+  const hedges=(tile.props??[]).filter(([kind,x,,z])=>kind==='hedge'&&x>x0-4&&z>z0-4&&x<x0+CELL+4&&z<z0+CELL+4).map(([,x,,z,yaw])=>[x,z,Math.cos(yaw),Math.sin(yaw)])
+    .concat(bedsOf(tile).filter(([x,z])=>x>x0-4&&z>z0-4&&x<x0+CELL+4&&z<z0+CELL+4).map(([x,z,tx,tz])=>[x,z,tx,tz]))
+  const planted=(x:number,z:number)=>hedges.some(([a,b,c,s])=>Math.abs((x-a)*c+(z-b)*s)<sizes.hedge[0]+.1&&Math.abs((z-b)*c-(x-a)*s)<sizes.hedge[1])
   for(let n=0;n<deep.length;n++){
     const [x,z]=place(n)
-    if(surfaceId(tile,x,z)!==SHRUB)continue
+    if(surfaceId(tile,x,z)!==SHRUB&&!planted(x,z))continue
     any=true
     deep[n]=RIM
   }
@@ -106,7 +117,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
     for(let n=0;n<deep.length;n++)for(const [a,b,far] of BEFORE)look(n,a,b,far)
     for(let n=deep.length-1;n>=0;n--)for(const [a,b,far] of AFTER)look(n,a,b,far)
     const at=(a:number,b:number)=>deep[(b+RIM)*WIDE+a+RIM]
-    const position:number[]=[],parts:number[]=[],index:number[]=[],number=new Int32Array((ACROSS+1)**2).fill(-1)
+    const position:number[]=[],parts:number[]=[],index:number[]=[],number=new Int32Array((ACROSS+1)**2).fill(-1),kept:boolean[]=[]
     const point=(a:number,b:number)=>{
       const n=b*(ACROSS+1)+a
       if(number[n]>=0)return number[n]
@@ -127,6 +138,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
       }
       position.push(x+east,y+tall,z+south)
       parts.push(Math.max(0,tall),d?1:.12,kind)
+      kept.push(narrow)
       return number[n]=parts.length/3-1
     }
     for(let b=0;b<ACROSS;b++){
@@ -139,14 +151,25 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
           const v=(n:number,j:number)=>position[n*3+j],ux=v(d,0)-v(c,0),uy=v(d,1)-v(c,1),uz=v(d,2)-v(c,2),wx=v(e,0)-v(c,0),wy=v(e,1)-v(c,1),wz=v(e,2)-v(c,2)
           const nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx,twice=Math.hypot(nx,ny,nz)
           if(!(parts[c*3]+parts[d*3]+parts[e*3]))continue
-          for(let left=twice*.5*SHOOTS;left>r();left--){
+          for(let left=twice*.5*SHOOTS[parts[c*3+2]]*(kept[c]?1.45:1);left>r();left--){
             let f=r(),g=r()
             if(f+g>1){f=1-f;g=1-g}
             const mix=(j:number)=>v(c,j)+(v(d,j)-v(c,j))*f+(v(e,j)-v(c,j))*g,open=parts[c*3+1]*(1-f-g)+parts[d*3+1]*f+parts[e*3+1]*g
-            // A few shoots have grown out since the hedge was cut.
-            const out=ny/twice>.6&&r()<.045?.06+.2*r():0
             // Every kind keeps to its bush, with a ragged line between two.
-            shoots.push([mix(0),mix(1)+out,mix(2),nx/twice,ny/twice,nz/twice,open,parts[(f>g?f+g>.5?d:c:f+g>.5?e:c)*3+2]])
+            const at=f>g?f+g>.5?d:c:f+g>.5?e:c,kind=parts[at*3+2],cut=kept[at],lot=r(),low=ny/twice<.6&&open<.3
+            // A hedge is bare at its foot, where it gets no light, and wood dies there and inside.
+            if(low&&lot<.35)continue
+            const x=mix(0),y=mix(1),z=mix(2),dead=r()<(low?.3:.035)
+            shoots.push([x,y,z,nx/twice,ny/twice,nz/twice,cut?Math.min(1,.35+open):open,(dead?DEAD:kind*VARIANTS+(r()<.5?1:0))+(cut?KEPT:0)])
+            // A few shoots have grown out since the hedge was cut. A bush that nobody cuts has more of them, and they hang over.
+            if(dead||ny/twice<.6||r()>(cut?.008:.028))continue
+            let a=(r()-.5)*(cut?.5:1.1),b=(r()-.5)*(cut?.5:1.1),px=x,py=y,pz=z
+            for(let piece=cut?1+Math.floor(r()*3):2+Math.floor(r()*3);piece>0;piece--){
+              const l=Math.hypot(a,1,b),far=PIECE[kind]
+              shoots.push([px,py,pz,a/l,1/l,b/l,1,kind*VARIANTS+(piece%2)+LONG])
+              px+=a/l*far;py+=far/l;pz+=b/l*far
+              a*=1.35;b*=1.35
+            }
           }
         }
       }

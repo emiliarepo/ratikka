@@ -7,6 +7,7 @@ import {blizzard} from '../blizzard.js'
 import {frost} from '../frost.js'
 import {four,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
+import {sunVeil} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {storm} from '../storm.js'
 import type {Sky,SkyTime} from '../weather.js'
@@ -352,7 +353,7 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
       // A few broad, faint rays that end at their own lengths. Many fine ones look ruled.
       const needles=grain(vec2(angle.mul(.043),.31)).x.mul(grain(vec2(angle.mul(.19),.73)).y).mul(exp(r.mul(grain(vec2(angle.mul(.071),.57)).x.mul(-13).sub(4))))
       const star=pow(abs(cos(angle.mul(3).add(.5))),90).mul(exp(r.mul(-9))).mul(.22)
-      const veil=exp(r.mul(-2.6)).mul(.13).add(float(.009).div(r.mul(r).add(.012))).add(needles.mul(.3)).add(star)
+      const veil=(initialLevel.passes===3?sunVeil(r):exp(r.mul(-2.6)).mul(.13).add(float(.009).div(r.mul(r).add(.012)))).add(needles.mul(.3)).add(star)
       c.assign(u.sunlight.mul(veil))
       c.addAssign(vec3(1,.72,.45).mul(.085).mul(exp(abs(d.y).mul(-150))).mul(exp(abs(d.x).mul(-2.4))))
       const axis=vec2(.5).sub(sunLens.xy).mul(vec2(aspect,1)).toVar()

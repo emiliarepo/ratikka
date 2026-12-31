@@ -1,8 +1,9 @@
 import {BufferAttribute,BufferGeometry,Sphere,Uint32BufferAttribute,Vector3} from 'three'
 import {growTree,paintTree} from './nursery.js'
-import {drawSheets} from './foliage.js'
+import {drawSheets,drawShrubs} from './foliage.js'
 import type {Grown,Leafy,Order} from './grow-worker.js'
-import {hangSheets} from './leaf-maps.js'
+import {hangSheets,shrubMaps} from './leaf-maps.js'
+import {initialLevel} from '../../render/levels.js'
 import type {Portrait} from './portrait.js'
 import type {Season} from './atlas.js'
 import {GRAIN,type Timber} from './timber.js'
@@ -61,6 +62,7 @@ export function growAll(trees:readonly (readonly [id:number,form:number])[],seas
     if(!leafy){
       leafy=true
       hangSheets(drawSheets())
+      if(initialLevel.deep)hangSheets(drawShrubs(),shrubMaps())
     }
     for(const {id,form} of left.slice(from)){
       const known=timberOf(id,form),tree=known??growTree(id,form)
@@ -82,7 +84,8 @@ export function growAll(trees:readonly (readonly [id:number,form:number])[],seas
     }
     worker.onmessage=({data}:MessageEvent<Grown|Leafy>)=>{
       if('sheets' in data){
-        hangSheets(data.sheets)
+        hangSheets(data.sheets,data.of==='shrubs'?shrubMaps():undefined)
+        if(data.of==='leaves'&&initialLevel.deep)return worker.postMessage('shrubs')
         return more()
       }
       const {id,form,tree,picture}=data

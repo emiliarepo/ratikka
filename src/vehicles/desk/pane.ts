@@ -4,6 +4,8 @@ import {Fn,If,abs,acos,atan,dot,exp,float,floor,fwidth,length,max,min,mix,normal
 import {openSky} from '../../render/gpu/lit.js'
 import {frost} from '../../render/frost.js'
 import {grain,speck} from '../../render/gpu/grain.js'
+import {initialLevel} from '../../render/levels.js'
+import {drawLater} from '../../render/optics/later.js'
 import {ownTriple,steady} from '../../render/gpu/nodes.js'
 import {skyIn,streetSun,windowSun} from '../../render/rainlight/shaders.js'
 import {driverSeen,saloonSeen} from './behind.js'
@@ -126,14 +128,16 @@ export function cabPane(opening:Opening){
   }
   geometry.setAttribute('position',new Float32BufferAttribute(corners,3))
   geometry.setIndex(index)
-  const material=new CabMaterial(opening)
-  material.colorNode=glass()
-  Object.assign(material,{transparent:true,depthWrite:false,fog:false,toneMapped:false,blending:CustomBlending,blendEquation:AddEquation,
-    blendSrc:OneFactor,blendDst:OneFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor})
-  const mesh=new Mesh(geometry,steady(material,streetSun.edition))
+  const shown=(light:V3)=>{
+    const material=new CabMaterial(opening)
+    material.colorNode=light
+    return steady(Object.assign(material,{transparent:true,depthWrite:false,fog:false,toneMapped:false,blending:CustomBlending,blendEquation:AddEquation,
+      blendSrc:OneFactor,blendDst:OneFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor}),streetSun.edition)
+  }
+  const mesh=new Mesh(geometry,shown(glass()))
   mesh.name='Cab pane'
   mesh.renderOrder=9500
-  return mesh
+  return initialLevel.passes===3?drawLater(mesh,({open})=>shown(glass().mul(open)),true):mesh
 }
 
 /** How far the black enamel at the edge of the glass reaches, and how far apart its dots are, in metres. */

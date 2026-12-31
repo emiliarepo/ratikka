@@ -4,8 +4,10 @@ import {Break,Fn,If,Loop,abs,cameraPosition,distance,dot,exp,float,log2,max,min,
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
+import {mirroring} from '../gpu/marks.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
+import {streetMet} from './met.js'
 import {LAST,around,coatAround,glassAround,lightAround,lookAround,softAround,sheet,showing,smooth} from './around.js'
 
 type F=Node<'float'>
@@ -103,7 +105,8 @@ export const nearMirrors=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
 })
 /** Metres to the eye within which a pane also shows what stands close before it. */
 const NEAR=26
-const glass=glassAround(around)
+// This module and that of the sky need each other, so ask for the triangles only as a shader is built.
+const glass=glassAround(around,initialLevel.passes===3?(p,r,wide)=>streetMet(p,r,wide,float(0)):undefined)
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
 export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=coatAround(around)
 /** Metres to the eye within which lacquer needs smooth edges. */
@@ -121,11 +124,20 @@ export const lacquerMirror=(p:V3,r:V3,wide:F):V3=>{
   If(lost.greaterThan(0),()=>{image.assign(mix(image,paintMirror(p,r,wide.max(.02)),lost))})
   return image
 }
+/** What the coat or a pane of a vehicle at `p` shows along `r`. The rays of Ultra find the street itself, and the slope of the panel bends it. A search through
+ * the views jumps wherever they have no picture, and on a flat side those jumps look like crumpled foil. `plain` is that search, for all without the rays. */
+export function bodyMirror(p:V3,r:V3,wide:F,plain:()=>V3):V3{
+  if(initialLevel.passes<3)return plain()
+  const street=streetMet(p,r,wide,float(1)).toVar(),image=street.rgb.toVar()
+  If(street.w.lessThan(.5),()=>{image.assign(plain())})
+  return image
+}
 /** What truly stands along `r`, on Ultra and where `near` holds, and elsewhere what `plain` makes of it. No phone draws the views, so none
  * compiles the way through them. */
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{
   if(initialLevel.compact)return plain().toVar()
   const image=vec3(0).toVar()
   If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{image.assign(plain())})
+  image.mulAssign(mirroring)
   return image
 }

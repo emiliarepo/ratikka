@@ -5,13 +5,14 @@ import type {Display} from '../gpu/display.js'
 import {number} from '../gpu/nodes.js'
 import {look,Pass,passPicture,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaUniforms} from './cinema.js'
+import type {Limbs} from './limbs.js'
 import {besideAt,rebuildNodes} from './rebuild.js'
 import type {Space} from './space.js'
 
 /** One raw HDR frame, before bloom, rain on glass and the film curve. Its fourth
  * channel holds signed eye-space z, reserving positive values for printed signs.
  * A newly revealed wall rejects a passing tram. */
-export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms,fine:{depth:TextureNode;metres:Node<'vec2'>;reversed:boolean}){
+export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms,fine:{depth:TextureNode;metres:Node<'vec2'>;reversed:boolean;/** For what moves by itself, how far each point lies from where it was, and the metres to it. */movers?:Limbs}){
   const frames=[passPicture(),passPicture()],source=pictureNode(raw),past=pictureNode(frames[0].texture)
   const {image,pixel,eyeAt}=space,keep=number()
   source.mergeable=past.mergeable=image.mergeable=false
@@ -52,7 +53,7 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms,fine
     return vec4(now,select(print,2,p.z))
   })())
   // Ultra draws fewer points than the screen has, and finds the rest in the pictures before.
-  const moves=passPicture(),own=rebuildNodes(source,past,moves.texture,fine.depth,fine.metres,fine.reversed,space,cinema)
+  const moves=passPicture(),own=rebuildNodes(source,past,moves.texture,fine.depth,fine.metres,fine.reversed,space,cinema,fine.movers)
   const follow=new Pass('Motion',own.motion),rebuild=new Pass('Rebuilt picture',own.rebuild)
   let index=0,ready=false,turn=0
   const middle={x:0,y:0}

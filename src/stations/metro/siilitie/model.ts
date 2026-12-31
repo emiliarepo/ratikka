@@ -46,7 +46,7 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
   const {face:label,finishing:finishLabels}=siiliSigns()
   const box=hard.box.bind(hard)
   // Siilitie has a dark reddish ceiling with large round openings. Phones keep the lighter one.
-  const wide=ultra?1.32:1,tan=ultra?0x8f8a92:0xffffff
+  const wide=ultra?1.32:1,tan=ultra?0xc6bdb9:0xffffff
   const skylights=([[-113,1.66,.14],[-94,1.48,-1.34],[-77.6,1.78,.16],[-59,1.36,1.3],
     [-50.1,1.48,-1.37],[-32,1.73,.16],[-19.2,1.48,1.25]] as const).map(([x,r,z])=>[x,r*wide,z] as const)
   const benches=[-101,-80,-57,-36,-12],lightPanelX=-59.6
