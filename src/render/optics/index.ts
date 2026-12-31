@@ -346,7 +346,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
       metered.value=u.exposure.value*(sky.u.film.value||1)
       u.alike.value=closed*sky.u.snow.value
-      u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
+      // No map of the sun knows the walls inside a station. The windows of the street threw their patches on its plaster, and beams went through its roof.
+      const hall=ctx.inHall??0
+      u.scattering.value=active?(1-hall)*fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
       u.sunRing.value=shadow.radius
       u.distant.value=active?reach:0
@@ -367,7 +369,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
-      thrown?.update(camera.position,Math.min(1,Math.abs(ctx.time-clock)),tier===3&&film&&!!u.sunny.value&&(ctx.below??0)<.5)
+      thrown?.update(camera.position,Math.min(1,Math.abs(ctx.time-clock)),tier===3&&film&&!!u.sunny.value&&(ctx.below??0)<.5&&hall<.5)
       lampShade?.update(camera.position,lights.posts,Math.min(1,Math.abs(ctx.time-clock)),ctx,tier===3&&film&&(ctx.below??0)<.5)
       clock=ctx.time
       measure.draw(display,range)
