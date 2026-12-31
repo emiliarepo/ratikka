@@ -1,6 +1,6 @@
 import type {Object3D,Vector3} from 'three'
 import type {Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,cross,diffuseColor,dot,float,instancedArray,int,max,mix,mod,positionWorld,select,sin,cos,sqrt,step,varying,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,cross,diffuseColor,dot,float,instancedArray,int,length,max,mix,mod,positionWorld,select,sin,cos,sqrt,step,varying,vec3,vec4} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
 import {ROOMY,outputMode} from '../gpu/marks.js'
 import {tunnelledLike,type Shape} from '../gpu/lit.js'
@@ -28,6 +28,8 @@ const FADES=60
 const KEEPS=.5
 /** A lamp in the next room is mostly behind the wall. It is asked less often, and counts for more then. */
 export const NEXT=.25
+/** The share of its lamps that reaches a place in a room past all that stands and hangs there. */
+const REACHES=.55
 
 /** Counts the changes. */
 let version=0
@@ -149,6 +151,27 @@ function plantRooms(){
   }
   /** What comes back from the walls of a room on average. */
   const mean=(room:I,sky:V3)=>{const m=rows.element(room.mul(ROOM).add(3)).toVar();return m.rgb.add(sky.mul(m.w))}
+  /** What a place would get from all lamps of a `room` at once if hardly anything stood between. It stands in until rays have come, so that nobody sees them come. */
+  const guess=(p:V3,n:V3,room:I,sky:(d:V3)=>V3)=>{
+    const sum=vec3(PLAIN*Math.PI).toVar()
+    If(room.greaterThanEqual(int(0)),()=>{
+      const about=rows.element(room.mul(ROOM).add(2)).toVar()
+      sum.assign(mean(room,sky(vec3(0,1,0))))
+      Loop(MOST,({i}:{i:I})=>{
+        If(float(i).greaterThanEqual(about.y),()=>{Break()})
+        const row=int(about.x).add(i.mul(LAMP)).toVar(),ink=rows.element(row.add(1)).toVar(),kind=mod(ink.w,4).toVar(),q=rows.element(row).xyz.sub(p).toVar(),d=dot(q,q).toVar(),l=q.div(sqrt(max(d,1e-4))).toVar()
+        const e=ink.rgb.mul(max(dot(l,n),0)).mul(select(ink.w.greaterThan(3.5),NEXT,1)).mul(REACHES).toVar()
+        If(kind.greaterThan(.5),()=>{
+          // As a disc of the same size, which stays right close by.
+          const front=cross(rows.element(row.add(2)).xyz,rows.element(row.add(3)).xyz).mul(4).toVar()
+          e.mulAssign(max(dot(front,l).negate(),0).div(d.mul(Math.PI).add(length(front))))
+          If(kind.greaterThan(1.5),()=>{e.mulAssign(sky(l))})
+        }).Else(()=>{e.divAssign(max(d,.09))})
+        sum.addAssign(e)
+      })
+    })
+    return sum
+  }
   let sent=-1
   const last={x:Infinity,z:Infinity}
   /** Sends the rooms around the eye when they have changed or it has gone on. */
@@ -176,7 +199,7 @@ function plantRooms(){
     const far=metresTo(eye)
     return {near:Math.min(1,Math.max(0,(FADES-far)/20)),inside:Math.max(0,1-far/3)}
   }
-  return {of,lampOn,mean,count,update,nearness,store}
+  return {of,lampOn,mean,guess,count,update,nearness,store}
 }
 let shared:ReturnType<typeof plantRooms>|undefined
 /** Only Ultra asks for them. */

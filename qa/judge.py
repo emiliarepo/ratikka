@@ -131,7 +131,9 @@ def table(films, spots):
         cut = np.s_[int(y*high):max(int(y*high)+1, round((y+h)*high)), int(x*wide):max(int(x*wide)+1, round((x+w)*wide))]
         good = counts[cut]
         if not good.any():
-            raise SystemExit(f'{name}: no paint there')
+            # One spot of glass must not end a whole run.
+            print(f'{name}: no paint there, left out')
+            continue
         live, traced = (one[cut][good].mean(0) for one in alone)
         off, warm = float(stops(live@LUM, traced@LUM)), float(stops(live[0]/live[2], traced[0]/traced[2]))
         seen = [one[cut].reshape(-1, 3).mean(0)@LUM for one in whole]
