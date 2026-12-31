@@ -9,9 +9,9 @@ import {LitMaterial,SheenMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {tradeOf,TRADES} from './room.js'
 import {NEXT,TAPED,shopPane} from './pane.js'
-import {looksOf} from './looks.js'
+import {SIGNS,buildsOf,looksOf,type Awning,type Sign} from './looks.js'
 import {scrawlOf,makeAtlas,tileLabels,type AtlasUV,type Note} from './atlas.js'
-import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,shopDoor,shopsOf,streetSign,styleOf,type StreetRow} from './model.js'
+import {addressOf,awningOf,AWNING,displayPanels,eatery,frontLights,shopDoor,shopsOf,streetSign,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
@@ -45,7 +45,7 @@ const drawing=ownTexture<PrintMaterial>(blankDrawing(),m=>m.sheet) as unknown as
 const sheetColour=drawing.rgb.mul(attribute<'vec3'>('color','vec3'))
 const lamp=materialEmissive as unknown as Node<'vec3'>
 const inkOutput=vec4(output.rgb,2)
-const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
+const inkGlow=lamp.mul(sheetColour).mul(smoothstep(.35,.76,drawing.g))
 /** The part of a shop that a pane looks into. The whole part of `code` is the trade and the rest a seed. `width`
  * also counts the panes of the shop, 64 m apart. */
 interface Room {x0:number;x1:number;y0:number;y1:number;width:number;code:number}
@@ -180,12 +180,14 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     box(x,y,d+.066,.024,h,.024,bronze)
     for(const s of [-1,1])box(x,y+s*h*.38,d+.046,.018,.03,.046,iron)
   }
-  function text(name:string,x:number,y:number,d:number,w:number,h:number,bg:number,face=0){
+  function text(name:string,x:number,y:number,d:number,w:number,h:number,bg:number,face=0,tint=0xffffff){
     const s=atlas.label(name,bg,face)
-    panel(x,y,d,Math.min(w,h*s.aspect),h,0xffffff,s.uv,s.ink)
+    // A long name gets smaller letters and not narrower ones.
+    const wide=Math.min(w,h*s.aspect)
+    panel(x,y,d,wide,wide/s.aspect,tint,s.uv,s.ink)
   }
   /** What stands for a real front from afar: the bars, boards and paint of scripts/models/shops.py without their mouldings. */
-  function plainFront({cuts,entry,coat}:Cut,{x,y,width:w}:StreetRow['shops'][number],paint:number,timber:boolean,awning:boolean){
+  function plainFront({cuts,entry,coat}:Cut,{x,y,width:w}:StreetRow['shops'][number],paint:number,timber:boolean,awning:Awning,sort:Sign){
     const bars=coat.getHex(),foot=timber?.12:.255,sill=timber?.47:.3,half=timber?.096:.057,last=cuts.length-1
     panel(x,y+(foot-.35)/2,.17,w,foot+.35,granite)
     for(const s of [-1,1])solid.quad(pt(x+s*w/2,y-.35,.08),pt(x+s*w/2,y-.35,.17),pt(x+s*w/2,y+foot,.17),pt(x+s*w/2,y+foot,.08),granite)
@@ -208,13 +210,14 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const from=i?cut-half:cut,to=i<last?cut+half:cut
       box(x+(from+to)/2,y+HEAD/2,.2,to-from,HEAD,.1,bars)
     }
-    box(x,y+3.01,.26,w,.59,.22,paint)
-    box(x,y+3.34,.335,w,.06,.335,zinc)
+    const plate=SIGNS[sort],wall=sort==='board'?.27:.07
+    if(sort!=='stone')box(x,y+plate.y,plate.out,w,plate.high,plate.out-.02,paint)
+    if(sort==='board')box(x,y+3.34,.335,w,.06,.335,zinc)
     if(!awning)return
-    const [high,out]=[y+HEAD-.42,1.27],stripes=11
+    const [high,out]=[y+HEAD-.42,1+wall],stripes=awning===1?1:11
     for(let j=0;j<stripes;j++){
       const a=x-w/2+j*w/stripes,b=a+w/stripes,cloth=j%2?linen:paint
-      stripe(a,b,[out,high],[.27,y+HEAD],.19,cloth)
+      stripe(a,b,[out,high],[wall,y+HEAD],.19,cloth)
     }
     for(const s of [-1,1]){
       const u=x+s*(w/2-.07)
@@ -223,34 +226,36 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
   }
   // Let the sill follow the ground while the head of the glass stays level.
   const datum=row.shops[0]?.store?Math.max(...row.shops.map(s=>s.y)):0
-  const looks=looksOf(row.shops)
+  const looks=looksOf(row.shops),builds=buildsOf(row.shops,house?.age)
   for(const [section,shop] of row.shops.entries()){
     const look=looks[section]
     const {x,y,width:w,kind,name}=shop
     const rise=shop.store?datum-y:0
     const seed=Number(shop.id.slice(1))%5
-    const style=styleOf(shop.id,address)
     // Group departments in pairs of adjoining windows under one fascia.
     const goods=shop.store&&kind==='shop'?['books','clothes','florist'][(seed+Math.floor(section/2))%3]:kind
     const food=eatery(kind),code=tradeOf(goods,seed)+(Number(shop.id.slice(1))*.618+(shop.store?x*.27:0))%1*.98
-    const awning=awned(shop,address,detailed)
+    const awning=awningOf(row.shops,shop,detailed),build=builds[section]
     const {paint,face}=look
     // Wood mullions divide cafés and bookshops into narrow bays. A
     // dress window needs a wider, uninterrupted view of the display.
-    const timber=food||kind==='books'||kind==='bakery'
+    const {timber}=build
     const span=(initialLevel.compact?2.5:timber?2.28:3.26)*(.87+address%7*.045)
     const left=x-w/2
     const panes=Math.max(1,Math.round(w/span)),own=frontLights(row,shop),shuts=own[0][1],lit=shuts+2*look.light
     lights.push(...own)
-    const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count:panes,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,shuts,look,chance:code%1,
+    const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count:panes,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,build,shuts,look,chance:code%1,
       depth:(from,to)=>free?.([-1,1].flatMap(s=>[from,to].map(d=>{const [px,,pz]=pt(x+s*(w/2-.03),0,-d);return [px,pz] as const})))??false,
       door:shopDoor(row,shop),spot:(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]}):undefined
     const cuts=real?.cuts.map(u=>x+u)??Array.from({length:panes+1},(_,i)=>left+i*w/panes),count=cuts.length-1
     const frame=timber?0x49332b:iron
+    // Letters without a ground need a model behind them. Elsewhere they get a narrow board.
+    const sort:Sign=build.sign==='stone'&&!real?'slim':build.sign,plate=SIGNS[sort],cloth=plate.out-.04
     solid.with(real&&{place:real})
     print.with(real&&{place:real})
-    if(real)plainFront(real,shop,paint,timber,awning)
-    else panel(x,y+1.49+rise/2,.085,w,3.54+rise,frame)
+    if(real)plainFront(real,shop,paint,timber,awning,sort)
+    else if(sort==='board'||shop.store)panel(x,y+1.49+rise/2,.085,w,3.54+rise,frame)
+    else panel(x,y+1.25,.085,w,3.06,frame)
     // A darker stone foot continues into the paving on a sloping street.
     if(near&&!real){
       const right=left+w
@@ -270,7 +275,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       panel(u,y+1.52+rise/2,.10,bay-(real?0:.12),2.38+rise,0xffffff,[s+crop,t,r,v-2*crop],print,lit,
         {x0:cuts[i]-left+.06,x1:cuts[i+1]-left-.06,y0:.33,y1:2.71,width:w+NEXT*i,code})
       // Notices stay on the inside of the glass.
-      print.with(real&&{place:real,back:.205})
+      print.with(real&&{place:real,back:.205+(i===real.entry?real.porch:0)})
       if(near){
         // Notices hang inside the glass, where somebody at the door or passing by reads them.
         const tape=(at:number,h:number,{uv,w,h:tall}:Note,wide=w)=>
@@ -305,7 +310,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     if(door&&(seed+section+address)%3){
       // Somebody wrote it by hand, so it hangs a little askew.
       const {uv,w:wide,h:tall}=atlas.notes.scrawls[scrawlOf(food||kind==='bakery',address+section*2+seed)],u=door.x-door.side*.2,h=y+1.42,lean=(address%5-2)*.012
-      print.with(real&&{place:real,back:.205})
+      print.with(real&&{place:real,back:.205+real.porch})
       print.quad(pt(u-wide/2,h-tall/2-lean,.106),pt(u+wide/2,h-tall/2+lean,.106),pt(u+wide/2,h+tall/2+lean,.106),pt(u-wide/2,h+tall/2-lean,.106),0xffffff,uv,shuts,{...noRoom,code:TAPED})
     }
     if(!real)for(let i=first;i<=count;i++){
@@ -353,20 +358,22 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     }
     const sign=look.capitals?name.toLocaleUpperCase('fi'):name
     if(!real){
-      box(x,y+3.01,.26,w,.59,.22,paint)
-      panel(x,y+3.27,.266,w,.029,bronze)
-      panel(x,y+2.75,.266,w,.029,bronze)
+      box(x,y+plate.y,plate.out,w,plate.high,plate.out-.02,paint)
+      if(sort==='board')for(const at of [3.27,2.75])panel(x,y+at,.266,w,.029,bronze)
     }
     // It stays in its place, but loses its ground to the board of the model.
     const {ink}=atlas.label(sign,paint,face)
     ink.with(real&&{place:real,back:0})
-    text(sign,x,y+3.005,.27,w-.28,look.capitals?.47:.55,paint,face)
+    const tall=plate.letters*(look.capitals?1:1.17)
+    // On stone the letters stand off the wall, dark at the edges that lie in their own shade.
+    if(sort==='stone')for(const [k,d] of [.02,.034].entries())text(sign,x+.008*(2-k),y+plate.at-.008*(2-k),d,w-.5,tall,paint,face,0x15110d)
+    text(sign,x,y+plate.at,sort==='stone'?.05:plate.out+.01,w-(sort==='stone'?.5:.28),tall,paint,face,sort==='stone'?build.ink:0xffffff)
     ink.with()
     if(near&&awning&&!real){
-      const stripes=style===3?1:Math.round(w/(.34+style*.055))|1
+      const stripes=awning===1?1:Math.round(w/.45)|1
       for(let j=0;j<stripes;j++){
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
-        stripe(a,b,[AWNING.out,y+AWNING.high],[.22,y+2.74],.22,col)
+        stripe(a,b,[AWNING.out,y+AWNING.high],[Math.max(.03,cloth),y+2.74],.22,col)
       }
       panel(x,y+2.48,1.215,w,.06,iron)
       solid.quad(pt(left,y+2.262,1.22),pt(left+w,y+2.262,1.22),pt(left+w,y+2.298,1.22),pt(left,y+2.298,1.22),bronze,undefined,undefined,undefined,[0,1],[0,.86])

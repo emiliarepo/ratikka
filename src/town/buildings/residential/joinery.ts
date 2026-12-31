@@ -120,7 +120,9 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     const hue=bits(128,4),rgb=row.rgb
     return select(is(MIXED),select(hue.equal(1),rgb.bgr,select(hue.equal(2),mix(rgb.brg,rgb,.3),select(hue.equal(3),mix(vec3(dot(rgb,vec3(.3,.5,.2))),rgb,.45),rgb))),rgb)
   }
-  const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shut?mixed():row.rgb)))) as unknown as V3
+  // The pale stripes of an awning, where it has none.
+  const plain=shut?only('linen').and(inRoom.not()).and(bits(128,2).greaterThan(.5)):bool(false)
+  const own=varying(select(plain,trim,select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shut?mixed():row.rgb))))) as unknown as V3
   // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane. They graze its sides.
   const indoors=shut?positionGeometry.z.lessThan(-.125).or(inRoom):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
     // Metres behind the glass. Of what turns its side to the street all of it counts as equally deep.

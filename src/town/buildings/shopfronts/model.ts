@@ -92,12 +92,10 @@ export function addressOf({address,id}:Building){
   for(const c of String(address||id))number=(Math.imul(number,31)+c.charCodeAt(0))>>>0
   return number
 }
-export const styleOf=(id:string,address:number)=>(address+Number(id.slice(1))%5)%5
 /** How far a cloth awning reaches out from the wall, and how high its front edge hangs above the shop. */
 export const AWNING={out:1.21,high:2.49}
-/** Whether one hangs over the window of this shop. A small screen draws fewer. */
-export const awned=({kind,id}:StreetRow['shops'][number],address:number,detailed:boolean)=>kind==='cafe'||kind==='restaurant'&&styleOf(id,address)!==2||
-  detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
+/** What hangs over the window of this shop. A small screen draws fewer. */
+export const awningOf=(shops:StreetRow['shops'],shop:StreetRow['shops'][number],detailed:boolean)=>detailed||eatery(shop.kind)?looksOf(shops)[shops.indexOf(shop)].awning:0
 
 /** The glass door that a shop has on Ultra, by metres from the start of its wall: at one end, unless the house has a door right beside it. */
 export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:StreetRow['shops'][number]){

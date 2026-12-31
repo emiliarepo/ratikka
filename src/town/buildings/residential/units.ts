@@ -5,7 +5,7 @@ import {abs,attribute,length,positionGeometry,select,varying} from 'three/tsl'
 import {model,readied,type Model,type Shape} from '../../../render/models.js'
 import {number,triple} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
-import type {SkyUniforms} from '../../../render/weather.js'
+import type {Season,SkyUniforms} from '../../../render/weather.js'
 import {CLOTHS,clothOf} from '../glass.js'
 import type {Opening,PaintedWall} from '../index.js'
 import type {Instance} from './place.js'
@@ -32,6 +32,8 @@ export interface Unit {
   opening?:'square'|'arched'
   /** Which way the wall looks in which its shop is, for what stands in the room. */
   wall?:readonly [x:number,z:number]
+  /** The only time of year in which it is there. */
+  season?:Season
 }
 /** The simple shapes that stand for a part as long as the camera is not close. */
 export interface Stand {boxes:Instance[];round:boolean;middle:Vector3;reach:number;above:number}
@@ -53,7 +55,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   'balcony-jugend':{wide:2.2,high:.98},'balcony-classic':{wide:2.2,high:.98},'balcony-functional':{wide:2.2,high:.95},
   jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
   pipe:{wide:1,high:3.1,edge:.5},
-  'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},
+  'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},porch:{...pane,wide:1.15,edge:.1},slim:{wide:2.4,high:.41},sheet:{wide:2.4,high:.58,edge:.1},
   'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
   'room-boards':{...pane,edge:0},'room-tiles':{...pane,edge:0},station:{wide:.96,high:2.05},counter:{wide:1.26,high:1.34,edge:.1},case:{wide:1.24,high:1.27,edge:.05},setting:{wide:1.45,high:.95,edge:.4},
   stool:{wide:.4,high:.77,edge:.2},foldtable:{wide:1.2,high:.95,edge:.1},booktable:{wide:1.2,high:1,edge:.1},gondola:{wide:1.2,high:1.5,edge:.05},menu:{wide:1.2,high:2.42,edge:.06},picture:{wide:1.2,high:2.4,edge:.6},
@@ -117,16 +119,16 @@ export interface Fit {
   /** For a part of something wide that comes and goes as a whole: metres along the wall from the middle of that. */
   about?:number
   /** For what stands in a room behind the wall, how far along its own Z it is from there, and which way the wall of the shop looks. */
-  away?:number;wall?:readonly [x:number,z:number]
+  away?:number;wall?:readonly [x:number,z:number];season?:Season
 }
 /** Collects the parts of a tile. `pavement` tells how high the ground is. Without it all of them are near it. */
 export function createFitter(pavement?:(x:number,y:number,z:number)=>number){
   const units:Unit[]=[],stands:Stand[]=[]
   /** Puts a part on the wall, with its foot at `y`. What the caller draws into the list that it gets stands there while the part does not. */
-  function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false,about=0,away=0,wall}:Fit={}){
+  function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false,about=0,away=0,wall,season}:Fit={}){
     const middle=new Vector3(x-dx*about+dz*away,y+size[1]/2,z-dz*about-dx*away),boxes:Instance[]=[],tint=(c:number|Color)=>c instanceof Color?c:new Color(c)
     const above=pavement?Math.max(0,y-pavement(x-dz*.25,y,z+dx*.25)):0
-    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay:about||away?[bay[0],bay[1],away||bay[2],about]:bay,wall,coat:tint(coat),trim:tint(trim),above,opening})
+    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay:about||away?[bay[0],bay[1],away||bay[2],about]:bay,wall,season,coat:tint(coat),trim:tint(trim),above,opening})
     stands.push({boxes,round,middle,reach,above})
     return boxes
   }
@@ -199,7 +201,7 @@ export function createUnits(u:SkyUniforms){
   /** Where the camera stood when the parts were chosen. All that hides or shows for them goes by this place. */
   const eye=triple(0,-1e4,0),shut=number(),last=new Vector3(Infinity)
   const paints:Partial<Record<Family,ReturnType<typeof joinery>>>={},tried=new Set<Family>()
-  let stale=false,left=false
+  let stale=false,left=false,when:Season='summer'
   group.name='Windows'
 
   function pile(into:Group,name:string,geometry:BufferGeometry,material:Material,order:number,drawn:Drawn,room:number){
@@ -266,7 +268,8 @@ export function createUnits(u:SkyUniforms){
 
   /** Choose the parts around the camera. Nothing happens while it stands still. `lacking` says that the last picture left out what waits for
    * its shader, and `unseen` that nobody sees the next. */
-  function step(at:Vector3,{lacking=false,unseen=false}={}){
+  function step(at:Vector3,{lacking=false,unseen=false,season=when}:{lacking?:boolean;unseen?:boolean;season?:Season}={}){
+    if(season!==when){when=season;stale=true}
     for(const family of FAMILIES)if(paints[family])ready[family].value=comesIn(ready[family].value,{tried:tried.has(family),lacking,unseen})
     if(!made.size||!stale&&last.distanceToSquared(at)<.25)return
     last.copy(at)
@@ -276,7 +279,7 @@ export function createUnits(u:SkyUniforms){
     for(const own of piles.values())own.count=0
     for(const units of tiles.values())for(const unit of units){
       const far=unit.middle.distanceTo(at),of=made.get(unit.part)
-      if(!of||far>=unit.reach||behind(unit,at))continue
+      if(!of||far>=unit.reach||unit.season&&unit.season!==when||behind(unit,at))continue
       const level=Math.min(of.levels-1,far<FINE?0:1)
       put(`${unit.part} ${level}`,unit)
       if(of.glass)put(`${unit.part}-glass ${level}`,unit)

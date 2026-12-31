@@ -1481,7 +1481,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const tileBuilt=city.busy
     part('what stands and moves')
     details.update(ctx)
-    details.units?.step(camera.position,{lacking,unseen:display.unseen})
+    details.units?.step(camera.position,{lacking,unseen:display.unseen,season:ctx.season})
     track.update(camera,ctx)
     if(started&&!tileBuilt)restMore(performance.now())
     const indoors=onTram&&!menu&&INSIDE.includes(game.view)

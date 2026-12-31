@@ -19,7 +19,7 @@ TINTS = dict(red=((.4, .05, .04), .6), teal=((.04, .2, .22), .5), cream=((.7, .6
              brass=((.6, .4, .15), .3), bulb=((1, .9, .7), .5), linen=((.7, .64, .54), .8), chalk=((.75, .75, .7), .8), metal=((.4, .4, .42), .3))
 LOOKS = {name: dict(colours=TINTS, parts=[name], eye=(-1.1, 1.75, 2.9), aim=(0, 1.1, 0), fov=46) for name in (
     'shelf-books-0', 'shelf-food-0', 'shelf-jars', 'shelf-bottles', 'shelf-boxes', 'shelf-folded', 'shelf-plants', 'shelf-frames', 'wall-rail', 'station',
-    'counter', 'case', 'cooler', 'gondola', 'setting', 'foldtable')}
+    'counter', 'case', 'cooler', 'gondola', 'setting', 'foldtable', 'block', 'stars', 'arch', 'sledge', 'tulips', 'satchel', 'pumpkins', 'beach')}
 
 
 def dice(seed):
@@ -673,6 +673,154 @@ def tree(fine=True):
     return s
 
 
+def card():
+    """A price on a folded card, written with a pen. It stands at the front of a window."""
+    s, r = Shape(), dice(101)
+    s.face([(-.07, 0, -.2), (.07, 0, -.2), (.07, .1, -.225), (-.07, .1, -.225)], CREAM)
+    s.face([(.07, 0, -.25), (-.07, 0, -.25), (-.07, .1, -.225), (.07, .1, -.225)], CREAM)
+    for x, h in ((-.045, .05), (-.02, .05), (.005, .035), (.04, .045)):
+        w = .008 + .006 * r.random()
+        s.face([(x - w, .03, -.2065), (x + w, .03, -.2065), (x + w * .6, .03 + h, -.2065 - h * .25), (x - w * .6, .03 + h, -.2065 - h * .25)], INK)
+    return s
+
+
+def block(fine=True):
+    """One low block with a bag on it, and shoes beside it."""
+    s = Shape()
+    box(s, (-.17, 0, -.7), (.17, .34, -.4), WHITE, .004)
+    bag(s, (0, .34, -.55), GOODS)
+    for x in (.3, .42):
+        shoe(s, (x, 0, -.42), INK, fine)
+    return s
+
+
+def stars(fine=True):
+    """Paper stars that hang at three heights with a lamp in each, as in every other Finnish window in winter."""
+    s = Shape()
+    for x, y, r, z in ((-.42, -.5, .15, -.5), (.05, -.8, .2, -.42), (.48, -.42, .12, -.55)):
+        tube(s, [(x, 0, z), (x, y + r, z)], .0025, INK, 3, False)
+        ring = [(x + (r if k % 2 == 0 else r * .45) * math.sin(TURN * k / 12), y + (r if k % 2 == 0 else r * .45) * math.cos(TURN * k / 12)) for k in range(12)]
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            for side in (1, -1):
+                tri = [(x, y, z + side * r * .3), (*b, z), (*a, z)]
+                s.face(tri if side > 0 else tri[::-1], CHALK if (ring.index(a) // 2) % 2 else BULB)
+    return s
+
+
+def arch(fine=True):
+    """The wooden arch with seven candles that stands in windows from Advent on."""
+    s, z = Shape(), -.42
+    box(s, (-.34, 0, z - .05), (.34, .03, z + .05), OAK, .004)
+    for k in range(7):
+        x = -.27 + k * .09
+        h = .1 + .16 * math.cos((k - 3) / 3 * 1.25)
+        cube(s, (x - .012, .03, z - .012), (x + .012, h, z + .012), OAK)
+        turned(s, [(.024, h), (.024, h + .012), (0, h + .012)], (x, 0, z), OAK, 8)
+        turned(s, [(.009, h + .012), (.009, h + .1), (0, h + .1)], (x, 0, z), WHITE, 7)
+        turned(s, [(.004, h + .1), (.0095, h + .115), (.006, h + .135), (0, h + .15)], (x, 0, z), BULB, 7)
+    for a, b in zip(range(6), range(1, 7)):
+        xs = [-.27 + k * .09 for k in (a, b)]
+        hs = [.07 + .16 * math.cos((k - 3) / 3 * 1.25) for k in (a, b)]
+        tube(s, [(xs[0], hs[0], z), (xs[1], hs[1], z)], .008, OAK, 5, False)
+    return s
+
+
+def sledge(fine=True):
+    """A wooden sledge on end with a scarf over it, and a lantern."""
+    s, z = Shape(), -.6
+    for x in (-.17, .17):
+        path = [(x, .02, z + .12), (x, .5, z), (x, .9, z - .1), (x, 1.02, z - .09), (x, 1.09, z - .02), (x, 1.07, z + .05)]
+        tube(s, path, .015, OAK, 6 if fine else 4)
+    for k in range(6):
+        y = .16 + k * .13
+        c = z + .12 - (y - .02) * .25 + .06
+        box(s, (-.2, y, c - .012), (.2, y + .085, c + .008), OAK, .003, True)
+    tube(s, [(-.17, 1.05, z + .04), (0, .9, z + .16), (.17, 1.05, z + .04)], .006, RED, 5, False)
+    # The scarf.
+    for x0, x1, low in ((-.13, -.02, .42), (.0, .1, .55)):
+        s.face([(x0, low, z + .235), (x1, low, z + .235), (x1, .86, z + .11), (x0, .86, z + .11)], RED)
+        for k in range(3):
+            y = low + .06 + k * .07
+            t = (y - low) / (.86 - low)
+            s.face([(x0, y, z + .236 - .125 * t), (x1, y, z + .236 - .125 * t), (x1, y + .025, z + .233 - .125 * t), (x0, y + .025, z + .233 - .125 * t)], CREAM)
+    x = .42
+    box(s, (x - .07, 0, -.5), (x + .07, .02, -.36), INK, .003, True)
+    for a in (-.06, .06):
+        for b in (-.49, -.37):
+            cube(s, (x + a - .006, .02, b - .006), (x + a + .006, .2, b + .006), INK)
+    turned(s, [(.095, .2), (.03, .26), (.012, .28), (0, .28)], (x, 0, -.43), INK, 4 if not fine else 8)
+    turned(s, [(.028, .02), (.028, .09), (0, .09)], (x, 0, -.43), WHITE, 9)
+    turned(s, [(.005, .09), (.011, .11), (0, .14)], (x, 0, -.43), BULB, 7)
+    return s
+
+
+def tulips(fine=True):
+    """Two vases of tulips, one tall and one low."""
+    s, r = Shape(), dice(103)
+    for x, z, h, kind, bloom, n in ((-.2, -.5, .3, SKY, ROSE, 11), (.22, -.42, .17, WHITE, AMBER, 8)):
+        turned(s, [(.05, 0), (.085, h * .35), (.075, h * .75), (.045, h * .92), (.055, h), (.045, h - .01), (0, h - .02)], (x, 0, z), kind, 12 if fine else 7)
+        for k in range(n):
+            a, d = k * 2.4, .13 * math.sqrt((k + .5) / n)
+            p = (x + d * math.cos(a), h + .2 - d * .4 + .05 * r.random(), z + d * math.sin(a))
+            tube(s, [(x + d * .2 * math.cos(a), h - .02, z + d * .2 * math.sin(a)), p], .004, LEAF, 4, False)
+            turned(s, [(.006, 0), (.021, .014), (.023, .034), (.013, .056), (.004, .058)], p, bloom, 8 if fine else 5)
+        bush(s, (x, h - .02, z), .2, 7, r, high=1.1)
+    return s
+
+
+def satchel(fine=True):
+    """Back to school: a rucksack, a globe and a jar of pencils on a pile of books."""
+    s = Shape()
+    box(s, (-.42, 0, -.62), (-.1, .4, -.44), GOODS, .04, True)
+    box(s, (-.39, .05, -.44), (-.13, .2, -.38), RED, .02)
+    box(s, (-.43, .27, -.45), (-.09, .42, -.425), GOODS, .012)
+    for x in (-.34, -.18):
+        cube(s, (x - .012, .16, -.424), (x + .012, .3, -.42), OAK)
+    turned(s, [(.09, 0), (.08, .015), (.015, .03), (.012, .1)], (.12, 0, -.55), OAK, 12)
+    turned(s, [(.13 * math.sin(math.pi * k / 8), .24 - .13 * math.cos(math.pi * k / 8)) for k in range(9)], (.12, 0, -.55), SKY, 14 if fine else 8)
+    for k in range(5):
+        cube(s, (.3, k * .024, -.5), (.46, .022 + k * .024, -.38), MANY[(k * 3) % 12])
+    turned(s, [(.032, .12), (.036, .22), (.03, .22), (0, .14)], (.38, 0, -.44), INK, 9)
+    for k in range(6):
+        a = k * 1.1
+        tube(s, [(.38 + .012 * math.cos(a), .15, -.44 + .012 * math.sin(a)), (.38 + .034 * math.cos(a), .3, -.44 + .034 * math.sin(a))], .004, MANY[k], 5)
+    return s
+
+
+def pumpkins(fine=True):
+    """Three pumpkins and branches with leaves of autumn."""
+    s, r, n = Shape(), dice(107), 20 if fine else 10
+    for x, z, w, h, kind in ((-.2, -.5, .17, .22, AMBER), (.12, -.42, .11, .14, POT), (.32, -.58, .13, .2, AMBER)):
+        rows = [(.35, .02), (.8, .12), (1, .42), (.93, .72), (.6, .93), (.15, .9)]
+        rings = [[(x + w * q * (1 - .09 * (k % 2)) * math.cos(TURN * k / n), h * y, z + w * q * (1 - .09 * (k % 2)) * math.sin(TURN * k / n)) for k in range(n)] for q, y in rows]
+        for a, b in zip(rings, rings[1:]):
+            for k in range(n):
+                s.face([a[(k + 1) % n], a[k], b[k], b[(k + 1) % n]], kind)
+        tube(s, [(x, h * .88, z), (x + .01, h * 1.05, z), (x + .03, h * 1.12, z)], .012, LEAF, 5)
+    turned(s, [(.05, 0), (.07, .2), (.05, .3), (.04, .3), (0, .1)], (-.5, 0, -.55), TEAL, 10)
+    bush(s, (-.5, .3, -.55), .34, 14, r, POT, 1.2)
+    bush(s, (-.5, .34, -.55), .3, 8, r, AMBER, 1.2)
+    return s
+
+
+def beach(fine=True):
+    """Summer: a folding chair with striped cloth and a straw hat."""
+    s = Shape()
+    for x in (-.24, .24):
+        tube(s, [(x, 0, -.35), (x, .9, -.75)], .014, OAK, 5)
+        tube(s, [(x * .93, 0, -.78), (x * .93, .55, -.4)], .014, OAK, 5)
+    for a, b in (((-.24, .9, -.75), (.24, .9, -.75)), ((-.23, .54, -.4), (.23, .54, -.4))):
+        tube(s, [a, b], .014, OAK, 5)
+    cloth = [(.9, -.74), (.62, -.68), (.42, -.6), (.36, -.52), (.42, -.45), (.54, -.4)]
+    for k in range(7):
+        x0, x1 = -.21 + k * .06, -.15 + k * .06
+        for (ya, za), (yb, zb) in zip(cloth, cloth[1:]):
+            s.face([(x0, yb, zb), (x1, yb, zb), (x1, ya, za), (x0, ya, za)], TEAL if k % 2 else CREAM)
+    turned(s, [(.17, 0), (.17, .008), (.09, .014), (.085, .1), (.06, .12), (0, .125)], (.46, 0, -.45), AMBER, 16 if fine else 9)
+    turned(s, [(.088, .02), (.087, .045)], (.46, 0, -.45), RED, 16 if fine else 9)
+    return s
+
+
 def globe(fine=True):
     s, n = Shape(), 14 if fine else 8
     tube(s, [(0, 0, 0), (0, -.55, 0)], .004, INK, 4, False)
@@ -718,8 +866,9 @@ def shapes():
         parts[f'shelf-food-{k}'] = (food(6 + k * 5), food(6 + k * 5, False))
     for name, make in {'shelf-jars': jars, 'shelf-bottles': bottles, 'shelf-boxes': boxes, 'shelf-folded': folded, 'shelf-plants': plants, 'shelf-shoes': shoes, 'shoesteps': shoesteps, 'eyesteps': eyesteps, 'shelf-frames': frames,
                        'wall-rail': rail, 'station': station, 'counter': counter, 'case': case, 'cooler': cooler, 'gondola': gondola, 'setting': setting, 'stool': stool,
-                       'foldtable': foldtable, 'booktable': booktable, 'bench': bench, 'tree': tree, 'globe': globe, 'cone': cone}.items():
+                       'foldtable': foldtable, 'booktable': booktable, 'bench': bench, 'tree': tree, 'globe': globe, 'cone': cone, 'block': block,
+                       'stars': stars, 'arch': arch, 'sledge': sledge, 'tulips': tulips, 'satchel': satchel, 'pumpkins': pumpkins, 'beach': beach}.items():
         parts[name] = both(make)
-    for name, make in {'menu': menu, 'picture': picture, 'strip': strip, 'downlight': downlight}.items():
+    for name, make in {'card': card, 'menu': menu, 'picture': picture, 'strip': strip, 'downlight': downlight}.items():
         parts[name] = (make(),)
     return parts

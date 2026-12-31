@@ -1,4 +1,5 @@
 import {eatery} from './model.js'
+import type {Age} from '../residential/sashes.js'
 import {TRADES,tradeOf,type Trade} from './room.js'
 
 /** The light of the lamps in a shop. The first is the common one, and the others go from candles and old brass to tubes. */
@@ -24,7 +25,21 @@ const faces:Readonly<Record<string,readonly number[]>>={eat:[1,2,3,0],sell:[0,3,
  * hardly anything, or a little of both. */
 export const NIGHTS=[[.72,.045],[.07,.4],[.14,.09],[.42,.2]] as const
 
-export interface Look {trade:number;light:number;cool:number;paint:number;face:number;capitals:boolean;night:number;blade:boolean}
+export interface Look {trade:number;light:number;cool:number;paint:number;face:number;capitals:boolean;night:number;blade:boolean;awning:Awning}
+/** None, one colour, or stripes. */
+export type Awning=0|1|2
+/** What carries the name: a deep board, a narrow one, a flat sheet of enamel, or nothing but letters on the stone. */
+export type Sign='board'|'slim'|'sheet'|'stone'
+/** The middle of each over the pavement, how high and how far out it is, and the height and place of its letters. */
+export const SIGNS={board:{y:3.01,high:.59,out:.26,letters:.47,at:3.005},slim:{y:2.93,high:.33,out:.08,letters:.29,at:2.93},sheet:{y:3.01,high:.5,out:.045,letters:.36,at:3.01},stone:{y:0,high:0,out:.02,letters:.42,at:3.03}} as const
+export interface Build {sign:Sign;
+  /** Whether the door stands back from the street. */
+  porch:boolean;timber:boolean;
+  /** The colour of letters on stone. */
+  ink:number}
+/** What suits a house. Old ones keep carved stone and boards of wood, and later ones have steel. */
+const signs:Readonly<Record<Age,readonly Sign[]>>={jugend:['stone','board','slim'],classic:['board','stone','slim'],functional:['sheet','slim','stone'],modern:['sheet','stone','slim'],timber:['board','slim']}
+const awned:ReadonlySet<string>=new Set(['cafe','restaurant','craft','florist','second_hand','bakery','pub','books','clothes','shoes'])
 interface Kept {readonly kind:string;readonly id:string;readonly store?:string}
 /** From a list, what this shop would take, or the next that differs from what is beside it. */
 function other<V>(list:readonly V[],start:number,...beside:readonly (V|undefined)[]){
@@ -47,8 +62,19 @@ export function looksOf(shops:readonly Kept[]):readonly Look[]{
     const eats=eatery(kind)||kind==='bakery',group=eats?'eat':'sell',trade=tradeOf(kind,n%5)
     const light=other(suits[TRADES[trade]],n,before?.light),face=other(faces[group],Math.floor(n/3),before?.face)
     looks.push({trade,light,cool:COOLNESS[light],paint:other(paints[kind]??paints[group],Math.floor(n/5),before?.paint),face,capitals:face!==2&&n%7<5,
-      night:other([0,1,2,3],Math.floor(n/2),before?.night),blade:n%5<3})
+      night:other([0,1,2,3],Math.floor(n/2),before?.night),blade:n%5<3,
+      awning:awned.has(kind)&&!before?.awning&&Math.floor(n/7)%5<3?Math.floor(n/11)%3?1:2:0})
   }
   known.set(shops,looks)
   return looks
+}
+/** How the front of each shop is built, by the age of its house. No two neighbours have the same sign. */
+export function buildsOf(shops:readonly Kept[],age:Age='classic'):readonly Build[]{
+  const builds:Build[]=[]
+  for(const {kind,id} of shops){
+    const n=Math.abs(Number(id.slice(1)))||0,before=builds.at(-1),late=age==='modern'||age==='functional'
+    const wood=eatery(kind)||kind==='books'||kind==='bakery'
+    builds.push({sign:other(signs[age],Math.floor(n/13),before?.sign),porch:!before?.porch&&Math.floor(n/17)%5<2,timber:late?wood&&n%3===0:wood||n%5===0,ink:[0xffffff,0xc79a52,0xc8553d][Math.floor(n/19)%3]})
+  }
+  return builds
 }
