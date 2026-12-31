@@ -14,6 +14,8 @@ export const CAMBER=.025,FALL=.02
 const HALF=4.5,END=8
 /** The height above the gutter that everything far from an edge has. */
 const PLAIN=.15
+/** Metres before a kerb at which the water falls into the mouth of a drain. */
+const INTO=.15
 /** Metres beside a rail's axis that are looked at. */
 const TRACK=1.6
 
@@ -39,13 +41,33 @@ function spread(packed:Uint32Array){
   }
   return words
 }
+const words=new WeakMap<Uint32Array,Uint32Array>()
+/** Where the kerb nearest to a place stands, which way the pavement lies from there, how far behind it the place is, negative on the road, and how
+ * high it stands. Nothing where the lines of the tile know none. */
+export function kerbNear(tile:Pick<Tile,'x'|'z'|'lines'>,x:number,z:number){
+  if(!tile.lines)return
+  let own=words.get(tile.lines)
+  if(!own)words.set(tile.lines,own=spread(tile.lines))
+  // The points of the lines lie .25 m off the lattice of the water, so the nearest one is asked and its line moved.
+  const u=Math.round((x-tile.x)*LINE_SCALE+.5),v=Math.round((z-tile.z)*LINE_SCALE+.5),word=own[v*LINE_SIDE+u]
+  if(!word)return
+  const {away,wx,wz,tall}=kerbOf(word),off=away+(x-tile.x-(u-.5)/LINE_SCALE)*wx+(z-tile.z-(v-.5)/LINE_SCALE)*wz
+  return {x:x-wx*off,z:z-wz*off,wx,wz,off,tall}
+}
+/** Metres behind a kerb up to which a drain is one with a mouth in the kerbstone. Nearly all of the city are: their lids lie on the pavement, .2 to .6 m
+ * behind the edge. */
+const BEHIND=1.2
+/** The mouth of a drain whose lid lies behind the kerb. A drain in the road has none, and its grate lies where the map has it. */
+export function drainMouth(tile:Pick<Tile,'x'|'z'|'lines'>,x:number,z:number){
+  const kerb=kerbNear(tile,x,z)
+  return kerb&&kerb.off>-.12&&kerb.off<BEHIND?kerb:undefined
+}
 
 /** How the street around the eye lies, as water finds it: heights without the steps of whole centimetres, a camber by rule, kerbs, rails, drains and
  * what drinks. A point keeps its place while the eye moves, so only what is new is looked up. */
 export function createLie(tiles:ReadonlyMap<string,Ground>,rails?:Rails){
   const n=LIE_SIDE,wrap=(v:number)=>(v%n+n)%n,all=n*n
   const seen=new Int32Array(all*2).fill(0x7fffffff),from:(Ground|undefined)[]=Array(all),raw=new Float32Array(all),kind=new Uint8Array(all),lines=new Float32Array(all*4)
-  const words=new WeakMap<Ground,Uint32Array>()
   // The edge nearest to each point: where it is, how high its kerb stands, and on which side the point lies.
   const foot=new Float32Array(all*3),side=new Int8Array(all),smooth=new Float32Array(all),half=new Float32Array(all)
   /** Height without the kerb, metres behind the kerb, height of the kerb, and how much of the first the ground is drawn without. Then what the ground drinks, metres to the axis of a track, and how much of a drain is there. */
@@ -60,14 +82,8 @@ export function createLie(tiles:ReadonlyMap<string,Ground>,rails?:Rails){
     const {y,id}=localSurface(tile,x,z)
     raw[at]=y
     kind[at]=id
-    if(!tile.lines)return
-    let own=words.get(tile)
-    if(!own)words.set(tile,own=spread(tile.lines))
-    // The points of the lines lie .25 m off this lattice, so the nearest one is asked and its line moved.
-    const u=Math.round((x-tile.x)*LINE_SCALE+.5),v=Math.round((z-tile.z)*LINE_SCALE+.5),word=own[v*LINE_SIDE+u]
-    if(!word)return
-    const {away,wx,wz,tall}=kerbOf(word),off=away+(x-tile.x-(u-.5)/LINE_SCALE)*wx+(z-tile.z-(v-.5)/LINE_SCALE)*wz
-    lines.set([x-wx*off,z-wz*off,off,tall],at*4)
+    const kerb=kerbNear(tile,x,z)
+    if(kerb)lines.set([kerb.x,kerb.z,kerb.off,kerb.tall],at*4)
   }
   function* edges(){
     const distance=(at:number,x:number,z:number)=>(foot[at*3]-x)**2+(foot[at*3+1]-z)**2
@@ -141,7 +157,8 @@ export function createLie(tiles:ReadonlyMap<string,Ground>,rails?:Rails){
       }
     }
     for(const tile of new Set(from))for(const [name,x,,z] of tile?.props??[])if(name==='gully'){
-      const u=(tile!.x+x)/LIE_STEP-west,v=(tile!.z+z)/LIE_STEP-north,i=Math.floor(u),k=Math.floor(v)
+      // Its water falls in at the foot of the kerb and not at the lid.
+      const mouth=drainMouth(tile!,tile!.x+x,tile!.z+z),u=(mouth?mouth.x-mouth.wx*INTO:tile!.x+x)/LIE_STEP-west,v=(mouth?mouth.z-mouth.wz*INTO:tile!.z+z)/LIE_STEP-north,i=Math.floor(u),k=Math.floor(v)
       if(i<0||k<0||i>=n-1||k>=n-1)continue
       for(const [a,b] of [[0,0],[1,0],[0,1],[1,1]])holds[((k+b)*n+i+a)*4+2]=Math.max(holds[((k+b)*n+i+a)*4+2],(a?u-i:1-u+i)*(b?v-k:1-v+k))
     }
