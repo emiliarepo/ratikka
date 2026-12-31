@@ -1,5 +1,26 @@
 // How much platform a train has before and after its stopping place, measured on the map.
 import {contains} from './triangles.js'
+
+/** Whether one of these decks hangs over a place, as 1 or 0. `points` go around the top of a deck, and it is `thickness` metres thick. */
+export function underDecks(decks:readonly {points:readonly (readonly number[])[];thickness:number}[]){
+  const boxed=decks.map(({points,thickness})=>{
+    const xs=points.map(([x])=>x),zs=points.map(([,,z])=>z)
+    return {points,thickness,ring:points.map(([x,,z])=>[x,z]),x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
+  })
+  return (x:number,y:number,z:number)=>{
+    for(const {points,thickness,ring,x0,x1,z0,z1} of boxed){
+      if(x<x0||x>x1||z<z0||z>z1||!contains(x,z,ring))continue
+      // A long deck climbs, so ask its nearest corner how high it is.
+      let near=Infinity,top=0
+      for(const [a,h,b] of points){
+        const d=(a-x)**2+(b-z)**2
+        if(d<near){near=d;top=h}
+      }
+      if(top-thickness>y+.8)return 1
+    }
+    return 0
+  }
+}
 import {list,numbers,record} from './rc.js'
 import type {Route} from './route.js'
 

@@ -6,7 +6,7 @@ import {MOVING,WINDOW} from '../gpu/lamplight.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
-import {brightOf,metered} from './photographer.js'
+import {brightOf,darkOf,metered} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
 import {WHITE,whiteIn} from '../film.js'
@@ -37,11 +37,14 @@ const SEEN=3
 /** Seconds that the eye needs to get used to a darker or a brighter street. */
 const ADAPT=1.6
 /** Places of the picture that it measures on a clear day. */
-const METER=[12,8] as const
+const METER=[12,8] as const,PLACES=METER[0]*METER[1]
 /** What is nearer than this many metres belongs to the own car and does not count. A dark desk would else wash out the street in front of it. */
 const ABOARD=2.4
 /** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
 const WIDER=1.3,GLARE=.45
+/** How far that eye opens below a bridge, before WIDER. The street outside stays in the picture, and a camera exposes for some of it. Fully
+ * open, the sunlit road there was white and the underside of the deck pale grey. */
+const BELOW=.68
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -263,6 +266,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   // The eye opens up in a dark street and closes in an open square, slowly and only a little.
   // On a clear day it measures the last picture as a camera does. White stone in the sun gives far more light than the grid knows.
   /** How far it is open in X, and in YZW the powers of two of its white. Then all the light that comes in, on average, for the camera of a noon. */
+  // What each place of the picture gives and whether it counts, as how dark it is depends on how far the eye opens for them all.
+  const kept=initialLevel.passes===3?instancedArray(PLACES,'vec2'):undefined
   const eye=instancedArray(2,'vec4'),eyeAt=triple(),eyeWay=triple(),pace=number(1)
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
@@ -272,7 +277,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       // The stops of the city in x, the number of its places in y, and on Ultra in z and w how many the sun could reach and how many it does.
       const {clouds}=sky,hidden=clouds?clouds.through(eyeWay.mul(30).add(eyeAt).xz).oneMinus().mul(clouds.shading).toVar():float(0)
       const sum=vec4(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
-      Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
+      Loop(PLACES,({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
         const seenHere=pick(maps.picture,at,size).rgb.toVar(),drawn=luminance(seenHere).toVar(),lit=drawn.toVar(),z=pick(maps.range,at,size).r.toVar(),reached=vec2(0).toVar()
         const inSun=()=>sunlit(maps.seat(at,z.sub(z.mul(.004).add(.3))))
@@ -283,9 +288,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         }else If(hidden.greaterThan(0).and(z.lessThan(FAR_AWAY)),()=>{lit.mulAssign(shadeOf(inSun(),luminance(beam),luminance(skyFill)))})
         const stops=log2(measured(drawn,lit,hidden).clamp(.1,16)).toVar(),counts=step(ABOARD,z).toVar()
         sum.addAssign(vec4(stops,1,reached).mul(counts))
-        if(initialLevel.passes===3){
-          fourth.addAssign(brightOf(measured(drawn,lit,hidden)).mul(counts))
-          all.addAssign(min(seenHere,8).div(METER[0]*METER[1]))
+        if(kept){
+          const light=measured(drawn,lit,hidden).toVar()
+          kept.element(i).assign(vec2(light,counts))
+          fourth.addAssign(brightOf(light).mul(counts))
+          all.addAssign(min(seenHere,8).div(PLACES))
         }
       })
       if(initialLevel.passes===3){
@@ -294,8 +301,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         white.assign(whiteIn(seen.rgb.div(max(seen.w,.05)),mix(...WHITE,lies).mul(sky.u.daylit).mul(sky.u.traced).mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())))
         wider.subAssign(lies.mul(GLARE))
       }
-      const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon))).toVar()
-      wanted.assign(mix(wanted,initialLevel.passes===3?taken.mul(metered(fourth.div(max(sum.y,1)),taken)):taken,sky.u.daylit.mul(step(1,sum.y))))
+      const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,mix(1.1,BELOW,sky.u.decked)).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon))).toVar()
+      if(kept){
+        const dark=float(0).toVar()
+        Loop(PLACES,({i}:{i:Node<'int'>})=>{dark.addAssign(darkOf(kept.element(i).x.mul(taken)).mul(kept.element(i).y))})
+        taken.mulAssign(metered(fourth.div(max(sum.y,1)),dark.div(max(sum.y,1)),taken))
+      }
+      wanted.assign(mix(wanted,taken,sky.u.daylit.mul(step(1,sum.y))))
     })
     const held=eye.element(int(0))
     held.assign(mix(held,vec4(wanted,white),pace))
@@ -424,7 +436,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   return {update,again,waiting:()=>waiting,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
-    for(const store of [points,eye])(store.value as unknown as {dispose?():void}).dispose?.()
+    for(const store of [points,eye,...kept?[kept]:[]])(store.value as unknown as {dispose?():void}).dispose?.()
   }}
 }
 export type Bounce=NonNullable<ReturnType<typeof createBounce>>

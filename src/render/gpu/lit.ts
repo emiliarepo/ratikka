@@ -8,6 +8,9 @@ export type Shape=(light:Light)=>void
 /** Share of the open sky at the eye. All finishes use the same roof, platform and tunnel transition.
  * A room in a moving vehicle also has its own roof, even in a picture taken from the street. */
 export const openSky=uniformNumber(1)
+/** How much of the open sky paint, panes and wet ground mirror. Below a bridge that is nothing on Ultra, though half of the daylight
+ * still comes in from the sides, and `openSky` lights the rooms of a tram with that. */
+export const mirroredSky=uniformNumber(1)
 /** What is left of the sun and moon that fall straight on a vehicle and everybody in it. In a tunnel they still shine on the street that
  * shows in its mouth, and no map of shadows holds the ground above. */
 export const straight=uniformNumber(1)

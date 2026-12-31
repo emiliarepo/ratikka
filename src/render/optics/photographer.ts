@@ -1,5 +1,5 @@
 import type {Node,Texture} from 'three/webgpu'
-import {clamp,dot,exp,float,fract,max,min,mix,screenCoordinate,texture,vec2,vec3} from 'three/tsl'
+import {clamp,dot,exp,float,fract,max,min,mix,screenCoordinate,smoothstep,texture,vec2,vec3} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
 
 type F=Node<'float'>
@@ -21,10 +21,16 @@ export const NOON={contrast:.3*RESPONSE,meet:.03*RESPONSE,bend:-.1*RESPONSE,toe:
  * in sunlit white counts, a lamp or the disc of the sun hardly does: with `CAP` at 3 the camera closed by a third whenever one of the 96 places met the sun. */
 const CAP=1.5
 export const brightOf=(light:F):F=>{const l=min(light,CAP).toVar(),two=l.mul(l).toVar();return two.mul(two)}
+/** How far a place lies in the dark as the eye shows it: the road and the underside of a bridge do, a street in the shade does not. */
+export const darkOf=(shown:F):F=>smoothstep(.045,.09,shown).oneMinus()
 /** What the bright parts should come to, and how far the camera closes for the sun in the view and opens where nothing is white. */
 const WHITES=.42,LEAST=.5,MOST=1.3
-/** How far the camera opens beside the eye. `fourth` is the mean of `brightOf` and `eye` what the eye does with that light. */
-export const metered=(fourth:F,eye:F):F=>mix(1,clamp(float(WHITES).div(max(fourth.pow(.25).mul(eye),1e-3)).pow(.6),LEAST,MOST),photo.mul(CAMERA))
+/** How many times further it opens where dark fills the picture. Under a bridge half of the places are dark, in a street at noon a fifth. Then a small bright
+ * opening may burn out, for the road under the deck has to be seen: 35 to 50 of 255. */
+const DARK=2.1
+/** How far the camera opens beside the eye. `fourth` is the mean of `brightOf`, `dark` that of `darkOf` and `eye` what the eye does with that light. */
+export const metered=(fourth:F,dark:F,eye:F):F=>
+  mix(1,mix(clamp(float(WHITES).div(max(fourth.pow(.25).mul(eye),1e-3)).pow(.6),LEAST,MOST),DARK,smoothstep(.25,.5,dark)),photo.mul(CAMERA))
 
 /** The bright air around the sun is as wide as haze makes it. A camera that measures for it holds a small sun with a short glow, and the sky is blue again a few
  * degrees beside it. `v` is one less the cosine from the sun. The whole glow burnt a fifth of the picture. */

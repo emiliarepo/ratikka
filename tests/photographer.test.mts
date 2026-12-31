@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {float,vec3} from 'three/tsl'
-import {aureole,brightOf,metered,natural,photo,sunVeil,veiled} from '../web/render/optics/photographer.js'
+import {aureole,brightOf,darkOf,metered,natural,photo,sunVeil,veiled} from '../web/render/optics/photographer.js'
 import {valueOf} from './tsl-value.mjs'
 
 const colour=(node:Parameters<typeof valueOf>[0])=>valueOf(node) as number[],near=(a:number[],b:number[])=>a.every((v,i)=>Math.abs(v-b[i]!)<1e-6)
@@ -10,7 +10,7 @@ const at=<T,>(share:number,of:()=>T)=>{photo.value=share;try{return of()}finally
 test('dusk, winter, rain and a grey day get nothing of the camera of a noon',()=>{
   for(const c of [[.1,.2,.03],[.4,.7,1.5],[2,2,2]] as const)
     assert.ok(near(colour(natural(veiled(vec3(...c),vec3(1,1,1)))),[...c]))
-  assert.equal(valueOf(metered(float(9),float(1)))[0],1)
+  assert.equal(valueOf(metered(float(9),float(1),float(1)))[0],1)
 })
 
 test('at noon leaves turn olive, and tram green, the sky and plaster stay',()=>at(1,()=>{
@@ -20,16 +20,28 @@ test('at noon leaves turn olive, and tram green, the sky and plaster stay',()=>a
     assert.ok(near(colour(natural(vec3(...still))),[...still]),`${still}`)
 }))
 
-const measured=(seen:number[],eye=1)=>valueOf(metered(float(seen.reduce((sum,l)=>sum+valueOf(brightOf(float(l)))[0]!,0)/seen.length),float(eye)))[0]!
+const measured=(seen:number[],eye=1)=>{
+  const mean=(of:typeof brightOf,times:number)=>float(seen.reduce((sum,l)=>sum+valueOf(of(float(l*times)))[0]!,0)/seen.length)
+  return valueOf(metered(mean(brightOf,1),mean(darkOf,eye),float(eye)))[0]!
+}
 const view=(...parts:[number,number][])=>parts.flatMap(([light,places])=>Array<number>(places).fill(light))
 test('the camera closes for white walls and for the sun, and opens in a street without either',()=>at(1,()=>{
-  const street=view([.05,60],[.2,36]),walls=view([.2,70],[1,26]),sun=view([.2,60],[.6,20],[3,16])
+  const street=view([.1,60],[.2,36]),walls=view([.2,70],[1,26]),sun=view([.2,60],[.6,20],[3,16])
   assert.ok(measured(street)>1.25,`${measured(street)}`)
   assert.ok(measured(walls)>.6&&measured(walls)<.85,`${measured(walls)}`)
   assert.ok(measured(sun)>=.5&&measured(sun)<.65,`${measured(sun)}`)
   // One place of 96 falls on the disc of the sun and off it again.
   const lit=view([.2,60],[.6,36]),disc=view([.2,60],[.6,35],[60,1])
   assert.ok(measured(disc)/measured(lit)>.8,`${measured(disc)/measured(lit)}`)
+}))
+
+test('under a bridge the camera opens for the dark road, and the small bright end may burn',()=>at(1,()=>{
+  const opening:[number,number]=[.7,18],below=measured(view([.045,60],[.15,18],opening)),street=measured(view([.045,18],[.15,60],opening))
+  assert.ok(below>1.9&&below<=2.83,`${below}`)
+  assert.ok(street<1,`${street}`)
+  // It drives out from below: no step on the way.
+  let last=below
+  for(let dark=60;dark>=0;dark-=6){const now=measured(view([.045,dark],[.3,78-dark],opening));assert.ok(now<=last+1e-6&&last-now<.75,`${dark}: ${last} to ${now}`);last=now}
 }))
 
 test('at noon the glow around the sun is short, and the sky beside it as it was far off',()=>{
