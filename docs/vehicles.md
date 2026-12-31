@@ -127,9 +127,9 @@ Check a change with `tests/lever.test.mts`.
 
 ### The cars of Ultra
 
-[`scripts/models/cars.py`](../scripts/models/cars.py) cuts eight bodies out of the smooth skins in [`cars_skin.py`](../scripts/models/cars_skin.py). `python3 scripts/models/build.py cars` writes `web/models/cars.bin`. Set `CARS=3` and add `--look DIR photo lines` to look at one of them.
+[`scripts/models/cars.py`](../scripts/models/cars.py) cuts ten bodies out of the smooth skins in [`cars_skin.py`](../scripts/models/cars_skin.py). `python3 scripts/models/build.py cars cars_more` writes them into two files of `web/models`, five in each, because one would be larger than a model may be. Build both after a change to any of the three scripts. Set `CARS=3` and add `--look DIR photo lines` to look at one of them.
 
-- The sizes come from `coachworks` in `coachwork.ts`, so traffic, parking and lamps keep one source. Build the file again after changing them. `stances` beside it holds the larger wheels and the wider axles of the sculpted bodies. The electric crossover stands on the floor of the tall car, and traffic does not know it apart.
+- The sizes come from `coachworks` in `coachwork.ts`, so traffic, parking and lamps keep one source. Build the file again after changing them. `stances` beside it holds the larger wheels and the wider axles of the sculpted bodies. Three bodies are guests on the floor of another shape, and traffic does not know them apart: the electric crossover on the tall car, an old estate on the estate, and a small round car on the hatchback (`guests`).
 - `STYLES` gives each body its own shoulder line, windows, lamps, grille, wheels and stance. Its `size` moves the plain sizes by a few centimetres for the eye alone.
 - The file holds one side of a body as `N-half`, and the game mirrors it.
 - [`sculpted.ts`](../src/vehicles/cars/sculpted.ts) makes the shapes ready: the finest within 15 m, a lighter one along the street, and the pressed body until both can be drawn. A moving car is a body, its glass, its wheels and a head. A parked one has its wheels in the body, and a blanket of snow in winter.
@@ -138,7 +138,7 @@ Check a change with `tests/lever.test.mts`.
 - The bonnet and the tailgate end `RIM` inside the edge of the shoulder. A corner that is tighter than that folds the sheet, and a fold shows as a dark chip. Every sheet looks outwards, because its shade is measured on that side: a roof that looked down once had the light of the cabin.
 - A parked tyre sinks `SUNK` into its own rubber and bulges beside the road. A driven one stays round, because it turns.
 - All rows of points in a side run along its two creases. A row that crosses one shows as a dark smudge on a black car.
-- The side of a van is one sheet: a soft bow below a sharp crease and a nearly flat wall above it (`bow`, `soft` and `lip` in its style). Hollows and ledges like those of the other bodies bend the street on such a large panel. `tests/sculpted-cars.test.mts` measures how much the normal sways along the doors of all eight.
+- The side of a van is one sheet: a soft bow below a sharp crease and a nearly flat wall above it (`bow`, `soft` and `lip` in its style). Hollows and ledges like those of the other bodies bend the street on such a large panel. `tests/sculpted-cars.test.mts` measures how much the normal sways along the doors of all ten.
 - Paint that looks up mirrors a clean sheet of sky and the sides a darker street. `bodyPaint` in [`lacquer.ts`](../src/render/rainlight/lacquer.ts) does so wherever a shape knows how `open` it is. The dark road under every vehicle is in `optics/bodies.ts`.
 - Lamps shine in their own bowls up to 30 m. `lit` tells each car which. Beyond, the usual glare takes over.
 

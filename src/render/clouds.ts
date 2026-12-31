@@ -171,7 +171,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
         const age=fract(own(0).add(clock.div(life))).toVar(),born=own(1).toVar(),size=own(2).toVar(),turn=own(3).mul(6.2832).toVar()
         const grown=smoothstep(0,.3,age).mul(float(1).sub(smoothstep(.62,1,age))).mul(smoothstep(born,born.add(.16),share.sub(rare))).toVar()
         If(grown.greaterThan(.02),()=>{
-          const r=mix(from,to,size.mul(mix(size,1,full))).mul(wide).mul(n>20?1:broad).mul(sqrt(grown)).mul(n===7?1:mix(1,own(15).mul(own(15)).mul(.95).add(.42),uneven)).toVar()
+          const r=mix(from,to,size.mul(mix(size,1,full))).mul(wide).mul(n>20?1:broad).mul(sqrt(grown)).mul(n===7?1:mix(1,own(15).mul(own(15)).mul(.8).add(.55),uneven)).toVar()
           const middle=cell.add(at).add(.5).add(vec2(own(4),own(5)).sub(.5).mul(.75)).sub(q).mul(wide).toVar()
           for(let k=0;k<BALLS;k++){
             const way=turn.add(k*2.4),far=Math.sqrt(k/BALLS)*1.15,ball=r.mul(between(.72,.3,k/(BALLS-1))).mul(own(6+k).mul(.5).add(.75)).toVar()
