@@ -55,6 +55,17 @@ class Turns(unittest.TestCase):
         self.expect(['first', 'urgent', 'second', 'third'])
         self.assertEqual(list((self.folder / 'browser').iterdir()), [])
 
+    @mock.patch.object(turn, 'PATIENCE', .05)
+    def test_who_has_waited_long_goes_before_a_new_urgent_job(self):
+        first, rest = Event(), Event()
+        rest.set()
+        self.join('first', first, alone=True)
+        waiting = [self.join('old', rest, alone=True), self.join('urgent', rest, urgent=True, alone=True)]
+        first.set()
+        for thread in waiting:
+            thread.join()
+        self.expect(['first', 'old', 'urgent'])
+
     @mock.patch.dict(turn.SLOTS, browser=(2, 3))
     def test_more_run_side_by_side_only_with_room(self):
         leave = Event()

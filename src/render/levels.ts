@@ -119,7 +119,11 @@ export const validLevel=(value:unknown):value is number=>
 
 // Materials, signs and station models are built once with the starting level.
 export let initialLevel:Level=levels[recommended]
+let highest=maximum
+/** WebGL 2 cannot build the shaders of Ultra. Without WebGPU the game draws one step lower, and the saved choice stays. */
+export const limitGraphics=(webGPU:boolean)=>{highest=webGPU?maximum:levels.findLastIndex(level=>!level.deep)}
+export const levelAt=(index:number)=>levels[Math.max(0,Math.min(index,highest))]
 export function startGraphics(index:number){
-  initialLevel=levels[index]
+  initialLevel=levelAt(index)
   return initialLevel
 }
