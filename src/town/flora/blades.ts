@@ -4,12 +4,14 @@ import {groundTint} from '../ground/colours.js'
 import {trodden} from '../../render/wear.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
+import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
   select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
+import type {Dry} from '../../render/gpu/lamplight.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {blow,wind} from '../../render/wind.js'
+import {lays,rush,stirs} from '../../render/stir/air.js'
 import {rockAt} from '../ground/rock/field.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
@@ -42,7 +44,7 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 interface Shared {grains:{value:T.Texture};t:F;autumn:F;late:F;rain:F;snow:F;night:F;cloud:F;sunDir:V3}
 
-function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
+function bladePosition({grains,t,autumn,rain,snow}:Shared,pixel:F,reach:F){
   const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
   const grain=(p:V2)=>at(grains.value,p.div(256)).x,one=float(1)
   return Fn(()=>{
@@ -65,12 +67,21 @@ function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
     // In autumn some blades lie down as fallen leaves, in drifts. On the ground itself the grass would hide them.
     const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar()
     const fallen=step(mix(1.01,.72,autumn.mul(smoothstep(.34,.66,stain))),fract(own.mul(29.3))).toVar()
-    const tall=mix(kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
+    const tall=mix(kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)),pick.mul(.03).add(.045),fallen).mul(kept).mul(smoothstep(pick.mul(.7),pick.mul(.7).add(.3),snow).oneMinus()).toVar()
     // A blade never gets thinner than its pixel. Far rows stay calm.
-    const breadth=max(mix(pick.mul(.0055).add(.0065),.024,fallen),away.mul(pixel).mul(.7)).mul(step(.001,kept))
+    const breadth=max(mix(pick.mul(.0055).add(.0065),.024,fallen),away.mul(pixel).mul(.7)).mul(step(.001,kept)).mul(step(snow,.999))
     // A gust lays the grass down where it runs over it. Every blade trembles in its own time.
     const blows=blow(p).toVar(),sway=blows.mul(sin(t.mul(own.mul(3).add(4)).add(own.mul(90))).mul(.24).add(1)).div(blows.mul(.6).add(1))
-    const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(wind.way.mul(sway.mul(1.15).sub(.12)))
+    const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(wind.way.mul(sway.mul(1.15).sub(.12))).toVar()
+    // The wake of a tram lays it down for a moment, and its tips whip.
+    const flat=float(0).toVar(),flutter=float(0).toVar()
+    if(stirs()){
+      const gale=rush(p).toVar(),whip=sin(t.mul(own.mul(6).add(13)).add(own.mul(90))).mul(gale.z).mul(.2)
+      lean.addAssign(lays(gale).add(across.mul(whip)))
+      flat.assign(length(lays(gale)).mul(.5).min(.7))
+      // A leaf that lies on the grass flaps in it.
+      flutter.assign(sin(t.mul(own.mul(9).add(16)).add(own.mul(70))).mul(.5).add(.5).mul(gale.z.mul(.035).min(.09)))
+    }
     const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
 
     const base=groundTint(kind.y).toVar()
@@ -96,7 +107,7 @@ function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
     colour.assign(base.mul(shade).mul(one.sub(rain.mul(.18))))
     tip.assign(top)
     // A leaf rests on the grass, so it stands at the height of the mown tips and hardly rises.
-    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(.22))),kind.x.min(.09).mul(.8).mul(kept).add(up.mul(.012)),fallen)
+    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(flat.add(.22)))),kind.x.min(.09).mul(.8).mul(kept).add(up.mul(.012)).add(flutter.mul(kept)),fallen)
     out.addAssign(vec2(across.y.negate(),across.x).mul(fallen).mul(up).mul(.055))
     return vec3(p.x.add(out.x),root.y.add(rise).sub(.012),p.y.add(out.y))
   })()
@@ -341,10 +352,11 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
   const reach=number(0),pixel=number(.001),material=new LitMaterial((light:Light)=>{
     const {directDiffuse}=light
     if(!initialLevel.compact)skyOnGrass(light,float(1),shared)
-    // Thin leaves glow when the sun is behind them.
-    const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).toVar()
+    // Thin leaves glow when the sun is behind them. At night the lamps light them, and those stand elsewhere.
+    const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).mul(shared.night.oneMinus()).toVar()
     directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
   })
+  Object.assign(material,{dry:true} satisfies Dry)
   material.side=T.DoubleSide
   material.positionNode=rich?swardPosition(shared,p=>(texture(shared.grains.value,p.div(256)) as unknown as TextureNode).level(float(0)).x as unknown as F,pixel,reach):bladePosition(shared,pixel,reach)
   // Both faces of a leaf see the same light.

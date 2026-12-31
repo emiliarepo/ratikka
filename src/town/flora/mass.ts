@@ -11,15 +11,17 @@ export interface Masses {
   size:number;flat:number;apart:number
   /** How many leaves they have together, and how far the rim of each hangs. */
   leaves:number;hang:number
+  /** How much of the light a leaf stops. Small leaves on thin twigs move and hang apart. */
+  thick?:number
 }
 export interface Mass {at:Point;axis:Point;size:number;tufts:readonly Point[]}
 
 /** The masses sit at the ends of boughs and branches, the outermost first, and keep their distance. Each lies inside the reach of the crown. */
 export function massesOf(stems:readonly Stem[],{size,flat,apart}:Masses,reach:Reach,r:()=>number):Mass[]{
   const ends:{at:Point;out:number}[]=[]
-  for(const {points,order} of stems)if(order===1||order===2){
+  for(const {points,order,fold} of stems)if(order===1||order===2){
     const last=points.length-1
-    for(let i=Math.ceil(last*(order===1?.4:.5));i<=last;i++)ends.push({at:points[i],out:Math.hypot(points[i].x,points[i].z)*1.5+points[i].y*.5+r()*.12})
+    for(let i=Math.ceil(last/fold*(order===1?.4:.5))*fold;i<=last;i+=fold)ends.push({at:points[i],out:Math.hypot(points[i].x,points[i].z)*1.5+points[i].y*.5+r()*.12})
   }
   ends.sort((a,b)=>b.out-a.out)
   const all:Mass[]=[],gaps:Point[]=[]
@@ -48,13 +50,14 @@ function upon(axis:Point,r:()=>number){
   return way
 }
 
-/** A place for a leaf on the lit side of a mass, and the way that its upper side looks. Leaves stand in tufts, with hollows between them. */
+/** A place for a leaf on the lit side of a mass, and the way that its upper side looks. Leaves stand in tufts, with hollows between them.
+ * `open` is how much more light than its surroundings it gets, around 1: `shadeIn` is too coarse to tell a tuft from the hollow beside it. */
 export function onMass({at,axis,size,tufts}:Mass,{flat,hang}:Masses,r:()=>number){
   const tuft=Math.floor(r()*tufts.length),spread=.2+.3*r(),way=tufts[tuft].clone().addScaledVector(new Point(r()+r()-1,r()+r()-1,r()+r()-1),spread*1.5).normalize()
-  const up=way.dot(axis),near=way.dot(tufts[tuft]),shell=(.74+.2*(tuft*.618%1)+.9*(near-1))*(1-.3*r()**2),place=at.clone().addScaledVector(way,size*shell).addScaledVector(axis,size*shell*up*(flat-1))
-  const rim=1-Math.max(0,up)
+  const up=way.dot(axis),near=way.dot(tufts[tuft]),shell=(.74+.2*(tuft*.618%1)+.9*(near-1))*(1-.3*r()**2),out=Math.max(0,Math.min(1,(shell-.45)/.42)),place=at.clone().addScaledVector(way,size*shell).addScaledVector(axis,size*shell*up*(flat-1))
+  const rim=1-Math.max(0,up),some=tuft*.382+at.x*37+at.z*53,lot=some-Math.floor(some)
   place.y-=size*hang*rim*rim*r()*(tuft*.382%1)*1.6
-  return {place,face:way.addScaledVector(axis,.45).normalize()}
+  return {place,open:(.3+.95*out*out*(3-2*out))*(.62+.76*lot),face:way.addScaledVector(axis,.45).normalize()}
 }
 
 const CELLS=44,ROOM=CELLS+8,DIRECTIONS:Point[]=[]

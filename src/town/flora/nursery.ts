@@ -9,8 +9,8 @@ import {timber,type Leaves,type Needles,type Timber} from './timber.js'
 
 // What grows the trees, without Three and without the page, so that a worker can load it.
 const linden:Habit={trunk:.0135,twig:.00019,base:.17,boughs:30,spread:[66,20],gap:[.026,.017,.0125],share:[.44,.46,.5],angle:[44,42,44],bare:[.2,.14,.1],
-  crook:[.09,.14,.18,.2],rise:[.5,.34,.2,.3]}
-const birch:Habit={trunk:.0098,twig:.00013,base:.14,boughs:28,spread:[52,24],gap:[.026,.018,.0175],share:[.44,.6,.8],angle:[40,40,34],bare:[.22,.12,.08],
+  crook:[.15,.2,.22,.22],rise:[.5,.34,.2,.3],arch:.55,uneven:.4}
+const birch:Habit={trunk:.0098,twig:.00009,base:.14,boughs:28,spread:[52,24],gap:[.026,.0155,.0105],share:[.44,.62,.95],angle:[40,40,34],bare:[.22,.12,.08],
   crook:[.1,.15,.12,.08],rise:[.5,-.1,-1.6,-2.6]}
 const maple:Habit={trunk:.0155,twig:.00028,base:.17,fork:[.36,5,34],boughs:14,spread:[66,44],gap:[.05,.036,.027],share:[.42,.42,.46],angle:[42,42,44],bare:[.3,.18,.12],
   crook:[.1,.14,.17,.18],rise:[.75,.55,.5,.5],pairs:true}
@@ -28,14 +28,14 @@ const lime:Masses={size:.088,flat:.62,apart:.92,leaves:27000,hang:1.1}
 const coats:Readonly<Record<number,Needles|Leaves>>={
   2:{long:.0078,thick:.00019,apart:.0011,angle:1.05,young:.026,order:3},
   3:{long:.0044,thick:.00027,apart:.0012,angle:1,young:.05,order:2},
-  0:{size:.0047,wide:.82,apart:.0031,hang:.9,masses:{size:.075,flat:.8,apart:.72,leaves:28000,hang:2.1}},
+  0:{size:.0047,wide:.82,apart:.0031,hang:.9,masses:{size:.075,flat:.8,apart:.72,leaves:28000,hang:2.1,thick:.85}},
   1:{size:.0056,wide:.95,apart:.0042,hang:.35,masses:lime},
   7:{size:.0066,wide:1.05,apart:.0044,hang:.3,masses:{size:.13,flat:.7,apart:.95,leaves:27000,hang:.35}},
   8:{size:.0056,wide:.66,apart:.0042,hang:.15,masses:{size:.105,flat:.6,apart:1.2,leaves:26000,hang:.3}},
   9:{size:.0052,wide:.5,apart:.005,hang:.3,masses:{size:.07,flat:.7,apart:1.1,leaves:17000,hang:.6}},
   10:{size:.0062,wide:.28,apart:.007,hang:1.2,masses:{size:.075,flat:.9,apart:1,leaves:24000,hang:3}},
   11:{size:.006,wide:.62,apart:.0056,hang:.4,masses:{size:.1,flat:.6,apart:1.05,leaves:22000,hang:.5}},
-  12:{size:.0042,wide:.8,apart:.0031,hang:.9,masses:{size:.06,flat:.8,apart:.95,leaves:19000,hang:2.3}},
+  12:{size:.0042,wide:.8,apart:.0031,hang:.9,masses:{size:.06,flat:.8,apart:.95,leaves:19000,hang:2.3,thick:.9}},
   13:{size:.0056,wide:.95,apart:.0042,hang:.35,masses:lime},
   14:{size:.007,wide:1.05,apart:.0044,hang:.3,masses:{size:.11,flat:.7,apart:.95,leaves:24000,hang:.35}},
   15:{size:.006,wide:.66,apart:.0042,hang:.15,masses:{size:.095,flat:.6,apart:1.15,leaves:24000,hang:.3}}}
@@ -46,9 +46,9 @@ const street=(habit:Habit,close=.62):Habit=>({...habit,base:.32,trunk:habit.trun
 export const habits:Readonly<Record<number,Habit>>={
   0:birch,1:linden,2:pine,3:spruce,7:maple,8:oak,
   9:{...linden,trunk:.0105,twig:.00022,boughs:26,spread:[50,22],gap:[.022,.015,.012]},
-  10:{...birch,trunk:.015,boughs:26,spread:[62,30],share:[.5,.8,1],rise:[.5,-.4,-2.4,-3]},
+  10:{...birch,trunk:.015,twig:.00011,gap:[.026,.0165,.0135],boughs:26,spread:[62,30],share:[.5,.8,1],rise:[.5,-.4,-2.4,-3]},
   11:{...linden,trunk:.014,twig:.00024,fork:[.3,4,38],boughs:9,spread:[74,46],gap:[.034,.022,.016]},
-  12:street(birch),13:street({...linden,fork:[.42,5,34],boughs:20,spread:[74,34]},1),14:street(maple,.75),15:street(oak,.75)
+  12:street(birch,.8),13:street({...linden,fork:[.42,5,34],boughs:20,spread:[74,34]},1),14:street(maple,.75),15:street(oak,.75)
 }
 /** How many different trees there are of a kind. Those that are everywhere have the most, as each takes about fifteen megabytes. */
 export const formsOf=(id:number,many:number)=>Math.min(many,id===13?4:id===1?3:id===12||id===14||id<4?2:1)

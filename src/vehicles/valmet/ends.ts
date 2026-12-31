@@ -3,6 +3,7 @@ import { green, yellow, seal, steel, dark, pane } from './panels.js';
 import { sign, fleet } from '../artic/finishes.js';
 import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
+import { blacken } from '../wiper.js';
 import { Rounds } from '../../core/rounds.js';
 import { initialLevel } from '../../render/levels.js';
 import { modelled } from '../../render/models.js';
@@ -160,28 +161,45 @@ export function end(b: Batch, front: boolean, low: boolean) {
   // Kerb mirror and the narrow service hatch beneath the windscreen.
   b.rod(yellow, [0.911, 2.755, -4.527], [1.32, 2.755, -4.527], 0.017);
   b.rod(yellow, [1.32, 2.755, -4.527], [1.32, 2.492, -4.527], 0.017);
-  b.box(seal, 1.32, 2.366, -4.527, 0.164, 0.319, 0.07);
-  b.box(steel, 1.32, 2.366, -4.484, 0.141, 0.29, 0.018);
+  // High and Ultra have a real mirror here, from `bench.ts`.
+  if (initialLevel.detail !== 2) {
+    b.box(seal, 1.32, 2.366, -4.527, 0.164, 0.319, 0.07);
+    b.box(steel, 1.32, 2.366, -4.484, 0.141, 0.29, 0.018);
+  }
   b.box(0x005235, -0.087, 1.68, -4.871, 0.266, 0.172, 0.028);
   b.box(green, -0.087, 1.68, -4.889, 0.242, 0.149, 0.015);
   b.box(seal, 0, 2.796, -4.693, 1.515, 0.054, 0.143);
 }
 
+/** The length of the arms of the wiper on High and Ultra, and how far they turn to each side. */
+export const REACH = 0.78, TURN = 0.96;
 export function blade(group: T.Group, materials: Materials) {
   const arm = new T.Group(),
     b = batch(arm, materials);
   arm.position.set(-0.087, 1.68, -4.921);
   arm.rotation.order = 'XYZ';
   arm.rotation.x = 0.075;
-  if (initialLevel.detail === 2) {
-    // Two thin arms of flat steel, a clip that joins them, and a blade in its claws.
-    b.rod(seal, [0, 0, 0], [0, 0.72, 0.004], 0.0055);
-    b.rod(dark, [0.034, 0, 0], [0.03, 0.7, 0.004], 0.004);
+  const real = initialLevel.detail === 2, twin = new T.Group(), rubber = new T.Group();
+  if (real) {
+    // Two thin arms of flat steel move as a parallelogram, so the blade between their ends stays upright.
+    b.rod(seal, [0, 0, 0], [0, REACH, 0.004], 0.0055);
     b.rod(seal, [0, 0, -0.012], [0, 0, 0.014], 0.02, 'paint', 14);
-    b.box(seal, 0.015, 0.7, 0.008, 0.05, 0.03, 0.012);
-    b.box(seal, 0, 0.689, 0.021, 0.008, 0.75, 0.007);
-    b.box(dark, 0, 0.689, 0.013, 0.011, 0.36, 0.006);
-    for (const y of [0.42, 0.96]) b.box(dark, 0, y, 0.017, 0.013, 0.02, 0.012);
+    const second = batch(twin, materials), held = batch(rubber, materials);
+    second.rod(dark, [0, 0, 0], [0, REACH, 0.004], 0.004);
+    second.rod(seal, [0, 0, -0.012], [0, 0, 0.01], 0.013, 'paint', 12);
+    second.finish();
+    held.box(seal, 0.022, 0, 0.008, 0.066, 0.026, 0.01);
+    held.box(seal, 0, 0, 0.021, 0.008, 0.6, 0.007);
+    held.box(dark, 0, 0, 0.013, 0.011, 0.3, 0.006);
+    for (const y of [-0.22, 0.22]) held.box(dark, 0, y, 0.017, 0.013, 0.02, 0.012);
+    held.finish();
+    for (const part of [twin, rubber]) {
+      part.rotation.order = 'XYZ';
+      part.rotation.x = arm.rotation.x;
+      group.add(part);
+    }
+    twin.position.set(arm.position.x + 0.044, arm.position.y, arm.position.z);
+    Object.assign(arm.userData, { upright: REACH, turn: TURN });
   } else {
     b.rod(seal, [0, 0, 0], [0, 0.768, 0], 0.017);
     b.rod(dark, [0.032, 0, 0], [0.032, 0.658, 0], 0.009);
@@ -189,10 +207,18 @@ export function blade(group: T.Group, materials: Materials) {
   }
   b.finish();
   group.add(arm);
+  // The paint of the car would mirror the sky in arms as thin as these, and lay the slush of the street on them.
+  if (real) blacken([arm, twin, rubber]);
   arm.name = 'Valmet wiper arm';
+  rubber.name = 'Valmet wiper blade';
   const rounds = arm.userData.rounds = new Rounds(),
     period = Math.PI / 2;
   return (on: boolean, time?: number) => {
-    arm.rotation.z = -0.87 + 0.77 * (1 - Math.cos(4 * Math.min(period, rounds.step(on, period, time))));
+    const swing = 1 - Math.cos(4 * Math.min(period, rounds.step(on, period, time)));
+    arm.rotation.z = real ? TURN * (swing - 1) : -0.87 + 0.77 * swing;
+    if (!real) return;
+    twin.rotation.z = arm.rotation.z;
+    const along = REACH * Math.cos(arm.rotation.z), lean = arm.rotation.x;
+    rubber.position.set(arm.position.x - REACH * Math.sin(arm.rotation.z), arm.position.y + along * Math.cos(lean), arm.position.z + along * Math.sin(lean));
   };
 }

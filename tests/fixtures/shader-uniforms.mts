@@ -44,7 +44,6 @@ function written(mesh:Mesh):Builder{
 
 /** What a pixel of a mesh runs, under a sun that throws no shadow. */
 export const fragmentOf=(mesh:Mesh):string=>written(mesh).fragmentShader
-
 /** What a corner of a mesh runs. */
 export const vertexOf=(mesh:Mesh):string=>written(mesh).vertexShader
 

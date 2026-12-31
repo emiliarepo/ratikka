@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,InstancedMesh,Mesh,MeshBasicMaterial} from 'three'
 import {createRata} from '../web/stations/rail/index.js'
 import {shortCut} from '../web/stations/rail/airport.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 
 assert.equal(createRata({}),null)
 const data:unknown=process.argv.includes('--live')?JSON.parse(readFileSync(0,'utf8')):{
@@ -248,4 +249,29 @@ try{
 }finally{
   stations.dispose()
   Reflect.deleteProperty(globalThis,'document')
+}
+
+// The traced light of Ultra finds the shade below a deck by itself. High has it in the paint.
+{
+  const before=levels.indexOf(initialLevel),green=(level:number)=>{
+    startGraphics(level)
+    try{
+      const built=createRata({rata:{lines:[],points:[],portals:[],islands:[],footbridge:[[900,15,0],[920,15,0]],
+        spans:[{direction:[1,0],road:4,thickness:1,points:[[0,10,0],[30,10,0],[30,10,20],[0,10,20],[0,10,0]]}]}})
+      assert.ok(built)
+      let least=Infinity
+      built.group.traverse(o=>{
+        if(!(o instanceof Mesh)||!(o.geometry instanceof BufferGeometry))return
+        const {position:p,color:c}=o.geometry.attributes,{index}=o.geometry
+        if(!p||!c||!index)return
+        for(let i=0;i<index.count;i+=3){
+          const flat=[0,1,2].map(k=>index.getX(i+k))
+          if(flat.every(v=>p.getX(v)<31&&Math.abs(p.getY(v)-9)<.001))least=Math.min(least,c.getY(flat[0]))
+        }
+      })
+      return least
+    }finally{startGraphics(before)}
+  }
+  assert.ok(green(5)>.28,'plain concrete: '+green(5))
+  assert.ok(green(4)<.15,'painted shade: '+green(4))
 }

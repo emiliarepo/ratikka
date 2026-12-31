@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Group,Mesh,Vector3,type BufferGeometry} from 'three'
 import {levels,startGraphics} from '../web/render/levels.js'
 import {wipers,x54Nose} from '../web/vehicles/artic/cab.js'
-import {HUB,hubs} from '../web/render/optics/cinema.js'
+import {HUB,hubs,pairOfBlades,swing} from '../web/render/optics/cinema.js'
 import {wiper} from '../web/vehicles/x34/ends.js'
 
 function shapes(level:number,time:number){
@@ -64,4 +64,52 @@ test('the pair of blades wipes the glass before the driver down to its foot, and
   assert.ok(Math.max(...round.map(r=>r.low))<x54Nose.foot+.2,'the glass before the road stays wet')
   assert.ok(Math.min(...round.map(r=>r.inner))<.01,'the blades meet')
   assert.ok(Math.max(...round.map(r=>r.outer))>.88)
+})
+
+test('the picture knows how far each blade moves in one step',()=>{
+  startGraphics(levels.findIndex(l=>l.passes===3))
+  for(const [kind,arm] of [[1,pairOfBlades().arm],[2,.96]] as const){
+    const nose=new Group(),state={weather:'rain' as const},refresh=kind===1?wipers(nose,16).refresh:wiper(nose)
+    const at=(time:number)=>{
+      refresh({...state,time})
+      const {position}=(nose.children[0] as Mesh<BufferGeometry>).geometry.attributes
+      return Array.from({length:position.count},(_,i)=>new Vector3().fromBufferAttribute(position,i))
+    }
+    for(const time of [.1,.4,1.1]){
+      const from=swing(kind,time),to=swing(kind,time+.02),x=arm*(Math.sin(to)-Math.sin(from)),y=arm*(Math.cos(to)-Math.cos(from))
+      const was=at(time),is=at(time+.02),moved=was.filter((p,i)=>Math.abs(is[i].x-p.x-x*(kind===1?Math.sign(p.x):1))<1e-4&&Math.abs(is[i].y-p.y-y)<1e-4)
+      // Arms and hubs move less. Most points belong to the blade.
+      assert.ok(moved.length>was.length*.5,`kind ${kind} at ${time} s: ${moved.length} of ${was.length}`)
+    }
+  }
+})
+
+test('the wiper of the Valmet is black rubber, or its paint would mirror the sky and hold the slush of the street',async()=>{
+  const pen:object=new Proxy({},{get:(_,key)=>/Gradient$/.test(String(key))?()=>({addColorStop(){}}):key==='measureText'?()=>({width:10}):()=>undefined,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  startGraphics(levels.findIndex(l=>l.passes===3))
+  const {createValmet}=await import('../web/vehicles/valmet/index.js')
+  const valmet=createValmet(),blade=valmet.group.getObjectByName('Valmet wiper blade'),arm=valmet.group.getObjectByName('Valmet wiper arm')
+  assert.ok(blade&&arm)
+  // The two Artics draw theirs with this material too.
+  const nose=new Group(),same=wipers(nose,16).mesh.material
+  let gone=0
+  for(const part of [arm,blade]){
+    const meshes=part.children.filter((c):c is Mesh<BufferGeometry>=>c instanceof Mesh)
+    assert.ok(meshes.length)
+    for(const {material} of meshes){
+      assert.ok(material instanceof same.constructor&&!Array.isArray(material))
+      if(!gone++)material.addEventListener('dispose',()=>{gone=-1})
+    }
+  }
+  // The picture looks up the angle of the arm, and the blade has to be at its end.
+  const {upright}=arm.userData
+  assert.ok(typeof upright==='number')
+  for(const time of [.2,.5,.9]){
+    valmet.update({time,weather:'rain'})
+    assert.ok(Math.abs(blade.position.x-arm.position.x+upright*Math.sin(arm.rotation.z))<1e-6)
+    assert.ok(Math.abs(blade.position.y-arm.position.y-upright*Math.cos(arm.rotation.z))<.003)
+  }
+  valmet.dispose()
+  assert.equal(gone,-1)
 })

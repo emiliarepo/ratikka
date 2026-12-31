@@ -91,12 +91,16 @@ export function linesOf(edges:TextureNode,side:Node<'int'>){
 }
 export type Lines=ReturnType<typeof linesOf>
 
-/** What the map of edges found at a place, put right by the traced lines. `creep` is how many metres grass reaches over its edge. */
-export function settle(lines:Lines,at:V2,found:{id:F;second:F;blend:F;turf:F;drainage:F;kerb:F},across:V2,down:V2,creep:F){
+/** `turf` is .5 at the edge of a lawn and falls by this much in a metre, so that it knows the edge as far as bare earth reaches into the grass. */
+export const FRINGE=1.25
+/** What the map of edges found at a place, put right by the traced lines. `grid` is its texels to a metre, and `creep` is how many metres grass reaches over its edge. */
+export function settle(lines:Lines,at:V2,found:{id:F;second:F;blend:F;turf:F;drainage:F;kerb:F},grid:F,across:V2,down:V2,creep:F){
   const {id,second,blend,turf,drainage,kerb}=found,road=isRoad(id).toVar(),joint=float(0).toVar()
   const line=lines.kerbAt(at),seam=lines.seamAt(at)
   const edge=(away:F,way:V2)=>smoothstep(0,max(abs(dot(way,across)).add(abs(dot(way,down))),.0013),abs(away)).oneMinus().mul(.5)
-  const lawn=(away:F)=>select(verge(id,second),float(.5).sub(abs(away).mul(3)).max(0),0)
+  const lawn=(away:F)=>select(verge(id,second),float(.5).sub(abs(away).mul(FRINGE)).max(0),0)
+  // Without a line the way to the edge comes in squares of the map.
+  turf.assign(select(turf.greaterThan(0),float(.5).sub(float(.5).sub(turf).div(grid).mul(FRINGE)).max(0),0))
   const kerbed=line.laid.or(line.mapped).toVar()
   drainage.assign(select(kerbed,smoothstep(.04,.77,abs(line.away).div(.48).oneMinus()),0))
   kerb.assign(select(kerbed,line.away,1))

@@ -6,6 +6,7 @@ import {frost} from '../../render/frost.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {ownTriple,steady} from '../../render/gpu/nodes.js'
 import {skyIn,streetSun,windowSun} from '../../render/rainlight/shaders.js'
+import {driverSeen,saloonSeen} from './behind.js'
 import type {Nose} from './console.js'
 import {CabMaterial,aged,aside,eye,hood,lamp,lampLight,pane,pastArm,place as p,skyLight,streetShade,sun,sunLight,type F,type Opening,type V3} from './light.js'
 
@@ -75,7 +76,8 @@ function mirrored(view:V3):V3{
     const up=hood.z.sub(p.z).div(ray.z),over=p.y.add(ray.y.mul(up)).sub(hood.y).toVar(),beside=abs(p.x.add(ray.x.mul(up)).sub(aside)).toVar()
     const each=abs(beside.sub(hood.x.mul(.69).mul(step(hood.x.mul(.34),beside))))
     const glow=smoothstep(0,.03,over).mul(exp(over.mul(-9))).mul(smoothstep(hood.x.mul(.36),hood.x.mul(.24),each))
-    light.addAssign(vec3(.05,.066,.074).mul(glow).mul(glass).mul(mix(one,.25,skyLight)))
+    // The dials of an old desk look away from the glass and only light the driver.
+    light.addAssign(vec3(.05,.066,.074).mul(glow).mul(glass).mul(mix(one,.25,skyLight)).mul(step(aged,.5)))
   })
   return light
 }
@@ -91,13 +93,12 @@ function worn(view:V3):V3{
   If(night.greaterThan(.02),()=>{
     const n=normalize(vec3(pane.y.mul(p.x).mul(-2),pane.x.negate(),1)).toVar(),ray=reflect(view,n).toVar()
     const gives=one.sub(abs(dot(view,n)).min(1)).pow(5).mul(.92).add(.08).mul(night).toVar()
-    const back=float(1.75).sub(p.z).div(ray.z.max(.05)).toVar(),wall=p.add(ray.mul(back)).toVar(),soft=(edge:F)=>smoothstep(-.012,.012,edge)
-    // Three panes over the partition, with its posts between them.
-    const glazing=soft(wall.y.sub(1.98)).mul(soft(float(2.9).sub(wall.y))).mul(soft(wall.x.add(1.02))).mul(soft(float(.56).sub(wall.x))).mul(soft(abs(wall.x.sub(.17)).sub(.02)))
-    const to=eye.sub(p).add(vec3(0,.02,.09)).toVar(),off=ray.mul(to.dot(ray).max(0)).sub(to).toVar()
-    const head=smoothstep(.8,1.05,length(off.div(vec3(.095,.13,.12)))).mul(smoothstep(.8,1.05,length(off.add(vec3(0,.36,0)).div(vec3(.25,.2,.2))))).toVar()
-    const lamps=smoothstep(.05,.02,abs(wall.y.sub(2.62).sub(wall.x.mul(.05)))).mul(.9).add(.25)
-    light.addAssign(vec3(1,.86,.62).mul(glazing).mul(lamps).mul(head).mul(gives).mul(.85))
+    const driver=driverSeen(p,ray).toVar()
+    // Dirt on two panes takes the edge off the lamps, and the dark cab around the partition swallows the rest towards every side. What is
+    // left is just there against a dark sky and gone before anything lit.
+    const saloon=saloonSeen(p,ray).toVar(),behind=p.add(ray.mul(float(1.68).sub(p.z).div(ray.z.max(.05)))).toVar()
+    const fades=smoothstep(2.05,2.6,behind.y).mul(smoothstep(2.92,2.66,behind.y)).mul(smoothstep(.8,.25,abs(behind.x.add(.23)))).toVar()
+    light.addAssign(saloon.div(saloon.mul(2.2).add(1)).mul(fades).mul(driver.x.oneMinus()).mul(.55).add(driver.yzw).mul(gives))
     light.addAssign(vec3(.5,.42,.36).mul(smoothstep(.062,.034,pastArm(p,ray))).mul(gives).mul(.4))
   })
   return light

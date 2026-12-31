@@ -19,7 +19,7 @@ import {closedShops,type SkyUniforms} from '../../../render/weather.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 import {createFitter,quarry,shifting,type Fitter,type createUnits} from '../residential/units.js'
 import {ageOf,type Age} from '../residential/sashes.js'
-import {HEAD,fitOut,houseDoor,type Cut,type Place} from './fitout.js'
+import {HEAD,fitOut,freeSpot,houseDoor,type Cut,type Place,type Taken} from './fitout.js'
 import {masonryLight} from '../facade.js'
 import {evening} from '../masonry.js'
 import {addLamplight} from '../../../render/lamplight.js'
@@ -38,6 +38,7 @@ const granite=0x9c9793,zinc=0x868a8d,linen=0xdad1c2
 
 /** Shop windows and signs, each with a sheet of drawings of its own. */
 class PrintMaterial extends LitMaterial {
+  readonly dry=true
   constructor(readonly sheet:T.Texture){super()}
 }
 // Its rows are found through the repeat of the sheet, which Three heeds only for a texture that is not told where to look.
@@ -268,6 +269,9 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       solid.quad(pt(left,y+.29,.17),pt(right,y+.29,.17),pt(right,y+.33,.11),pt(left,y+.33,.11),plinthColor)
       for(const u of [left,right])solid.quad(pt(u,y-.32,.08),pt(u,y-.32,.17),pt(u,y+.29,.17),pt(u,y+.29,.08),stone)
     }else if(!real)panel(x,y+.005,.14,w,.65,plinthColor)
+    // The opening hours hang beside the door, or on it where a figure stands behind that place.
+    const edge=seed%2?count-1:0,hoursAt=edge===real?.entry?edge+(seed%2?-1:1):edge,hoursSpot=seed%2?cuts[hoursAt+1]-.26:cuts[hoursAt]+.26
+    const onDoor=real?.entry!==undefined&&real.figures.some(([middle,half])=>Math.abs(x+middle-hoursSpot)<half+.12)
     for(let i=0;i<count;i++){
       const bay=cuts[i+1]-cuts[i],u=cuts[i]+bay/2
       const pane=display(goods,i,shop.store?seed+section:seed)
@@ -285,22 +289,31 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         const tape=(at:number,h:number,{uv,w,h:tall}:Note,wide=w)=>
           panel(at,y+h,.106,wide,tall*wide/w,0xffffff,uv,print,shuts,{...noRoom,code:TAPED})
         const pick=(address*7+seed*13+i*29+section*17)%60,{posters,hours,sale,cards,line}=atlas.notes,room=bay-.2
-        // The hours hang beside the door, and the door itself has room for one note.
-        const entrance=i===real?.entry,edge=seed%2?count-1:0,hoursAt=edge===real?.entry?edge+(seed%2?-1:1):edge
-        if(i===hoursAt){
-          const side=seed%2?1:-1
-          tape(u+side*(room/2-.16),1.62,hours)
-          tape(u+side*(room/2-.16),1.4,cards)
+        const entrance=i===real?.entry
+        // Paper never hides a figure, nor other paper. The painted figures of a simple shop have no known place.
+        const taken:Taken[]=(real?.figures??[]).map(([middle,half])=>[x+middle,half])
+        const hang=(at:number,h:number,note:Note)=>{
+          const spot=real?freeSpot(at,u-room/2,u+room/2,note.w/2,taken):at
+          if(spot===undefined)return
+          tape(spot,h,note)
+          taken.push([spot,note.w/2])
+        }
+        // Above the place of the handwritten note.
+        if(entrance&&onDoor)tape(u+(i?-.2:.2),1.76,hours)
+        if(i===hoursAt&&!onDoor){
+          tape(hoursSpot,1.62,hours)
+          tape(hoursSpot,1.4,cards)
+          taken.push([hoursSpot,.12])
         }
         if(room>.8&&pick%5<1&&!food&&!entrance){
           const side=pick%2?1:-1,at=u+side*(room/2-.3),first=posters[pick%posters.length]
-          if(i===hoursAt)tape(u,1.5,first)
+          if(i===hoursAt)hang(u,1.5,first)
           else{
-            tape(at,1.35+pick%4*.08,first)
-            if(room>1.5&&pick%3===0)tape(at-side*.47,1.35+pick%4*.08+pick%7*.006,posters[(pick+2)%posters.length])
+            hang(at,1.35+pick%4*.08,first)
+            if(room>1.5&&pick%3===0)hang(at-side*.47,1.35+pick%4*.08+pick%7*.006,posters[(pick+2)%posters.length])
           }
         }
-        if(goods==='clothes'&&pick%4===1&&room>1&&!entrance)tape(u,1.95,sale)
+        if(goods==='clothes'&&pick%4===1&&room>1&&!entrance)hang(u,1.95,sale)
         if(i===Math.floor((count-1)/2)&&room>1&&address%3)tape(u,food?1.02:2.06,line(kind),Math.min(1.7,room-.12))
         if(real)continue
         box(u,y+2.28+rise,.157,bay,.057,.06,frame)
@@ -381,11 +394,12 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
         stripe(a,b,[AWNING.out,y+AWNING.high],[Math.max(.03,cloth),y+2.74],.22,col)
       }
-      panel(x,y+2.48,1.215,w,.06,iron)
-      solid.quad(pt(left,y+2.262,1.22),pt(left+w,y+2.262,1.22),pt(left+w,y+2.298,1.22),pt(left,y+2.298,1.22),bronze,undefined,undefined,undefined,[0,1],[0,.86])
+      panel(x,y+AWNING.high-.01,1.215,w,.06,iron)
+      const hem=y+AWNING.high-.228
+      solid.quad(pt(left,hem,1.22),pt(left+w,hem,1.22),pt(left+w,hem+.036,1.22),pt(left,hem+.036,1.22),bronze,undefined,undefined,undefined,[0,1],[0,.86])
       if(detailed)for(const side of [-1,1]){
         const end=x+side*(w*.5-.09)
-        solid.quad(pt(end,y+2.12,.2),pt(end,y+2.16,.2),pt(end,y+2.49,1.22),pt(end,y+2.45,1.22),iron)
+        solid.quad(pt(end,y+2.12,.2),pt(end,y+2.16,.2),pt(end,y+AWNING.high,1.22),pt(end,y+AWNING.high-.04,1.22),iron)
       }
     }
     solid.with()
@@ -455,7 +469,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   const place=flies()&&sky?rests.add(billow(sky)(rests.xz,rests.x.mul(out.z).sub(rests.z.mul(out.x)),flow.x,flow.y,out)):undefined
   // Beside models it takes the light as they do.
   const solid=steady(shift&&sky?Object.assign(new SheenMaterial(light=>{masonryLight(light,sky,normalWorldGeometry);addLamplight(light,positionWorld,normalWorldGeometry)}),
-    {side:T.DoubleSide,roughness:.55,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:place??shift.place,maskNode:shift.kept.or(shift.moves)})
+    {side:T.DoubleSide,roughness:.55,dry:true,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:place??shift.place,maskNode:shift.kept.or(shift.moves)})
     :dress(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),place?{positionNode:place}:{}))
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
