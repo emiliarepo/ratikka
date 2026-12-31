@@ -12,6 +12,7 @@ import {
   PerspectiveCamera,
   PointLight,
   Scene,
+  Vector3,
   VSMShadowMap,
   type Object3D,
 } from 'three'
@@ -638,5 +639,93 @@ test('nested marked static layers keep spatial culling and no-shadow skipping in
     assert.equal(frontTests,0,'nested no-shadow static layer is skipped before testing children')
   }finally{
     draws.restore()
+  }
+})
+
+test('a filter with a reach finds what the plain one finds and leaves the squares beyond alone',async()=>{
+  const display=await makeDisplay(),scene=new Scene(),city=new Group(),mat=new MeshLambertMaterial(),box=new BoxGeometry(2,2,2),REACH=40
+  markStaticLayer(city)
+  scene.add(city)
+  for(let i=0;i<14;i++)for(let k=0;k<14;k++){
+    const house=new Group(),wall=new Mesh(box,mat),pane=new Mesh(box,mat)
+    house.position.set((i-7)*23,0,(k-7)*23)
+    wall.name=`wall ${i} ${k}`
+    pane.name=`pane ${i} ${k}`
+    pane.position.y=3
+    house.add(wall,pane)
+    city.add(house)
+    freezeStaticSubtree(house)
+  }
+  // Outside the layer, frozen and not.
+  for(const z of [-30,-90])for(const frozen of [true,false]){
+    const stop=new Group(),pane=new Mesh(box,mat),post=new Mesh(box,mat)
+    pane.name=`pane of a stop ${z} ${frozen}`
+    post.name=`post ${z} ${frozen}`
+    post.position.x=3
+    stop.position.set(frozen?-4:4,1,z)
+    stop.add(pane,post)
+    scene.add(stop)
+    if(frozen)freezeStaticSubtree(stop)
+  }
+  const cam=new PerspectiveCamera(70,16/9,.5,400),draws=recordDraws(display)
+  let asked=0
+  const near=(o:Object3D)=>{
+    asked++
+    return o.name.startsWith('pane')&&o.getWorldPosition(new Vector3()).distanceTo(cam.position)-Math.sqrt(3)<REACH
+  }
+  try{
+    for(let turn=0;turn<8;turn++){
+      cam.position.set(turn*9-30,2,turn*7-20)
+      cam.rotation.y=turn*.8
+      cam.updateMatrixWorld(true)
+      const listed=(reach?:number)=>{
+        draws.clear()
+        asked=0
+        display.beginFrame()
+        display.withKeep(near,()=>display.render(scene,cam),undefined,reach)
+        return {names:[...draws.main],asked}
+      }
+      const plain=listed(),short=listed(REACH)
+      assert.ok(plain.names.length>0)
+      assert.deepEqual(short.names,plain.names)
+      assert.ok(short.asked<plain.asked)
+    }
+    draws.clear()
+    display.beginFrame()
+    display.render(scene,cam)
+    assert.ok(draws.main.some(name=>name.startsWith('wall')),'the next picture has it all')
+  }finally{
+    draws.restore()
+    display.dispose()
+  }
+})
+
+test('a scene drawn again keeps its places for that picture only',async()=>{
+  const display=await makeDisplay(),{scene,leaf}=buildCityScene(true),cam=new PerspectiveCamera(55,16/9,.5,200)
+  updateVisibleOnly(scene)
+  let looks=0
+  const look=scene.updateMatrixWorld,within:boolean[]=[]
+  const counted=scene.updateMatrixWorld=(force?:boolean)=>{looks++;look.call(scene,force)}
+  scene.onBeforeRender=()=>{within.push(display.same)}
+  try{
+    display.render(scene,cam)
+    assert.equal(looks,1)
+    display.again(scene,()=>{
+      display.render(scene,cam)
+      assert.equal(looks,1)
+      // As the sun's picture does.
+      display.render(scene,cam)
+      assert.equal(looks,2)
+    })
+    assert.equal(scene.updateMatrixWorld,counted)
+    assert.throws(()=>{display.again(scene,()=>{throw new Error('lost')})},/lost/)
+    assert.equal(scene.updateMatrixWorld,counted)
+    assert.equal(display.same,false)
+    assert.ok(leaf)
+    display.render(scene,cam)
+    assert.equal(looks,3)
+    assert.deepEqual(within,[false,true,true,false])
+  }finally{
+    display.dispose()
   }
 })

@@ -42,10 +42,10 @@ export function createWalk(display:Display,scene:Scene){
     return !round||ball.copy(round).applyMatrix4(object.matrixWorld).distanceToPoint(from)<NEARBY
   }
   return {
-    /** With the camera that is about to draw the city at `w` by `h`. */
+    /** With the camera that is about to draw the city at `w` by `h`. Says whether it has drawn the scene for it. */
     draw(camera:PerspectiveCamera,w:number,h:number){
       walked.live.value=0
-      if(!planted.value||!showing.value)return
+      if(!planted.value||!showing.value)return false
       const {x,y}=size.value,{shadowMap,autoClear}=display,{autoUpdate,needsUpdate}=shadowMap,alpha=display.getClearAlpha(),{background}=scene,e=camera.projectionMatrix.elements
       if(notes.width!==x||notes.height!==y){
         notes.setSize(x,y)
@@ -60,7 +60,7 @@ export function createWalk(display:Display,scene:Scene){
         display.setClearColor(0,0)
         display.autoClear=true
         display.setRenderTarget(notes)
-        display.withKeep(near,()=>display.render(scene,camera))
+        display.withKeep(near,()=>display.render(scene,camera),undefined,NEARBY)
         world.value.copy(camera.matrixWorld)
         eye.value.copy(from)
         frustum.value.set(1/e[0],1/e[5])
@@ -71,6 +71,7 @@ export function createWalk(display:Display,scene:Scene){
         own.draw(display,sheet)
         walked.share.value.set(x/w,y/h)
         walked.live.value=1
+        return true
       }finally{
         scene.background=background
         display.setClearColor(before,alpha)

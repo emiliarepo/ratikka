@@ -139,6 +139,8 @@ class FilteringPipeline extends StandardDrawingPipeline {
   skipBranch:((object:Object3D)=>boolean)|null=null
   /** Shapes whose radius is a smaller share of their distance than this are left out. */
   least=0
+  /** Metres from the eye beyond which `keep` holds for nothing. Whole squares and containers out there are skipped. */
+  reach=Infinity
   private readonly caches=new WeakMap<Camera,WeakMap<StaticLayer,ViewCache>>()
   private p0x=0;private p0y=0;private p0z=0;private p0d=0
   private p1x=0;private p1y=0;private p1z=0;private p1d=0
@@ -186,6 +188,10 @@ class FilteringPipeline extends StandardDrawingPipeline {
       &&this.p3x*x+this.p3y*y+this.p3z*z+this.p3d>=neg
       &&this.p4x*x+this.p4y*y+this.p4z*z+this.p4d>=neg
       &&this.p5x*x+this.p5y*y+this.p5z*z+this.p5d>=neg
+  }
+  private beyond(x:number,y:number,z:number,r:number){
+    const dx=x-this.cx,dy=y-this.cy,dz=z-this.cz,far=this.reach+r
+    return dx*dx+dy*dy+dz*dz>far*far
   }
   private tiny(x:number,y:number,z:number,r:number){
     const dx=x-this.cx,dy=y-this.cy,dz=z-this.cz
@@ -256,7 +262,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
       for(let i=0;i<unbounded.length;i++)this.emit(unbounded[i],camera,camMask,layerOrder,sortObjects,renderList,clippingContext,keep)
       for(let i=0;i<cells.length;i++){
         const cell=cells[i]
-        if(!this.inFrustum(cell.cx,cell.cy,cell.cz,cell.r))continue
+        if(!this.inFrustum(cell.cx,cell.cy,cell.cz,cell.r)||this.beyond(cell.cx,cell.cy,cell.cz,cell.r))continue
         const {entries}=cell
         for(let j=0;j<entries.length;j++)this.emit(entries[j],camera,camMask,layerOrder,sortObjects,renderList,clippingContext,keep)
       }
@@ -277,7 +283,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
         }
         if(object.frustumCulled){
           const sphere=staticBoundsOf(object)
-          if(sphere&&!this.inFrustum(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius))return
+          if(sphere&&(!this.inFrustum(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius)||this.beyond(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius)))return
         }
       }
       const any=object as Object3D&{isGroup?:boolean;isClippingGroup?:boolean;isBundleGroup?:boolean}
@@ -452,15 +458,32 @@ export class Display extends WebGPURenderer {
     super.setSize(width,height,style)
     this.queue?.owe()
   }
-  /** Skip objects that fail `keep` before Three's frustum test during `draw`, and skip whole subtrees where `skipBranch` holds. */
-  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T,skipBranch?:(object:Object3D)=>boolean){
-    const previous=this.culling.keep,previousSkip=this.culling.skipBranch
+  /** Skip objects that fail `keep` before Three's frustum test during `draw`, and skip whole subtrees where `skipBranch` holds. `keep` holds for
+   * nothing whose sphere is more than `reach` metres from the eye. */
+  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T,skipBranch?:(object:Object3D)=>boolean,reach=Infinity){
+    const previous=this.culling.keep,previousSkip=this.culling.skipBranch,previousReach=this.culling.reach
+    this.culling.reach=reach
     this.culling.keep=keep
     this.culling.skipBranch=skipBranch??null
     try{return draw()}
     finally{
       this.culling.keep=previous
       this.culling.skipBranch=previousSkip
+      this.culling.reach=previousReach
+    }
+  }
+  /** `draw` begins with the eye of the last picture of `scene`, and nothing has moved since. */
+  same=false
+  /** Draw the scene once more for the same eye, before anything has moved. Places stay, and `render/screen.ts` hides what it hid. */
+  again(scene:Scene,draw:()=>void){
+    const {updateMatrixWorld}=scene
+    // Only the first look at all places is spared. Pictures within this one, such as the sun's, take their own.
+    scene.updateMatrixWorld=()=>{scene.updateMatrixWorld=updateMatrixWorld}
+    this.same=true
+    try{draw()}
+    finally{
+      this.same=false
+      scene.updateMatrixWorld=updateMatrixWorld
     }
   }
   /** Leave out shapes during `draw` whose radius is a smaller share of their distance than `least`. */
