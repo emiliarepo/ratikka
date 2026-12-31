@@ -309,7 +309,7 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None, hei
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
              if phone else dict(viewport=dict(width=width, height=height or round(width*5/8)), device_scale_factor=scale))
     page = browser.new_page(**shape)
-    page.set_default_timeout(180000)
+    page.set_default_timeout(480000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     if day:

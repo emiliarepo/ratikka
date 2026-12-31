@@ -74,7 +74,7 @@ The track places every body of a car, as it does for doors, boarding, collision 
 
 The numbers are in `springs.ts`. They are chosen by eye and by what a passenger car is known to do, not measured on these trains. Rails in the game lie level, so `cant` leans the body and not the track, and not in bends sharper than 300 m, where points lie.
 
-Points of the railway come from the turnouts that the map has and `src/stations/rail/turnouts.ts` draws: the blades 17 m before the place where the tracks meet, and the crossing 13 m after it. Whoever makes the sound of wheels gets the same places from `Trackbed.visit` and `Fleet.jolts()`. The packed Metro has no turnouts, so its trains meet only welds and joints.
+Points of the railway come from the turnouts that the map has and `src/stations/rail/turnouts.ts` draws: the blades 17 m before the place where the tracks meet, and the crossing 13 m after it. The list of turnouts leaves out the places where two tracks cross on the level, so `trackbeds` finds those itself. Whoever makes the sound of wheels gets the same places from `Trackbed.visit` and `Fleet.jolts()`. The packed Metro has no turnouts, so its trains meet only welds and joints.
 
 These limits keep a ride from making people sick. `tests/springs.test.mts` holds the trains to them.
 

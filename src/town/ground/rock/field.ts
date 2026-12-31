@@ -5,7 +5,7 @@ const side=193,count=side*side,ROCK=4
 const natural=(id:number)=>id<=5||id===9||id===14||id===15
 const canopy=(id:number)=>id===2||id===3
 
-export type RockTile=Pick<Tile,'h'|'ground'|'dim'|'factor'|'x'|'z'|'blocked'|'walls'>&{quays?:unknown}
+export type RockTile=Pick<Tile,'h'|'ground'|'dim'|'factor'|'x'|'z'|'blocked'|'walls'>&{quays?:unknown;retaining?:unknown}
 export type Boulder=readonly [x:number,y:number,z:number,radius:number,seed:number]
 export interface Bedrock {
   // Two bytes per metre vertex: how likely bedrock shows, then how close to
@@ -42,19 +42,19 @@ function patches(x:number,z:number,size:number,k:number){
   const u=x/size,v=z/size,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j,s=f*f*(3-2*f),t=g*g*(3-2*g)
   return (hash(i,j,k)*(1-s)+hash(i+1,j,k)*s)*(1-t)+(hash(i,j+1,k)*(1-s)+hash(i+1,j+1,k)*s)*t
 }
-/** Metres that waves and ice reach inland, and the height in centimetres above which the first dry metre is a wall or a filled edge, not a shore. */
-const WASHED=15,WALL=95
+/** Metres that waves and ice reach inland. */
+const WASHED=15
 /** Waves wash the soil off a natural shore, and the granite below it comes to light: in capes of up to fourteen metres, with lawn or reeds down to the water
  * between them. The map calls all of it lawn. Behind a quay no wave has ever washed the soil. Where a path runs close by, the narrow bank is laid with stone instead. Sand and paving stay as they are. */
 function bareShore(tile:RockTile,ids:Uint8Array,map:Uint8Array){
-  const {h}=tile,quay=walled(tile),soil=(p:number)=>(natural(ids[p])||ids[p]===255)&&ids[p]!==5,works=distances(p=>!natural(ids[p])&&ids[p]!==255,5)
+  const {h}=tile,quay=besideQuays(tile),soil=(p:number)=>(natural(ids[p])||ids[p]===255)&&ids[p]!==5,works=distances(p=>!natural(ids[p])&&ids[p]!==255,5)
   // From the water inland over open soil only. A lawn across the promenade never sees a wave.
   const sea=new Uint8Array(count).fill(WASHED+1),front:number[]=[]
   for(let p=0;p<count;p++)if(h[p]<0){sea[p]=0;front.push(p)}
   for(let i=0;i<front.length;i++){
     const p=front[i],x=p%side,n=sea[p]+1
     if(n>WASHED)break
-    for(const q of [x?p-1:-1,x<192?p+1:-1,p-side,p+side])if(q>=0&&q<count&&sea[q]>n&&soil(q)&&(n>1||!quay[q]&&(h[q]<WALL||ids[q]===ROCK))){sea[q]=n;front.push(q)}
+    for(const q of [x?p-1:-1,x<192?p+1:-1,p-side,p+side])if(q>=0&&q<count&&sea[q]>n&&soil(q)&&(n>1||!quay[q])){sea[q]=n;front.push(q)}
   }
   let any=false
   for(let p=0;p<count;p++){
@@ -67,14 +67,25 @@ function bareShore(tile:RockTile,ids:Uint8Array,map:Uint8Array){
     map[2*p]=255
     any=true
   }
+  // Where paving runs to the water and no wall is mapped, the bank is laid with stone. The paving is drawn over it.
+  for(let p=0;p<count;p++){
+    if(h[p]<0||soil(p)||quay[p])continue
+    const x=p%side,z=(p-x)/side
+    let foot=false
+    for(let c=Math.max(0,z-2);c<=Math.min(192,z+2);c++)for(let e=Math.max(0,x-2);e<=Math.min(192,x+2);e++){
+      const q=c*side+e
+      if(h[q]<0&&!quay[q]){map[2*q]=255;foot=true}
+    }
+    if(foot)map[2*p]=255
+    any||=foot
+  }
   return {any,backs:granite(tile,ids,map,sea,distances(p=>quay[p]===1||!natural(ids[p])&&ids[p]!==255&&h[p]>=0,6))}
 }
 
 /** The metres beside a quay, whose wall stands where a shore would slope. */
-function walled({quays,x,z}:RockTile){
+export function besideQuays({quays,retaining,x,z}:Pick<RockTile,'x'|'z'|'quays'|'retaining'>){
   const near=new Uint8Array(count)
-  if(!Array.isArray(quays))return near
-  for(const row of quays as unknown[]){
+  for(const row of [quays,retaining].flatMap(list=>Array.isArray(list)?list as unknown[]:[])){
     const [a,b]=Array.isArray(row)?row.slice(2,4) as unknown[]:[]
     if(!Array.isArray(a)||!Array.isArray(b))continue
     const [ax,,az]=a as number[],[bx,,bz]=b as number[],n=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)))
