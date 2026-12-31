@@ -53,6 +53,8 @@ export class GroundMaterial extends SheenMaterial {
   edges:Texture|null=null
   rock:Texture|null=null
   rockAt:Vector3|null=null
+  /** Lit windows show in it. */
+  readonly gleams=true
   /** `origin` holds the corner in metres and the texels to a metre. */
   constructor(readonly land:Texture,readonly origin:Vector3,shape:(light:Light)=>void){super(shape)}
 }
