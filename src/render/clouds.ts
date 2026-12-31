@@ -190,7 +190,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     if(fine){
       // What the small grain adds outside the body of a cloud has nothing to hang on. Left as dense as the rest it stood in the blue
       // as crumbs, so it grows thin and the edge frays.
-      thin.assign(mix(1,pow(smoothstep(-90,240,inside),2),fine.mul(torn)))
+      thin.assign(mix(1,smoothstep(-90,240,inside).pow2(),fine.mul(torn)))
       const small=shape(p.sub(rise.mul(1.5)),500).g,tiny=shape(p.sub(rise.mul(2)),170).g
       // Lumps stand out on top. Below, the same grain hangs in shreds.
       const grain=small.sub(.42).mul(430).add(tiny.sub(.42).mul(110)).toVar()
