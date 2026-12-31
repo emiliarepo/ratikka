@@ -37,7 +37,7 @@ export const street=probe(),pane=probe(),hall=probe()
 /** For the ground, which has no room for another picture. On Ultra `street` holds the sheet of all mirrors. */
 const groundMirror=groundMirrors(street.image),nearMirror=nearMirrors(street.image)
 /** The light over a place on the ground, as rough wet things show it. */
-const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
+export const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
 /** Light for a rough wet stone that gives back `share` of it. A lamp or a window stays below white on stone, so its colour shows up to its middle. */
 const tempered=(light:V3,share:F)=>light.div(max(light.r,max(light.g,light.b)).mul(share).div(.6).add(1))
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */

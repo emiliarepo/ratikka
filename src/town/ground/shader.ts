@@ -18,7 +18,7 @@ import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {JOINT,crushed,sink,sweep,untouched,snowedIn} from '../../render/cleared-snow.js'
 import {cleared,thawed} from '../../render/winter-day.js'
-import {HOLLOW,earthPool,grainLight,mirrored,slopeOf,soaked,standing,wetPaving,street as streetProbe} from '../../render/rainlight/shaders.js'
+import {HOLLOW,earthPool,grainLight,groundStreak,mirrored,slopeOf,soaked,standing,wetPaving,street as streetProbe} from '../../render/rainlight/shaders.js'
 import {HOLDS} from '../../render/water/field.js'
 import {begins,damped,firstDrops,shines} from '../../render/water/onset.js'
 import {real as realWater,waterAt} from '../../render/water/seen.js'
@@ -1518,7 +1518,19 @@ export function createGround(u:GroundUniforms){
     // comes to this place, and so much of it is mirrored here.
     const comes=initialLevel.passes===3?lightFrom(world,vec3(0,1,0)).toVar():undefined
     const reaches=comes&&mix(1,luminance(comes.rgb).div(max(luminance(u.shaded),1e-4)).min(1),comes.w.mul(one.sub(u.night))).toVar()
-    if(reaches)light.indirectSpecular.mulAssign(reaches)
+    const across=u.horizon.mul(reaches??1).toVar()
+    if(reaches){
+      // Along the ground a stone mirrors what stands at the end of the street. Sunny walls send much light down here, but they are not as bright as
+      // the edge of the sky, and far down a street in shade the road was pale. No lamp in that picture may outshine the sky.
+      If(showing.greaterThan(0).and(facing.greaterThan(.01)).and(u.night.lessThan(1)),()=>{
+        const seen=groundStreak(vec3(view.x.negate(),max(abs(view.y),.012),view.z.negate()),float(.55)).toVar(),sky=max(luminance(u.horizon),1e-4)
+        seen.mulAssign(sky.div(max(luminance(seen),1e-4)).min(1))
+        const by=facing.mul(one.sub(u.night)).toVar()
+        reaches.assign(mix(reaches,luminance(seen).div(sky),by))
+        across.assign(mix(across,seen,by))
+      })
+      light.indirectSpecular.mulAssign(reaches)
+    }
     if(!initialLevel.compact)light.indirectSpecular.mulAssign(water.mul(left()).mul(4).min(1).mul(select(moisture.greaterThan(0),mirrored(snow,distance(world,cameraPosition)),0)).oneMinus())
     // The polish of a dry stone is visible at grazing angles even in open shade.
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
@@ -1528,7 +1540,7 @@ export function createGround(u:GroundUniforms){
     // and for one half the stones before it.
     if(reaches){
       known.assign(1)
-      low.assign(u.horizon.mul(reaches).mul(.5))
+      low.assign(across.mul(.5))
     }else if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
       const seen=lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate()))
       known.assign(seen.w)
