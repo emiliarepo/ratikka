@@ -5,7 +5,7 @@ import type {Point} from '../../core/route.js'
 import {profile,length,crown,stations,pylon,type Strip,type DeckProfile} from './profile.js'
 import {frame} from './mesh.js'
 
-type DeckBatch=Pick<BridgeBatch,'quad'|'box'>
+type DeckBatch=Pick<BridgeBatch,'quad'|'box'|'along'>
 type Row=ReturnType<typeof row>
 
 const pale=0xd4d3c9, steel=0x9ca5a9, shadow=0x505c66, paint=0xfff9e6
@@ -32,10 +32,12 @@ function rail(m:DeckBatch,a:Row,b:Row,sign:number,divider:boolean,wind:boolean) 
     m.quad(p(x,y),q(x,y),q(X,Y),p(X,Y),color,key,tex)
   }
   function bar(x:number,y:number,w:number,h:number,color:number) {
-    face(x-w,y-h,x+w,y-h,shadow)
-    face(x+w,y-h,x+w,y+h,color)
-    face(x+w,y+h,x-w,y+h,pale)
-    face(x-w,y+h,x-w,y-h,color)
+    m.along(p(x,y),q(x,y),()=>{
+      face(x-w,y-h,x+w,y-h,shadow)
+      face(x+w,y-h,x+w,y+h,color)
+      face(x+w,y+h,x-w,y+h,pale)
+      face(x-w,y+h,x-w,y-h,color)
+    })
   }
   bar(0,.085,.135,.09,steel)
   const blade=wind?-.098:.034
@@ -52,7 +54,7 @@ function rail(m:DeckBatch,a:Row,b:Row,sign:number,divider:boolean,wind:boolean) 
   if(n*2.6<=b.s){
     const t=(n*2.6-a.s)/(b.s-a.s)
     const at=(x:number,h:number)=>lerp3(p(x,h),q(x,h),t)
-    m.quad(at(-.046,.16),at(.046,.16),at(lean+.046,top),at(lean-.046,top),steel)
+    m.along(at(0,.16),at(lean,top),()=>{m.quad(at(-.046,.16),at(.046,.16),at(lean+.046,top),at(lean-.046,top),steel)})
   }
 }
 

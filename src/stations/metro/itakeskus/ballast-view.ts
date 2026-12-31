@@ -40,6 +40,11 @@ export function itisBallastHidesTerrain(at:Point){
   const [x,y,z]=itisLocal(at)
   return beds.some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&y>b.y0&&y<b.y1)
 }
+/** The hall between its outer walls, on to where the square ends over the tracks. */
+export function itisRoofs(x:number,z:number){
+  const [u,,v]=itisLocal([x,0,z])
+  return u>itisCentralBallast.x0&&u<tallinnanaukioCover.end&&v>-6.93&&v<21.4
+}
 export function itisBallastTerrainFragment(x:number,z:number,size:number){
   // No change to geometry, material tessellation, collision, deck height,
   // shadow-caster objects or any other cell. This is a near clip only.
