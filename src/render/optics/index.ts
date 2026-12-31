@@ -252,14 +252,15 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
     // A dry grey day gets a softer one with a foot: open asphalt and walls, and dark doorways and cars that stand on something black.
     // Rain and snow have a harder one, as wet stone and white ground bring contrast of their own.
-    const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
+    // The traced light takes a second to settle after a jump. What the eye makes of the light does not wait for it, or the shade would brighten before one's eyes.
+    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
     street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
     then=now
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.03*dry,known*(1-sky.u.night.value)))
+    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.03*dry,full*(1-sky.u.night.value)))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
@@ -292,7 +293,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const ice=frost.value*sky.u.sunBright.value*fade
       u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)*(1+(DRY-1)*dry)
       u.soft.value=1+SOFT*closed
-      u.lift.value=1+(SHADE-1)*known*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
+      u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-.08*(u.lift.value-1)
       u.alike.value=closed*sky.u.snow.value
