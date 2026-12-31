@@ -6,7 +6,7 @@ import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
 import {allAround,bodiesOf,joinTrees} from '../web/render/real/near.js'
 import {opened} from '../web/render/real/meter.js'
 import {Still} from '../web/scene/still.js'
-import type {RealLight} from '../web/render/real/index.js'
+import {parcels,type RealLight} from '../web/render/real/index.js'
 
 const stone=new MeshLambertMaterial({color:0x998877})
 function town(){
@@ -116,11 +116,24 @@ test('light is followed once all is still, and let go when the eye or the sky mo
   assert.equal(gone,4)
 })
 
-test('a camera opens for a dark street and closes for a bright one',()=>{
+test('a camera leaves a night dark and closes for bright snow',()=>{
   const place=(light:number)=>Float32Array.from({length:4096},(_,i)=>[light,1,.3,20][i%4]),sky=Float32Array.from({length:4096},(_,i)=>[9,0,0,-1][i%4])
-  assert.ok(opened(place(.02)).gain>opened(place(.2)).gain)
+  assert.ok(opened(place(.02)).gain<opened(place(.2)).gain)
   assert.ok(opened(place(.2)).gain>opened(place(2)).gain)
   assert.ok(opened(place(.02)).gain*.02<opened(place(.2)).gain*.2,'a night stays darker')
+  const lit=place(.04)
+  for(let i=0;i<lit.length;i+=40)lit[i]=3
+  assert.ok(opened(lit).gain<opened(place(.04)).gain,'a lit tram does not burn out')
   assert.equal(opened(sky).gain,1)
   assert.equal(opened(new Float32Array(0)).gain,1)
+})
+
+test('the card gets the work in small parcels that leave no row out',()=>{
+  for(const [row,rows,high] of [[0,2000,1080],[64,8,1080],[1040,64,1080],[0,40,40]] as const){
+    const all=[...parcels(row,rows,high)]
+    assert.ok(all.every(([,many])=>many>0&&many<=32))
+    assert.equal(all[0][0],row)
+    for(let i=1;i<all.length;i++)assert.equal(all[i][0],all[i-1][0]+all[i-1][1])
+    assert.equal(all.at(-1)![0]+all.at(-1)![1],Math.min(high,row+rows))
+  }
 })
