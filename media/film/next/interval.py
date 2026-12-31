@@ -182,7 +182,7 @@ def board():
         (5, 'Everything that moves', [
             shot('sea', 4, *IDLE, 20.4, 48, sky=sky('summer', 'clear', hour=[[0, 4.6]], wind=.25), meet=dict(direction=0, s=26455, lead=1), cam={'in': 'metro', 'eye': [[0, -40, -17, 14], [4, -8, -9.5, 5]], 'look': [[0, 20, 0, 2], [4, 34, 0, 2]]}),
             shot('white', 4, '4-0', stop('4-0', 'Kansallismuseo', 90), 10, 8.1, 40, sky=SNOW, hide=['people'], cam={'in': 'track', 'eye': [[0, 45, 2.7, 1.7], [4, 43.5, 2.7, 1.7]], 'look': [[0, 18, 0, 2.2], [4, 32, 0, 2.1]]}),
-            shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', cam={'in': 'work', 'eye': [[0, 30, -2.7, 1.1], [2, 19, -2.7, 1], [4, 6.5, -2.5, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
+            shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', cam={'in': 'work', 'eye': [[0, 30, 1.7, 1.1], [2, 19, 2.4, 1], [4, 6.5, 2.9, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
         ]),
         (8, 'Drive, ride, walk, cycle', [
             shot('cabtrain', 4, 'I-0', 11195, 30, 12.43222+2/3600, 62, view='cab', angle=[.04, .02], sky=FALL, warm=3),
