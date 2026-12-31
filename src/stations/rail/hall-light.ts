@@ -1,10 +1,12 @@
 import {hall,seenIn,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {hallWorld,rooms,well} from '../../town/landmarks/asema/hall-plan.js'
-import type {Color,Texture} from 'three'
+import {DoubleSide,MeshBasicMaterial,type Color,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
-import {If,abs,clamp,diffuseColor,dot,exp,float,floor,fract,fwidth,length,min,normalWorldGeometry,max,mix,normalize,positionWorld,select,smoothstep,step,texture,uv,varying,vec2,vec3} from 'three/tsl'
+import {If,abs,clamp,dFdx,dFdy,diffuseColor,dot,exp,float,floor,fract,fwidth,length,min,normalWorldGeometry,max,mix,normalize,positionWorld,select,smoothstep,step,texture,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Shape} from '../../render/gpu/lit.js'
-import {colour} from '../../render/gpu/nodes.js'
+import {colour,steady} from '../../render/gpu/nodes.js'
+import {dress} from '../../render/dress.js'
+import {initialLevel} from '../../render/levels.js'
 import {fromEye,turned} from '../parts/platforms/gleam.js'
 
 /** An arched window in the end wall of a hall and the rings of lamps along its middle, in the hall's own metres. */
@@ -121,7 +123,7 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
     indirectDiffuse.mulAssign(diffuse.add(spill).add(bounced).add(returnLight).mul(mix(1,foot,across)))
     // The two ends of the long hall have a window or a row of lamps of their own.
     const west=smoothstep(long.u0-.35,long.u0+.05,point.x).oneMinus(),east=smoothstep(long.u1-.05,long.u1+.35,point.x)
-    const glow=sky.mul(vec3(.5,.55,.62)).mul(exp(point.x.sub(rooms.west.u0).max(0).mul(-.045))).mul(facingWest(axis)).add(vec3(.52,.42,.3))
+    const glow=sky.mul(vec3(.115,.127,.143)).mul(exp(point.x.sub(rooms.west.u0).max(0).mul(-.03))).mul(facingWest(axis)).add(vec3(.36,.29,.2))
     indirectDiffuse.addAssign(diffuseColor.rgb.mul(glow.mul(west).add(vec3(.5,.4,.28).mul(east))).mul(skirting))
     const low=smoothstep(.12,.6,light.y).oneMinus()
     directDiffuse.addAssign(diffuseColor.rgb.mul(mix(vec3(6.8,4.7,2.52),vec3(19,11,4.7),low)).mul(sun))
@@ -226,14 +228,32 @@ export const travellerLight:Shape=({indirectDiffuse})=>{
   indirectDiffuse.addAssign(diffuseColor.rgb.mul(skylight.add(bounce).mul(indoors).add(lamps.mul(wing))))
 }
 
-/** Daylight in the west wing. It comes in through the outer walls, and far into the gateway from both of its ends. */
+/** Clear glass before a shop. Seen straight on it hides nothing, and from the side it mirrors the hall across: the dark band
+ * at the foot of the walls, pilasters between pale plaster, and the lamps over them. */
+export function shopGlass(level:number){
+  const material=new MeshBasicMaterial({transparent:true,depthWrite:false,side:DoubleSide,fog:false})
+  if(initialLevel.stations!=='high'){material.color.set(0xb4c4c8);material.opacity=.07;return material}
+  const origin=hallWorld(0,0),east=hallWorld(1,0),axis=[east.x-origin.x,east.z-origin.z] as const
+  const p=turned(axis,positionWorld.sub(vec3(origin.x,0,origin.z))),view=normalize(turned(axis,fromEye())).toVar()
+  // The panes stand along the walls or across the hall, so the side that hardly changes tells which.
+  const slope=abs(dFdx(p.x)).add(abs(dFdy(p.x))).lessThan(abs(dFdx(p.z)).add(abs(dFdy(p.z))))
+  const ray=select(slope,vec3(view.x.negate(),view.y,view.z),vec3(view.x,view.y,view.z.negate())).toVar(),facing=select(slope,abs(view.x),abs(view.z))
+  const far=float(8).div(max(length(ray.xz),.05)),high=p.y.add(ray.y.mul(far)).sub(level),along=select(slope,p.z.add(ray.z.mul(far)),p.x.add(ray.x.mul(far)))
+  const day=smoothstep(-.08,.2,tones.sunDir.y),bay=abs(fract(along.div(4.6)).sub(.5))
+  const wall=mix(vec3(.05,.055,.05),mix(vec3(.62,.57,.47),vec3(.2,.13,.09),smoothstep(.4,.41,bay)),smoothstep(1.5,1.53,high)).mul(day.mul(.45).add(.55))
+  const lamp=smoothstep(.05,.1,bay).oneMinus().mul(smoothstep(6.2,6.25,high)).mul(smoothstep(6.75,6.8,high).oneMinus())
+  return steady(dress(material,{colorNode:vec4(wall.add(vec3(1.6,1.3,.9).mul(lamp)),facing.oneMinus().clamp(0,1).pow(4).mul(.62).add(.045).add(lamp.mul(.12)))}))
+}
+
+/** Daylight in the west wing. The eye is open for the day then, so its lamps hardly count. It comes in through the outer walls, and far into the gateway from both of its ends. */
 export const wingDaylight:Shape=({indirectDiffuse})=>{
   const origin=hallWorld(0,0),east=hallWorld(1,0),{gate,hall:west,travel}=rooms
   const p=turned([east.x-origin.x,east.z-origin.z],positionWorld.sub(vec3(origin.x,0,origin.z)))
   const near=min(p.x.sub(west.u0),float(travel.u1).sub(p.x)).max(0)
   const open=smoothstep(gate.v0-.2,gate.v0-.05,p.z).mul(smoothstep(gate.v1+.05,gate.v1+.2,p.z).oneMinus())
-  const share=mix(exp(near.mul(-.34)).mul(.5),exp(near.mul(-.16)).mul(2.6),open)
-  indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.84,.93,1.06)).mul(share).mul(smoothstep(-.08,.2,tones.sunDir.y)))
+  const share=mix(exp(near.mul(-.34)).mul(.27),exp(near.mul(-.16)).mul(2.1),open),day=smoothstep(-.08,.2,tones.sunDir.y)
+  indirectDiffuse.mulAssign(mix(1,mix(.62,.85,open),day))
+  indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.84,.93,1.06)).mul(share).mul(day))
 }
 
 /** Sun and sky through a rectangular roof light, in the hall's own axes.

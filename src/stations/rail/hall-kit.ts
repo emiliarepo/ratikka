@@ -86,6 +86,8 @@ export class Skin extends Printed {
 /** A lamp for `lightUp`: its place, its strength, and the room that it lights. */
 export interface RoomLamp {u:number;v:number;h:number;power:number;room:Area;ink?:readonly [number,number,number]}
 const WARM=[1,.9,.74] as const
+/** Paint right beside a lamp keeps its colour: above `KNEE` more light counts for less and less. */
+const KNEE=.72,REST=.42,eased=(light:number)=>light<KNEE?light:KNEE+REST*(1-Math.exp((KNEE-light)/REST))
 /** Metres that light reaches through a doorway. */
 const SPILL=.4
 /**
@@ -112,7 +114,7 @@ export function* lightUp({p,c,i}:Batch,lamps:readonly RoomLamp[],ambient:number,
         const f=l.power*(one?Math.max(cos,-.25*cos)*.85+.15:Math.abs(cos)*.8+.2)/(far+2.2)
         r+=f*l.ink[0];g+=f*l.ink[1];w+=f*l.ink[2]
       }
-      c[k]*=r;c[k+1]*=g;c[k+2]*=w
+      c[k]*=eased(r);c[k+1]*=eased(g);c[k+2]*=eased(w)
     }
   }
 }
@@ -196,8 +198,32 @@ export function hallStone():Texture{
   }),true)
 }
 
+/** Oak blocks laid herringbone, each of its own shade, with fine grain along it. One repeat is as wide as eight blocks are thick. */
+function planks():Texture{
+  const size=512,w=size/8,long=w*4
+  return stationPrint(drawnPicture(size,size,c=>{
+    const {next}=dice(31)
+    c.fillStyle='#8a8580';c.fillRect(0,0,size,size)
+    const block=(x:number,y:number,a:number,b:number)=>{
+      const t=Math.round(196+44*next()),lines=Array.from({length:9},()=>[next(),next()] as const),nick=next()
+      for(const dx of [-size,0,size])for(const dy of [-size,0,size]){
+        const u=x+dx,v=y+dy
+        if(u+a<0||u>size||v+b<0||v>size)continue
+        c.fillStyle=`rgb(${t},${Math.round(t*.975)},${Math.round(t*.94)})`;c.fillRect(u+.8,v+.8,a-1.6,b-1.6)
+        for(const [k,dark] of lines){
+          c.fillStyle='rgba(60,44,30,'+(.05+.12*dark)+')'
+          if(a>b)c.fillRect(u+1,v+2+k*(b-5),a-2,1);else c.fillRect(u+2+k*(a-5),v+1,1,b-2)
+        }
+        if(nick<.25){c.fillStyle='rgba(40,30,22,.22)';c.fillRect(u+a*.4,v+b*.4,a>b?9:2,a>b?2:9)}
+      }
+    }
+    for(let j=0;j<8;j++)for(let i=0;i<2;i++){const x=(j+i*8)*w%size,y=j*w;if(i===0){block(x,y,long,w);block(x+long,y-long+w,w,long)}}
+  }),true)
+}
+
 /** Fine grain that tints a plain surface: plaster with trowel marks, or ground stone with chips. */
-export function grain(kind:'plaster'|'terrazzo'):Texture{
+export function grain(kind:'plaster'|'terrazzo'|'planks'):Texture{
+  if(kind==='planks')return planks()
   return stationPrint(drawnPicture(512,512,c=>{
     const {next}=dice(kind==='plaster'?3:5),stone=kind==='terrazzo'
     c.fillStyle=stone?'#dcdad6':'#f1efea'
@@ -213,8 +239,17 @@ export function grain(kind:'plaster'|'terrazzo'):Texture{
         mark(next()*512,next()*512,s,s*(.6+next()*.8),l<.45?'rgba(255,253,246,'+(.25+next()*.5)+')':l<.85?'rgba(40,38,36,'+(.12+next()*.4)+')':'rgba(150,96,74,.45)')
       }
     }else{
-      for(let i=0;i<260;i++)mark(next()*512,next()*512,30+next()*150,10+next()*60,next()<.5?'rgba(120,108,88,.022)':'rgba(255,255,255,.05)')
-      for(let i=0;i<900;i++)mark(next()*512,next()*512,1+next()*2,1+next()*2,'rgba(90,80,64,'+next()*.13+')')
+      // Soft clouds of an old coat of paint. Marks with corners looked like cloth on the wall.
+      for(let i=0;i<70;i++){
+        const x=next()*512,y=next()*512,r=40+next()*110,ink=next()<.5?'120,106,84':'255,255,255',most=ink==='255,255,255'?.1:.05
+        for(const a of [x-512,x,x+512])for(const b of [y-512,y,y+512]){
+          if(a+r<0||a-r>512||b+r<0||b-r>512)continue
+          const cloud=c.createRadialGradient(a,b,0,a,b,r)
+          cloud.addColorStop(0,'rgba('+ink+','+most+')');cloud.addColorStop(1,'rgba('+ink+',0)')
+          c.fillStyle=cloud;c.fillRect(a-r,b-r,r*2,r*2)
+        }
+      }
+      for(let i=0;i<1500;i++)mark(next()*512,next()*512,.6+next()*1.1,.6+next()*1.1,'rgba(90,80,64,'+next()*.1+')')
     }
   }),true)
 }

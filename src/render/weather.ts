@@ -309,6 +309,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   scene.add(sky,water,sun,sun.target,fill)
   let last='',streetHaze=0,streetAir=0,exposure=1,film=0,wider=0
   const mirrorCamera=new T.PerspectiveCamera()
+  /** What stands still while nobody sees it. The waves follow the clock, so they go on as if they had never stopped. */
+  const rests={sea:false}
   MIRRORS.add(mirrorCamera)
   let sharp=false,small=false,moon=.085
   /** The mirror gets its size when it is first drawn. Without reflections it takes no memory. */
@@ -385,7 +387,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     const gloom=storm?.gloom??0
     u.steam.value=storm?.steam??0
     all?.update()
-    if(swells&&webGPU(renderer)&&water.visible)swells.update(renderer,u.t.value)
+    if(swells&&webGPU(renderer)&&water.visible&&!rests.sea)swells.update(renderer,u.t.value)
     const lamp=sunPosition(hour,season,undefined,date)
     if(initialLevel.detail===2){
       const days=daysAt(momentOf(hour,season,date,tonight?.year??USUAL)),turn=turnOf(days)
@@ -750,7 +752,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen,/** The sky as light, where WebGPU draws one. */around:panorama?.picture}
+  return {u,update,rests,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen,/** The sky as light, where WebGPU draws one. */around:panorama?.picture}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end
