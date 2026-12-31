@@ -10,7 +10,7 @@ import {soles} from '../web/audio/engine/shoes.js'
 import {Packer} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import {puddle} from '../web/life/winter/puddle.js'
-import {singers} from '../web/scene/ears/events.js'
+import {createEvents,singers} from '../web/scene/ears/events.js'
 import {createEars,type Hearing} from '../web/scene/ears/index.js'
 
 const RATE=48000,HZ=30,EYE=1.7
@@ -101,6 +101,19 @@ test('a blackbird sings before the sun is up in spring, and crows come home in w
   assert.equal(singers(12,'spring').blackbird,0)
   assert.ok(singers(15.2,'winter').crow>singers(12,'winter').crow*4)
   for(const season of ['winter','autumn'])assert.ok(Object.values(singers(1.5,season)).every(v=>v===0),`${season} night`)
+})
+test('a siren belongs to the centre by day: it is a good deal rarer among few houses, and in the night',()=>{
+  const sirens=(density:number,hour:number)=>{
+    let last=-1,many=0
+    const put:Parameters<typeof createEvents>[0]=(kind,id,x,y,z)=>{if(kind==='siren'&&id!==last){last=id;many++}return {id,kind,x,y,z,gain:1,cut:2e4}}
+    const events=createEvents(put,{spots:[]} as unknown as Parameters<typeof createEvents>[1],{near:()=>[],pass(){}} as unknown as Parameters<typeof createEvents>[2])
+    for(let t=0;t<200*3600;t+=.5)events({eye:{x:0,y:2,z:0},dt:.5,hour,season:'autumn',wet:false,density,watery:0,clock:hour*3600,wind:0,ahead:{x:0,y:0,z:-1},fixtures:[]})
+    return many/200
+  }
+  const centre=sirens(.5,19),suburb=sirens(.15,19),night=sirens(.5,2)
+  assert.ok(centre>3&&centre<7,`${centre} in an hour`)
+  assert.ok(suburb<centre/5&&suburb>0,`${suburb} in a suburb`)
+  assert.ok(night<centre/2.5&&night>0,`${night} at night`)
 })
 /** Runs the engine as a phone does. */
 function hear(seconds:number,at:(t:number)=>SoundFrame){

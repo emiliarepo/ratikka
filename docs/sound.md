@@ -228,6 +228,8 @@ With its bed 8 dB louder the composed one had only 6 events a minute, your own s
 - A shoe is as loud on somebody else as on you. They were 8 dB apart, and then nobody else was there.
 - A car far down the street stays between the parked cars. It fills the street like one 6 m away (`ROADS` in [engine.ts](../src/audio/engine/engine.ts)), and a tram like one 14 m away.
 - A knock can be no higher than it is short. A heel touches the stone for half a millisecond, or it is as dull as a boot.
+- A drain stands 6 dB out of the rain around 250 Hz from 3 m, 4 dB from 6 m, and is gone at 10 m. Its place is the one in the map from which the street is drawn.
+- A siren comes some five times in an hour of the centre by day, less than a fifth of that among few houses, and a third of it at night.
 - Two who pass each other are no couple. They have to be side by side for 2.5 seconds before they talk.
 
 `node qa/street.mjs STAGE OUT` walks for a minute through the same street by day, in the evening, in rain and snow, at night and at dawn. It needs no browser. `--count` lists how often each voice begins in ten minutes. Run it for every new voice: what is rare must stay rare.

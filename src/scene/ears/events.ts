@@ -8,6 +8,8 @@ export interface Moment {eye:Spot;dt:number;hour:number;season:string;wet:boolea
 const PARISH=850,MORNING=7,EVENING=22
 /** Metres to the far street that a siren takes, and how fast. */
 const AWAY=300,RUSH=15
+/** How dense a city is in which a siren is an ordinary thing. With fewer houses it is a good deal rarer, and so it is in the night. */
+const BUSY=.5,ASLEEP=.3
 /** Metres to a door that somebody goes through. */
 const DOORS=[4,24] as const
 /** Metres within which a sign creaks, how hard the wind must blow for that, and seconds until one may again. */
@@ -65,7 +67,7 @@ export function createEvents(put:Put,survey:Survey,doors:ReturnType<typeof creat
       sound.cut=3200
       if((tower.left-=dt)<0)tower=undefined
     }
-    nextSiren-=dt*density*1.4
+    nextSiren-=dt*density*1.4*Math.min(1,density/BUSY)*(hour<6||hour>=23?ASLEEP:1)
     if(nextSiren<0&&!siren){
       const angle=between(0,2*Math.PI),tx=Math.cos(angle),tz=Math.sin(angle),off=between(.7,1.5)*AWAY,back=between(240,420)
       siren={x:eye.x-tz*off-tx*back,z:eye.z+tx*off-tz*back,tx,tz,left:between(26,44),id:++count}

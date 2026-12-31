@@ -151,7 +151,7 @@ export class Water{
     const {out,noise,rate}=this,dt=BLOCK/rate,f=.85+seed%7*.06
     out.fill(0)
     if(flow>.1){
-      const k=Math.max(.2,1+.6*this.small.step(dt)+.3*this.swell.step(dt)),loud=db(71)*Math.sqrt(flow)*k
+      const k=Math.max(.2,1+.6*this.small.step(dt)+.3*this.swell.step(dt)),loud=db(80)*Math.sqrt(flow)*k
       this.slap.to(215*f,3)
       this.wash.to(620*f,1.3)
       for(let i=0;i<BLOCK;i++)out[i]=loud*(1.3*this.slap.run(noise.next())+.5*this.wash.run(noise.next()))
