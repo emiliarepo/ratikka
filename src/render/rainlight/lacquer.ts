@@ -1,6 +1,6 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
 import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,luminance,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,select,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
-import {openSky,seen,type Shape} from '../gpu/lit.js'
+import {mirroredSky,seen,type Shape} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {Surroundings} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
@@ -74,7 +74,7 @@ const lacquer=(straight:number,along:number,pane=false):Shape=>seen(sum=>{
   // A pane is flat. The round corners of its frame would squeeze the whole sky into one strip of it.
   const {ray,steep}=seenAt(pane?normalFlat:normalView)
   const smoothness:F=pane?float(1):mix(.15,1,smoothstep(.015,.045,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))
-  const share=steep.mul(along).add(straight).mul(smoothness).mul(openSky).toVar()
+  const share=steep.mul(along).add(straight).mul(smoothness).mul(mirroredSky).toVar()
   sum.assign(mix(sum,surroundings(ray,pane?.16:.03),share))
   if(pane)diffuseColor.a.assign(mix(diffuseColor.a,1,share))
 })
@@ -98,7 +98,7 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Fi
   const varnish=steep.mul(away).mul(.88).add(.065).add(wet.mul(.05)).add(open?wetNight.mul(.15).add(.03):0).mul(clean)
   const glass=steep.mul(.69).add(.07).mul(film.mul(-.5).add(1))
   const plastic=steep.mul(.09).add(.008).mul(clean).add(wet.mul(.03))
-  const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(openSky).mul(open?open.mul(open):float(1)).toVar()
+  const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(mirroredSky).mul(open?open.mul(open):float(1)).toVar()
   const image=mirrored(ray,share,.03,.85,max(pane,lamp).lessThan(.5)).toVar()
   if(open){
     // Pressed panels are crowned, so all that looks up gathers one clean sheet of sky. It ends where the panel turns down,
@@ -107,8 +107,8 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Fi
     image.mulAssign(mix(float(1),mix(wetNight.mul(.15).add(.85),1,smoothstep(-.1,.4,face.y)),enamel))
     image.assign(mix(image,skyAt(tones,normalize(vec3(ray.x,max(ray.y,0).add(.3),ray.z))),up.mul(wetNight.mul(-.7).add(.88))))
     // The lit street shines back up on the sills and the lower half of the doors.
-    sum.addAssign(tones.horizon.mul(vec3(.02,.0195,.0185)).mul(smoothstep(.25,-.35,ray.y)).mul(enamel).mul(open.mul(open)).mul(openSky))
-    share.assign(max(share,up.mul(away.mul(away).mul(.5).add(.16).add(wetNight.mul(.14))).mul(clean).mul(occupant.oneMinus()).mul(openSky).mul(open.mul(open))))
+    sum.addAssign(tones.horizon.mul(vec3(.02,.0195,.0185)).mul(smoothstep(.25,-.35,ray.y)).mul(enamel).mul(open.mul(open)).mul(mirroredSky))
+    share.assign(max(share,up.mul(away.mul(away).mul(.5).add(.16).add(wetNight.mul(.14))).mul(clean).mul(occupant.oneMinus()).mul(mirroredSky).mul(open.mul(open))))
   }
   sum.assign(mix(sum,image,share))
 })
@@ -119,7 +119,7 @@ export const plainPaint=(kind:F,metal:F)=>seen((sum,{indirectSpecular})=>{
   sum.subAssign(indirectSpecular.mul(metal.oneMinus()))
   sum.addAssign(diffuseColor.rgb.mul(vec3(.24,.22,.21)).mul(person))
   const share=steep.mul(.09).add(.008).add(steep.mul(away).mul(.88).add(.065).mul(enamel)).add(steep.mul(.69).add(.07).mul(pane))
-    .mul(person.oneMinus()).mul(openSky)
+    .mul(person.oneMinus()).mul(mirroredSky)
   sum.assign(mix(sum,surroundings(ray,.03),share))
 })
 /** Glass to see through. It adds nothing of its own but the street that it mirrors, and holds back the light from behind.
@@ -129,7 +129,7 @@ export const tintedGlass=(through:number,curved=false)=>seen((sum,{directSpecula
   const glint=initialLevel.compact?vec3(0):directSpecular.min(8)
   // The drawn roofs are fainter than real houses, and a small pane would look like a hole with so little on it.
   const [least,clear]=initialLevel.compact?[.11,through*.78]:[.075,through]
-  const {ray,steep}=seenAt(curved?normalView:normalFlat),share=steep.mul(.7).add(least).mul(openSky).toVar()
+  const {ray,steep}=seenAt(curved?normalView:normalFlat),share=steep.mul(.7).add(least).mul(mirroredSky).toVar()
   const cover=share.oneMinus().mul(clear).oneMinus().toVar()
   sum.assign(glint.add(mirrored(ray,share,curved?.06:.16).mul(share)).div(cover))
   diffuseColor.a.assign(cover)
@@ -137,7 +137,7 @@ export const tintedGlass=(through:number,curved=false)=>seen((sum,{directSpecula
 /** The same with a film on it: dust, frost or a red dye, in the colour of the material and in the light of the street.
  * `through`, `film` and `sky`, the share of a pane that leans back far enough to show nothing but sky, are set by the colour of the material, from 0 to 1. */
 export const stainedGlass=({through,film,sky}:{through:F;film:F;sky:F})=>seen((sum,{directDiffuse,indirectDiffuse,directSpecular})=>{
-  const {ray,steep}=seenAt(normalView),clean=film.oneMinus().toVar(),share=max(steep.mul(.72).add(.055),sky.mul(.46)).mul(openSky).mul(clean).toVar()
+  const {ray,steep}=seenAt(normalView),clean=film.oneMinus().toVar(),share=max(steep.mul(.72).add(.055),sky.mul(.46)).mul(mirroredSky).mul(clean).toVar()
   const cover=share.oneMinus().mul(through).mul(clean).oneMinus().toVar()
   const dull=directDiffuse.add(indirectDiffuse).mul(film).toVar()
   sum.assign(directSpecular.min(8).mul(clean).add(dull).add(mix(mirrored(ray,share,.06),mix(tones.skyMid,tones.horizon,.6),sky).mul(share)).div(cover))

@@ -1,6 +1,8 @@
 import {BufferAttribute,BufferGeometry,Sphere,Uint32BufferAttribute,Vector3} from 'three'
 import {growTree,paintTree} from './nursery.js'
-import type {Grown,Order} from './grow-worker.js'
+import {drawSheets} from './foliage.js'
+import type {Grown,Leafy,Order} from './grow-worker.js'
+import {hangSheets} from './leaf-maps.js'
 import type {Portrait} from './portrait.js'
 import type {Season} from './atlas.js'
 import {GRAIN,type Timber} from './timber.js'
@@ -47,6 +49,8 @@ function timberOf(id:number,form:number):Timber|undefined{
   return {position:position.array as Timber['position'],normal:normal.array as Timber['normal'],grain:grain.array as Timber['grain'],shade:shade.array as Timber['shade'],
     rings:rings.map(({index,userData})=>({index:index?.array as Uint32Array<ArrayBuffer>,twigs:Number(userData.twigs),wood:Number(userData.wood)}))}
 }
+/** Whether the pictures of the leaves are there or on their way. */
+let leafy=false
 type Tell=(id:number,form:number,picture:Portrait)=>void
 
 /** Grow trees beside the picture, in this order, and tell of each with the one for far away. Those that stand already only get that. */
@@ -54,6 +58,10 @@ export function growAll(trees:readonly (readonly [id:number,form:number])[],seas
   const left:Order[]=trees.map(([id,form])=>({id,form,season}))
   let next=0
   const here=async(from:number)=>{
+    if(!leafy){
+      leafy=true
+      hangSheets(drawSheets())
+    }
     for(const {id,form} of left.slice(from)){
       const known=timberOf(id,form),tree=known??growTree(id,form)
       if(!known)plant(id,form,tree)
@@ -72,7 +80,12 @@ export function growAll(trees:readonly (readonly [id:number,form:number])[],seas
       if(order)worker.postMessage({...order,known:timberOf(order.id,order.form)} satisfies Order)
       else worker.terminate()
     }
-    worker.onmessage=({data:{id,form,tree,picture}}:MessageEvent<Grown>)=>{
+    worker.onmessage=({data}:MessageEvent<Grown|Leafy>)=>{
+      if('sheets' in data){
+        hangSheets(data.sheets)
+        return more()
+      }
+      const {id,form,tree,picture}=data
       if(tree&&!isGrown(id,form))plant(id,form,tree)
       tell(id,form,picture)
       more()
@@ -82,9 +95,15 @@ export function growAll(trees:readonly (readonly [id:number,form:number])[],seas
       for(const each of workers)each.terminate()
       if(failed)return
       failed=true
+      leafy=false
       console.warn('The trees grow here,',event.message)
       void here(0)
     }
-    more()
+    // The leaves come first, or the first trees would stand bare.
+    if(leafy)more()
+    else{
+      leafy=true
+      worker.postMessage('leaves')
+    }
   }
 }

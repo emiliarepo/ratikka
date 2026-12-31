@@ -322,8 +322,8 @@ export function createBeds(u:FloraUniforms,removed:(tile:Tile)=>(x:number,y:numb
   group.name='flower beds'
   // Plants farther away than `FULL` metres stand thinner and grow larger instead. Beyond `REACH` the ground has the colour of the bed.
   const [FULL,REACH]=initialLevel.deep?[17,80]:[13,50],thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.15)
-  const eyes=u.eye.xz as unknown as Node<'vec2'>,tint=varyingProperty('vec3','bedTint'),far=varyingProperty('float','lowFar')
-  const material=new LowMaterial(u,float(0),true),white=uniform(0)
+  const eyes=u.eye.xz as unknown as Node<'vec2'>,tint=varyingProperty('vec3','bedTint'),far=varyingProperty('float','lowFar'),bloom=varyingProperty('float','lowBloom')
+  const material=new LowMaterial(u,float(0),true,bloom),white=uniform(0)
   material.positionNode=Fn(()=>{
     const root=attribute<'vec4'>('root','vec4'),dye=attribute<'vec4'>('dye','vec4'),ink=attribute<'vec4'>('ink','vec4'),p=positionGeometry
     const own=fract(root.w.mul(7919.3)).toVar(),away=distance(root.xz,eyes).toVar(),share=min(1,float(FULL).div(away.max(.1)).pow(1.15)).toVar()
@@ -334,6 +334,7 @@ export function createBeds(u:FloraUniforms,removed:(tile:Tile)=>(x:number,y:numb
     const shake=sin(u.time.mul(own.mul(3).add(4)).add(own.mul(70))).mul(.3).add(.8)
     at.xz.addAssign(wind.way.mul(yields(blow(root.xz))).mul(tall.mul(tall.add(.35))).mul(shake).mul(.9))
     far.assign(smoothstep(7,24,away))
+    bloom.assign(ink.w)
     tint.assign(ink.rgb.mul(mix(vec3(own.mul(.3).add(.85)),dye.rgb,ink.w)))
     return at
   })()

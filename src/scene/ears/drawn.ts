@@ -66,6 +66,11 @@ export function createDrawn(roots:()=>Iterable<Object3D>){
     }
   }
   return {
+    /** How high the thick roof over a place hangs, or no height. */
+    at(x:number,z:number){
+      const u=Math.floor(x-now.x),w=Math.floor(z-now.z),o=w*WIDE+u
+      return u>=0&&w>=0&&u<WIDE&&w<WIDE&&now.top[o]-now.low[o]>THICK?now.low[o]:Infinity
+    },
     /** Looks around anew. Until it is done the last look stands. */
     *look(eye:Spot):Work{
       next.x=Math.floor(eye.x)-REACH

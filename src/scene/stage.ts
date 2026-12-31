@@ -758,7 +758,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const glass=wetGlass(sky)
   scene.add(glass.group)
   const post=optics.supported&&(!compact||display.api==='WebGPU')
-  const lighting=createLighting(city.ground,()=>level,post,!!display.surroundings,eye=>sky.u.streetSky.value?.sunlit(eye,forward,sky.u.sunDir.value)??1,city.roofed)
+  const lighting=createLighting(city.ground,()=>level,post,!!display.surroundings,eye=>sky.u.streetSky.value?.sunlit(eye,forward,sky.u.sunDir.value)??1,city.roofed,
+    // Only on Ultra do these decks cast a shadow.
+    initialLevel.passes===3?city.rata?.decked:undefined)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
   for(const eye of surroundings.cameras)screen.around.add(eye)
@@ -840,7 +842,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const marine=createMarine(boats,sky.lift)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   shelteredBy(optics.cover)
-  const caps=cleared?createCaps((x,z,y)=>city.ground.surface(x,z,y)):undefined,falls=cleared?createFalls({puffs:winter.puffs,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
+  const caps=cleared?createCaps((x,z,y)=>city.ground.surface(x,z,y)):undefined
   /** What stands or hangs along the street and has no mesh of its own. */
   function* loose(){
     yield* streetLife.snowy
@@ -848,7 +850,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
-  const answers=createAnswers(display,routes,sky,optics.over)
+  const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add})
+  const falls=cleared&&answers?.powder?createFalls({puffs:winter.puffs,powder:answers.powder.veil,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
   if(answers)life.wildlife.guests.birds=answers.birds
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
   const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover,(x,z)=>{const tile=city.ground.tiles.get(cellKey(x,z));return tile?holds(tile,x,z):1}):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
@@ -1615,7 +1618,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const ownTram=game.walking||isTrain(game.stock)?undefined:{entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player}
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,ownTram)
       if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera,life.cars,ownTram?[...fleet.visible,ownTram]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y),level.passes===3)
-      litter?.update(ctx.time,(ctx.year?ctx.year.fallen>0:ctx.season==='autumn')&&!covered&&level.detail===2,camera.position,wake.near,wetness(ctx),level.passes===3,ctx.year)
+      litter?.update(ctx.time,covered||level.detail!==2?undefined:ctx.year?ctx.year.fallen>0?'autumn':undefined:ctx.season==='winter'?undefined:ctx.season,camera.position,wake.near,wetness(ctx),level.passes===3,ctx.year)
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
       const delivery=game.errand

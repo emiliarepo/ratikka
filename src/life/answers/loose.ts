@@ -103,6 +103,8 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
       heights.value.addUpdateRange(first*2,(last-first+1)*2)
       heights.value.needsUpdate=true
     },
+    /** Only so many of them are in use, the first ones. */
+    only(n:number){step_.count=n},
     dispose(){step_.dispose()}
   }
 }

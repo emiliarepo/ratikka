@@ -6,6 +6,8 @@ import { batch, threshold, type Batch } from '../artic/geometry.js';
 import type { Opening } from '../saloon/sunlight.js';
 import { follows } from '../saloon/daylit.js';
 import { modelled } from '../../render/models.js';
+import { drawMarks, marksOn } from '../marks.js';
+import { loosen, quiver } from '../shiver.js';
 
 export type { CarSection };
 export type Materials = TramMaterials & {
@@ -24,6 +26,8 @@ export const green = 0x007245,
   dark = 0x364146,
   lining = 0xd2d8d2,
   glass = 0x395661;
+/** Forty years of sun have turned the rubber of the doors and windows grey. In a joint it is still black. */
+const aged = 0x4d5557, hollow = 0x070c0e;
 /** The laminate inside, which is a light grey on Ultra. */
 export const lined = () => follows() ? 0x92938a : lining;
 
@@ -59,7 +63,12 @@ export function pane(
   const lip = contour(margin, r),
     inner = contour(margin + 0.028, Math.max(0.01, r - 0.024));
   b.strip(paint, contour(0, 0), lip);
-  b.strip(seal, lip, inner);
+  if (low || !modelled()) b.strip(seal, lip, inner);
+  else {
+    const groove = contour(margin + 0.018, Math.max(0.01, r - 0.015));
+    b.strip(aged, lip, groove);
+    b.strip(hollow, groove, inner);
+  }
   if (!glazing) return inner;
   const mid = point(0, (bottom + top) / 2);
   b.strip(
@@ -77,7 +86,7 @@ export function doors(
   const { z, width, sill, kind } = d,
     plug = kind === 'plug',
     h = plug ? 2.54 : 2.67;
-  const jambWidth = 0.025, jambCentre = 0.009;
+  const jambWidth = 0.025, jambCentre = 0.009, solid = !low && modelled(), rubber = solid ? aged : seal;
   const n = plug ? 2 : 4,
     w = width / n;
   b.box(yellow, 1.119, (h + 3.03) / 2, z, 0.06, 3.03 - h, width);
@@ -87,7 +96,7 @@ export function doors(
     b.surface(0);
   }
   for (const t of [-1, 1]) {
-    b.box(seal, 1.123, (h + sill) / 2, z + t * (width / 2 + jambCentre), 0.064, h - sill, jambWidth);
+    b.box(rubber, 1.123, (h + sill) / 2, z + t * (width / 2 + jambCentre), 0.064, h - sill, jambWidth);
     if (!low && Math.abs(z + (t * width) / 2) < 4) {
       b.box(steel, 1.151, 1.29, z + t * (width / 2 + 0.115), 0.025, 0.18, 0.15);
       b.rod(
@@ -96,6 +105,10 @@ export function doors(
         [1.187, 1.29, z + t * (width / 2 + 0.115)],
         0.057,
       );
+      if (solid) {
+        const from = z + t * (width / 2 + 0.025), near: [number, number] = t > 0 ? [from, from + 0.26] : [from - 0.26, from];
+        drawMarks(b, marksOn([{ z: near, y: [0.72, 1.24], count: 16, long: 0.18, half: 0.004, strong: 0.9, lean: 0.25 }], Math.round((from + 20) * 100)), 1.1511, green, 2, [1, 2]);
+      }
     }
     for (let i = 0; i < n / 2; i++) {
       const centre = z + t * (width / 2 - w * (i + 0.5));
@@ -107,14 +120,31 @@ export function doors(
       leaf.box(green, x - 0.018, (base + sill) / 2, p, 0.033, base - sill, w - 0.011);
       const inset = i === 0 ? jambWidth / 2 - jambCentre : 0;
       const sealWidth = 0.018 - inset;
-      leaf.box(seal, x, (h + sill) / 2, p + t * (w / 2 - inset - sealWidth / 2), 0.023, h - sill, sealWidth);
-      if (!plug && i === 1) leaf.box(seal, x, (h + sill) / 2, p - t * (w / 2 - 0.016), 0.02, h - sill, 0.032);
+      leaf.box(rubber, x, (h + sill) / 2, p + t * (w / 2 - inset - sealWidth / 2), 0.023, h - sill, sealWidth);
+      if (!plug && i === 1 && solid) {
+        // Two soft lips meet here, with a dark gap between them.
+        leaf.box(rubber, x, (h + sill) / 2, p - t * (w / 2 - 0.0195), 0.02, h - sill, 0.025);
+        leaf.box(hollow, x - 0.004, (h + sill) / 2, p - t * (w / 2 - 0.0035), 0.012, h - sill, 0.007);
+      } else if (!plug && i === 1) leaf.box(seal, x, (h + sill) / 2, p - t * (w / 2 - 0.016), 0.02, h - sill, 0.032);
       pane(leaf, (u, y) => [x, y, p - u], w, base, h, low, 0.049, 0.062);
+      if (solid) {
+        const wide: [number, number] = [p - w / 2 + 0.034, p + w / 2 - 0.034], seed = Math.round((centre + 20) * 100);
+        // Shoes and prams reach the foot of a leaf, and hands push at its yellow frame.
+        drawMarks(leaf, marksOn([
+          { z: wide, y: [sill + 0.01, sill + 0.3], count: 15, long: 0.2, half: 0.0048, strong: 1, lean: 0.35 },
+          { z: wide, y: [sill + 0.25, base - 0.02], count: 8, long: 0.16, half: 0.0038, strong: 0.7, lean: 0.3 },
+        ], seed), x - 0.0004, green, 2, [sill, base]);
+        for (const way of [-1, 1]) {
+          const from = p + way * (w / 2 - 0.036);
+          drawMarks(leaf, marksOn([{ z: [from - 0.012, from + 0.012], y: [base + 0.08, 1.9], count: 6, long: 0.14, half: 0.0036, strong: 0.85, up: true, lean: 0.1 }],
+            seed + way), x + 0.0009, yellow, 0.35, [1, 2]);
+        }
+      }
       if (!g) continue;
       if (!plug && i === 0 && modelled()) {
         // The hinge between two leaves: a rubber lip, and on it a narrow rail of brushed metal that forty years have dulled.
         const at = (-t * w) / 2, middle = (h + sill) / 2, long = h - sill - 0.05;
-        leaf.box(seal, 0.008, middle, at, 0.03, long, 0.036);
+        leaf.box(aged, 0.008, middle, at, 0.03, long, 0.036);
         leaf.box(0x59636a, 0.0245, middle, at, 0.005, long - 0.02, 0.016);
         leaf.box(0x8d979a, 0.0275, middle, at - 0.0035, 0.003, long - 0.02, 0.004);
       } else if (!plug && i === 0)
@@ -230,7 +260,7 @@ export function wall(
 // Only rewrite the small dynamic vertex ranges while a door is moving.
 export function combineLeaves(section: CarSection, materials: Materials, moves: Move[]): Move {
   const leaves = section.group.children.filter((o) => o.name.endsWith('leaf'));
-  const writers: (() => void)[] = [];
+  const writers: (() => void)[] = [], leavesOf: T.Mesh[] = [];
   for (const name of ['paint', 'glass'] satisfies (keyof Materials)[]) {
     const geo = new T.BufferGeometry(),
       indices: number[] = [];
@@ -263,6 +293,7 @@ export function combineLeaves(section: CarSection, materials: Materials, moves: 
     const mesh = new T.Mesh(geo, materials[name]);
     mesh.name = name;
     mesh.userData.door = true;
+    leavesOf.push(loosen(mesh, 'door'));
     mesh.castShadow = mesh.receiveShadow = name === 'paint';
     mesh.frustumCulled = false;
     section.group.add(mesh);
@@ -286,6 +317,8 @@ export function combineLeaves(section: CarSection, materials: Materials, moves: 
   for (const g of leaves) g.removeFromParent();
   let last: number | undefined;
   return (f) => {
+    // Paint and glass are one door.
+    for (const mesh of leavesOf) mesh.position.x = quiver(leavesOf[0]);
     if (last === f) return;
     for (const move of moves) move(f);
     for (const write of writers) write();

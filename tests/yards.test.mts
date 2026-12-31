@@ -8,6 +8,7 @@ import {Survey} from '../web/town/yards/survey.js'
 import {FLAT,fewer,isThing,sizes} from '../web/town/yards/sizes.js'
 import {drawThing,porch,washing} from '../web/town/yards/shapes.js'
 import {yards} from '../web/town/yards/plan.js'
+import {hedgerow} from '../web/town/yards/hedges.js'
 import {mown} from '../web/town/flora/mown.js'
 import {approach,wayFrom,waysOf} from '../web/town/yards/approach.js'
 import {shovelled} from '../web/life/winter/banks.js'
@@ -132,4 +133,25 @@ test('grass is mown round homes, but not round a workshop, nor far away, nor in 
   assert.ok(mown(garden,80,95)&&mown(garden,110,95))
   assert.ok(!mown(garden,60,95)&&!mown(garden,-5,95))
   assert.ok(!mown(tile('works',1),80,95)&&!mown(tile('timber',4),80,95))
+})
+test('nothing is set down at a mapped fence, and every planted hedge has its pictures',{skip:!existsSync('web/city/tiles')},()=>{
+  let gone=0,hedges=0
+  for(const key of ['-58_-8','-57_-8','-28_-23','-27_-23']){
+    const file=`web/city/tiles/${key}.rc`
+    if(!existsSync(file))continue
+    const open=(more:object)=>hydrate({...JSON.parse(gunzipSync(readFileSync(file)).toString()) as object,...more})
+    const own=(tile:Tile)=>tile.props.filter(([kind,,,,,,id])=>isThing(kind)&&/^\w+ \d+ -?\d+ -?\d+$/.test(String(id)))
+    const before=open({}),{z}=before
+    // A fence from west to east through whatever stood there.
+    for(const [,,,Z] of own(before).slice(0,6)){
+      const v=Math.round((Z-z)*100),after=own(open({enclosures:[[4,200,0,[0,v,19200,0]]]}))
+      assert.ok(after.every(([,,,b])=>Math.abs(b-Z)>.9),key)
+      gone+=own(before).filter(([,,,b])=>Math.abs(b-Z)<.9).length
+    }
+    const planted=before.props.filter(([kind])=>kind==='hedge'),shown=hedgerow(before)
+    assert.equal(shown.length,planted.length*2)
+    for(const [a,y,b] of shown)assert.ok(planted.some(([,u,h,v])=>Math.hypot(a-u,b-v)<.5&&Math.abs(y-h)<.5))
+    hedges+=planted.length
+  }
+  assert.ok(gone&&hedges)
 })

@@ -552,7 +552,7 @@ export class CityView {
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
       (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
-        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
+        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low,meta.sea)
     this.layers.terrain.add(this.blades.group)
     this.beds=this.mobile?undefined:createBeds(this.flora.uniforms,this.terrain.removed,planted)
     if(this.beds)this.layers.terrain.add(this.beds.group)
