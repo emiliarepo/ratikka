@@ -17,6 +17,9 @@ export interface Meeting {s:number;kind:'points'|'crossing'}
 
 /** How the rails sound against ordinary ones, in decibels. */
 export interface Laid {rough:number;ground:number}
+/** What years of wheels and weather have left in the rails, each from 0 to 1: short waves on the head that roar, and a groove full of what the street
+ * loses. `keen` is how readily a wheel sings there in a bend, 1 for an ordinary one. */
+export interface Wear {wavy:number;filled:number;keen:number}
 /** Rails from weld to weld that make a stretch of the same age. */
 const STRING=5.4
 
@@ -77,6 +80,11 @@ export class Trackbed {
     const {seed}=this,long=this.upkeep.weld*STRING,at=s/long,i=Math.floor(at),t=Math.min(1,(at-i)*long/7),u=t*t*(3-2*t)
     const string=(seed:number)=>2*mix(hash(seed,i-1),hash(seed,i),u)-1
     return {rough:6*string(seed^21)+1.4*waves(seed^22,s/21),ground:4*string(seed^23)+1.6*waves(seed^24,s/37)}
+  }
+  /** Waves run on for a few car lengths. A groove fills in shorter places, and each bend has rails of its own. */
+  wear(s:number):Wear{
+    const {seed}=this
+    return {wavy:clamp((waves(seed^31,s/34)-.28)/.35,0,1),filled:clamp((waves(seed^32,s/21)-.05)/.55,0,1),keen:mix(.15,1.5,hash(seed^33,Math.floor(s/75)))}
   }
   private after(s:number){
     let lo=0,hi=this.hard.length

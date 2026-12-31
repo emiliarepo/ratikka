@@ -31,7 +31,7 @@ const ROLLS=1.4
 /** How much farther apart the two sides of the street are heard in a car, and how much the car itself surrounds the ears. */
 const ASIDE=.45,AROUND=.24,HUMS=.2
 /** A saloon is full of bass, which fills the scale long before the ear finds it loud. */
-const SALOON=.64
+const SALOON=.59
 /** How much of the lowest tones outside stands around the ears. */
 const ROUND=.7
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
@@ -257,6 +257,9 @@ export class Engine{
         motion.bridge[part]=now[o+S.setts]
         motion.rough[part]=now[o+S.rough]
         motion.ground[part]=now[o+S.ground]
+        motion.wavy[part]=now[o+S.wavy]
+        motion.filled[part]=now[o+S.filled]
+        motion.keen[part]=now[o+S.keen]
       }
     }
     for(let i=0;i<count;i++){
