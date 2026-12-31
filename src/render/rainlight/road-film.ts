@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {float,max,min,mix,smoothstep} from 'three/tsl'
+import {exp2,float,floor,log2,max,min,mix,pow,smoothstep} from 'three/tsl'
 
 type F=Node<'float'>
 
@@ -20,13 +20,21 @@ export function closedFilm({polish,speck,patina,sunk,smooth,tar,iron,gutter}:Lie
   return min(1,max(lies.mul(smoothstep(-.0035,-.0005,sunk).mul(.6).add(.4)),max(tar,iron.mul(.8))))
 }
 
-/** Stones to a metre, from single grains to the clumps that they form some metres off. Where one size gets lost in a pixel the next takes over. */
-const STONES=[230,97,37,15] as const
-/** The share of the road that `skyPoints` covers, at every distance. */
-export const POINTS=.134
-/** The tops of stones that stand out of the film, where each mirrors a point of the sky. They lie still in the road. `noise` gives a value from 0 to 1 at
- * that many places to a metre, the same for every picture, and `footprint` is how many metres of road a pixel covers. Every size goes over into the next
- * before a pixel is as wide, and the last into the mean of all, so nothing sparkles, and no distance is brighter than another. */
-export function skyPoints(noise:(stones:number)=>F,footprint:F):F{
-  return STONES.reduceRight<F>((further,stones)=>mix(smoothstep(.66,.8,noise(stones)),further,smoothstep(.4/stones,1.2/stones,footprint)),float(POINTS))
+/** The finest grain, in stones to a metre, and after how many doublings of its size nothing is left but an even sheen. The largest has 88 to a metre, as
+ * asphalt has no stone wider than a centimetre and a half. Six metres off that is as small as a pixel is long, and from there on the points only fade. */
+const STONES=700,LAST=3
+/** The sharpness of a point, and the mean of a noise from 0 to 1, blended between its places, to that power. */
+const SHARP=5,MEAN=.0854
+/** The tops of stones that stand out of the film, where each mirrors a point of the sky: 1 on the mean, and several times that on a few. They lie still in the
+ * road. `pixel` is how many metres of the road a pixel covers across the view, and `long` along it. `noise` gives a value from 0 to 1 at that many places to a
+ * metre, `aside` in the noise and `on` metres further along the view, and never a smaller copy. Each size of stone goes over into one twice as large while its points
+ * are about as wide as a pixel, so they never grow into flakes. Seen flat, a pixel is much longer than wide. There the mean of four places counts, which leaves less
+ * and less of each point. Cutting the noise off at a height instead gave grey scraps like torn paper. */
+export function skyPoints(noise:(stones:F,aside:F,on:F)=>F,pixel:F,long:F):F{
+  const wide=max(pixel,long.div(4)),size=log2(wide.mul(STONES).max(.92).div(.92)).toVar(),first=floor(size).toVar()
+  const layer=(at:F)=>{
+    const stones=float(STONES).div(exp2(at)).toVar()
+    return [-.375,-.125,.125,.375].map(on=>pow(noise(stones,at.mul(.37),long.mul(on)),SHARP)).reduce((a,b)=>a.add(b)).div(4*MEAN)
+  }
+  return mix(mix(layer(first),layer(first.add(1)),smoothstep(.15,.85,size.sub(first))),1,smoothstep(LAST-1.2,LAST,size))
 }
