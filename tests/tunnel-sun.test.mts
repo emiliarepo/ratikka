@@ -57,7 +57,7 @@ test('at the mouth of a tunnel the light changes softly, and after a cut the fir
   for(const value of [...at(.5),...at(-.5)])assert.ok(value>.1&&value<.9,String(value))
 })
 
-test('below a railway deck nothing mirrors the open sky, and the eye above it or beside it sees all of it',()=>{
+test('below a bridge on Ultra nothing mirrors the open sky, and the eye above it or beside it sees all of it',()=>{
   // A deck of a metre that climbs from 9 m to 19 m.
   const decked=underDecks([{points:[[0,9,-20],[100,19,-20],[100,19,20],[0,9,20]],thickness:1}])
   assert.deepEqual([decked(2,4,0),decked(98,14,0),decked(-1,4,0),decked(2,4,21),decked(2,12,0),decked(98,21,0)],[1,1,0,0,0,0])
@@ -66,9 +66,14 @@ test('below a railway deck nothing mirrors the open sky, and the eye above it or
     sky.update({...noon,below:0},{position:new Vector3(x,4,0)},ahead,light)
     return [mirroredSky.value,openSky.value,sky.u.decked.value,straight.value]
   }
-  assert.deepEqual([at(-4),at(20)],[[1,1,0,1],[0,1,1,1]],'the cab keeps its daylight')
+  assert.deepEqual([at(-4),at(20)],[[1,1,0,1],[0,.5,1,1]],'the cab keeps half of its daylight')
   assert.ok(at(.5)[2]>.1&&at(.5)[2]<.95)
-  assert.equal(createLighting(open,()=>initialLevel,true)(eye,0)?.decked,undefined)
+  // A bridge for a street does the same there, and is a full roof on the other steps.
+  const street={levels:{secondary:()=>null,at:()=>({y:12})}}
+  for(const [over,want] of [[decked,[0,.5,1]],[undefined,[0,0,0]]] as const){
+    sky.update({...noon,below:0},{position:eye},ahead,createLighting(street,()=>initialLevel,true,true,undefined,undefined,over)(eye,0))
+    assert.deepEqual([mirroredSky.value,openSky.value,sky.u.decked.value],want)
+  }
 })
 
 test('in the cab the light comes back from the windscreen to the driver, and leaves in the same order',()=>{

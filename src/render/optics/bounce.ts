@@ -41,7 +41,7 @@ const METER=[12,8] as const
 const ABOARD=2.4
 /** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
 const WIDER=1.3,GLARE=.45
-/** How far that eye opens below a railway deck, before WIDER. The street outside stays in the picture, and a camera exposes for some of it. Fully
+/** How far that eye opens below a bridge, before WIDER. The street outside stays in the picture, and a camera exposes for some of it. Fully
  * open, the sunlit road there was white and the underside of the deck pale grey. */
 const BELOW=.68
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))

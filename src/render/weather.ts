@@ -91,6 +91,8 @@ export interface SkyTime {
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const pi=Math.PI
+/** The share of the daylight that still reaches a tram below a bridge, from both sides. */
+const SIDES=.5
 /** The share of the dust near the ground that is left at a clear noon. Ultra keeps a quarter, so that the end of a street is a tenth paler, as in crisp Helsinki air. */
 const CRISP=initialLevel.passes===3?.23:.03
 const UP=v3(0,1,0)
@@ -220,7 +222,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   /** How much more light of lamps the picture gets than one of the street. */
   shutter:number(1),
   canopyLight:triple(1.34,1.36,1.38),
-  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),/** How far a railway deck hangs over the eye. */decked:number(),adaptation:number(),film:number(),
+  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),/** How far a bridge hangs over the eye on Ultra. */decked:number(),adaptation:number(),film:number(),
 })
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
@@ -340,7 +342,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     u.cloudField.value=date&&!year?Math.floor(date.getTime()/864e5)%256:0
     u.cover.value=lighting?.cover??0
     u.decked.value=lighting?.decked??0
-    openSky.value=1-Math.max(below,roof,u.cover.value)
+    openSky.value=1-Math.max(below,roof,u.cover.value,u.decked.value*(1-SIDES))
     mirroredSky.value=Math.min(openSky.value,1-u.decked.value)
     u.adaptation.value=lighting?.adaptation??0
     const gloom=storm?.gloom??0
