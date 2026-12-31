@@ -101,7 +101,8 @@ export const reviewedRegional:readonly string[]=['f1a77fb76f8a85f436e9ecf68ec59a
   'd26b435347f473330814302ae0c31ca260e4cac8d019515f0109562de5f527cb',
   '8989dc353ae55e235a2b5cd121e049d09e97cb515620ee47dcc69192d1cce22b',
   '93488413f1f03896457379a8b90f6d9d9e726531766765154db974f6d93100b3',
-  '2a6bfffed24944f1a0eef963f0f14bd2cf75eafde829decb1acfc60a0750c344']
+  '2a6bfffed24944f1a0eef963f0f14bd2cf75eafde829decb1acfc60a0750c344',
+  '87dc8da8ad2516affa8ee1ad72e2608d76ecb8672fefa308f4d5c2286fcc9d1f']
 
 /** On its own, because a function made inside `cityFiles` would keep the bytes there as long as the city. */
 const instead=(own:string,bytes:ArrayBuffer,load:(name:string)=>Promise<ArrayBuffer>)=>(name:string)=>
