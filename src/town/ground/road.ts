@@ -15,6 +15,8 @@ const IRON=vec3(.074,.066,.058)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
 const AGED=vec3(.58,.575,.545)
 const CONCRETE=vec3(.091,.083,.0565),RUST=vec3(.066,.045,.025),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
+/** How much paler dust and years of sun make dry asphalt by day. It gives back a tenth of the light then, and half as much when wet or by lamplight. */
+const PALE=.6
 /** The slots of a grate end before its frame, in metres from the middle. */
 const FRAME=.19
 /** Metres from the eye beyond which nobody can tell what lies in the road. */
@@ -201,7 +203,7 @@ export function carriageway(){
     tar.mulAssign(strip.oneMinus())
     // By day the dry road is pale with dust. By night and in rain it is what lies below.
     const dusty=clean.mul(night.oneMinus()),shoulder=gutter.mul(.37)
-    const dust=age.mul(.36).add(grain).add(.13).add(gutter.mul(smoothstep(.46,.79,fines.r.mul(.6).add(speck.mul(.4)))).mul(1.6)).sub(shoulder)
+    const dust=age.mul(.36).add(grain).add(PALE).add(gutter.mul(smoothstep(.46,.79,fines.r.mul(.6).add(speck.mul(.4)))).mul(1.6)).sub(shoulder)
     const bare=age.mul(1.14).add(polish.mul(.16)).sub(.17).sub(shoulder)
     colour.mulAssign(max(.28,mix(bare,dust,dusty).add(1)))
     colour.mulAssign(tar.mul(-.78).add(1))
