@@ -65,9 +65,9 @@ const deepLamps=(light:Light)=>{
 }
 // A wall behind the opposite roof can still face the sun. Shape the
 // skylight separately so the shadow map defines the lit edge. Projecting
-// stone surrounds and the wall between them see the same clear sky.
+// stone surrounds and the wall between them see the same clear sky. Traced light knows all that, and with this too such walls had half their light.
 export function masonryLight(light:Light,u:SkyUniforms,n:V3,coverage:F=one){
-  const clear=u.sunBright.mul(smoothstep(.26,.64,u.sunDir.y)).mul(one.sub(u.snow))
+  const clear=u.sunBright.mul(smoothstep(.26,.64,u.sunDir.y)).mul(one.sub(u.snow)).mul(one.sub(u.traced))
   const masonry=clear.mul(coverage).mul(one.sub(abs(n.y)))
   light.indirectDiffuse.mulAssign(mix(vec3(1),vec3(.69,.72,.77),masonry))
   light.directDiffuse.mulAssign(mix(vec3(1),vec3(1.19,1.09,.98),masonry))

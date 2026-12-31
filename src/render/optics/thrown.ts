@@ -184,7 +184,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
           // The picture is there already, so this is how many times as much light the place gets with the patch on it.
           const even=mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5)),facing=max(0,dot(n,sun)).toVar()
           If(facing.greaterThan(.01),()=>{facing.mulAssign(sunReaches(p.add(n.mul(.1))))})
-          const under=even.mul(mix(u.lift,1,facing.mul(8).min(1))).add(u.beam.mul(facing))
+          const under=even.add(u.beam.mul(facing))
           out.assign(u.beam.mul(best.w).div(max(under,.001)).mul(smoothstep(HALF*.7,HALF*.95,z).oneMinus()).mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())))
         })
       })
