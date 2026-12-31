@@ -28,7 +28,7 @@ import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,frontSky,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from '../../render/wear.js'
 import {BALD,CLIMB,LEVEL,SHEER,TREAD,WALKS,baldness,dryness,patchAt,skyOnGrass,turfTone,wayUpAt} from '../flora/sward.js'
-import {barkChips,bedAfar,compost,stoneDust} from './mulch.js'
+import {barkChips,bedAfar,compost,stoneDust,useOf} from './mulch.js'
 import {bareEarth} from './earth.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -919,7 +919,7 @@ export function createGround(u:GroundUniforms){
       albedo.mulAssign(one.add(bent.mul(one.sub(smoothstep(48,initialLevel.deep?148:85,reach)))))
     })
     // Fallen leaves gather in drifts, thinner on the paths, where feet and brooms move them.
-    If(autumn.greaterThan(0).and(snow.lessThan(.01)).and(vegetation.or(id.equal(9))).and(reach.lessThan(initialLevel.compact?10:90)),()=>{
+    If(autumn.greaterThan(0).and(snow.lessThan(.01)).and(vegetation.or(id.equal(9)).or(initialLevel.compact?bool(false):among(id,5,15))).and(reach.lessThan(initialLevel.compact?10:90)),()=>{
       const drift=smoothstep(.36,.72,scatter.mul(.34).add(patina.mul(.4)).add(speck.mul(.26))).mul(select(id.equal(9),.3,1)).toVar()
       const patch=q.mul(8.3).toVar(),seed=as4(grains.load(ivec2(fract(floor(patch).div(256)).mul(256)))).rgb.toVar()
       const offset=fract(patch).sub(.5).add(seed.xy.sub(.5).mul(.31)).toVar()
@@ -1170,6 +1170,7 @@ export function createGround(u:GroundUniforms){
           slid.assign(path.mul(.6))
           soil.assign(max(soil,path.mul(.85)))
         })
+      }).ElseIf(id.equal(5),()=>{soil.assign(one.sub(smoothstep(34,60,reach)).mul(.92))
       }).ElseIf(among(id,6,10,11,16,19,23,24).and(reach.lessThan(26)),()=>{
         // Shoes carry sand from a worn place onto the paving beside it. It lies thinly, and first in the joints.
         const drift=vec2(grown(p,67),grown(p,67,.41)).sub(.5).mul(.34).add(vec2(patina,grown(p,1.7)).sub(.5).mul(.3)).toVar()
@@ -1185,7 +1186,10 @@ export function createGround(u:GroundUniforms){
       If(soil.greaterThan(.01),()=>{
         const earth=bareEarth({p,footprint,sun:u.sunDir.xz.div(max(length(u.sunDir.xz),.001)),grown,slid,lot:cell=>as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256))))})
         // Wet earth is dark. A few puddles stand in the hollows of what is trodden hard, and the rest of the rain drains away.
-        If(vergeGrass.and(water.greaterThan(0)),()=>{
+        // A square of sand is paler than a worn lawn, and as firm.
+        earth.colour.mulAssign(select(id.equal(5),vec3(1.5,1.5,1.52),vec3(1)))
+        const trampled=vergeGrass.or(id.equal(5)).toVar()
+        If(trampled.and(water.greaterThan(0)),()=>{
           const deep=earthPool(patina,grown(p,HOLLOW)).add(grown(p,13).sub(.5).mul(.02)).sub(one.sub(rain).mul(.12)).toVar()
           earth.colour.mulAssign(one.sub(water.mul(smoothstep(-.16,.02,deep).mul(.3).add(.34))))
           pool.assign(smoothstep(.0,.02,deep).mul(soil).mul(water).mul(one.sub(slid)).mul(smoothstep(.985,.995,normalLocal.y)).mul(one.sub(smoothstep(24,34,reach))))
@@ -1197,9 +1201,21 @@ export function createGround(u:GroundUniforms){
         look.recess.mulAssign(one.sub(soil))
         // Bare earth has no share in the light that blades catch from the sky. With it the last grass on a worn place stood out like camouflage.
         look.grass.mulAssign(one.sub(smoothstep(0,.6,soil)))
-        moisture.assign(select(vergeGrass,select(pool.greaterThan(0),.22,0),moisture))
-        look.soaked.assign(select(vergeGrass,soaked({rain,snow},reach).mul(pool),look.soaked.mul(one.sub(soil))))
+        moisture.assign(select(trampled,select(pool.greaterThan(0),.22,0),moisture))
+        look.soaked.assign(select(trampled,soaked({rain,snow},reach).mul(pool),look.soaked.mul(one.sub(soil))))
       })
+    })
+    if(!initialLevel.compact)If(among(id,5,15).and(snow.lessThan(1)).and(reach.lessThan(140)),()=>{
+      const wander=vec2(grown(p,.9),grown(p,.9,.37)).sub(.5).mul(1.6).toVar()
+      const other=(x:number,z:number)=>select(material(ivec2(clamp(groundUV.add(vec2(x,z).add(wander).mul(origin.z)).add(1),vec2(0),dim.sub(1)))).equal(id),0,1)
+      const edge=other(1.1,0).add(other(-1.1,0)).add(other(0,1.1)).add(other(0,-1.1)).mul(.5).min(1).toVar(),use=useOf({p,footprint,grown},edge)
+      const shown=one.sub(snow).mul(one.sub(smoothstep(80,140,reach))).toVar()
+      // Rain and rakes leave broad patches of fine and of coarse sand.
+      albedo.mulAssign(patina.sub(.5).mul(.34).add(grown(p,.071,.19).sub(.5).mul(.42)).mul(shown).add(1))
+      albedo.mulAssign(mix(vec3(1),vec3(.74,.71,.68),use.firm.mul(shown).mul(.85)))
+      albedo.mulAssign(mix(vec3(1),vec3(.62,.59,.56),use.wheels.mul(shown).mul(.8)))
+      const green=mix(vec3(.05,.075,.024),vec3(.13,.135,.05),grown(p,23)).mul(mix(vec3(1),vec3(1.5,1.05,.7),autumn))
+      albedo.assign(mix(albedo,green,use.weeds.mul(shown).mul(.85)))
     })
     // The quarter-metre wear map follows the rails. Its channels
     // switch to tyre pressure and footprints when snow settles.

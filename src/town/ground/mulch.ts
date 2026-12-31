@@ -30,6 +30,19 @@ export function stoneDust(ground:Ground,base:V3,edge:F){
   return {colour,lean}
 }
 
+/** What use leaves on an open square of sand or soil, each from 0 to 1. People cross it on the same ways, which are firm and dark there. A
+ * van has been here. Weeds come up at the rim, where the `edge` is 1, and here and there in the middle. */
+export function useOf({p,grown,footprint}:Pick<Ground,'p'|'grown'|'footprint'>,edge:F){
+  const ragged=grown(p,1.3).sub(.5).mul(.05).add(grown(p,7).sub(.5).mul(.03)).toVar()
+  const walked=(scale:number,shift:number)=>smoothstep(.05,.012,abs(grown(p,scale,shift).sub(.5).add(ragged)))
+  const firm=max(walked(.047,.13),walked(.081,.57).mul(.7)).toVar()
+  const across=dot(p,vec2(.91,.41)).add(grown(p,.05,.31).sub(.5).mul(15)).toVar(),lane=fract(across.div(37)).mul(37).sub(18.5)
+  const wheels=smoothstep(.2,.07,abs(abs(lane).sub(.79)).add(ragged)).mul(smoothstep(.42,.6,grown(p,.13,.71)))
+  const clump=grown(p,2.7).mul(.5).add(grown(p,11).mul(.3)).add(grown(p,37).mul(.2).mul(one.sub(smoothstep(.02,.06,footprint)))).toVar()
+  const weeds=smoothstep(.63,.74,clump.add(edge.mul(.2)).add(grown(p,.21,.43).sub(.5).mul(.16)).sub(firm.mul(.3)).sub(wheels.mul(.3)))
+  return {firm,wheels,weeds}
+}
+
 /** Chips of pine bark as long as a thumb, lying across each other over the dark between them. */
 export function barkChips({p,footprint,grown,lot,sun}:Ground){
   const colour=vec3(.034,.021,.014).toVar(),lean=vec2(0).toVar()

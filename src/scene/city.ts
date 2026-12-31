@@ -39,6 +39,7 @@ import * as T from 'three'
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 import {centralTrains,createTerminus,terminusStands} from './central-station.js'
 import {trackFinder,type TramWays} from '../town/streets/signals/tracks.js'
+import {moor} from '../town/ground/moorings.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
 import {hills} from '../town/ground/hills.js'
@@ -592,7 +593,8 @@ export class CityView {
     }
     if(mobile)this.orderTrees(true)
     const find=trackFinder(paths.routes??{},SIZE,options.signals)
-    this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
+    const moored=moor(paths,metro?.stations.flatMap(s=>s.entrances)??[],SIZE)
+    this.trams=key=>{const [i,k]=key.split('_').map(Number);return {...find(i*SIZE,k*SIZE),moorings:initialLevel.compact?undefined:moored(key)}}
     this.reader=new TileReader(this.trams,initialLevel.passes===3)
     this.active=new Map()
     this.pending=new Map()
@@ -725,7 +727,7 @@ export class CityView {
   /** Reads a tile and joins its ground to the stations. Between frames it asks whether anybody still wants it. */
   async fetchTile(key:string,budget:()=>number,rest:()=>Promise<unknown>,wanted:()=>boolean){
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key),initialLevel.passes===3)):this.reader.read(key))
+    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,{...this.trams(key),moorings:undefined},initialLevel.passes===3)):this.reader.read(key))
     if(!wanted())return
     if(initialLevel.compact)raw.props=fewer(raw.props,this.trams(key).tracks)
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)

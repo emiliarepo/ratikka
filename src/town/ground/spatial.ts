@@ -1,4 +1,5 @@
 import {tidyCourts} from './courts.js'
+import {layPlanes,type Laid as Relaid} from './planes.js'
 import {fenceWalls} from '../streets/fences/record.js'
 import {pasilaDeck} from '../bridges/pasila/surface.js'
 import {yards} from '../yards/plan.js'
@@ -245,8 +246,10 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
   const packed=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k),edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
-  const version:1=tile.version
-  const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
+  const version:1=tile.version,flights=readFlights(tile.steps,h,i,k)
+  const laid=trams?.moorings&&layPlanes({x:i*SIZE,z:k*SIZE,factor,h,ground,shift,buildings,steps:tile.steps,retaining:tile.retaining},trams.moorings,trams.tracks)
+  if(laid)standOn(laid,i,k,props,plants)
+  const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights,
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},
     lines&&packed?traced({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props,tracks:trams?.tracks,kerbRuns:(tile as {kerbRuns?:unknown}).kerbRuns}):{})
   hydrated.walls?.push(...fenceWalls(hydrated))
@@ -263,6 +266,17 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   return Object.assign(hydrated,{bedrock:fitBedrock(hydrated),roadside:beside})
 }
 
+/** What stood on the ground goes up and down with it. What hangs or lies deeper stays. */
+function standOn({moved,before}:Relaid,i:number,k:number,props:readonly Prop[],plants:readonly Plant[]){
+  for(const row of [...props,...plants]){
+    const prop=typeof row[0]==='string',x=Number(row[prop?1:0])-i*SIZE,z=Number(row[prop?3:2])-k*SIZE
+    if(x<0||z<0||x>SIZE||z>SIZE)continue
+    const by=elevation(moved,x,z)
+    if(!by)continue
+    const at=prop?2:1,y=Number(row[at])
+    if(Math.abs(y-elevation(before,x,z))<.8)row[at]=y+by
+  }
+}
 export function elevation(h:ArrayLike<number>,x:number,z:number,width=193){
   const i=Math.floor(x),k=Math.floor(z),ux=x-i,uz=z-k
   const p=k*width+i,px=ux===0?0:1,pz=uz===0?0:width

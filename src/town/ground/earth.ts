@@ -88,5 +88,6 @@ const GREEN=new Set([0,1,2,3,5,9,14,15])
 export function holds(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,z:number){
   const id=surfaceId(tile,x,z)
   if(!GREEN.has(id))return 1
+  if(id===5)return .5
   return id<2&&trodden((x,z)=>surfaceId(tile,x,z),x,z)>.62?.5:0
 }
