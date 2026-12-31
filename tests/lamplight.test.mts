@@ -4,7 +4,7 @@ import {Group,ShapeUtils,Vector2,Vector3} from 'three'
 import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
-import {closedShops} from '../web/render/weather.js'
+import {trades} from '../web/render/shop-hours.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {FULL,beamSide,cabGlow,darkCar,overhead,passBy,passing,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
@@ -143,9 +143,9 @@ test('a full square keeps its brightest lamps, and a window lights nothing behin
   assert.deepEqual(listed(lamps,square(4,-4)),[])
 })
 
-test('a shop with a name lights the pavement in front, and a café stays open later',()=>{
+test('a shop with a name lights the pavement in front, and a pub stays open later than a café',()=>{
   const cafe={x:4,y:10,width:4,kind:'cafe',name:'Kahvila',id:'n23'},row:StreetRow={wall:[0,0,10,0],shops:[cafe],doors:[]}
-  const [[x,y,z,,,,,,ahead],shuts]=frontLights(row,cafe)[0]
+  const [[x,y,z,,,,,,ahead],plan]=frontLights(row,cafe)[0]
   assert.deepEqual([x,y],[4,11.5])
   assert.ok(z>0&&z<1,'in front of the wall')
   const lamps=new Lamplight()
@@ -156,8 +156,9 @@ test('a shop with a name lights the pavement in front, and a café stays open la
   assert.deepEqual(listed(lamps,square(4,-9)),[])
   assert.equal(ahead,WINDOW,'it shines out of the house and not into it')
   assert.equal(frontLights(row,{...cafe,width:8}).length,2,'a long front has more lamps')
-  assert.ok(shuts>closedShops(23))
-  assert.ok(frontLights(row,{...cafe,kind:'music'})[0][1]<closedShops(23))
+  assert.ok(!trades(plan,21)&&trades(plan,16))
+  const pub={...cafe,kind:'pub'}
+  assert.ok(trades(frontLights({...row,shops:[pub]},pub)[0][1],23))
 })
 
 test('wet streets of a phone mirror six lamps ahead, a tail light among them, and none behind a house',()=>{

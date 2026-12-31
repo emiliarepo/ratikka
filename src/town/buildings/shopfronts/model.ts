@@ -106,16 +106,15 @@ export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:Stre
 
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
- * Places to eat stay open late, and the others shut one by one. */
+ * With each comes the plan by which the shop shuts. */
 export function frontLights({wall:[x0,z0,x1,z1],shops}:StreetRow,shop:StreetRow['shops'][number]):ShopLight[]{
-  const {x,y,width,kind,id,store}=shop
-  const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run,number=Number(id.slice(1))
-  const cool=(looksOf(shops)[shops.indexOf(shop)] as Look|undefined)?.cool??.4
-  const shuts=eatery(kind)?.85:store&&kind==='supermarket'?.78:number*37%80/100
+  const {x,y,width}=shop
+  const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run
+  const {cool,plan}=(looksOf(shops)[shops.indexOf(shop)] as Look|undefined)??{cool:.4,plan:1}
   const count=Math.max(1,Math.round(width/4)),part=width/count
   return Array.from({length:count},(_,i)=>{
     const u=x-width/2+part*(i+.5)
-    return [window(x0+dx*u-dz*.15,y+1.5,z0+dz*u+dx*.15,-dz,dx,part,cool),shuts]
+    return [window(x0+dx*u-dz*.15,y+1.5,z0+dz*u+dx*.15,-dz,dx,part,cool),plan]
   })
 }
 
