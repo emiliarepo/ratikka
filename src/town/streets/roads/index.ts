@@ -274,8 +274,10 @@ function surveyedKerbs(tile:RoadTile,solid:Sink){
       }
       const next=[at(-.02,-.02),at(0,height*.78),at(.024,height),at(.2,height),at(.23,-.02)]
       if(previous){
-        const stone=stones[i%stones.length]
-        const tones=[stone,edge,stone,back]
+        const stone=stones[i%stones.length],north=Math.max(0,(b[0]-a[0])/length)
+        // The sun never reaches a front that looks north. The light there is so blue that grey stone turned navy.
+        const shaded={r:stone.r*(1+.9*north),g:stone.g*(1+.55*north),b:stone.b*(1+.25*north)}
+        const tones=[shaded,edge,stone,back]
         for(let j=0;j<4;j++)solid.quad(previous[j],previous[j+1],next[j+1],next[j],tones[j])
       }
       previous=next

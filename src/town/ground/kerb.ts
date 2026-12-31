@@ -28,6 +28,8 @@ export interface Kerb {
   lean:V2
   /** 1 beside a strip that is too narrow to be raised. It is setts, level with the street. */
   flush:F
+  /** 1 where the stone lies as low as the street, 0 where it stands. Nothing gathers at the foot of a low one. */
+  low:F
 }
 /** Granite of the street. `lot` and `tone`, from 0 to 1, tell one stone from the next, and `crystals` and `clouds` are noise 3 mm and 1 cm wide. */
 export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
@@ -102,7 +104,7 @@ export function dividing(land:TextureNode,uv:V2,factor:F){
  * from the eye would meet the top of the stone or its face, and paints that. Seen from the pavement a kerb shows only its top. */
 export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,night,speck,patina,crystals,clouds,chance}:{lines:Lines;origin:V3;p:V2;height:F
   across:V2;down:V2;dry:F;reach:F;sun:V3;night:F;speck:F;patina:F;crystals:V3;clouds:V3;chance:(cell:V2)=>F}):Kerb{
-  const away=float(-KNOWN).toVar(),stone=float(0).toVar(),face=float(0).toVar(),shade=float(0).toVar(),colour=vec3(0).toVar(),lean=vec2(0).toVar(),flush=float(0).toVar()
+  const away=float(-KNOWN).toVar(),stone=float(0).toVar(),face=float(0).toVar(),shade=float(0).toVar(),colour=vec3(0).toVar(),lean=vec2(0).toVar(),flush=float(0).toVar(),low=float(0).toVar()
   // As far above the ground, the line from the eye is this much closer.
   const shift=p.sub(cameraPosition.xz).mul(HEIGHT).div(cameraPosition.y.sub(height).max(HEIGHT*3)).toVar()
   const near=bool(false).toVar(),way=vec2(1,0).toVar(),k0=float(-KNOWN).toVar(),k1=float(-KNOWN).toVar(),tall=float(0).toVar(),along=float(0).toVar(),level=bool(false).toVar(),mapped=bool(false).toVar()
@@ -128,6 +130,7 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,nigh
       })
     })
     away.assign(k0)
+    low.assign(select(near.or(mapped),smoothstep(.2,.5,tall).oneMinus(),0))
   })
   // The sun has to come over the stone to reach the street beside it. A low one throws a longer shadow than the lines reach, so it fades out before that.
   const shadow=(tall:F,share:(d:F)=>F)=>share(away.add(dot(way,sun.xz).mul(HEIGHT).mul(tall).div(max(sun.y,.06)))).mul(share(away).oneMinus()).mul(smoothstep(-.88,-.6,away))
@@ -147,11 +150,15 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,nigh
     face.assign(share(k0).sub(share(k1)).max(0))
     stone.assign(top.add(face).min(1))
     const up=k0.div(k0.sub(k1).max(.001)).clamp(0,1),front=face.div(stone.max(.001)).toVar()
-    colour.assign(paint({up:up.mul(tall).mul(HEIGHT),face:front,edge:k1,speck,patina,crystals,clouds}))
+    const upright=front.mul(low.oneMinus()).toVar()
+    colour.assign(paint({up:up.mul(tall).mul(HEIGHT),face:upright,edge:k1,speck,patina,crystals,clouds}))
+    // A low stone has a joint of a centimetre before it, not a dark side.
+    colour.mulAssign(smoothstep(.004,pixel.max(.006).add(.004),k0).oneMinus().mul(float(.01).div(pixel).min(1)).mul(low).mul(-.4).add(1))
     // The front edge is worn round, so it takes light from the sky and from the street.
     const round=smoothstep(0,.014,k1).oneMinus().mul(smoothstep(0,.012,pixel).oneMinus().mul(.6).add(.4))
-    lean.assign(way.negate().mul(mix(round.mul(round).mul(1.3),frontLean(night),front)))
-    shade.assign(mix(shadow(tall,share),frontSun(way,sun,night).oneMinus(),face))
+    lean.assign(way.negate().mul(mix(round.mul(round).mul(1.3),frontLean(night),upright)))
+    face.mulAssign(low.oneMinus())
+    shade.assign(mix(shadow(tall,share).mul(low.mul(-.6).add(1)),frontSun(way,sun,night).oneMinus(),face))
   })
   If(near.not().and(mapped),()=>{
     // The stone is a shape of its own here. The street beside it has the same dirt and shade.
@@ -160,7 +167,7 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,nigh
     away.assign(select(k0.lessThan(BELOW),k0.min(-.004),k0))
     shade.assign(shadow(tall,d=>d.div(pixel).add(.5).clamp(0,1)))
   })
-  return {away,stone,face,shade,colour,lean,flush}
+  return {away,stone,face,shade,colour,lean,flush,low}
 }
 
 /** What lies at the foot of a kerb: sand of the winter in tongues of its own width, damp dirt right at the stone, and a weed here and there.
