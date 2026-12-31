@@ -18,9 +18,10 @@ const POLE=vec3(0,.8675,-.4975),NOON=vec3(0,.4975,.8675)
 /** Looks along the arc of a star. */
 const STEPS=9
 
-/** What a camera leaves of a clear blue sky at noon, well above the roofs. It shows it half as bright as the film alone would, and deeper. Only the picture of
- * the sky gets this. The light that falls on the street, the haze and the edge of the sky stay as they are. */
-const BLUE=vec3(.62,.69,.78)
+/** What the picture of a clear noon sky gets above the roofs, so that it comes out of the film as in photographs of the cathedral under a clear June sky: about 70 130 200
+ * above the dome and 110 170 220 beside the columns, against a sunlit white of 225. Red is the channel that a real sky lacks. With too much of it the sky turned grey and
+ * violet. The light that falls on the street, the haze and the edge of the sky stay as they are. */
+const JUNE=vec3(.55,.71,.76)
 
 type Rim=Record<'sunside'|'belt'|'rim'|'sunDir',Node<'vec3'>>
 const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
@@ -127,7 +128,7 @@ export function createAir(u:SkyUniforms,grains:Texture){
   const gradient=Fn(([d]:[Node<'vec3'>])=>{
     const y=clamp(d.y,0,1)
     // Interpolate radiance more gently through the blue / amber transition.
-    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(u.sheer.mul(7.3)).add(5.7))))
+    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(u.sheer.mul(initialLevel.compact?7.3:3.6)).add(5.7))))
     const a=mix(sqrt(u.horizon),sqrt(u.skyMid),air)
     const seen=rimmed(u,d,mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y)).toVar()).toVar(),{value:aloft}=u.aloft
     if(aloft)If(aloft.on.greaterThan(0),()=>{seen.assign(seen.mul(aloft.behind(d)).add(aloft.at(d)))})
@@ -165,13 +166,13 @@ export function createDome(u:SkyUniforms,grains:Texture){
     const d=normalize(varying(positionGeometry)).toVar()
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
-    const deep=initialLevel.passes===3?mix(vec3(1),BLUE,u.noon.mul(u.daylit).mul(smoothstep(.015,.3,h))).toVar():undefined
+    const deep=initialLevel.passes>=2&&!initialLevel.compact?mix(vec3(1),JUNE,u.noon.mul(u.daylit).mul(smoothstep(.015,.42,h))).toVar():undefined
     if(deep)col.mulAssign(deep)
     if(flat)col.assign(flat.streaks(d,h,col))
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
       // The lamps of the city light the air above it, so that every roof has an edge.
-      if(deep)col.addAssign(vec3(...OVER_TOWN).mul(dark).mul(u.shutter).mul(h.mul(-3).exp()))
+      if(initialLevel.passes===3)col.addAssign(vec3(...OVER_TOWN).mul(dark).mul(u.shutter).mul(h.mul(-3).exp()))
       // From above they come into view with their arcs.
       const turning=min(u.arcs.mul(40),1).toVar()
       if(stars){

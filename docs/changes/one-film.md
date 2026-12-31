@@ -1,0 +1,1 @@
+On High and Ultra a sunny noon, a grey day and an evening are now one film. At noon the shade is deeper, white walls keep their cream and their joints, and the sky is deep above and pale at the roofs.
