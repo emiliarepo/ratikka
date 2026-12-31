@@ -65,12 +65,10 @@ def test_dark_street_gets_evenly_spaced_lamps_on_both_walls(tmp_path):
         assert a[1] == b[1] > y and a[0] == b[0] == x
 
 
-@pytest.mark.parametrize('case', ['low wall', 'bridge', 'square', 'lit'])
+@pytest.mark.parametrize('case', ['bridge', 'square', 'lit'])
 def test_unsupported_streets_stay_as_they_were(tmp_path, case, monkeypatch):
     options = {}
-    if case == 'low wall':
-        options['south'] = 8.
-    elif case == 'bridge':
+    if case == 'bridge':
         options['ways'] = [Feature('w1', WAY.g, dict(WAY.p, bridge='yes')),
                            Feature('w2', sh.LineString([(0, 300), (9, 300)]), dict(highway='residential'))]
     elif case == 'square':
@@ -79,6 +77,47 @@ def test_unsupported_streets_stay_as_they_were(tmp_path, case, monkeypatch):
         options['props'] = [['light', x, 5., 104., 0., 1., f'n{x}'] for x in range(5, 190, 20)]
     _, tile = city(tmp_path, **options)
     assert 'lamps' not in tile and tile['props'] == options.get('props', [])
+
+
+def test_street_with_houses_on_one_side_gets_one_row_of_poles(tmp_path):
+    _, tile = city(tmp_path, south=8.)
+    poles = [p for p in tile['props'] if p[0] == 'light']
+    assert 'lamps' not in tile and 5 <= len(poles) <= 8
+    assert all(p[6].startswith('estimated-row:w1:') and p[5] == 1 for p in poles)
+    assert len({p[3] > 100 for p in poles}) == 1
+    xs = sorted(p[1] for p in poles)
+    assert 17 < min(np.diff(xs)) and max(np.diff([0, *xs, T])) < 40
+
+
+def test_the_row_of_poles_stands_away_from_the_houses(tmp_path):
+    _, tile = city(tmp_path, south=8.)
+    poles = [p for p in tile['props'] if p[6].startswith('estimated-row:')]
+    assert len(poles) > 4 and all(p[3] > 100 for p in poles)
+
+
+def test_the_row_of_poles_leaves_gateways_free(tmp_path):
+    def wall(x0, x1, y0, y1, z=90.):
+        a, b, c, d = (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)
+        return [[a, b, c], [a, c, d]]
+    # A wall with a gateway 3.5 m wide and 4 m high at x=60.
+    tri = np.array(wall(0, 58.25, 5, 25)+wall(61.75, T, 5, 25)+wall(58.25, 61.75, 9, 25)+wall(0, T, 5, 25, 78.))
+
+    class Shell:
+        def shell(self, p, reach):
+            return tri
+    town = streetlamps.City.__new__(streetlamps.City)
+    town.around = lambda key: Shell()
+    assert town.in_the_way(np.array([60., 95.]), 5.) and town.in_the_way(np.array([61., 95.]), 5.)
+    assert not town.in_the_way(np.array([80., 95.]), 5.) and not town.in_the_way(np.array([60., 104.]), 5.)
+    assert town.in_the_way(np.array([80., 91.]), 5.), 'right before a wall'
+
+
+def test_a_park_lamp_beside_the_street_keeps_a_pole_away(tmp_path):
+    def near(tile):
+        return [p for p in tile['props'] if p[6].startswith('estimated-row:') and abs(p[1]-60) < 16]
+    _, plain = city(tmp_path/'a', south=8.)
+    _, lit = city(tmp_path/'b', south=8., parks=[(7, 'Valaisinpylväs', 60, 104)])
+    assert near(plain) and not near(lit)
 
 
 def test_merge_keeps_one_lamp_per_survey_position(tmp_path):
@@ -99,7 +138,7 @@ def test_merge_keeps_one_lamp_per_survey_position(tmp_path):
     assert all(sh.Point(p).distance(sh.Point(q)) > 15 for i, p in enumerate(placed) for q in placed[:i])
 
 
-@pytest.mark.parametrize('options', [{}, dict(wide=30, ways=[Feature('w1', WAY.g, dict(highway='primary'))])])
+@pytest.mark.parametrize('options', [{}, dict(south=8.), dict(wide=30, ways=[Feature('w1', WAY.g, dict(highway='primary'))])])
 def test_install_is_repeatable(tmp_path, options):
     register = [(12, 'Valaisin, riippuva', 61., 100.), (13, 'Valaisinpylväs', 140., 105.)]
     _, first = city(tmp_path, register=register, **options)

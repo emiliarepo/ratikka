@@ -363,8 +363,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         })
       }
       // Lamps hang from the ceiling, so what stands on a floor keeps more from it than a beam from the ceiling. Pale walls send light into every
-      // corner, and none is black.
-      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(.1,1,pow(close,mix(1.5,3,smoothstep(.2,.9,dot(n,u.vertical)))))),room))
+      // corner, and none is black. Walls and ceilings also get what the floor throws up, so a rail before a wall leaves no soot on it.
+      const upward=smoothstep(.2,.9,dot(n,u.vertical)).toVar()
+      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(mix(.4,.1,upward),1,pow(close,mix(1.1,3,upward)))),room))
     })
     return out
   })()
@@ -750,8 +751,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.mulAssign(one.sub(dot(vig,vig).mul(.065)))
     })
     // By starlight an eye sees hardly any colour, and what is left leans to blue. Lamps, and whatever they light, keep theirs.
-    if(initialLevel.detail===2)If(mains.gone.greaterThan(0),()=>{
-      const l=luminance(c).toVar(),blind=smoothstep(.02,STARLIT,l.mul(u.exposure).mul(select(film.greaterThan(0),film,1)).mul(open)).oneMinus().mul(mains.gone).mul(.85)
+    if(initialLevel.detail===2)If(mains.eyes.greaterThan(0),()=>{
+      const l=luminance(c).toVar(),blind=smoothstep(.02,STARLIT,l.mul(u.exposure).mul(select(film.greaterThan(0),film,1)).mul(open)).oneMinus().mul(mains.eyes).mul(.85)
       c.assign(mix(c,vec3(.85,1,1.34).mul(l),blind))
     })
     const shown=vec3(0).toVar()
