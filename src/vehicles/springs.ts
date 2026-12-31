@@ -13,7 +13,7 @@ import {x34Spec} from './x34/spec.js'
 import {sparakoffSpec} from './sparakoff/spec.js'
 import {trainTypes} from './commuter/index.js'
 import {isTrain} from './train-type.js'
-import {x54Bogies} from './artic/body.js'
+import {x54Bogies} from './saloon/layout.js'
 import type {Stock} from './stock.js'
 import type {StockGeometry} from './metro-stock.js'
 import type {M300Rail} from './m300/geometry.js'
@@ -26,16 +26,21 @@ export function carSpec(lengths:readonly number[],bogies:readonly number[],rest:
     at-=length
     return {length,at:at+length/2}
   })
-  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.55,tremble:.026,lumps:.85,...rest}
+  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.55,tremble:.026,lumps:.85,heave:1.25,sway:1.15,roll:.8,cant:0,aloof:0,...rest}
 }
-/** Trains lean less: the rails tilt in their bends, and air springs hold them and keep out the knocks. */
-const train={axle:1.25,lean:.016,felt:.36,hard:.26,tremble:.01,lumps:1.3}
+/** A train is heavy on soft springs. It sways slowly and wide, never slower than half a swing a second, which makes people sick. The rails tilt in its
+ * bends and lean it inwards. Each bogie knocks over points on its own. */
+const train={axle:1.25,lean:.016,felt:.36,hard:.4,tremble:.012,lumps:1.3,weight:5,heave:1,sway:.62,roll:.68,cant:.035,aloof:.3}
+/** The old trains ride on steel springs, which let more through. */
+const steel={...train,hard:.5,tremble:.018,lumps:1,heave:1.1,sway:.68}
+/** A Metro train is short in its springs, so it moves less and shakes finer. */
+const metro={...train,hard:.42,tremble:.026,lumps:.5,heave:1.5,sway:1.05,roll:1,cant:.03}
 /** The new trams have rubber in their wheels and tremble less, and finer. */
 const smooth={tremble:.016,lumps:.6}
 function springsOf(stock:Stock,lengths:readonly number[]):CarSpec{
   if(isTrain(stock)){
     const {motor,trailing,shared}=trainTypes[stock].bogies,half=[...motor,...trailing]
-    return carSpec(lengths,[...half,...shared,...half.map(at=>-at)],train)
+    return carSpec(lengths,[...half,...shared,...half.map(at=>-at)],stock==='sm2'||stock==='sm4'?steel:train)
   }
   if(stock==='valmet')return carSpec(lengths,valmetSpec.bogies)
   if(stock==='x34')return carSpec(lengths,x34Spec.bogies,smooth)
@@ -181,7 +186,7 @@ export class Springs{
 }
 
 /** A Metro train. Its cars have two bogies each, and are named from the leading cab. */
-export const metroSpec=({centres,bogie}:StockGeometry):CarSpec=>({...train,weight:2,
+export const metroSpec=({centres,bogie}:StockGeometry):CarSpec=>({...metro,
   bodies:[...centres].reverse().map(at=>({length:22.1,at})),bogies:descending(centres.flatMap(at=>[at-bogie,at+bogie]))})
 
 /** A track that only knows its places, as the springs ask for it. */

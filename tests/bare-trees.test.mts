@@ -140,7 +140,7 @@ test('grown trees stand in for all others, and leaves come and go with the seaso
   await flora.load('spring')
   flora.eye(1,0,135)
   assert.equal(drawn(),plants.filter(([x])=>x<=bareReach()+4).length)
-  const near13=(grove.children as InstancedMesh[]).find(m=>m.visible&&m.geometry===bareTree(13)[0])
+  const near13=(grove.children as InstancedMesh[]).find(m=>m.visible&&m.geometry===bareTree(13)[1])
   assert.ok(near13)
   const {twigs,wood}=near13.geometry.userData as {twigs:number;wood:number},shown=async(season:'summer'|'autumn'|'winter')=>{
     await flora.load(season)

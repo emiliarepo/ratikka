@@ -32,7 +32,7 @@ export interface Lines {readonly side:number;readonly step:number;readonly stree
 
 /** The water on the street around the eye, and all that acts on it. */
 export function createWater(display:Display,{u}:Pick<Sky,'u'>,over:Over,{side,step,street,routes}:Lines){
-  const lamps=display.lamps,ground=createBed(u.grains.value,side,step),field=createField(display,ground.bed),sheet=createSheet(field)
+  const lamps=display.lamps,ground=createBed(u.grains.value,side,step),field=createField(display,ground.bed),sheet=createSheet(field,u.grains.value)
   /** The sky, and the lamps that shine through the drops. A lamp behind water makes all of it shine. */
   const glow:Glow=(p,sight,face)=>{
     const sky=mix(u.skyMid,u.horizon,face?smoothstep(0,.5,reflect(sight,face).y).oneMinus():.45) as unknown as Node<'vec3'>,out=vec3(sky).mul(.8).toVar(),lit=vec3(0).toVar()

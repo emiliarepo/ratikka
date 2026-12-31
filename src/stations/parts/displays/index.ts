@@ -8,6 +8,12 @@ import type {BusConnection,DepartureScreen,StreetPortal} from '../access/street-
 import {Batch,stationFrame,type Station,type Point} from '../platforms/frame.js'
 import {complete,works} from '../../../core/works.js'
 import {hang,Rods} from './overhead.js'
+import {initialLevel} from '../../../render/levels.js'
+
+/** On Ultra a clock and the next trains are in sight from everywhere on the long platforms of the east. */
+const along:Record<string,readonly number[]>=initialLevel.passes===3?{
+  '1000112':[26,74,110],'1000113':[8,50,92,122],'1000114':[26,74,122],
+  '1000115':[20,68,116],'1000116':[24,72,110],'1000117':[66,98,134]}:{}
 
 export function departures(route:MetroRoute,index:number,clock:number,changes?:Adjustments,count=2){
   let from=clock
@@ -317,7 +323,7 @@ function board(routes:MetroRoute[],index:number,quality:'light'|'high'){
   const shell=new Batch(world),faces=new Batch(world,map)
   map.wrapS=RepeatWrapping
   const height=(width-.14)/4+.1
-  const mounts=station.id===tapiolaId?tapiolaScreens:compact?.bays??[x]
+  const mounts=station.id===tapiolaId?tapiolaScreens:compact?.bays??along[station.id]??[x]
   for(const at of mounts){
     shell.box(at,2.4,z,.19,height,width,0x141519)
     for(const k of [-1,1]){

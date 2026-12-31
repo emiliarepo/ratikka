@@ -27,6 +27,7 @@ import struct
 import numpy as np
 
 from .geo import compact, pack, write
+from .own_city import own_city
 
 FILE = re.compile(r'(land|skyline)-(-?\d+)-(-?\d+)\.rc')
 TILE = 192
@@ -238,7 +239,7 @@ def save(city, horizon, files):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('city', type=Path)
+    parser.add_argument('city', type=own_city, help='A folder of its own, not a link')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
     names, out, release = cut(args.city, args.out), args.out or args.city, args.city.parent/'release.json'

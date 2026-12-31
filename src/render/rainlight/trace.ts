@@ -4,11 +4,11 @@ import {Break,Fn,If,Loop,abs,cameraPosition,distance,dot,exp,float,log2,max,min,
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
-import {mirroring} from '../gpu/marks.js'
+import {askedWays,mirroring} from '../gpu/marks.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
-import {streetMet} from './met.js'
 import {LAST,around,coatAround,glassAround,lightAround,lookAround,softAround,sheet,showing,smooth} from './around.js'
+import {noteWay,walkedAt} from './walked.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -105,33 +105,46 @@ export const nearMirrors=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
 })
 /** Metres to the eye within which a pane also shows what stands close before it. */
 const NEAR=26
-// This module and that of the sky need each other, so ask for the triangles only as a shader is built.
-const glass=glassAround(around,initialLevel.passes===3?(p,r,wide)=>streetMet(p,r,wide,float(0)):undefined)
+// When surfaces of the city read its triangles themselves (`streetMet`), an NVIDIA card stopped in the middle of a ride and the page was lost. Only a
+// pass of its own may read them, `walk.ts`, and surfaces look up what that has found.
+const met=walkedAt(around),glass=glassAround(around),glassMet=glassAround(around,met)
+/** What `image` makes of the street along `r`. In the picture of all rays it is only noted, and costs nothing. */
+const noted=(p:V3,r:V3,image:()=>V3):V3=>{
+  if(initialLevel.passes<3)return image()
+  const out=vec3(0).toVar()
+  If(askedWays,()=>{noteWay(p,r)}).Else(()=>{out.assign(image())})
+  return out
+}
+/** What the walk found for a coat, or else what `plain` makes of it. */
+const coated=(p:V3,r:V3,wide:F,plain:()=>V3):V3=>{
+  if(initialLevel.passes<3)return plain()
+  return noted(p,r,()=>{
+    const street=met(p,r,wide).toVar(),image=vec3(0).toVar()
+    If(street.w.lessThan(1),()=>{image.assign(plain())})
+    return mix(image,street.rgb,street.w)
+  })
+}
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
-export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=coatAround(around)
+export const glassMirror=(p:V3,r:V3,wide?:F):V3=>noted(p,r,()=>(initialLevel.passes===3?glassMet:glass)(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide))
+const oldPaint=coatAround(around)
+export const paintMirror=(p:V3,r:V3,wide:F):V3=>coated(p,r,wide.add(SOFT),()=>oldPaint(p,r,wide))
+/** Metres that paint spreads a mirror for each metre on the way, beside what its dirt does. */
+const SOFT=.006
 /** Metres to the eye within which lacquer needs smooth edges. */
 const CLOSE=9
 const coat=lookAround(around)
 /** What new lacquer at `p` shows along `r`: the street itself, a little soft. It takes the looks of a pane without the search for people and posts
  * before it and without its smooth texels, as those cost twice as much and a coat hides them. Where nobody knows what it sees, it is as soft as old paint. */
-export const lacquerMirror=(p:V3,r:V3,wide:F):V3=>{
+export const lacquerMirror=(p:V3,r:V3,wide:F):V3=>coated(p,r,wide,()=>{
   const found=coat(p,r).toVar(),image=vec3(0).toVar(),lost=smoothstep(.02,.09,found.y).toVar()
   // Within some metres of the eye a texel covers many pixels, and slanted edges would come in stairs.
   If(lost.lessThan(1),()=>{
     const there=p.add(r.mul(found.x)).toVar()
     If(distance(cameraPosition,p).lessThan(CLOSE),()=>{image.assign(softAround(around,there,p,found.y,wide))}).Else(()=>{image.assign(lightAround(around,there,p,found.y,wide))})
   })
-  If(lost.greaterThan(0),()=>{image.assign(mix(image,paintMirror(p,r,wide.max(.02)),lost))})
+  If(lost.greaterThan(0),()=>{image.assign(mix(image,oldPaint(p,r,wide.max(.02)),lost))})
   return image
-}
-/** What the coat or a pane of a vehicle at `p` shows along `r`. The rays of Ultra find the street itself, and the slope of the panel bends it. A search through
- * the views jumps wherever they have no picture, and on a flat side those jumps look like crumpled foil. `plain` is that search, for all without the rays. */
-export function bodyMirror(p:V3,r:V3,wide:F,plain:()=>V3):V3{
-  if(initialLevel.passes<3)return plain()
-  const street=streetMet(p,r,wide,float(1)).toVar(),image=street.rgb.toVar()
-  If(street.w.lessThan(.5),()=>{image.assign(plain())})
-  return image
-}
+})
 /** What truly stands along `r`, on Ultra and where `near` holds, and elsewhere what `plain` makes of it. No phone draws the views, so none
  * compiles the way through them. */
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{

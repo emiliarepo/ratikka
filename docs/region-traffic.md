@@ -256,6 +256,8 @@ beside the lane. A tram rings and brakes as it does for a pedestrian.
 A rider waiting behind someone cannot set off through them. A tram waiting on
 a queue lets the cyclist in front of it clear the crossing, even if the driver
 who needs that space has reserved a conflicting turn.
+A stopped tram also lets a cyclist pass if the queue in front of it waits for them, through any number of
+cyclists and drivers in between. The tram could not move before that cyclist does. Other cyclists still wait for the tram.
 At angled crossings, cyclists leave room for an approaching driver to brake.
 
 A stopped bicycle shortens the space beyond the tracks. Count everyone

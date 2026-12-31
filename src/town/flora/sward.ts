@@ -313,11 +313,19 @@ export function tuftShape(){
 /** How many numbers of the index to draw for a cell so many metres away. */
 export const drawn=(away:number)=>away<13?SIMPLE*9+FINE*15:away<26?27:9
 
-export interface Around {t:F;autumn:F;rain:F;snow:F;late:F}
-/** Written for each point of a blade and read for each pixel. */
+export interface Around {t:F;autumn:F;rain:F;snow:F;late:F;night:F}
+/** What a lamp leaves of its light on grass. By day the sky fills a tuft from all sides. A lamp shines from one place, so a blade has a dark
+ * side, and little gets down to its foot: `up` is 0 there and 1 at the tip. The turf below, seen from above, gets the mean of that. */
+const TIPS=.62,FEET=.05
+export const lampOnGrass=(light:Pick<Light,'directDiffuse'>,share:F,night:F,up?:F)=>{
+  light.directDiffuse.mulAssign(mix(1,up?mix(FEET,TIPS,up.mul(up)):float(.42),share.mul(night)))
+}
+/** How much further a blade leans out of the level by night, for the light of a lamp. By day that would make a lawn harsh. */
+const SIDED=1.3
+/** Written for each point of a blade and read for each pixel. The tip is -1 on a fallen leaf, which lies on top and has nothing before it. */
 export const bladeColour=inside('vec3','bladeColour'),bladeTip=inside('float','bladeTip')
 
-export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pixel:F,reach:F){
+export function swardPosition({t,autumn,rain,snow,late,night}:Around,read:(p:V2)=>F,pixel:F,reach:F){
   const one=float(1),grain=(p:V2,pace=1)=>read(p.mul(pace))
   return Fn(()=>{
     const root=attribute<'vec4'>('root','vec4'),kind=attribute<'vec4'>('kind','vec4'),way=attribute<'vec4'>('way','vec4'),shape=positionGeometry,strand=shape.z
@@ -330,11 +338,13 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     // Lose the outer blades of a tuft first. A stalk close by needs its bend, and only its simple blades are drawn far away.
     const last=select(strand.lessThan(.5),1e4,select(strand.lessThan(2.5),26,13)),spare=one.sub(smoothstep(last.mul(.62),last,away.add(pick.mul(2))))
     const stalks=mix(1,select(strand.lessThan(SIMPLE-.5),smoothstep(8,11,away),step(.35,lot(5.3))),seed)
-    const winter=mix(1,seed.add(long.mul(step(.6,lot(8.7)))),snow)
+    // The snow lies higher than a mown lawn and its clumps. Only what grew tall stands out of it.
+    const winter=mix(1,seed.add(long.mul(step(.6,lot(8.7)))).mul(smoothstep(.22,.38,kind.x)),snow)
     const kept=one.sub(smoothstep(reach.mul(.42),reach.mul(.93),away.add(pick.mul(reach).mul(.19)))).mul(spare).mul(stalks).mul(winter).toVar()
     const {tone,lush,patina}=turfTone(p,kind.y,late,grain)
-    // Leaves gather in drifts, most of them at edges, walls and trunks. In summer some of last year's are left there. Close by lie the true ones of `litter.ts`.
-    const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02).mul(smoothstep(8,16,away)),autumn)
+    // Leaves gather in drifts, most of them at edges, walls and trunks. In summer some of last year's are left there. Close by
+    // only the true ones of `litter.ts` lie, as these are bent blades and look like shards.
+    const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02),autumn).mul(smoothstep(8,16,away))
     const fallen=step(one.sub(share),lot(29.3)).mul(leaf).mul(one.sub(snow)).toVar()
     const grown=mix(mix(lot(3.17).mul(.8).add(.42).mul(lush.mul(.75).add(.68)),lot(3.17).mul(.55).add(.55),long),lot(3.17).mul(.4).add(.7),seed)
     // The snow of a whole winter has pressed it flat.
@@ -358,7 +368,7 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     const bend=up.mul(up).toVar(),bow=dot(lean,lean).mul(.3).min(.62).add(hang.mul(lot(27.7).mul(.35).add(.35)))
     const out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).add(ahead.mul(head).mul(up.sub(.66)).mul(tall).mul(.5)).toVar()
 
-    const level=one.sub(calm.mul(.8)).mul(.62)
+    const level=one.sub(calm.mul(.8)).mul(.62).mul(night.mul(SIDED).add(1))
     normalLocal.assign(normalize(vec3(ahead.x.mul(level).sub(way.x),1,ahead.y.mul(level).sub(way.y))))
     const near=one.sub(smoothstep(8,24,away)).toVar(),ink=dryness(tone as V3,length(way.xy)).toVar()
     // Every blade has its own green. Between them stand dead ones.
@@ -373,7 +383,7 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     ink.assign(mix(ink,mix(vec3(.15,.095,.055),yellow,autumn.mul(step(pick,.8))),fallen))
     const top=smoothstep(0,1,up).toVar(),shade=mix(mix(.4,1.24,top).mul(lot(41.3).mul(.34).add(.86)),1,calm.mul(.85))
     bladeColour.assign(ink.mul(mix(shade,lot(41.3).mul(.5).add(.7),fallen)).mul(one.sub(rain.mul(.2))))
-    bladeTip.assign(top.mul(one.sub(fallen)))
+    bladeTip.assign(mix(top,-1,fallen))
     // A leaf rests on the mown tips and hardly rises.
     const height=mix(up.mul(tall).mul(one.sub(bend.mul(bow))),min(kind.x,.09).mul(lot(5.9)).mul(.7).mul(kept).add(up.mul(.012)).add(flutter.mul(kept)),fallen)
     out.addAssign(ahead.mul(fallen).mul(up).mul(.05))
