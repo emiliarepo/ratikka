@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Test</title>
+<body style="font:14px/1.35 monospace;padding:70px 12px;background:#fff;color:#000"><pre id="o" style="white-space:pre-wrap;word-break:break-word"></pre><script>
+function lay(trip, settings) {
+    for (const name of Object.keys(localStorage))
+        if (name.startsWith('ratikka.'))
+            localStorage.removeItem(name);
+    const put = (name, value) => localStorage.setItem('ratikka.v1.' + name, JSON.stringify(value));
+    if (trip)
+        put('session-east-both', trip);
+    put('preferences', settings);
+    // Newer versions change the settings of a phone once. These are already chosen.
+    put('look', 2);
+}
+const news=new URLSearchParams(location.search).get('news'),o=document.getElementById('o')
+if(news){lay(null,{ season: 'winter', weather: 'clear', live: false, time: 77400, reduced: false, muted: true, journeys: 'off', inspectors: false, fps: false });localStorage.setItem('self',JSON.stringify({news:Number(news)}));location.replace('play/')}
+else{const S=JSON.parse(localStorage.getItem('self')??'null');o.textContent=S?'number '+S.news+' '+(S.text??'NOT FINISHED at '+S.at):'nothing'}
+</script></body></html>
