@@ -915,7 +915,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add,tiles:city.ground.tiles})
-  const blizzard=createBlizzard(scene,display,sky,initialLevel,{over:optics.over,powder:answers?.powder,city:{active:city.active,layers:city.layers,height:(x,z,y)=>city.ground.surface(x,z,y).y},routes,casters:optics.casters,standing:[track.stops]})
+  const blizzard=createBlizzard(scene,display,sky,initialLevel,{over:optics.over,city:{active:city.active,layers:city.layers},routes,casters:optics.casters,standing:[track.stops]})
   const falls=cleared&&answers?.powder?createFalls({puffs:winter.puffs,powder:answers.powder.veil,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
   if(answers)life.wildlife.guests.birds=answers.birds
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
@@ -1781,7 +1781,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
       const own=game.walking||isTrain(game.stock)?undefined:ownTram()
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,own)
-      blizzard.lie(step,camera.position,(ctx.below??0)<.5&&!covered,life.cars,own?[...fleet.visible,own]:fleet.visible,game.clock)
+      blizzard.lie(step,camera.position,(ctx.below??0)<.5&&!covered,life.cars,own?[...fleet.visible,own]:fleet.visible)
       if(!level.compact&&level.detail>=1&&!covered&&game.train instanceof Cab)wake.pours(game.clock,step,game.route,game.train)
       if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera,life.cars,own?[...fleet.visible,own]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y),level.passes===3)
       litter?.update(ctx.time,covered||level.detail!==2?undefined:ctx.year?ctx.year.fallen>0?'autumn':undefined:ctx.season==='winter'?undefined:ctx.season,camera.position,wake.near,wetness(ctx),level.passes===3,ctx.year)

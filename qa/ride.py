@@ -106,9 +106,10 @@ RIDES = {
     # The first tram through deep untouched snow: from the pavement before it, from the cab, and behind it.
     **{f'bow-{light}-{name}': ride for light, sky in {'dusk': dict(hour=15.9, weather='overcast', season='winter', blizzard=455, untouched=True),
                                                       'sun': dict(hour=10, weather='clear', season='winter', blizzard=640, untouched=True)}.items() for name, ride in {
-        'street': glide('12-1', 1400, 10, seconds=8, path=[(0, (1462, 6.2, 1.5), (1425, 0, 1.2), 46), (3, (1462, 6.2, 1.5), (1446, .8, .9), 50), (4.6, (1463, 6.2, 1.5), (1460, .8, .8), 62), (8, (1464, 6.2, 1.5), (1492, .5, .8), 58)], **sky),
-        'cab': drive('12-1', 1400, seconds=8, speed=10, **sky),
-        'behind': glide('12-1', 1400, 10, seconds=8, path=[(0, (1392, 3.1, 1.9), (1412, 0, .4), 56), (8, (1440, 2.6, 1.7), (1466, 0, .4), 56)], **sky)}.items()},
+        'near': glide('12-1', 1370, 10, seconds=8, path=[(0, (1425, 4.3, 1.6), (1400, 0, 1), 62), (3, (1425, 4.3, 1.6), (1416, .6, .8), 62), (4.4, (1425, 4.3, 1.6), (1422, .8, .7), 66), (8, (1425, 4.3, 1.6), (1446, .6, .7), 62)], **sky),
+        'street': glide('12-1', 1370, 10, seconds=8, path=[(0, (1428, 9.3, 1.7), (1396, 0, 1.2), 46), (3, (1428, 9.3, 1.7), (1413, .8, .9), 50), (4.6, (1428, 9.3, 1.7), (1424, .8, .8), 60), (8, (1428, 9.3, 1.7), (1450, .5, .8), 56)], **sky),
+        'cab': drive('12-1', 1370, seconds=8, speed=10, **sky),
+        'behind': glide('12-1', 1370, 10, seconds=8, path=[(0, (1362, 3.1, 1.9), (1382, 0, .4), 56), (8, (1410, 2.6, 1.7), (1436, 0, .4), 56)], **sky)}.items()},
     # The whole storm in one shot without a cut: its snow gathers twelve times as fast, and all else keeps its pace.
     'blizzard-long-walk': walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', seconds=28, still=True, blizzard=18, hurry=12),
     'blizzard-long-cab': drive('12-0', 420, 14, 'overcast', 'winter', seconds=28, speed=8, blizzard=18, hurry=12),

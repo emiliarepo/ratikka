@@ -119,10 +119,7 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
     },
     /** Powder that comes down from above. */
     veil(...puff:[clock:number,x:number,y:number,z:number,vx:number,vy:number,vz:number,life:number,from:number,to:number,alpha:number]){pool.add('veil',...puff)},
-    /** Powder that a front throws up. */
-    fling(...puff:[clock:number,x:number,y:number,z:number,vx:number,vy:number,vz:number,life:number,from:number,to:number,alpha:number]){pool.add('drift',...puff)},
     clear(){pool.clear()},
     dispose(){pool.dispose()}
   }
 }
-export type Powder=ReturnType<typeof createPowder>

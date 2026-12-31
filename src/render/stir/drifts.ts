@@ -355,6 +355,8 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     mesh,
     /** The depth of the snow at a place, and how far it is pressed, for other shaders. */
     deepAt,groundAt,
+    /** Whether it has counted all of its streets once. */
+    get ready(){return whole&&known.value===1},
     /** Tracks of those who drove here before. They are pressed as soon as the street lies there. */
     tread(tracks:readonly Passer[]){earlier.push(...tracks)},
     /** Once a picture, before the scene. `ground` and `standing` are what the map from above shows, asked for only when it is drawn. */

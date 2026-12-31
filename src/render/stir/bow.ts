@@ -38,9 +38,11 @@ const GRAVITY=9.81
 /** Metres to a square of the map that says where this strip lies, and squares to a side. */
 const SQUARE=.5,SQUARES=256
 /** Lumps to a row, and all of them. */
-const LUMPS=16,MANY=7200
+const LUMPS=40,MANY=7200
 /** Steps along each sheet and up it. */
 const LONG=110,TALL=16
+/** Layers of the dust along each side, and seconds for which it hangs there. */
+const VEILS=3,HANGS=3.2
 /** The front of a tram: its place, its way and metres a second. */
 export interface Front {x:number;z:number;tx:number;tz:number;speed:number}
 /** Where the snow of the storm lies: its depth, and the ground below it with what kind that is, by their place in the world. */
@@ -83,7 +85,8 @@ export function createBow(display:Display,u:SkyUniforms,lies:Lies,over:Over|unde
       const berm=own.mul(thrown.oneMinus()).toVar(),reach=sqrt(berm).mul(1.1).add(.35).toVar(),x=out.sub(SIDE).div(reach).toVar()
       const near=smoothstep(-.04,.22,x).mul(smoothstep(1,.22,x)).mul(berm.div(reach.mul(.5)))
       const middle=speed.mul(.15).add(SIDE+.4).toVar(),spread=speed.mul(.055).add(.8).toVar(),off=out.sub(middle).div(spread).toVar(),far=off.mul(off).oneMinus().max(0).pow2().mul(own.mul(thrown).mul(1-POWDER).div(spread.mul(16/15)))
-      const added=near.add(far).mul(rough).mul(step(SIDE-.03,out)).mul(step(0,had)).toVar()
+      const fell=near.add(far).toVar(),clods=smoothstep(.56,.8,grain(p,.19).x).mul(.05).add(smoothstep(.6,.85,grain(p,.47).z).mul(.07))
+      const added=fell.mul(rough).add(clods.mul(smoothstep(.008,.05,fell))).mul(step(SIDE-.03,out)).mul(step(0,had)).toVar()
       const lane=smoothstep(SIDE+.02,SIDE-.05,out).toVar(),groove=smoothstep(.13,.07,abs(out.sub(RAIL))),left=min(deep,grain(p,.6).x.mul(.05).add(BELLY-.025)).mul(groove.oneMinus())
       const stays=mix(deep.add(added),left,lane)
       textureStore(picture,spot(row,cell),vec4(deep,stays,taken,smoothstep(.01,.07,added).max(lane.mul(.5)))).toStack()
@@ -152,10 +155,10 @@ export function createBow(display:Display,u:SkyUniforms,lies:Lies,over:Over|unde
     const pose=poseOf(row).toVar(),ahead=vec3(pose.z,0,pose.w),aside=vec3(pose.w.negate(),0,pose.z).mul(side)
     const strong=min(speed,13).mul(smoothstep(.12,.75,much).mul(.45).add(.55)).toVar()
     // It slides up the round front and off it, the top farthest out, so that the crest hangs over. The tram takes some of it along.
-    const rise=strong.mul(up.mul(up.mul(-.2).add(.6)).add(.08)).mul(lot.x.mul(.3).add(.85)).toVar(),wide=strong.mul(up.mul(up).mul(.17).add(.27)).mul(lot.y.mul(.3).add(.85)),along=strong.mul(up.mul(.24).add(.38)).mul(lot.z.mul(.5).add(.75))
-    const drag=.55,gone=one.sub(exp(age.mul(-drag))).div(drag).toVar(),land=lies.ground(pose.xy.add(aside.xz.mul(SIDE))).toVar(),floor_=land.y.add(land.z).toVar()
-    const at=vec3(pose.x,0,pose.y).add(ahead.mul(along.mul(gone).sub(.3))).add(aside.mul(wide.mul(gone).add(SIDE-.12))).toVar()
-    at.y.assign(floor_.add(up.mul(.42).add(.1)).add(rise.mul(gone)).sub(age.mul(age).mul(GRAVITY/2)))
+    const rise=strong.mul(up.mul(up.mul(-.16).add(.45)).add(.07)).mul(lot.x.mul(.3).add(.85)).toVar(),wide=strong.mul(up.mul(up).mul(.16).add(.31)).mul(lot.y.mul(.3).add(.85)),along=strong.mul(up.mul(.24).add(.38)).mul(lot.z.mul(.5).add(.75))
+    const drag=.55,gone=one.sub(exp(age.mul(-drag))).div(drag).toVar(),off=wide.mul(gone).add(SIDE-.12).toVar(),land=lies.ground(pose.xy.add(aside.xz.mul(SIDE))).toVar(),floor_=land.y.add(land.z).add(load(row,floor(side.mul(off.max(SIDE+.1)).add(HALF).div(CELL))).x).toVar()
+    const at=vec3(pose.x,0,pose.y).add(ahead.mul(along.mul(gone).sub(.3))).add(aside.mul(off)).toVar()
+    at.y.assign(floor_.add(up.mul(.22).sub(.04)).add(rise.mul(gone)).sub(age.mul(age).mul(GRAVITY/2)))
     return {at,floor:floor_,way:ahead.mul(along).add(aside.mul(wide)).add(vec3(0,rise.sub(age.mul(GRAVITY)),0))}
   }
   /** The light that snow in the air has there: from the sky and from lamps, what the sun adds, and in the fourth channel how much of that comes through it to the eye. */
@@ -170,7 +173,7 @@ export function createBow(display:Display,u:SkyUniforms,lies:Lies,over:Over|unde
         const onwards=smoothstep(-.2,.98,dot(delta,sight).div(d.sqrt().max(.01))).pow2().mul(1.5).add(.55)
         lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(6)).mul(onwards).mul(select(glow.w.greaterThan(0),.06,1)))
       })
-      light.addAssign(glint(lit.mul(2.4),.7).mul(u.night))
+      light.addAssign(glint(lit.mul(1.5),.7).mul(u.night))
     })
     return {soft:light,sun:vec4(u.sunlight.mul(u.sunBright).mul(open),through)}
   }
@@ -184,9 +187,10 @@ export function createBow(display:Display,u:SkyUniforms,lies:Lies,over:Over|unde
     const skin=new NodeMaterial(),cloth=varyingProperty('vec3','bowCloth'),spent=varyingProperty('float','bowSpent'),world=varyingProperty('vec3','bowWorld')
     Object.assign(skin,{...blend,name:'Sheet of the bow wave'})
     skin.vertexNode=Fn(()=>{
-      const back=positionGeometry.x.mul(positionGeometry.x).mul(pace.mul(1.3).add(.6)).div(CELL).toVar(),row=front.sub(back).toVar(),low=floor(row).toVar(),up=positionGeometry.y,side=positionGeometry.z,where=vec4(2,2,2,1).toVar()
+      const back=positionGeometry.x.mul(positionGeometry.x).mul(pace.mul(1.3).add(.6)).div(CELL).toVar(),row=front.sub(back).max(start.add(1)).toVar(),low=floor(row).toVar(),up=positionGeometry.y,side=positionGeometry.z,where=vec4(2,2,2,1).toVar()
       const time=timeOf(low).toVar(),much=load(low,float(0)).z.toVar(),age=clock.sub(time.x).add(low.sub(row).mul(CELL).div(time.y.max(1))).max(0).toVar()
-      If(low.greaterThan(start).and(much.greaterThan(.05)).and(time.y.greaterThan(THROWS)),()=>{
+      // Its corners all keep their places, or the skin would stretch from those that fly to those that do not.
+      {
         const wave=grain(vec2(low.mul(CELL),side.mul(9)),1.9),wild=grain(vec2(low.mul(CELL),up.mul(1.3).add(side.mul(5))),.7)
         const {at,floor:base}=flight(low,side,up.mul(wave.x.mul(.5).add(.72)),age,much,time.y,vec3(wave.y,wave.z,wild.x))
         // A step between two rows would show as a pleat.
@@ -195,25 +199,25 @@ export function createBow(display:Display,u:SkyUniforms,lies:Lies,over:Over|unde
         const mv=cameraViewMatrix.mul(vec4(at,1)).toVar()
         cloth.assign(vec3(row.mul(CELL),up,side))
         spent.assign(age)
-        some.assign(smoothstep(.05,.5,much).mul(smoothstep(THROWS,7.5,time.y)).mul(smoothstep(base.sub(.08),base.add(.06),at.y)))
+        some.assign(smoothstep(.05,.4,much).mul(smoothstep(THROWS,7.5,time.y)).mul(step(start.add(1.5),row)).mul(smoothstep(base.sub(.05),base.add(.1),at.y)))
         far.assign(mv.z.negate())
         world.assign(at)
         const light=lightAt(at,mv,base)
         lit.assign(light.soft)
         sunny.assign(light.sun)
         where.assign(cameraProjectionMatrix.mul(mv))
-      }).Else(()=>{some.assign(0)})
+      }
       return where
     })()
     skin.fragmentNode=Fn(()=>{
-      const p=vec2(cloth.x.mul(1.3).add(cloth.z.mul(3.7)),cloth.y.mul(1.15).sub(spent.mul(.25))).toVar(),clots=(texture(grit).sample(p.mul(5/256)) as unknown as V4),crumbs=(texture(grit).sample(p.mul(23/256)) as unknown as V4),dust=(texture(grit).sample(p.mul(71/256)) as unknown as V4)
-      const torn=clots.x.mul(.46).add(crumbs.y.mul(.34)).add(dust.z.mul(.2)).toVar(),top=cloth.y
+      const p=vec2(cloth.x.mul(1.9).add(cloth.z.mul(3.7)).add(cloth.y.mul(.5)),cloth.y.mul(.8).sub(spent.mul(.3))).toVar(),clots=(texture(grit).sample(p.mul(5/256)) as unknown as V4),crumbs=(texture(grit).sample(p.mul(23/256)) as unknown as V4),dust=(texture(grit).sample(p.mul(71/256)) as unknown as V4)
+      const torn=clots.x.mul(.36).add(crumbs.y.mul(.38)).add(dust.z.mul(.26)).toVar(),top=cloth.y
       // In films it is a mound that nobody sees through, and only its crest and its end are in rags.
-      const hole=smoothstep(.35,1.2,spent).mul(.6).add(top.pow(4).mul(.42)).add(.02).toVar(),body=smoothstep(hole,hole.add(.2),torn).mul(smoothstep(1,.9,top)).mul(smoothstep(1.3,.9,spent)).toVar()
+      const hole=smoothstep(.3,1.05,spent).mul(.66).add(top.pow(5).mul(.4)).sub(smoothstep(.3,.05,spent).mul(.12)).add(.01).toVar(),body=smoothstep(hole,hole.add(.11),torn).mul(smoothstep(1,.9,top)).mul(smoothstep(1.05,.72,spent)).toVar()
       const soft=clamp(over.rest(far).div(.12).add(.35),0,1),cover=body.mul(some).mul(soft).mul(.97).toVar()
-      const bent=normalize(cross(dFdx(world),dFdy(world))).toVar(),flat=bent.mul(sign(dot(bent,cameraPosition.sub(world)))).toVar(),relief=torn.sub(.5).mul(1.1).add(1).clamp(.6,1.25)
+      const bent=normalize(cross(dFdx(world),dFdy(world))).toVar(),flat=bent.mul(sign(dot(bent,cameraPosition.sub(world)))).toVar(),relief=torn.sub(.5).mul(1.7).add(.97).clamp(.6,1.2)
       // Its body is grey against the sun, and the light comes through where it is thin.
-      const thin=smoothstep(.75,.1,body).add(top.pow(6).mul(.5)).min(1),direct=max(0,dot(flat,u.sunDir)).mul(.75).add(thin.mul(sunny.w).mul(.5))
+      const thin=smoothstep(.75,.1,body).add(top.pow(6).mul(.5)).min(1),direct=max(0,dot(flat,u.sunDir)).mul(smoothstep(1,.4,spent).mul(.6).add(.1)).add(thin.mul(sunny.w).mul(.5))
       return vec4(lit.mul(flat.y.mul(.16).add(.8)).add(sunny.rgb.mul(direct)).mul(relief).mul(cover),cover)
     })()
     const net:number[]=[],net_:number[]=[]
@@ -233,9 +237,9 @@ export function createBow(display:Display,u:SkyUniforms,lies:Lies,over:Over|unde
       const n=float(instanceIndex),row=floor(front).sub(floor(n.div(LUMPS))).toVar(),lot=grain(vec2(row.mul(1.37),n.mod(LUMPS).mul(5.31)).mul(256),1).toVar(),more=grain(vec2(n.mod(LUMPS).mul(3.7).add(.5),row.mul(2.11)).mul(256),1).toVar(),where=vec4(2,2,2,1).toVar()
       const time=timeOf(row).toVar(),much=load(row,float(0)).z.toVar(),age=clock.sub(time.x).toVar(),side=sign(n.mod(2).sub(.5))
       // The more there is and the faster it goes, the more lumps fly.
-      If(row.greaterThan(start).and(much.greaterThan(.04)).and(age.greaterThan(0)).and(age.lessThan(1.5)).and(more.w.lessThan(much.mul(.9).add(.25))).and(time.y.greaterThan(THROWS*.8)),()=>{
+      If(row.greaterThan(start).and(much.greaterThan(.04)).and(age.greaterThan(0)).and(age.lessThan(1.5)).and(more.w.lessThan(much.mul(.9).add(.35))).and(time.y.greaterThan(THROWS*.8)),()=>{
         const {at,floor:base,way:course}=flight(row,side,lot.x.mul(1.25).sub(.12).clamp(0,1),age,much,time.y,vec3(lot.yz,more.x).mul(1.7).sub(.35)),down=at.y.sub(base)
-        const size=more.y.pow(5).mul(.085).add(.011).mul(smoothstep(-.02,.05,down)).toVar(),mv=cameraViewMatrix.mul(vec4(at,1)).toVar(),turn=lot.w.mul(6.28).add(age.mul(more.x.sub(.5)).mul(14)),c=cos(turn),s=sin(turn)
+        const size=more.y.pow(7).mul(.06).add(.008).mul(smoothstep(-.02,.05,down)).toVar(),mv=cameraViewMatrix.mul(vec4(at,1)).toVar(),turn=lot.w.mul(6.28).add(age.mul(more.x.sub(.5)).mul(14)),c=cos(turn),s=sin(turn)
         const smear=cameraViewMatrix.mul(vec4(course,0)).xy.mul(.007).toVar(),off=vec2(positionGeometry.x.mul(c).sub(positionGeometry.y.mul(s)),positionGeometry.x.mul(s).add(positionGeometry.y.mul(c))).toVar(),least=mv.z.negate().mul(.0014).toVar(),drawn=max(size,least)
         mv.xy.addAssign(off.mul(drawn).add(smear.mul(sign(dot(off,smear))).mul(.5)))
         disc.assign(positionGeometry.xy.mul(2))
@@ -257,9 +261,40 @@ export function createBow(display:Display,u:SkyUniforms,lies:Lies,over:Over|unde
     quad.setIndex([0,1,2,2,1,3])
     quad.instanceCount=MANY
     const lumps=new T.Mesh(quad,clod)
-    for(const [i,part] of [sheet,lumps].entries())Object.assign(part,{frustumCulled:false,matrixAutoUpdate:false,renderOrder:30+i})
-    sheet.name='Lumiverho';lumps.name='Lumikokkareet'
-    flying.add(sheet,lumps)
+    // Behind the sheet only the finest stays up, a hand to a knee above the ground, and the wind of the tram draws it out into streaks.
+    const veil=new NodeMaterial(),thread=varyingProperty('vec4','bowThread')
+    Object.assign(veil,{...blend,name:'Dust of the bow wave'})
+    veil.vertexNode=Fn(()=>{
+      const back=positionGeometry.x.mul(positionGeometry.x).mul(pace.mul(HANGS).add(1)).div(CELL).toVar(),row=front.sub(back).max(start.add(1)).toVar(),low=floor(row).toVar(),up=positionGeometry.y,side=sign(positionGeometry.z).toVar(),layer=abs(positionGeometry.z).sub(1).toVar()
+      const time=timeOf(low).toVar(),pose=poseOf(low).toVar(),much=load(low,float(0)).z.toVar(),age=clock.sub(time.x).add(low.sub(row).mul(CELL).div(time.y.max(1))).max(0).toVar()
+      const along=row.mul(CELL).toVar(),lot=grain(vec2(along,layer.mul(7).add(side.mul(3))),2.3).toVar(),tall=age.min(1.6).mul(.16).add(.2).mul(lot.x.mul(.9).add(.55)),out=layer.mul(.55).add(SIDE+.08).add(age.min(2).mul(.32)).add(lot.y.sub(.5).mul(.4)).add(up.mul(.12))
+      const p=pose.xy.add(pose.zw.mul(row.sub(low).mul(CELL))).add(vec2(pose.w.negate(),pose.z).mul(side.mul(out))).toVar(),land=lies.ground(p).toVar(),base=land.y.add(land.z).add(load(low,floor(side.mul(out).add(HALF).div(CELL))).y).toVar()
+      const at=vec3(p.x,base.sub(.03).add(up.mul(tall)),p.y).toVar(),mv=cameraViewMatrix.mul(vec4(at,1)).toVar(),light=lightAt(at,mv,base)
+      // The air beside the tram takes it along for a while.
+      thread.assign(vec4(along.sub(one.sub(exp(age.mul(-1.1))).mul(time.y).mul(.45)),up,layer.mul(5).add(side),age))
+      some.assign(smoothstep(.05,.35,much).mul(smoothstep(THROWS+1,9,time.y)).mul(smoothstep(.12,.5,age)).mul(smoothstep(HANGS,.9,age)).mul(step(-.5,land.w)))
+      far.assign(mv.z.negate())
+      lit.assign(light.soft.add(light.sun.rgb.mul(light.sun.w.mul(.4))))
+      return cameraProjectionMatrix.mul(mv)
+    })()
+    veil.fragmentNode=Fn(()=>{
+      const p=vec2(thread.x.mul(.55).add(thread.z.mul(3.1)),thread.y.mul(.8).add(thread.z)).toVar(),long=(texture(grit).sample(p.mul(vec2(2.1,7).div(256))) as unknown as V4),fine=(texture(grit).sample(p.mul(vec2(9,31).div(256))) as unknown as V4)
+      const streaks=smoothstep(.3,.85,long.x.mul(.7).add(fine.y.mul(.3))),cover=streaks.mul(thread.y.oneMinus().clamp(0,1).pow(1.7)).mul(smoothstep(0,.12,thread.y)).mul(some).mul(.34).mul(clamp(over.rest(far).div(.3),0,1)).toVar()
+      return vec4(lit.mul(cover),cover)
+    })()
+    const low:number[]=[],low_:number[]=[]
+    for(const side of [-1,1])for(let layer=1;layer<=VEILS;layer++){
+      const base=low.length/3
+      for(let a=0;a<=LONG;a++)for(let e=0;e<=3;e++)low.push(a/LONG,e/3,side*layer)
+      for(let a=0;a<LONG;a++)for(let e=0;e<3;e++){const i=base+a*4+e,j=i+4;low_.push(i,i+1,j,j,i+1,j+1)}
+    }
+    const ribbons=new T.BufferGeometry()
+    ribbons.setAttribute('position',new T.Float32BufferAttribute(low,3))
+    ribbons.setIndex(low_)
+    const dust=new T.Mesh(ribbons,veil)
+    for(const [i,part] of [dust,sheet,lumps].entries())Object.assign(part,{frustumCulled:false,matrixAutoUpdate:false,renderOrder:30+i})
+    sheet.name='Lumiverho';lumps.name='Lumikokkareet';dust.name='Lumipöly'
+    flying.add(dust,sheet,lumps)
     over.scene.add(flying)
   }
 

@@ -11,7 +11,6 @@ import {LOOKS,type Look} from '../../render/passing.js'
 import {createBow,type Bow} from '../../render/stir/bow.js'
 import {createDrifts,type Drifts} from '../../render/stir/drifts.js'
 import type {Over} from '../../render/showers.js'
-import type {Powder} from '../../life/answers/powder.js'
 import type {Passer} from '../../render/stir/air.js'
 import type {Sky,SkyTime} from '../../render/weather.js'
 import {BlizzardLots,BlizzardPlan,LENGTH} from './plan.js'
@@ -32,11 +31,11 @@ const TRACKS=62,PIECE=12,ONWARDS=6
 type Routes=Readonly<Record<string,Pick<Route,'pose'|'nearest'|'length'>>>
 type Point={x:number;y:number;z:number}
 interface Tile {field?:Object3D|null;house?:Object3D|null;props?:Object3D|null}
-interface City {/** The ground at a place, near a height. */height(x:number,z:number,y:number):number|undefined;active:ReadonlyMap<string,Tile>;layers:{bridges:Object3D}}
+interface City {active:ReadonlyMap<string,Tile>;layers:{bridges:Object3D}}
 export interface Rules {/** The sky that the player has chosen, and whether it is the real one. */weather:string;live:boolean;/** There is no storm now, whatever the lot says. */away:boolean}
 
 /** A snowstorm over the ride. Everything about it comes from one plan, and here the parts of the picture get what they need of it. */
-export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{city,routes,casters,standing,over,powder}:{over?:Over;powder?:Pick<Powder,'fling'>;city:City;routes:Routes;casters:Pick<Casters,'draw'|'due'|'complete'>;/** What else stands in a street and keeps the wind off. */standing:readonly Object3D[]}){
+export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{city,routes,casters,standing,over}:{over?:Over;city:City;routes:Routes;casters:Pick<Casters,'draw'|'due'|'complete'>;/** What else stands in a street and keeps the wind off. */standing:readonly Object3D[]}){
   const lots=new BlizzardLots(),near=passersOf(routes,NEAR)
   let plan:BlizzardPlan|undefined,drifts:Drifts|undefined,bow:Bow|undefined,t=NaN,ridden=0,chosen='',laid=0
   const trod={x:NaN,z:NaN},pose={} as Pose
@@ -63,8 +62,8 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
   /** Snow before the front of a tram, from 0 to 1, as nobody can ask the card in time. */
   const stands=(x:number,z:number)=>blizzard.rest.value*laid*(opened.has(square(x,z))?.15:1)
   /** The front that pushes snow near the eye. It stays with one tram until that is gone. */
-  function push(dt:number,clock:number,eye:Point,all:readonly Passer[]){
-    if(!drifts)return
+  function push(dt:number,eye:Point,all:readonly Passer[]){
+    if(!drifts?.ready)return
     const fronts=all.filter(one=>one.nose&&one.bulk===1),at=(one:Passer)=>({x:one.x+one.tx*one.half,z:one.z+one.tz*one.half,tx:one.tx,tz:one.tz,speed:one.speed}),before=bow?.front
     const places=fronts.map(at),same=before&&places.find(p=>Math.hypot(p.x-before.x,p.z-before.z)<4),near=same??places.find(p=>Math.hypot(p.x-eye.x,p.z-eye.z)<NEAR.reach)
     if(!bow){
@@ -74,14 +73,7 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
     }
     bow.update(dt,near)
     if(!near)return
-    const much=stands(near.x,near.z),fast=clamp((near.speed-3.2)/6,0,1),rand=Math.random,{x,z,tx,tz,speed}=near,y=city.height(x,z,eye.y)
-    opened.add(square(x-tx*9,z-tz*9))
-    if(!powder||dt<=0||dt>.5||y===undefined)return
-    // The finest of it stays behind the crest and drifts off.
-    for(let n=Math.floor(speed*dt*much*fast*5+rand());n>0;n--){
-      const side=rand()<.5?-1:1,back=rand()*dt*speed+rand()*2.2,out=side*(1.3+.5*back*rand())
-      powder.fling(clock,x-tx*back-tz*out,y+.3+.55*fast*rand(),z-tz*back+tx*out,tx*speed*.22-tz*side*(1+1.4*rand())*fast,.35+.9*rand()*fast,tz*speed*.22+tx*side*(1+1.4*rand())*fast,1.6+2.4*rand(),.5,1.5+1.1*rand(),(.12+.2*rand())*much)
-    }
+    opened.add(square(near.x-near.tx*9,near.z-near.tz*9))
   }
   function rest(){
     blizzard.on.value=blizzard.hard.value=blizzard.gust.value=0
@@ -146,7 +138,7 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
       ctx.towards=[Math.sin(now),Math.cos(now)]
     },
     /** Once a picture, after the vehicles have moved. */
-    lie(dt:number,eye:Point,outside:boolean,cars:Iterable<StreetVehicle>,trams:Iterable<Tram>,clock=0){
+    lie(dt:number,eye:Point,outside:boolean,cars:Iterable<StreetVehicle>,trams:Iterable<Tram>){
       blow(dt)
       if(level.passes!==3||display.api!=='WebGPU')return
       if(!blizzard.deep.value||!outside){drifts?.clear();bow?.clear();trod.x=NaN;return}
@@ -161,7 +153,7 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
         }
         return {ground,standing:above}
       })
-      push(dt,clock,eye,passing)
+      push(dt,eye,passing)
     },
     dispose(){bow?.dispose();drifts?.dispose()},
   }
