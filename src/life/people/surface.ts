@@ -133,7 +133,7 @@ export function surface(){
   const extraRoll=close?hairRoll(ink.g,locks).add(eyeRoll(wet,at.y)).add(clothRoll(ink.g,worn)):undefined
   const warmth=close?stuff.mul(4).clamp(0,1).mul(skin).toVar():undefined
   return {
-    tint,
+    tint,worn:close?worn:undefined,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
     roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(wet.mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
