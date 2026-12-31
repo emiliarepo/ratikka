@@ -1,9 +1,9 @@
 import {DirectionalLight,Material,Matrix4,Mesh,Vector3,type Object3D,type RenderTarget,type Scene} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,cos,dot,float,interleavedGradientNoise,ivec2,max,min,mix,screenCoordinate,select,sin,smoothstep,step,vec2,vec4} from 'three/tsl'
+import {Fn,If,cos,dot,float,ivec2,max,min,mix,select,sin,smoothstep,step,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {matrix,number,triple} from './gpu/nodes.js'
-import {lightMap,passes,pictureNode} from './gpu/passes.js'
+import {lightMap,passes,pictureNode,turnBlended} from './gpu/passes.js'
 import {streetSun,tones} from './rainlight/shaders.js'
 
 type V3=Node<'vec3'>
@@ -34,7 +34,7 @@ export const cabinSun=(world:V3,face:V3)=>Fn(()=>{
     const at=inside.clip.mul(vec4(world.add(face.mul(mix(GRAZED,LIFT,smoothstep(0,.4,dot(face,tones.sunDir))))),1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
     const here=smoothstep(0,.04,min(edge.x,edge.y)).mul(step(0,edge.z)).toVar()
     If(here.greaterThan(0),()=>{
-      const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()
+      const turn=turnBlended()
       const beside=(i:number,n:number)=>{
         const angle=turn.add(i*2.399963)
         return vec2(cos(angle),sin(angle)).mul(Math.sqrt((i+.5)/n)).mul(inside.metre.xy)
