@@ -86,6 +86,7 @@ import {WorkCars} from '../travel/workcars.js'
 import {createYard} from '../vehicles/workcars/index.js'
 import {createFarTrains} from '../vehicles/long-distance/index.js'
 import {passingGlass} from '../render/rainlight/fronts.js'
+import {createSkins} from '../town/buildings/skin/map.js'
 import {createRainlight} from '../render/rainlight/index.js'
 import {pane as windowPane} from '../render/rainlight/shaders.js'
 import {createSurroundings} from '../render/rainlight/views.js'
@@ -641,7 +642,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await nextPaint()
   await tidy()
   if(idle)await idle()
-  const details=decorate(city,fronts,compact?undefined:sky.u)
+  const details=decorate(city,fronts,compact?undefined:sky.u),skins=initialLevel.passes===3?createSkins(fronts):undefined
   if(details.units)scene.add(details.units.group)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(western)metro=Object.assign(western.base,western.extension)
@@ -1665,6 +1666,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     part('what stands and moves')
     details.update(ctx)
     details.units?.step(camera.position,{lacking,unseen:display.unseen,season:ctx.season,day:ctx.day})
+    skins?.step(camera.position.x,camera.position.z,city.active.values(),details.units?.all())
     track.update(camera,ctx)
     if(started&&!tileBuilt)restMore(performance.now())
     const indoors=onTram&&!menu&&INSIDE.includes(game.view)
@@ -1947,7 +1949,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
-    skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+    skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,flags,days,photoDays,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}

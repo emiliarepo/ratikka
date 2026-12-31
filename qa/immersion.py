@@ -172,6 +172,12 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }
+  // The skin of the nearest wall takes a processor most of a minute.
+  if(s.skins?.state==='working'){
+    for(let i=0;i<720&&s.skins.state==='working';i++)await new Promise(done=>setTimeout(done,250))
+    if(s.skins.state!=='here')throw Error('No skin')
+    for(let i=0;i<60;i++){s.frame(1e-3,{});await new Promise(requestAnimationFrame)}
+  }
   // `after` is the weather that follows, once what fell lies.
   if(v.after){
     for(let i=0;i<20;i++)s.frame(1,{})
