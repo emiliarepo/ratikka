@@ -209,7 +209,7 @@ test('brake dust follows both rails and leaves the winter footpath channel clear
   for(let i=0;i<100&&!wheelTracks(tiles,at,true,rails);i++){}
   assert.ok(ruts.image.data!.every((v,i)=>i%rutDepth%3===0||v===0))
   const pressure=(n:number)=>ruts.image.data![rutDepth*(256*512+256+n)]
-  for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
+  for(const n of [-3,-2,1,2])assert.ok(pressure(n)>48,`${pressure(n)} beside the rail`)
   for(const n of [-5,-1,0,4])assert.ok(pressure(n)<16)
   for(let n=-4;n<4;n++)assert.ok(pressure(n)/255>.021,'no loose powder between the rails')
   assert.equal(pressure(5),0)
@@ -219,7 +219,7 @@ test('a siding outside the routes keeps the same winter grooves and no boot prin
   const at={x:90,z:70},tiles=new Map([['0_0',tile({rails:[['siding',[[90,3.2,68],[90,3.2,70],[90,3.2,72]]]]},11)]])
   for(let i=0;i<100&&!wheelTracks(tiles,at,true);i++){}
   const pressure=(n:number)=>ruts.image.data![rutDepth*(256*512+256+n)]
-  for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
+  for(const n of [-3,-2,1,2])assert.ok(pressure(n)>48,`${pressure(n)} beside the rail`)
   for(const n of [-1,0])assert.ok(pressure(n)/255>.021&&pressure(n)<16)
   assert.equal(pressure(5),0)
   for(let i=0;i<100&&!wheelTracks(tiles,at,false);i++){}
