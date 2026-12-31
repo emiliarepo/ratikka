@@ -256,9 +256,11 @@ export function streetHall(root:Group,m:StationBatch,glass:Batch,kit:RingKit<Avi
   // Steel posts keep people in line before the steps, with a light for each direction.
   for(let k=0;k<=LANES;k++){
     const r=WELL*(k*2/LANES-1)
-    m.axis(p,r,.55,1.5,.12,1.1,.12,0xa9adaf)
-    m.axis(p,r,.95,.55,.09,1.9,.09,0xa9adaf)
-    m.beam(xyz(p,r,.9,.55),xyz(p,r,.5,1.5),.05,.05,0xa9adaf)
+    m.solid.whole(()=>{
+      m.solid.axis(p,r,.55,1.5,.12,1.1,.12,0xa9adaf)
+      m.solid.axis(p,r,.95,.55,.09,1.9,.09,0xa9adaf)
+      m.solid.beam(xyz(p,r,.9,.55),xyz(p,r,.5,1.5),.05,.05,0xa9adaf)
+    })
     if(k<LANES)m.glow.axis(p,r+.02,1.86,.62,.08,.08,.04,k?0x4dff7c:0xff3a2c)
   }
   // White balloons hang over the hall, and are seen from the street through the glass.
