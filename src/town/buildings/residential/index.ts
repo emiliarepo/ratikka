@@ -242,7 +242,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       // A slab house has its balconies in towers, whether the city surveyed it or not.
       const towers=modelled()&&!area&&(!!b.mesh||styled?.finish.type==='block')&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&ordinary(b)&&!b.decorationCut&&slabHouse({...b,base:b.base,top:b.top})
       if(styled?.finish.type==='block'&&!area){
-        decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof,homes,towers)
+        decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof,homes,towers,rows)
       }else if(styled&&!area&&['shop','hall','pavilion'].includes(styled.finish.type??'')){
         decorateHall(styled.finish,tile,level===0,solids,!!styled.roof)
       }else if(styled&&!area&&styled.finish.type==='outbuilding'){
