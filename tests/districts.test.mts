@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {classifyDistrict,DISTRICT_PROFILES,resolveFacadeSpec,type DistrictId} from '../web/town/buildings/residential/districts.js'
 import {fitsWallSpan,layout,type Residence} from '../web/town/buildings/residential/layout.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
-import {clearRuns} from '../web/town/buildings/residential/trim.js'
+import {clearRuns,decorateWalls} from '../web/town/buildings/residential/trim.js'
 import {paintedWalls} from '../web/town/buildings/index.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 import * as T from 'three'
@@ -192,6 +192,29 @@ test('no band of a wall runs across the window or the door of a shop',()=>{
   const [low,next]=bands(painted.storey-2)
   assert.deepEqual(low,[])
   assert.ok(next.some(o=>o.to-o.from>20),'the floors above keep theirs')
+})
+
+test('the moulded ledge of Ultra keeps off the glass of shops too, and no short piece hangs beside one',()=>{
+  const [x,z]=[-576,-3072],b={...boxBuilding(0,0,26,14,20,{kind:'functional',year:1936,floors:6}),facade:'plaster'}
+  b.rings=[[[[x+96-13,z+96-7],[x+96+13,z+96-7],[x+96+13,z+96+7],[x+96-13,z+96+7]]]]
+  const painted=paintedWalls(b,x+96,z+96)!,wall=painted.walls.find(w=>w.hi-w.lo>25)!,a=wall.at(wall.lo,0),c=wall.at(wall.hi,0),tile={key:'test',x,z,i:0,k:0,factor:1,dim:194,h:new Int16Array(193*193),ground:new Uint8Array(194*194),blocked:new Uint8Array(4657),edgePixels:{},props:[],plants:[],buildings:[b]} as unknown as Tile
+  const spec=resolveFacadeSpec({x,z,kind:b.kind,facade:b.facade,year:b.year,floors:b.floors,seed:b.seed})
+  assert.ok(spec.stringCourse)
+  /** The metres of ledge on this wall, with a shop from 2 to 9 m and one from `from` to 23 m, `y` above the foot of the house. */
+  const ledge=(y:number,from:number)=>{
+    let long=0
+    const shop=(l:number,h:number,id:string)=>({x:(l+h)/2,y,width:h-l,kind:'cafe',name:'Kahvila',id})
+    const fit=(part:string,[px,,pz,dx,dz]:readonly number[],[w]:readonly number[])=>{
+      if(part==='course'&&dx*wall.dx+dz*wall.dz>.99&&Math.abs((pz-a.z)*wall.dx-(px-a.x)*wall.dz)<.3)long+=w
+      return []
+    }
+    decorateWalls(b,b,tile,true,[],spec,[{wall:[a.x,a.z,c.x,c.z],shops:[shop(2,9,'n1'),shop(from,23,'n2')],doors:[],street:null}],{fit} as unknown as Parameters<typeof decorateWalls>[7])
+    return long
+  }
+  const level=painted.storey-3.2
+  assert.ok(Math.abs(ledge(level,16)-6.3)<.4,'a long piece between two shops stays')
+  assert.equal(ledge(level,11),0,'a short one goes')
+  assert.equal(ledge(painted.storey-2,16),0,'none runs across the glass')
 })
 
 test('a sloping foundation leaves the coping level and adds no windows or doors',()=>{

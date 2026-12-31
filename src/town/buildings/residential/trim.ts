@@ -51,6 +51,8 @@ function mitre(walls:readonly PaintedWall[],wall:PaintedWall,side:'left'|'right'
 
 /** How high the glass and the doors of a shop reach above the pavement. */
 const PANE=2.75
+/** A ledge that ends at a shop is this long at least. */
+const STUB=4
 /** The parts of a wall that shops and the doors between them take, from the pavement up. Their signs hang out a little `beside` them. */
 function shopSides(wall:PaintedWall,rows:readonly StreetRow[],beside=.06){
   const {x,z}=wall.at(wall.lo,wall.bottom),{dx,dz}=wall
@@ -150,16 +152,21 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       return grade
     }
     const shops=shopSides(wall,rows)
+    /** Where a ledge between two floors runs, with `beside` as what the shops take. Where the street climbs so far that it would run across
+     * the glass of a shop, this wall has none, and no short piece hangs alone beside a shop. */
+    const ledges=(bottom:number,top:number,beside:readonly Opening[])=>{
+      if(shops.some(o=>bottom<o.bottom+1+PANE&&top>o.bottom+1))return []
+      const cuts=beside.filter(o=>o.top>bottom&&o.bottom<top)
+      return clearRuns({openings:[...wall.openings,...beside]},wall.lo+.04,wall.hi-.04,bottom,top)
+        .filter(([left,right])=>right-left>=STUB||!cuts.some(o=>Math.abs(o.right-left)<.1||Math.abs(o.left-right)<.1))
+    }
     const band=(bottom:number,top:number,out:number,depth:number,color:number,foot?:number)=>{
       if(foot===undefined&&bottom<footing()+.12)return
-      // A shop or its door covers the line between two floors. Where the street climbs so far that the line would run
-      // across the glass, the ground floor of this wall has none, as pieces between the shops would hang there alone.
-      if(foot===undefined&&shops.some(o=>bottom<o.bottom+1+PANE&&top>o.bottom+1))return
-      for(const [left,right] of clearRuns({openings:[...wall.openings,...shops]},wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot)
+      for(const [left,right] of foot===undefined?ledges(bottom,top,shops):clearRuns({openings:[...wall.openings,...shops]},wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot)
     }
     /** A moulding in lengths of about 2 m, with a mitre at the corners of the house. `simple` draws what stands there for a length. */
     const mould=({fit}:Fitter,part:string,y:number,high:number,trim:number|Color,reach:number,simple:(left:number,right:number,solids:Instance[])=>void,deep=1)=>{
-      for(const [from,to] of clearRuns({openings:[...wall.openings,...shopSides(wall,rows,.3)]},wall.lo+.04,wall.hi-.04,y,y+high)){
+      for(const [from,to] of ledges(y,y+high,shopSides(wall,rows,.3))){
         const left=from<wall.lo+.05?wall.lo:from,right=to>wall.hi-.05?wall.hi:to,n=Math.max(1,Math.round((right-left)/2)),long=(right-left)/n
         const spot=(u:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,wall.dx,wall.dz] as const},middle=spot((left+right)/2)
         if(!wall.covers(from,to,y,y+high)||!inside(b,middle[0]+wall.dz*.28,middle[2]-wall.dx*.28)||inside(b,middle[0]-wall.dz*.28,middle[2]+wall.dx*.28))continue
