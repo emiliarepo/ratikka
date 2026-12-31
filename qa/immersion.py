@@ -178,12 +178,12 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     if(v.speed)g.train.s=v.at+v.speed*(i-n)/hz
     s.frame(1/hz,{})
   }
-  // `fall` lets a 'lump' or a 'veil' of snow come down so many metres ahead, above and to the right of the eye, and the picture is taken so many seconds later.
+  // `fall` lets a 'lump' or a 'veil' of snow come down so many metres ahead, above and to the right of the eye, and shows it so many seconds later. It begins in the past, as the clock stands still while the camera flies on its own.
   if(v.fall&&s.falls){
     const [kind,ahead,up,right,wait]=v.fall,e=s.camera.matrixWorld.elements,l=Math.hypot(e[8],e[10]),f={x:-e[8]/l,z:-e[10]/l},{x,y,z}=s.camera.position,at={x:x+f.x*ahead-f.z*right,y:y+up,z:z+f.z*ahead+f.x*right}
-    if(kind==='lump')s.falls.lump(g.clock,at,s.city.ground.surface(at.x,at.z).y,{x:-f.z,z:f.x},1.6)
-    else s.falls.veil(g.clock,at,2,4,150)
-    for(let i=0;i<wait*60;i++)s.frame(1/60,{})
+    if(kind==='lump')s.falls.lump(g.clock-wait,at,s.city.ground.surface(at.x,at.z).y,{x:-f.z,z:f.x},1.6)
+    else s.falls.veil(g.clock-wait,at,2,4,150)
+    for(let i=0;i<8;i++)s.frame(1e-3,{})
   }
   const gl=s.gl
   if(gl.getError()||s.city.failed.size)throw Error('Failed scene')

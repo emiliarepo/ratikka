@@ -988,6 +988,13 @@ export function createGround(u:GroundUniforms){
         if(cleared)look.cover.assign(max(look.cover,spill))
       })
     })
+    // New snow lies on a gravel path too, and feet press it grey in patches.
+    if(uneven)If(id.equal(9).and(snowedIn.greaterThan(.01)),()=>{
+      const trod=smoothstep(.3,.75,patina.mul(.6).add(speck.mul(.4))),lain=snowedIn.mul(u.snow).mul(smoothstep(.02,.3,snowedIn.add(fines.r.sub(.5).mul(.3)))).toVar()
+      albedo.assign(mix(albedo,vec3(...SNOW).mul(mix(.82,.6,trod)).mul(fines.g.sub(.5).mul(.16).add(1)),lain.mul(.96)))
+      lies.assign(max(lies,lain.mul(.9)))
+      look.cover.assign(max(look.cover,lain))
+    })
     if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(u.snow.lessThan(.3)),()=>{
       const width=max(.005,footprint).toVar(),clear=one.sub(smoothstep(18,32,reach))
       // Loose road grit and windblown leaves settle along the kerb.

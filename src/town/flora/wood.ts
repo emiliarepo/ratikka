@@ -186,10 +186,13 @@ export class WoodMaterial extends SheenMaterial {
         // The storm pressed clumps of it into the bark of the side that it met, more of them low down. They fall off within hours.
         const world=vec4(out,0).mul(cameraViewMatrix).xyz.toVar(),beside=vec2(world.x.mul(laidBy.y).sub(world.z.mul(laidBy.x)).mul(radius).add(kind.y.mul(61)),place.y).toVar()
         const speck=(x:number,y:number)=>texture(grit,beside.mul(vec2(x,y)).div(256)) as unknown as Node<'vec4'>
-        const clump=speck(7,3.1).x.mul(.65).add(speck(27,17).y.mul(.35)),meets=dot(world.xz,laidBy).negate()
-        const stuck=smoothstep(0,.12,meets.mul(.75).add(clump.mul(1.8)).add(exp(height.mul(-.35)).mul(.35)).sub(rough.mul(.25)).add(piled.mul(.55)).sub(2.1)).mul(thick).mul(u.broadleaf.oneMinus()).toVar()
-        colour.assign(mix(colour,vec3(.78,.83,.9),stuck))
-        relief.addAssign(stuck.mul(.012))
+        const fine=speck(27,17).toVar(),clump=speck(7,3.1).x.mul(.65).add(fine.y.mul(.35)),meets=dot(world.xz,laidBy).negate()
+        const deep=meets.mul(.75).add(clump.mul(1.8)).add(exp(height.mul(-.35)).mul(.35)).sub(rough.mul(.25)).add(piled.mul(.55)).sub(2.1).toVar()
+        const stuck=smoothstep(0,.12,deep).mul(thick).mul(u.broadleaf.oneMinus()).toVar()
+        // It thins out towards its rim, where the bark shows through, and is lumpy in the middle.
+        const body=smoothstep(0,.5,deep).toVar()
+        colour.assign(mix(colour,vec3(.8,.85,.92).mul(body.mul(.3).add(.7)).mul(fine.z.sub(.5).mul(.22).add(1)),stuck))
+        relief.addAssign(stuck.mul(body.mul(.03).add(fine.z.mul(.012)).add(.006)))
         sunk.assign(mix(sunk,1,stuck))
       }
       // Blades of grass and fallen leaves lean against its foot.
