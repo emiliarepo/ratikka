@@ -17,6 +17,7 @@ import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
 import {createExposure} from './exposure.js'
+import {NOON,photo} from './photographer.js'
 import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
@@ -262,7 +263,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.015*dry,full*(1-sky.u.night.value)))
+    const shot=photo.value=clear*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
+    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry+NOON.contrast*shot,.27+.15*dull-.18*clear-.08*wet-.1*dry+NOON.meet*shot,.3*(clear+dry)+NOON.bend*shot,.015*dry+NOON.toe*shot,full*(1-sky.u.night.value)))
     if(!ctx.exposed)exposure?.release()
     try{
       kept?.check()
