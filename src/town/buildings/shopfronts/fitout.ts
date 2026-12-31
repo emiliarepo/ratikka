@@ -1,10 +1,11 @@
 import {Color,Vector3} from 'three'
 import {TRADES} from './room.js'
 import {furnishRoom} from './interior.js'
-import type {Look} from './looks.js'
+import type {Awning,Build,Look} from './looks.js'
 import {eatery} from './model.js'
 import {BOARD} from '../solid/fronts.js'
 import {doorPaint,moulded,type Fit,type Fitter,type Spot} from '../residential/units.js'
+import type {Season} from '../../../render/weather.js'
 import type {Age} from '../residential/sashes.js'
 
 /** Metres from the camera within which a shop has a real front. */
@@ -12,11 +13,17 @@ export const REACH=42
 /** The height of the glass and of the board with the name over the pavement, how deep the stage behind it is drawn, and where its floor starts. */
 export const HEAD=2.72
 const DEEP=.95,GLASS=.095
+/** What a window shows of each time of year. */
+const seasonal=(kind:string,seed:number):Readonly<Record<Season,readonly string[]>>=>{
+  const eats=eatery(kind)||['bakery','florist','supermarket','convenience','greengrocer'].includes(kind)
+  return {winter:[seed%3?'stars':'arch',eats?'arch':'sledge'].filter((p,i,all)=>all.indexOf(p)===i),spring:['tulips'],summer:[eats?'flowers':'beach'],autumn:[eats?'pumpkins':'satchel']}
+}
 const wares:Readonly<Record<typeof TRADES[number],readonly string[]>>={
-  cafe:['table','cakes','table'],clothes:['bust','plinths','bust'],food:['bottles','cakes'],books:['books','plinths'],flowers:['flowers'],salon:['bottles','plinths'],
-  pub:['table','bottles'],pharmacy:['bottles'],glasses:['plinths','bottles'],
+  cafe:['table','cakes','table'],clothes:['bust','plinths','bust'],food:['bottles','cakes'],books:['books'],flowers:['flowers'],salon:['bottles','flowers'],
+  pub:['table'],pharmacy:['bottles'],glasses:['eyesteps'],
 }
 const cloths=[0x7d2f2a,0x2d4a63,0x3f5a41,0xc79a3c,0x3a3640,0xb8846a,0x6d2c48,0xcfc4ae].map(c=>new Color(c))
+const pavings=[0x6d6a64,0x8a4a36,0xb7ae9c,0x3b4246].map(c=>new Color(c))
 const metals=[0x14181a,0x2b2119,0x1b2a27,0x3b3d3e].map(c=>new Color(c))
 
 export interface ShopFront {
@@ -24,7 +31,8 @@ export interface ShopFront {
   spot:(along:number,up?:number)=>Spot
   width:number
   /** The panes between two mullions, as they are drawn far away. */
-  count:number;trade:number;kind:string;seed:number;paint:number;timber:boolean;awning:boolean
+  count:number;trade:number;kind:string;seed:number;paint:number;timber:boolean;awning:Awning
+  build:Pick<Build,'sign'|'porch'>
   /** Its door, and at which end that is. */
   door?:{wide:number;side:number}
   /** The share of shops that are shut when this one shuts. */
@@ -32,6 +40,8 @@ export interface ShopFront {
   look:Pick<Look,'light'|'night'>
   /** From 0 to 1, for the paint of its walls. */
   chance:number
+  /** The stone of its house. */
+  stone:Color
   /** Takes the space from so many to so many metres behind the wall, if that is free. */
   depth:(from:number,to:number)=>boolean
 }
@@ -46,7 +56,7 @@ export interface Cut {coat:Color;cuts:readonly number[];entry?:number}
 
 /** Puts a real front on a shop: frames, glass and a door in the opening, a stage with goods and lamps behind the glass. The room
  * that the panes paint moves to the back of the stage. */
-export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,door:entry,shuts,look,chance,depth}:ShopFront):Place&Cut&{back?:number}{
+export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,build:{sign,porch},door:entry,shuts,look,chance,depth,stone}:ShopFront):Place&Cut&{back?:number;porch:number}{
   // A narrow shop has a shallow stage, or whoever comes along the street sees only its side wall.
   const deep=Math.min(1,Math.max(.6,width*.25)/DEEP),out=GLASS*(deep-1)
   const style=timber?'timber':'metal',coat=timber?new Color(paint):metals[seed%metals.length],canvas=new Color(paint)
@@ -55,6 +65,9 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
   const put=(part:string,along:number,up:number,size:readonly [number,number],more:Fit={})=>fit(part,spot(along,up),size,{...shop,about:along,...more})
   // The panes share what the door leaves.
   const door=entry?.wide??0,left=(entry?.side??1)<0,from=-width/2+(left?door:0),rest=width-door,n=Math.max(1,Math.min(count,Math.round(rest/1.3))),bay=rest/n
+  const shopEnd=DEEP*deep-out,to=DEPTHS.slice(seed%3).map(metres=>shopEnd+metres).find(end=>depth(.12,end))
+  // A door that is set back stands where the room begins.
+  const recess=to&&porch&&door&&width>3.6?shopEnd-GLASS+.01:0
   const cuts=Array.from({length:n+1},(_,i)=>from+i*bay)
   for(let i=0;i<n;i++)put('bay-'+style,from+(i+.5)*bay,0,[bay,HEAD],{opening:'square'})
   put('stage-'+style,from+rest/2,0,[rest,HEAD],{deep,out})
@@ -62,33 +75,52 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
   if(door){
     const at=(left?-1:1)*(width-door)/2
     cuts.splice(left?0:n+1,0,(left?-1:1)*width/2)
-    put('entry-'+style,at,0,[door,HEAD],{opening:'square'})
-    put('lobby',at,0,[door,HEAD],{deep,out})
+    if(recess)put('porch',at,0,[door,HEAD],{opening:'square',deep:recess,coat:pavings[seed%pavings.length]})
+    put('entry-'+style,at,0,[door,HEAD],recess?{out:-recess}:{opening:'square'})
+    if(!recess)put('lobby',at,0,[door,HEAD],{deep,out})
   }
-  put('fascia',0,HEAD,[width,BOARD-HEAD],{coat:canvas})
-  const floor=timber?.46:.29,own=wares[TRADES[trade]??'clothes']
-  // Something for each metre and a half of the stage, and a lamp above it.
-  const places=Math.max(1,Math.round(rest/1.75)),each=rest/places
-  for(let i=0;i<places;i++){
-    const u=from+(i+.5)*each,ware=own[(seed+i)%own.length],goods=cloths[(seed*3+i*5)%cloths.length]
-    put(ware,u,floor,[1,1],{trim:goods,wide:Math.min(1,each/1.9),deep:Math.min(deep,each/1.9)})
-    if(ware==='bust'&&each>1.5)put('bust',u+.62,floor,[1,1],{trim:cloths[(seed+i*3+2)%cloths.length],wide:.95,deep:.95})
+  if(sign==='board')put('fascia',0,HEAD,[width,BOARD-HEAD],{coat:canvas})
+  else{
+    // The windows of the house stay behind a board. A band of its stone hides them where there is none.
+    put('lintel',0,HEAD,[width,.62],{trim:stone,bay:[shop.bay[0]+128,shuts,0,0]})
+    if(sign!=='stone')put(sign,0,HEAD+.02,[width-.1,sign==='slim'?.41:.58],{coat:canvas,out:.1})
+  }
+  const floor=timber?.46:.29,own=kind==='shoes'?['shoesteps']:wares[TRADES[trade]??'clothes']
+  // Goods in a few groups with room between them, as a window dresser sets them: something tall, something low a little in front, and a price.
+  // One group is of the season.
+  const groups=Math.max(1,Math.round(rest/2.5)),span=rest/groups,festive=groups>1?seed%groups:-1,dice=(k:number)=>(seed*7+k*13)%11/10-.5
+  const low=trade===TRADES.indexOf('clothes')&&kind!=='shoes'
+  for(let i=0;i<groups;i++){
+    const u=from+(i+.5)*span+dice(i)*Math.max(0,span-1.7)*.5,goods=cloths[(seed*3+i*5)%cloths.length],size={wide:Math.min(1,span/1.9),deep:Math.min(deep,span/1.9)}
+    if(i===festive){
+      for(const [season,parts] of Object.entries(seasonal(kind,seed)))for(const part of parts)put(part,u,part==='stars'?HEAD:floor,[1,1],{trim:goods,season:season as Season,...size})
+      continue
+    }
+    const ware=low?'bust':own[(seed+i)%own.length]
+    put(ware,u,floor,[1,1],{trim:goods,...size})
+    if(low){
+      if(span>1.6)put('bust',u-.5,floor,[1,1],{trim:cloths[(seed+i*3+2)%cloths.length],wide:.94,deep:deep*.8})
+      put('block',u+.5,floor,[1,1],{trim:cloths[(seed+i+4)%cloths.length],...size})
+    }
     if(ware==='table')put('pendant',u+.1,HEAD,[1,1])
+    else put('card',u+(low?.2:dice(i+3)*.5),floor,[1,1],{deep:1})
   }
+  // Too small for a group of its own, the season still has a corner.
+  if(festive<0&&seed%2)put('stars',from+rest*.7,HEAD,[1,1],{season:'winter',wide:.8})
   const spots=Math.max(2,Math.round(rest/.9))
   for(let i=0;i<spots;i++)put('spot',from+(i+.5)*rest/spots,HEAD-.035,[1,1])
-  if(awning)put('awning',0,HEAD,[width,.6],{trim:canvas})
-  else if(timber||eatery(kind))for(let i=0,k=Math.max(2,Math.round(width/1.6));i<k;i++)put('swan',-width/2+(i+.5)*width/k,HEAD+.5,[1,1])
-  const shopEnd=DEEP*deep-out,to=DEPTHS.slice(seed%3).map(metres=>shopEnd+metres).find(end=>depth(.12,end))
+  // Without a deep board its cloth begins at the wall.
+  if(awning)put('awning',0,HEAD,[width,.6],{trim:canvas,out:sign==='board'?0:-.16,bay:[shop.bay[0]+(awning===1?128:0),shuts,0,0]})
+  else if(sign==='board'&&(timber||eatery(kind)))for(let i=0,k=Math.max(2,Math.round(width/1.6));i<k;i++)put('swan',-width/2+(i+.5)*width/k,HEAD+.5,[1,1])
   if(to){
     const [,,,dx,dz]=spot(0),ways={out:[1,0],right:[0,1],left:[0,-1],in:[-1,0]} as const
     furnishRoom((part,u,behind,size,way='out',{hue=0,up=0,...more}={})=>{
       // Its own axes along the wall and out of it, after the turn.
       const [c,s]=ways[way],[px,py,pz]=spot(u,up),ax=dx*c+dz*s,az=dz*c-dx*s,X=u*c+behind*s,Z=u*s-behind*c
       fit(part,[px+dz*behind,py,pz-dx*behind,ax,az],size,{...shop,...more,about:X,away:Z,wall:[-dz,dx],bay:[look.light+8*look.night+32+(way==='out'||way==='in'?0:64)+128*hue,shuts,0,0]})
-    },{trade,seed,chance,width,from:shopEnd,to,door:entry?.side??0})
+    },{trade,kind,seed,chance,width,from:shopEnd,to,door:entry?.side??0})
   }
-  return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH,back:to?undefined:shopEnd+.08,coat,cuts,entry:door?left?0:n:undefined}
+  return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH,back:to?undefined:shopEnd+.08,coat,cuts,entry:door?left?0:n:undefined,porch:recess}
 }
 /** The street door of a house between its shops, with its frame and its lamp. */
 export function houseDoor({fit}:Fitter,{age,seed}:{age:Age;seed:number},spot:ShopFront['spot']):Place{

@@ -126,9 +126,9 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   assert.equal((gathered.slice(gathered.indexOf('for (')).match(/textureLoad|textureSample/g)??[]).length,2,'each of the many taps reads the two small pictures once')
 })
 
-test('on Ultra every lamp ahead still draws its line in the wet road once the shader is built',async()=>{
+for(const [name,step] of [['High',2],['Ultra',3]] as const)test(`on ${name} every lamp ahead still draws its line in the wet road once the shader is built`,async()=>{
   const before=levels.indexOf(initialLevel)
-  startGraphics(levels.findIndex(({passes})=>passes===3))
+  startGraphics(levels.findIndex(({passes})=>passes===step))
   try{
     const {display,shaders,reset}=await makeDisplay()
     display.lamps=new Lamplight()

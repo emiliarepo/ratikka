@@ -66,6 +66,8 @@ import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {blowing,type Squall} from '../render/wind.js'
 import {createBlades} from '../town/flora/blades.js'
+import {BED,createBeds} from '../town/flora/beds.js'
+import {planted} from '../town/places/karhupuisto/index.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
@@ -282,6 +284,8 @@ export class CityView {
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
   blades:ReturnType<typeof createBlades>
+  /** Flower beds, plant by plant. A phone keeps their pictures. */
+  beds:ReturnType<typeof createBeds>|undefined
   banks:ReturnType<typeof createBanks>
   eaves:ReturnType<typeof createRoofs>
   horizon:ReturnType<typeof makeHorizon>
@@ -526,6 +530,8 @@ export class CityView {
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,
       (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
     this.layers.terrain.add(this.blades.group)
+    this.beds=this.mobile?undefined:createBeds(this.flora.uniforms,this.terrain.removed,planted)
+    if(this.beds)this.layers.terrain.add(this.beds.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed,
       ({x,z})=>deckTops(this.ground.levels,x+SIZE/2,z+SIZE/2,SIZE/2).flatMap(({streets})=>streets),tile=>this.buildings.entrances.get(tile))
     this.eaves=createRoofs(this.terrain.shared)
@@ -870,6 +876,7 @@ export class CityView {
     let {plants}=tile
     for(const station of this.scenery)plants=station.plants?.({key:tile.key,plants})??plants
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
+    if(!this.mobile)plants=plants.filter(([x,,z,,kind])=>kind!=='flower'||surfaceId(tile,x,z)!==BED)
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&(this.level.compact||this.lod().high>34)
     const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
@@ -1122,6 +1129,7 @@ export class CityView {
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.terrain.shared.late.value=ctx.season==='summer'?drought(ctx.date):0
     this.blades.update(camera,this.active,this.level.grassReach,ctx.season)
+    this.beds?.update(camera,this.active,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile
     this.banks.update(camera.position,this.active,snowy,simple)
     this.eaves.update(camera.position,this.active,snowy,simple)

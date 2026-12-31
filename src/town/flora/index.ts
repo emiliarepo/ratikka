@@ -296,5 +296,5 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     timber?.dispose()
     close?.dispose()
   }
-  return {makeTile,feet,low,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0,able?:(mesh:InstancedMesh)=>boolean)=>{for(const select of nearby)select(x,z);grove?.follow(x,z,able);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,feet,low,grove:grove?.group,update,load,ready,detail,dispose,uniforms,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0,able?:(mesh:InstancedMesh)=>boolean)=>{for(const select of nearby)select(x,z);grove?.follow(x,z,able);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }
