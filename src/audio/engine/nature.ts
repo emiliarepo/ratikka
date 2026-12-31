@@ -197,8 +197,8 @@ export class Event{
       const f=noise.between(.85,1.2),creak=noise.chance(.5)
       if(creak)for(let i=0;i<7;i++)hits.add({hz:noise.between(620,760)*f,level:db(74),seconds:.05,delay:i*.075+noise.share()*.02,attack:.004})
       hits.add({hz:92*f,end:58*f,level:db(100),seconds:.24,delay:.9,attack:.003})
-      hits.add({hz:410*f,q:1.4,level:db(98),seconds:.12,delay:.9,attack:.001})
-      hits.add({hz:1900*f,q:3,level:db(88),seconds:.05,delay:.96,attack:.001})
+      hits.add({hz:410*f,q:1.4,level:db(92),seconds:.12,delay:.9,attack:.003})
+      hits.add({hz:1900*f,q:3,level:db(79),seconds:.05,delay:.96,attack:.003})
     }
     hits.run(out)
     return out

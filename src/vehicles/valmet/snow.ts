@@ -19,11 +19,15 @@ export function bumperSnow(parent: T.Group, materials: Materials, t: number, see
     const z = FACE + (PAD + 0.008 - FACE) * Math.sin((f * Math.PI) / 2), y = TOP - 0.022 * f ** 6 + Math.max(0, high(x)) * Math.sqrt(1 - f * f) * (1 + 0.25 * (1 - f));
     return [x, y, t * z];
   });
-  if (seed % 3 === 0) for (let n = 0; n < 8; n++) {
-    const x = -0.52 + n * 0.145 + 0.07 * drift(n * 3.1 + seed, 5), long = 0.13 + 0.2 * drift(n * 5.7, seed), thick = 0.008 + 0.006 * drift(n * 1.9, seed + 4);
+  const luck = (n: number, k: number) => Math.abs(Math.sin(n * 127.1 + seed * 311.7 + k * 74.7) * 43758.5) % 1;
+  // Water runs together, so they hang in groups with gaps between them. Few are long.
+  if (seed % 3 === 0) for (let n = 0; n < 17; n++) {
+    if (luck(Math.floor(n / 2), 1) < 0.2 || luck(n, 2) < 0.2) continue;
+    const x = -0.6 + n * 0.075 + 0.05 * (luck(n, 3) - 0.5), long = 0.05 + 0.3 * luck(n, 4) ** 1.8, thick = 0.005 + 0.022 * long + 0.003 * luck(n, 5);
     b.grid(ice, 9, 12, (i, j) => {
       const f = j / 11, a = (i / 8) * Math.PI * 2, r = thick * (1 - f) ** 0.7 * (1 + 0.22 * Math.sin(f * 23 + n));
-      return [x + r * Math.cos(a), TOP - 0.03 - long * f, t * (PAD + 0.006 + r * Math.sin(a))];
+      // Milky where it froze to the snow, clear and dark at its tip.
+      return [x + r * Math.cos(a), TOP - 0.03 - long * f, t * (PAD + 0.006 + r * Math.sin(a)), 1.35 - 0.6 * f];
     });
   }
   b.finish();

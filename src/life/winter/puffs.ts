@@ -8,12 +8,11 @@ import {SNOW} from '../../render/materials.js'
 import {particles} from '../../render/particles.js'
 import {cornerSun} from '../../render/sun-at.js'
 
-/** Breath, falling sand, sand lying on the rail, snow thrown by a plough, sparks, and snow that the wind draws out of a crown or that falls off a
- * roof. Only Ultra has the last two. */
-export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'|'steam'|'powder'|'lump'
+/** Breath, falling sand, sand lying on the rail, snow thrown by a plough, sparks, and lumps of snow that fall off a roof. Only Ultra has the last. */
+export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'|'steam'|'lump'
 /** Where steam comes from. */
 export type Steam='door'|'skin'|'flue'
-const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark','steam','powder','lump']
+const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark','steam','lump']
 
 /** White snow in the shade under a clear sky, beside the same in the sun. */
 const SHADE=vec3(.66,.74,.88)
@@ -27,7 +26,7 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
   material.vertexNode=Fn(()=>{
     const born=attribute<'vec4'>('born','vec4'),motion=attribute<'vec4'>('motion','vec4'),look=attribute<'vec4'>('look','vec4')
     const corner=positionGeometry,age=u.tm.sub(born.w).toVar(),life=motion.w,f=clamp(age.div(max(life,.0001)),0,1).toVar()
-    const lies=look.z.equal(2),falls=cleared?among(look.z,1,3,5,8):among(look.z,1,3,5),drifts=cleared?look.z.equal(7):undefined,place=vec4(2,2,2,1).toVar()
+    const lies=look.z.equal(2),falls=cleared?among(look.z,1,3,5,7):among(look.z,1,3,5),place=vec4(2,2,2,1).toVar()
     // Far from the middle of the city these numbers grow too large for the noise, and it comes out as nothing.
     const seat=born.xz.mul(3).add(born.w)
     own.assign(cleared?fract(seat.div(32)).mul(32):seat)
@@ -35,10 +34,10 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     at.assign(corner.xy.mul(2))
     // A lump stays whole until it bursts.
     const fades=select(lies,one.sub(smoothstep(.7,1,f)),smoothstep(0,.08,f).mul(one.sub(f)).mul(one.sub(f.mul(.4))))
-    alpha.assign(look.w.mul(cleared?select(look.z.equal(8),one.sub(smoothstep(.94,1,f)),fades):fades))
+    alpha.assign(look.w.mul(cleared?select(look.z.equal(7),one.sub(smoothstep(.94,1,f)),fades):fades))
     If(age.greaterThanEqual(0).and(age.lessThan(life)),()=>{
       // Air stops a puff within half a metre. Sand and snow just fall.
-      const p=born.xyz.add(motion.xyz.mul(select(drifts?falls.or(drifts):falls,age,one.sub(exp(age.mul(-2.2))).div(2.2)))).toVar()
+      const p=born.xyz.add(motion.xyz.mul(select(falls,age,one.sub(exp(age.mul(-2.2))).div(2.2)))).toVar()
       p.y.subAssign(select(falls,age.mul(age).mul(4.9),float(0)))
       const size=mix(look.x,look.y,sqrt(f)).toVar(),view=vec4(0).toVar()
       If(lies,()=>{
@@ -66,17 +65,14 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     If(steams.or(kind.lessThan(.5)).or(kind.greaterThan(2.5).and(kind.lessThan(4.5))),()=>{
       r.addAssign(wisp(at.mul(1.7).add(own)).sub(.35).mul(.9).add(wisp(at.mul(4.3).add(own.yx)).sub(.5).mul(.4)))
     })
-    // Powder is a veil without an edge, and a lump has corners.
+    // A lump has corners.
     if(cleared)If(kind.greaterThan(6.5),()=>{
-      const whole=kind.greaterThan(7.5),torn=wisp(at.mul(select(whole,1.6,1.4)).add(own)).sub(select(whole,.3,.5)).toVar()
-      r.addAssign(torn.mul(select(whole,1.15,1.3)))
+      r.addAssign(wisp(at.mul(1.6).add(own)).sub(.3).mul(1.15))
     })
     r.greaterThan(1).discard()
     const flies=(rest:()=>void)=>cleared?If(kind.greaterThan(6.5),()=>{
-      // Fine grains drift in it, and it thins out before the edge of its square. A lump is dark below.
-      const lump=kind.greaterThan(7.5),grains=wisp(at.mul(7).add(own.mul(5))).mul(wisp(at.mul(2.6).sub(own.yx))).mul(2.2).add(.12)
-      const white=vec3(...SNOW).mul(select(lump,at.y.mul(.3).add(.72),at.y.mul(.12).add(.94))).mul(mix(vec3(1),vec3(.25,.28,.34),u.night))
-      look.assign(vec4(white,alpha.mul(select(lump,smoothstep(0,.12,round),round.mul(round).mul(grains)))))
+      // It is dark below.
+      look.assign(vec4(vec3(...SNOW).mul(at.y.mul(.3).add(.72)).mul(mix(vec3(1),vec3(.25,.28,.34),u.night)),alpha.mul(smoothstep(0,.12,round))))
     }).Else(rest):rest()
     flies(()=>{If(kind.greaterThan(5.5),()=>{
       const soft=one.sub(max(r,0))

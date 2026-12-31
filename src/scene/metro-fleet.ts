@@ -317,7 +317,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         springs?.clear()
         car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left',
           springs&&(()=>springs.ride(pathOfRail(track),beds[direction],{s:row.s,facing:1,speed:row.speed},dt,still&&player)))
-        springs?.hang(player)
+        springs?.hang(player,player)
         if(player){
           own=car
           entertain(car)

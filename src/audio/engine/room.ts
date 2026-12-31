@@ -129,14 +129,31 @@ export class Around{
     return input
   }
 }
-/** Out in the city, and inside a car. In a room this small each echo comes back within milliseconds. Lengths that share a
+/** The lowest tones come up from the ground on all sides. Each ear gets the same with another turn of its waves, so one speaker loses nothing. */
+export class Ground{
+  private readonly blur:readonly Blur[]
+  private readonly low:readonly [Low,Low]
+  private readonly deep=new Float32Array(BLOCK)
+  constructor(rate:number){
+    this.blur=[.0113,.0197,.0293].map(s=>new Blur(s*rate))
+    this.low=[new Low(rate,240),new Low(rate,240)]
+  }
+  run(input:Float32Array,left:Float32Array,right:Float32Array,much:number){
+    const {deep,low:[a,b]}=this
+    for(let i=0;i<BLOCK;i++)deep[i]=b.run(a.run(input[i]))
+    let x:Float32Array=deep
+    for(const blur of this.blur)x=blur.run(x)
+    for(let i=0;i<BLOCK;i++){left[i]+=much*x[i];right[i]-=much*x[i]}
+  }
+}
+/** Out in the city, once more in the city, and inside a car. Eight lines hold so few pitches that a long tail rings like a pipe, so a computer hears two halls at once. In a room this small each echo comes back within milliseconds. Lengths that share a
  * step agree on one pitch, and then the room sings it over everything, whatever the wheels do. */
-export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
+export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],beyond=[.0251,.0317,.0349,.0447,.0509,.0601,.0641,.0827],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
 
 /** How a body takes up the shaking of its wheels, near 45, 70, 125, 180 and 300 Hz. Rubber and springs keep the lowest from it. */
-type Body=readonly [number,number,number,number,number]
-const usual:Body=[.06,1.8,2.5,.7,.8],bodies:Partial<Record<Machine,Body>>={
-  x34:[.1,.8,.6,.7,1.2],valmet:[.1,2,1.9,.9,2.6],sparakoff:[.2,.9,1.5,.8,1]}
+type Body=readonly [low:number,body:number,boom:number,drone:number,ring:number,level:number]
+const usual:Body=[.06,1.8,2.5,.7,.8,1],bodies:Partial<Record<Machine,Body>>={
+  x34:[.1,.8,.6,.7,1.2,1],valmet:[.1,2,1.9,.9,2.6,.69],sparakoff:[.2,.9,1.5,.8,1,.75]}
 /** The body of a car, which hums along with what shakes it. */
 export class Shell{
   private readonly modes:readonly [Modes,Modes]
@@ -146,10 +163,13 @@ export class Shell{
     this.modes=[new Modes(rate,5),new Modes(rate,5)]
     this.lows=[0,1,2,3].map(()=>new Low(rate,900))
   }
+  /** How loud it is inside. Old cars run rougher, and would drown the rest. */
+  level=1
   become(type:number){
     if(type===this.type)return
     this.type=type
-    const [low,body,boom,drone,ring]=bodies[machines[type]]??usual
+    const [low,body,boom,drone,ring,level]=bodies[machines[type]]??usual
+    this.level=level
     this.modes[0].set([[43,7,low],[71,8,body],[130,6,boom],[186,8,drone],[291,9,ring]])
     this.modes[1].set([[46,7,low],[67,8,body],[121,6,boom],[177,8,drone],[312,9,ring]])
   }

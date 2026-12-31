@@ -9,7 +9,7 @@ import numpy as np
 import insides
 from doors import FIELD, leaf, plate, pull, turned_out
 from fittings import bar
-from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, DOOR, FRAME, GOODS, GRANITE, INK, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
+from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, DOOR, FRAME, GOODS, GRANITE, INK, INNER, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
 from windows import section, smooth
 
 WIDE, HIGH, DEEP = 2.4, 2.72, .95
@@ -20,6 +20,7 @@ REACH = .25
 LOOKS = {
     'timber': dict(parts=['bay-timber', 'stage-timber', 'fascia', 'awning', 'bust', 'spot'], eye=(-1.6, 1.5, 3.4), aim=(0, 1.5, 0), fov=52),
     'entry': dict(parts=['entry-timber', 'lobby'], eye=(-1.2, 1.5, 2.6), aim=(0, 1.3, 0), fov=52),
+    'grille': dict(parts=['bay-metal', 'grille'], eye=(-1.6, 1.5, 3.0), aim=(0, 1.2, 0), fov=52),
     'metal': dict(parts=['bay-metal', 'stage-metal', 'books'], eye=(-1.6, 1.5, 3.0), aim=(0, 1.2, 0), fov=52),
     **insides.LOOKS,
 }
@@ -133,6 +134,16 @@ def stage(kind, detail=2, wide=WIDE, high=HIGH):
         s.face(ring[::-1] if side < 0 else ring, OAK if kind == 'timber' else WHITE)
     # The track of the spotlights.
     box_down(s, (-w, high - .035, -.34), (w, high, -.3), INK)
+    return s
+
+
+def grille(detail=2, wide=WIDE, high=HIGH):
+    """The box and the rails of a rolling grille behind the glass. The game draws the lattice on the inner sheet, once the shop has shut."""
+    s, w, z = Shape(), wide / 2, -.17
+    box_down(s, (-w, high - .19, z - .1), (w, high - .001, z + .03), INK)
+    for x in (-w + .02, w - .05):
+        box(s, (x, .05, z - .015), (x + .03, high - .19, z + .015), INK, 0)
+    s.face([(-w, .05, z), (w, .05, z), (w, high - .19, z), (-w, high - .19, z)], INNER)
     return s
 
 
@@ -450,6 +461,7 @@ def shapes():
         put(parts, 'stage-'+kind, stage(kind))
         put(parts, 'side-'+kind, side(kind))
     put(parts, 'lobby', lobby())
+    put(parts, 'grille', grille())
     for name in ('fascia', 'lintel', 'slim', 'sheet', 'porch', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant'):
         make = globals()[name]
         put(parts, name, make(), make(1))
