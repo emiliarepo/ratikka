@@ -142,12 +142,18 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(s.spells)s.spells.fixed=v.frost?1:0
   if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
+  // On their own feet, so that whoever looks has a body.
+  else if(v.foot){
+    const [x,,z]=v.eye,[u,w,t]=v.aim,bearing=Math.atan2(u-x,z-t)
+    await s.prepare({mode:'walk',key:v.key,time:v.hour*3600,point:{x,z,y:s.city.ground.height?.(x,z)??3,bearing,pitch:0}})
+    g.walker.pitch=Math.atan2(w-g.walker.y-1.66,Math.hypot(u-x,t-z))
+  }
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.open){
     const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-v.at)<1)
     Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})
   }
-  if(v.eye){
+  if(v.eye&&!v.foot){
     const [x,h,z]=v.eye,[u,w,t]=v.aim,d=Math.hypot(u-x,t-z)
     await s.city.prepare({x,z,tx:(u-x)/d,tz:(t-z)/d},()=>{},true)
     const y=h<2?s.city.ground.surface(x,z,s.city.ground.height?.(x,z)??3).y+h:h

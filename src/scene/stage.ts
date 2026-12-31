@@ -1633,7 +1633,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Whoever is in the present picture stays there.
     if(!foreseeing){
       life.freeWindow=hetki.freeWindow({...ctx,stories},camera.position)
+      life.ownEyes=!lens.free&&!lens.bird&&!inMetro&&!menu
       life.update(lapse?.exposed?lapse.shown:game,ctx,camera,forward,lens.gait)
+      life.yourself?.cast(sky.sun)
     }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
@@ -1767,7 +1769,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const drawBegan=performance.now()
     draw(()=>{
       if(sealed&&!onBoard)warmWalk(p,passes)
-      if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide,dt),metroEye,onTram,sealed||atStation,true)
+      if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide,dt,life.yourself),metroEye,onTram,sealed||atStation,true)
       else surroundings.update(camera,false,aboard?3.2:0,aroundHide,dt)
       if(rain){
         rain.spray.update(game.clock,ctx.night,passes===3&&!sealed&&!inMetro)
