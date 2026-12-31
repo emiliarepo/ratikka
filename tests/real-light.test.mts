@@ -154,3 +154,12 @@ test('in a lit room the photograph opens as the game does',()=>{
   assert.ok(opened(dim).gain>1.35)
   assert.equal(Math.round(opened(dim,1).gain*100),110)
 })
+
+test('a shape that no camera sees darkens nothing',()=>{
+  const scene=town(),{length}=allAround(scene,[],new Vector3(0,2,0)),off=new Mesh(new BoxGeometry(200,2,200),stone)
+  scene.add(off)
+  scene.updateMatrixWorld(true)
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,length+1)
+  off.layers.mask=0
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,length)
+})

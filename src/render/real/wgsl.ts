@@ -116,7 +116,9 @@ fn dimmed(place:vec4f,light:vec4f,p:vec3f)->vec3f{
     let side=(exp(off/-.035)*.95+.05/(off*off*120.+1.))*smoothstep(.72,.93,aside);
     shape=side*dipped*90.;near=8.;power=2.8;
   }
-  return light.rgb*(left*left*shape*power/(d+near));
+  // A tail lamp shines away from its own car, which else is red all over.
+  let own=select(1.,smoothstep(.2,1.5,d),light.r>4.*light.g);
+  return light.rgb*(left*left*shape*power*own/(d+near));
 }
 /** The room that a place lies in, or -1. See optics/rooms.ts for its rows. */
 fn roomOf(p:vec3f)->i32{
@@ -353,12 +355,13 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
   // Then one ray for all that comes from around, either scattered or mirrored.
   let f=fresnel(f0,dot(n,v));let shine=lum(f)*(1.-rough*.5);let part=clamp(shine/(shine+lum(base)+1e-4),.08,.92);
   // What is smooth shows every grain of its mirror, so there both rays go each time.
+  // A shop window is as bright as all its lamps together. In glass it would burn a white patch.
   let glossy=rough<.3;let mirrors=chance()<part;let share=select(part,1.,glossy);let rest=select(1.-part,1.,glossy);
   if(mirrors||glossy){
     let m=sides(n);let face=m*facet(normalize(transpose(m)*v),alpha);let r=reflect(-v,face);let c=dot(n,r);
     if(c>0.){
       let a=alpha*alpha;let g=2.*c/(c+sqrt(a+(1.-a)*c*c));
-      s+=held(follow(front,r,true),16.)*fresnel(f0,max(dot(v,face),0.))*g/share;
+      s+=held(follow(front,r,true),select(16.,4.,glass))*fresnel(f0,max(dot(v,face),0.))*g/share;
     }
   }
   if(!mirrors||glossy){

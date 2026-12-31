@@ -60,7 +60,8 @@ export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):W
   let seen=0
   const visit=function*(o:Object3D):Generator<undefined>{
     if(!o.visible||o.userData.unsolid)return
-    if(o instanceof Mesh&&o.geometry instanceof BufferGeometry&&!Array.isArray(o.material)&&!hidden(o.material as Material)){
+    // A tram keeps its other bodies without a layer: open doors beside shut ones, and the plain shape for afar, a hand before the near one.
+    if(o.layers.mask&&o instanceof Mesh&&o.geometry instanceof BufferGeometry&&!Array.isArray(o.material)&&!hidden(o.material as Material)){
       const own:{boundingSphere:Sphere|null;computeBoundingSphere():void}=o instanceof InstancedMesh?o:o.geometry
       if(!own.boundingSphere)own.computeBoundingSphere()
       const {center,radius}=ball.copy(own.boundingSphere!).applyMatrix4(o.matrixWorld),far=Math.max(0,center.distanceTo(eye)-radius)
