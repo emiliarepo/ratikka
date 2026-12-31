@@ -494,7 +494,10 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       return
     }
     const valmet=arm.name==='Valmet wiper arm'
-    pane.set(arm.position.z-.02,valmet?-.075:0,0,0)
+    // The Valmet's glass leans back like its arm, whose rubber runs 2.5 cm behind the foot of the arm.
+    const lean=Math.tan(arm.rotation.x)
+    if(valmet)pane.set(arm.position.z+.025+(.97-arm.position.y)*lean,lean,0,0)
+    else pane.set(arm.position.z-.02,0,0,0)
     bladeArm.set(arm.position.x,arm.position.y,valmet?.77:-1.07,valmet?1.064:.94)
     round(every,valmet?-.1:0,3)
     const upright:unknown=arm.userData.upright
