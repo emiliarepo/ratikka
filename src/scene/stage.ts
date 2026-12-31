@@ -117,10 +117,11 @@ import {createSoundscape} from '../audio/index.js'
 import {createEars} from './ears/index.js'
 import {createFixtures} from './ears/fixtures.js'
 import {stopCalls} from '../audio/speech.js'
+import {createDays} from '../render/days.js'
 import {createPassing,LOOKS,type Look} from '../render/passing.js'
 import {createWetness,rainfall,wetness} from '../render/wetness.js'
 import {cleared,createWinterDay} from '../render/winter-day.js'
-import {createSky,type Sky,type SkyTime} from '../render/weather.js'
+import {createSky,sunPosition,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
 import {stationList} from '../stations/list.js'
 import {joinStreets,type StationHall,type StationRoom,type StreetFit} from '../stations/room.js'
@@ -941,7 +942,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       weather,turning,spell:spells.now(!!settings.live),wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic),covered:screen.covers}
   }
-  const spells=new Spells(),nights=new Nights(),damp=createWetness(),frosty=createWinterDay(),passing=createPassing(),menuSky=createPassing()
+  const spells=new Spells(),nights=new Nights(),damp=createWetness(),frosty=createWinterDay(),passing=createPassing(),menuSky=createPassing(),days=createDays(),photoDays=createDays()
   let openingAge=0
   function releaseMenuLight(){opening=undefined}
   const cadence=createCadence()
@@ -1178,6 +1179,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     damp.reset()
     frosty.reset()
     passing.reset()
+    days.reset()
+    photoDays.reset()
     scenes.reset()
     yard.reset()
     works.season=settings.season
@@ -1290,6 +1293,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     thunder.reset()
     flags?.reset()
     passing.reset()
+    days.reset()
+    photoDays.reset()
     scenes.reset()
     yard.reset()
     works.season=settings.season
@@ -1477,7 +1482,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     time+=elapsed
     const light=menu?opening:undefined
     const season=light?.season??game.work?.season??settings.season
-    if(menu)passing.reset()
+    if(menu){passing.reset();days.reset()}
     const chosen=light&&openingAge<4?light.weather:settings.weather
     const turning=light?menuSky.step(elapsed,{weather:chosen,season,live:true}):
       menu||game.work?undefined:passing.step(elapsed,settings)
@@ -1500,6 +1505,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The shutter can take this very frame, before the next turn of a mirror or the distant sun.
     if(previous&&!ctx.year&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||
        !lapse&&Math.abs(ctx.hour-previous.hour)>(preview?0:.08)))display.kept?.again()
+    // The menu has the plain look of each weather, as its still pictures do.
+    ctx.front=menu||game.work||preview?undefined:passing.front
+    if(!menu&&!game.work){
+      const date=ctx.date,height=sunPosition(ctx.hour,ctx.season,undefined,date).y,asked={season:ctx.season,hour:ctx.hour,height,date}
+      ctx.day=preview?photoDays.step(elapsed,{...asked,weather:ctx.weather}):days.step(elapsed,{...asked,weather:settings.weather,live:!!settings.live,turning})
+    }
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const portalGated=tramView||!!onBoard
     const onTram=!shared&&!metroEye&&!game.walking
@@ -1907,7 +1918,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,
+    stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,days,photoDays,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

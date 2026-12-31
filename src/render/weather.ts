@@ -7,7 +7,7 @@ import type {Display} from './gpu/display.js'
 import {colour,number,pair,triple} from './gpu/nodes.js'
 import {MIRRORS,copyEye} from './depth.js'
 import type {Hollow} from './gpu/cut-map.js'
-import {scenePicture} from './gpu/passes.js'
+import {blurred,scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
 import {dying} from './calm.js'
@@ -19,9 +19,10 @@ import {LOOKS,type Turning} from './passing.js'
 import {snowIn,type Year} from './year.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
-import {MOON,createClouds,type Clouds} from './clouds.js'
+import {MOON,UNSEEN,createClouds,type Clouds} from './clouds.js'
 import {daysAt,moonWay,overCity,turnOf} from '../core/heavens.js'
 import {USUAL,type Aloft} from '../core/nights.js'
+import {closing,type DaySky} from './days.js'
 import {createAloft} from './night/aloft.js'
 import {moonlight} from './night/moon.js'
 import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.js'
@@ -33,7 +34,7 @@ import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {packAt} from './pack.js'
 import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
-import {airAt,beamAt,blankAir,blankBeam,metered,risen,sheer,streetDome} from './daylight.js'
+import {airAt,beamAt,dayAir,dayLook,veilBeam,blankAir,blankBeam,metered,risen,sheer,streetDome} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -76,6 +77,10 @@ export interface SkyTime {
   spell?:Spell
   /** What this night has above the clouds, and the year of its moon. */
   aloft?:Aloft
+  /** What stands in the sky today. Left out, it is what the weather looks like by itself. */
+  day?:DaySky
+  /** Metres to a front that comes in from the south-west. */
+  front?:number
   /** A thunderstorm, while there is one. */
   storm?:StormNow
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
@@ -179,6 +184,10 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   clouds:{value:undefined as Clouds|undefined},
   /** The thunderstorm along a view, close by and from its small picture, where there are such clouds. */
   /** Northern lights and silver clouds. */
+  /** What stands in the sky today, for the clouds with a body. */
+  day:{value:undefined as DaySky|undefined},
+  /** Metres to the edge of a front, how thick the veil of high cloud is, its light, how much ice there is, and how long planes draw trails. */
+  front:number(UNSEEN),milk:number(),milkLight:colour(),ice:number(1),trails:number(),
   aloft:{value:undefined as ReturnType<typeof createAloft>|undefined},
   storm:{value:undefined as {close:StormSky;kept:StormSky}|undefined},
   /** How far warm ground smokes. */
@@ -339,7 +348,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,aloft:tonight,year}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,aloft:tonight,year,day:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -354,7 +363,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     // A repeatable patch of the high cloud field for each calendar day.
-    u.cloudField.value=date&&!year?Math.floor(date.getTime()/864e5)%256:0
+    u.cloudField.value=clouds&&today&&!year?today.field:date&&!year?Math.floor(date.getTime()/864e5)%256:0
     u.cover.value=lighting?.cover??0
     u.decked.value=lighting?.decked??0
     openSky.value=1-Math.max(below,roof,u.cover.value,u.decked.value*(1-SIDES))
@@ -375,10 +384,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     // The first northern lights can be seen some forty minutes after sunset. They stand still for whoever is under the ground.
     const seen=below<1?tonight:undefined,renewed=!!aloft?.update(seen,lamp,1-T.MathUtils.smoothstep(lamp.y,-.2,-.1),(turning??LOOKS[weather]).open),shone=Math.round((aloft?.glow.g??0)*60)/60
     if(aloft?.glow.g)aloft.glow.multiplyScalar(shone/aloft.glow.g)
-    const key=[renewed?Math.random():0,shone,Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value,year?.day.toFixed(3)].join(' ')
+    u.day.value=clouds&&!year?today:undefined
+    u.front.value=clouds?front??UNSEEN:UNSEEN
+    const key=[renewed?Math.random():0,shone,Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value,year?.day.toFixed(3),today&&clouds?[today.veil,today.open,today.ice,today.pale,today.rows].map(x=>x.toFixed(3)).join():''].join(' ')
     if(last!==key){
       last=key
-      const look=turning??LOOKS[weather],{mist}=look
+      const now=turning??LOOKS[weather],own=u.day.value,closed=own?closing(own.from,now.cloud):1,look=own?dayLook(now,own,closed):now,{mist}=look
       // No warm air rises in deep frost, so the last heaps melt away.
       const cloud=look.cloud*(1-.9*iceIn({hour,season,weather,turning,spell}))
       u.cloud.value=cloud
@@ -408,9 +419,14 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
       const clear=lighting?look.open*smooth((h-.14)/.26)*(1-white):0
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
-      u.sheer.value=initialLevel.passes>=2?sheer(degrees)*(1-grey)*(1-mist):0
+      u.sheer.value=initialLevel.passes>=2?sheer(degrees)*(1-grey)*(1-mist)*(1-.6*(own?.pale??0)*(1-closed)):0
       const daylit=u.daylit.value=clearDay*(1-Math.max(below,roof))
+      const milk=u.milk.value=own?own.veil*(1-closed):0
+      u.ice.value=own?own.ice*1.15*(1-closed):1
+      u.trails.value=own?own.trails*(1-closed)*(1-night):0
       airAt(degrees,skyState,air)
+      if(own)dayAir(air,own,1-closed)
+      u.milkLight.value.copy(air.milk)
       if(clouds)air.cloudLight.copy(air.heap)
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
@@ -489,7 +505,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
         const tilt=.9*daylight+.53*grazing
         fill.position.set(-sunVec.x*tilt,1,-sunVec.z*tilt)
         const share=strength*(1-night)
-        beamAt(degrees,skyState,light)
+        veilBeam(beamAt(degrees,skyState,light),milk,h)
         sun.color.lerp(light.sun,share)
         // Glare and beams keep a deeper gold at low sun. A paler one washes out the view, and blinks when a mast passes the sun.
         u.sunlight.value.lerp(light.sun,share*(1-grazing)).lerp(color(0xffb566),.74*grazing*(1-clearDay))
@@ -519,6 +535,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
         u.amber.value+=dawn*.37
 
       }
+      // The sun behind a veil is no point any more.
+      sun.shadow.radius+=5*milk
+      blurred.value=1+9*milk
       if(lighting?.post&&strength>0){
         // A closed sky by day is one of its own.
         const squall=white*Math.min(.67,mist*day*u.deck.value)*(clouds?1-lid:1)

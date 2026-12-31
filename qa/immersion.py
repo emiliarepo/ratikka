@@ -135,6 +135,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
   Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed},v.legacy)
+  // A day of qa/skies.json. Older builds have none.
+  if(s.days)s.days.held=s.photoDays.held=v.air
   s.resize()
   s.damp.before=()=>v.wet??0
   // The night of rockets comes by lot. Here it is always on or off.
@@ -144,6 +146,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior',stock:v.stock})
+  // Metres to a front that comes in.
+  if(v.front&&s.days){s.passing.step(0,a.settings);s.passing.begin(190-v.front/13)}
   if(v.open){
     const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-v.at)<1)
     Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})
