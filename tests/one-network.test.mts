@@ -10,7 +10,7 @@ import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
 import {build,exits,pass,TUNNEL} from '../web/life/traffic/flow/net.js'
 import {covers,Streets,trackPace,tramTracks} from '../web/life/traffic/flow/streets.js'
-import {canStart,clears,holdBehind,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
+import {canStart,clears,holdBehind,reaches,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
@@ -1102,6 +1102,24 @@ test('a tram on slow points gives drivers the time it really takes, and a fast o
   // At 50 km/h a hundred metres are what it needs to brake.
   assert.ok(way(false)(260,370)<2,'fast: '+way(false)(260,370))
   assert.ok(way(false)(100,370)>9)
+})
+
+test('drivers know how long a tram that is early for its next stop takes',()=>{
+  const points=Array.from({length:401},(_,i):[number,number,number]=>[i*2-400,10,1.675])
+  const route=new Route('1-0',{length:800,first:0,last:800,points,speed:points.map(()=>40),stops:[{s:50,side:1},{s:700,side:1}]})
+  const waits=(duration:number,own=false)=>{
+    const flow=new Flow(net([road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]])]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+    const run={depart:[at,at+duration+20],arrive:[at-20,at+duration]}
+    for(const more of [0,.1])streets.advance(.1,[{uid:'one',key:'1-0',s:100,speed:3,stock:'x54' as const,own,offset:0,run} as never],{x:0,z:0},at+duration*.1+more)
+    const [tram]=flow['trams']
+    return reaches(tram,500)
+  }
+  const fast=waits(80),slow=waits(200)
+  assert.ok(slow>fast+50,JSON.stringify({fast,slow}))
+  // Two thirds of the way in 200 s, less the room to brake.
+  assert.ok(slow>75&&slow<130,'slow: '+slow)
+  // A player may drive as they like.
+  assert.ok(waits(200,true)<fast)
 })
 
 test('others keep a way free for the driver in front of a tram, but not for long for anybody else',()=>{
