@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Mesh,Vector3} from 'three'
+import {Box3,Mesh,PerspectiveCamera,Vector3} from 'three'
 import {levels,startGraphics} from '../web/render/levels.js'
+import type {Sky} from '../web/render/weather.js'
 
 const noop=()=>{},ink=new Map<string,unknown>()
 const pen:object=new Proxy({fillText(text:string){ink.set(text,Reflect.get(this,'fillStyle'))}},
@@ -10,6 +11,7 @@ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElem
 // Models keep the level they are built with. High and Ultra have a desk of their own, and the other tests of cabs build the default one.
 startGraphics(levels.findIndex(level=>level.deep))
 const {createValmet}=await import('../web/vehicles/valmet/index.js'),{Cab}=await import('../web/vehicles/desk/parts.js')
+const {cinemaUniforms,createCinema}=await import('../web/render/optics/cinema.js'),{skyUniforms}=await import('../web/render/weather.js')
 
 function built(){
   const car=createValmet()
@@ -62,5 +64,27 @@ test('the blade of the wiper stays upright and on the glass',()=>{
     assert.ok(box.min.x>-.756&&box.max.x<.756&&box.min.y>1.762&&box.max.y<2.798,`${box.min.toArray()} ${box.max.toArray()}`)
   }
   assert.ok(Math.max(...middles)-Math.min(...middles)>1.2)
+  car.dispose()
+})
+
+test('the water lies where the blade wipes, however far the glass leans',()=>{
+  const {car}=built(),arm=car.group.getObjectByName('Valmet wiper arm'),end=arm?.parent,glass=cinemaUniforms(),at=new Vector3()
+  assert.ok(arm&&end)
+  const cinema=createCinema({u:skyUniforms()} as Sky,glass),blade=end.children[end.children.indexOf(arm)-1],pane=glass.pane.value
+  for(let i=0;i<=20;i++){
+    car.update({time:i/10,weather:'rain'})
+    car.group.updateMatrixWorld(true)
+    cinema.update({time:i/10,night:0,weather:'rain',cabin:{x:0,y:0,z:0,tx:0,tz:1,along:0,front:true,car:car.group}},new PerspectiveCamera(),true,false)
+    const before:number[]=[]
+    blade.traverse(part=>{
+      if(!(part instanceof Mesh))return
+      const {position}=part.geometry.attributes
+      for(let k=0;k<position.count;k++){
+        end.worldToLocal(part.localToWorld(at.fromBufferAttribute(position,k)))
+        before.push(pane.x+pane.y*(at.y-.97)-at.z)
+      }
+    })
+    assert.ok(before.length&&Math.abs(Math.min(...before))<.005&&Math.max(...before)<.04,`${Math.min(...before)} to ${Math.max(...before)} m before the glass`)
+  }
   car.dispose()
 })

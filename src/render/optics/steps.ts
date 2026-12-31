@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
+import {underLamps} from '../gpu/lamplight.js'
 import {leafy,pictured,swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,liesIn,look,looksAround,passes,pick,pictureNode,place,softShade,softSun,underPixel} from '../gpu/passes.js'
@@ -69,17 +70,25 @@ export function sunFacing(cosine:F,close:F){
  * along it. */
 export const mirrored=(n:V3,p:V3)=>one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)).pow(5).mul(.96).add(.04)
 
+/** How white the shade of a cloud is, from 0 for the blue of the sky to 1 for grey. The cloud itself is bright and white and lights the street too.
+ * The eye of Ultra takes the shade for white already, so it needs less. */
+const milky=()=>initialLevel.passes===3?.2:.5
 /** What is left of each colour after a cloud took the share `hidden` of a light of which `sunny` came from the sun. The cloud takes the warm
- * light of the sun and leaves the blue of the sky, as bright together as if it took from all colours alike. */
+ * light of the sun and leaves the paler blue of a sky with a cloud in it, as bright together as if it took from all colours alike. */
 export function underCloud(hidden:F,sunny:F,fill:V3,beam:V3){
   const sun=beam.mul(sunny.div(max(one.sub(sunny),.02)).mul(luminance(fill)).div(max(luminance(beam),1e-4)))
-  return vec3(1).sub(sun.div(max(fill.add(sun),vec3(1e-4))).mul(hidden.div(max(sunny,1e-4))))
+  const lit=fill.add(sun),shade=mix(fill,vec3(luminance(fill)),milky())
+  return vec3(1).sub(lit.sub(shade).div(max(lit,vec3(1e-4))).mul(hidden.div(max(sunny,1e-4))))
 }
 
 /** Each step turns a direction by the same angle, so that the taps form a spiral. */
 const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).sub(d.y.mul(.73737)))
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
+
+/** The deeper of two shades. One place has its light as a colour and another as how open it is to the sky, so only the whole of each can be
+ * compared. The least of every part by itself was black. */
+export const deeper=(a:Node<'vec4'>,b:Node<'vec4'>)=>vec4(min(a.rgb.add(a.a),b.rgb.add(b.a)),0)
 
 export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;white:V3;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
@@ -319,6 +328,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const sun=u.sunEye.mul(luminance(u.beam).div(max(.001,fill))).toVar()
         // On a clear day the sky is all that lights the shade of a tram, and grass beside a train was nearly black.
         beside.assign(bodies.open(p,n,sun,contrast.sub(sky.daylit.mul(.5))))
+        if(initialLevel.passes===3){
+          // What water mirrors comes from what stands over there, and no car beside it hides that. Seen along the ground a wet street by night shows little else.
+          const mirror=underLamps.wet.mul(smoothstep(.9,.98,dot(n,u.vertical))).mul(pow(one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)),3)).mul(.9).toVar()
+          for(const part of [open,close,beside])part.assign(mix(part,1,mirror))
+        }
         open.assign(min(open,beside))
       }
       light.mulAssign(mix(1.7,1,night))
@@ -632,7 +646,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
             behind.addAssign(look(indirect,q).mul(w))
             total.addAssign(w)
           }
-          near.assign(min(near,behind.div(total)))
+          near.assign(deeper(near,behind.div(total)))
         })
       }
       // The own car has light of its own, which knows its windows and its roof.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Group,Mesh,Vector3,type BufferGeometry} from 'three'
 import {levels,startGraphics} from '../web/render/levels.js'
 import {wipers,x54Nose} from '../web/vehicles/artic/cab.js'
-import {HUB,hubs} from '../web/render/optics/cinema.js'
+import {HUB,hubs,pairOfBlades,swing} from '../web/render/optics/cinema.js'
 import {wiper} from '../web/vehicles/x34/ends.js'
 
 function shapes(level:number,time:number){
@@ -64,4 +64,22 @@ test('the pair of blades wipes the glass before the driver down to its foot, and
   assert.ok(Math.max(...round.map(r=>r.low))<x54Nose.foot+.2,'the glass before the road stays wet')
   assert.ok(Math.min(...round.map(r=>r.inner))<.01,'the blades meet')
   assert.ok(Math.max(...round.map(r=>r.outer))>.88)
+})
+
+test('the picture knows how far each blade moves in one step',()=>{
+  startGraphics(levels.findIndex(l=>l.passes===3))
+  for(const [kind,arm] of [[1,pairOfBlades().arm],[2,.96]] as const){
+    const nose=new Group(),state={weather:'rain' as const},refresh=kind===1?wipers(nose,16).refresh:wiper(nose)
+    const at=(time:number)=>{
+      refresh({...state,time})
+      const {position}=(nose.children[0] as Mesh<BufferGeometry>).geometry.attributes
+      return Array.from({length:position.count},(_,i)=>new Vector3().fromBufferAttribute(position,i))
+    }
+    for(const time of [.1,.4,1.1]){
+      const from=swing(kind,time),to=swing(kind,time+.02),x=arm*(Math.sin(to)-Math.sin(from)),y=arm*(Math.cos(to)-Math.cos(from))
+      const was=at(time),is=at(time+.02),moved=was.filter((p,i)=>Math.abs(is[i].x-p.x-x*(kind===1?Math.sign(p.x):1))<1e-4&&Math.abs(is[i].y-p.y-y)<1e-4)
+      // Arms and hubs move less. Most points belong to the blade.
+      assert.ok(moved.length>was.length*.5,`kind ${kind} at ${time} s: ${moved.length} of ${was.length}`)
+    }
+  }
 })

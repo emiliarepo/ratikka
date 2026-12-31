@@ -29,11 +29,11 @@ export class Film {
     this.recorder.ondataavailable=({data})=>{if(data.size)this.parts.push(data)}
   }
   /** Take the picture that has just been drawn, with this much of the clock. */
-  take(clock:Clock,share:number){
+  take(clock?:Clock,share=0){
     const {pen,recorder,picture:{width,height}}=this
     if(!pen||this.over)return
     pen.drawImage(this.from,0,0,width,height)
-    clock.paint(pen,width,height,share)
+    clock?.paint(pen,width,height,share)
     // The first picture is there already, so the film never begins with a dark one.
     if(recorder.state==='inactive')recorder.start(1000)
   }

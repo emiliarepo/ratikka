@@ -1,6 +1,7 @@
 import {Color,Group,type BufferGeometry,InstancedMesh,Matrix4,type InstancedBufferAttribute} from 'three'
 import {bareTree,evergreen,formsOf,growAll,habits,kindOf} from './habits.js'
 import {foliage,type Rgb} from './seasons.js'
+import type {Year} from '../../render/year.js'
 import type {Season} from './atlas.js'
 import {bareReach,sparing,type FloraUniforms} from './shader.js'
 import {SHADE} from '../../render/shadows.js'
@@ -12,11 +13,9 @@ import {PortraitMaterial,createAlbum,easel} from './far.js'
 /** The trees of one species in a tile. `mesh` holds where they stand. */
 export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
 /** Trees of all kinds in a tile as pictures. `simple` stands in for `mesh` until the pictures are there. */
-export interface Row {mesh:InstancedMesh;simple:InstancedMesh;ids:Uint8Array;seeds:Int32Array}
+export interface Row {mesh:InstancedMesh;simple:InstancedMesh;ids:Uint8Array;seeds:Int32Array;trades:boolean}
 /** The lightest copy of a tree throws the shadow of all of them. */
 const CAST=RINGS.length-1,STEP=3,WHITE=new Color(1,1,1),tint=new Color()
-/** Triangles that all of them may have. In a dense wood each tree gets fewer, and they end earlier. */
-const most=()=>initialLevel.deep?4.5e6:1e6
 /** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
 const DENSE=4,EASE=.01
 /** Three shares of a colour in two numbers: red before the point and blue after it, and then green. */
@@ -28,7 +27,7 @@ const lightOf=(seed:number)=>.43+(Math.imul(seed,2654435761)>>>24)/255*.14
 /** Ultra grows several different trees of each kind. */
 const formOf=(id:number,seed:number)=>(Math.imul(seed^0x2545f491,2246822519)>>>16)%formsOf(id,initialLevel.deep?4:1)
 /** The order in which they grow. Those that stand along the streets come first, and other trees of the same kinds last. */
-const nursery=()=>{
+export const nursery=()=>{
   const ids=Object.keys(habits).map(Number).sort((a,b)=>b-a),deep=initialLevel.deep?4:1
   return [0,1,2,3].flatMap(form=>ids.filter(id=>form<formsOf(id,deep)).map(id=>[id,form] as const))
 }
@@ -42,6 +41,9 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   const group=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
   const grown=new Set<string>()
+  let year:Year|undefined,tinted=NaN
+  /** Triangles that all of them may have. In a dense wood each tree gets fewer, and they end earlier. */
+  const most=()=>initialLevel.deep?4.5e6:1e6
   /** Copies for close by that cannot be drawn yet. */
   let owed:InstancedMesh[]=[]
   let season:Season='summer',stale=true,lastX=Infinity,lastZ=Infinity,wanted=sparing(),built=0
@@ -49,8 +51,8 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   /** What a tree shows in this season. Leaves hide the last twigs in summer. */
   function dress({geometry}:InstancedMesh,id:number){geometry.setDrawRange(...range(id,geometry))}
   function range(id:number,{userData,index}:BufferGeometry):[start:number,count:number]{
-    const {twigs,wood}=userData as {twigs:number;wood:number},start=season==='summer'&&!evergreen(id)?twigs:0
-    return [start,(season==='winter'&&!evergreen(id)?wood:index?.count??0)-start]
+    const {twigs,wood}=userData as {twigs:number;wood:number},start=season==='summer'&&!year&&!evergreen(id)?twigs:0
+    return [start,((year?!year.leaves:season==='winter')&&!evergreen(id)?wood:index?.count??0)-start]
   }
   group.matrixAutoUpdate=false
   const triangles=(id:number,ring:number)=>range(id,bareTree(id)[ring])[1]/3
@@ -89,6 +91,12 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       if(sum<most())break
     }
     return k
+  }
+  /** The leaves of one tree. While a year goes by they are those of summer until they are down, and then young ones that grow up. */
+  function colour(id:number,seed:number):Rgb{
+    if(!year)return foliage(id,season,seed)
+    const old=foliage(id,'summer',seed),new_=foliage(id,'spring',seed),own=((Math.imul(seed,1640531527)>>>24)/255-.5)*.3,k=Math.max(0,Math.min(1,year.young*(1.3)-.15+(year.young>0&&year.young<1?own:0)))
+    return [old[0]+(new_[0]-old[0])*k,old[1]+(new_[1]-old[1])*k,old[2]+(new_[2]-old[2])*k]
   }
   /** `able` tells whether a copy can be drawn now, and gets it ready if not. */
   function follow(x:number,z:number,able:(mesh:InstancedMesh)=>boolean=()=>true){
@@ -142,7 +150,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       const [id,form,ring]=key.split(':').map(Number),mesh=room(id,form,ring,list.length),tints=mesh.instanceColor as InstancedBufferAttribute
       for(const [n,[stand,i]] of list.entries()){
         mesh.setMatrixAt(n,matrix.fromArray(stand.mesh.instanceMatrix.array,i*16))
-        tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),...packed(ring===CAST?SHADOW:foliage(id,season,stand.seeds[i])))
+        tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),...packed(ring===CAST?SHADOW:colour(id,stand.seeds[i])))
       }
       mesh.count=list.length
       mesh.visible=!owed.includes(mesh)
@@ -166,6 +174,34 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       mesh.setColorAt(i,tint.setRGB(place*8+kindOf(id)+lightOf(seeds[i]),...packed(foliage(id,worn,seeds[i]))))
     }
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+  }
+  /** The pictures while a year goes by: every tree in summer, and then every bare one. */
+  let turning:{pictures:readonly [PortraitMaterial,PortraitMaterial];album:ReturnType<typeof createAlbum>;left:number;whole:boolean}|undefined
+  const wearing=(trades:boolean)=>(turning?.whole?turning.pictures:pictures)[trades?1:0]
+  function undress(){
+    const count=places.size,wide=createAlbum(count,true),own:NonNullable<typeof turning>={album:wide,pictures:[new PortraitMaterial(u,wide,false,true),new PortraitMaterial(u,wide,true,true)],left:count,whole:false}
+    turning=own
+    growAll(nursery(),'winter',(id,form,picture)=>{
+      if(turning!==own)return
+      wide.put(places.get(id+':'+form)??0,picture,true)
+      own.left--
+      join()
+    })
+  }
+  /** Once all pictures of both kinds are there. */
+  function join(){
+    if(!turning||turning.whole||turning.left||painted.size<places.size||worn!=='summer')return
+    turning.album.take(album)
+    turning.album.show()
+    turning.whole=true
+    for(const row of rows)row.mesh.material=wearing(row.trades)
+  }
+  function clothed(){
+    const old=turning
+    turning=undefined
+    for(const row of rows)row.mesh.material=wearing(row.trades)
+    for(const picture of old?.pictures??[])picture.dispose()
+    old?.album.dispose()
   }
   let growing:Promise<void>|undefined,asked:Season|undefined
   /** Until one tree of every kind stands and has its picture. The others come later and nobody waits for them. */
@@ -191,6 +227,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
           album.show()
           worn=now
           for(const row of rows)hang(row)
+          join()
         }
         if(!needed.size)done()
       })
@@ -199,7 +236,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   return {group,follow,
     /** What the trees of a tile hang on while they are far away. With `trades` they go where the grown ones stand. */
     row(simple:InstancedMesh,ids:Uint8Array,seeds:Int32Array,trades:boolean){
-      const mesh=new InstancedMesh(sheet,pictures[trades?1:0],ids.length),row={mesh,simple,ids,seeds}
+      const mesh=new InstancedMesh(sheet,wearing(trades),ids.length),row={mesh,simple,ids,seeds,trades}
       mesh.instanceMatrix=simple.instanceMatrix
       mesh.castShadow=true
       mesh.computeBoundingSphere()
@@ -221,7 +258,23 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       swap()
       return grow()
     },
+    /** Let a year go by, or end it. */
+    pass(next?:Year){
+      const began=!year!==!next,bare=!year?.leaves!==!next?.leaves
+      year=next
+      if(began){
+        lastX=Infinity
+        swap()
+        if(next)undress()
+        else clothed()
+      }
+      else if(bare)for(const [key,mesh] of drawn)dress(mesh,parseInt(key))
+      if(next&&next.young!==tinted){tinted=next.young;stale=true}
+    },
+    /** Whether every tree has its bare picture too. */
+    get passes(){return !!turning?.whole},
     dispose(){
+      if(turning)clothed()
       for(const mesh of drawn.values())mesh.dispose()
       drawn.clear()
       for(const picture of pictures)picture.dispose()

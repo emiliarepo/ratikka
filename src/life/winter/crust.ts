@@ -19,7 +19,10 @@ export const FOOT=-1,BACK=1.9
 export const CLEAN=4*Math.PI
 // Snow that was pushed aside slumps on both sides, further behind than towards the blade.
 const FRONT=1.15,REAR=1.7
-const hump=(x:number)=>1-(1-Math.min(1,Math.max(0,x)))**2
+// Its foot is gentle. High measures contact shade from the depth of the picture, and a steep foot or deep lumps turn a white bank dark.
+const hump=(x:number)=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t)}
+/** Metres that a bank begins below the ground, and how much deeper its last corners go. */
+export const ROOT=.05,SKIRT=.05
 /** Corners across the heap: the place and how much of the full height the snow has there. */
 export const heaped:readonly (readonly [number,number])[]=[FOOT,-.82,-.64,-.46,-.26,-.04,.2,.46,.74,1.05,1.4,BACK].map(z=>[z,hump((z-FOOT)/FRONT)*hump((BACK-z)/REAR)])
 /** Metres across the lumps: the corners carry the first, the light shows the others. */
@@ -48,7 +51,7 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     const from=attribute<'vec4'>('ridgeFrom','vec4'),to=attribute<'vec4'>('ridgeTo','vec4'),form=attribute<'vec4'>('ridgeForm','vec4')
     const along=positionGeometry.x,across=positionGeometry.z
     const away=smoothstep(reach.x,reach.y,length(mix(from,to,along).xz.sub(cameraPosition.xz))).toVar()
-    const rounded=(x:F)=>one.sub(one.sub(x.clamp(0,1)).pow2())
+    const rounded=(x:F)=>smoothstep(0,1,x)
     // Everything comes from the place, so neighbouring steps meet without a seam. W is the height of the lump.
     const spot=(t:F,z:F)=>{
       const side=mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),t),crest=mix(from,to,t).toVar()
@@ -58,8 +61,8 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
       const heap=mix(rounded(z.sub(FOOT).div(FRONT)).mul(rounded(float(BACK).sub(z).div(REAR))),min(z.sub(left).div(top-left),float(right).sub(z).div(right-top)).max(0).mul(peak),away).toVar()
       const p=vec4(crest.xyz.add(vec3(side.x,0,side.y).mul(z).mul(mix(form.z,form.w,t))),0).toVar()
       p.w.assign(mix(lumps(p.xz,LUMPS[0]).z,.6,away))
-      const lump=p.w.sub(mix(.5,.3,heap)).mul(.22).mul(min(1,crest.w.mul(5))).mul(one.sub(away))
-      p.y.addAssign(crest.w.add(cap).add(.12).mul(heap).sub(.12).sub(one.sub(heap).pow2().mul(.1)).add(lump))
+      const lump=p.w.sub(mix(.5,.3,heap)).mul(.07).mul(min(1,crest.w.mul(5))).mul(one.sub(away))
+      p.y.addAssign(crest.w.add(cap).add(ROOT).mul(heap).sub(ROOT).sub(one.sub(heap).pow2().mul(SKIRT)).add(lump))
       return p
     }
     const here=spot(along,across).toVar()
@@ -80,17 +83,18 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     // Snow breaks along a ragged line, never along a circle.
     const torn=(large:V2,small:V2)=>p.add(large.sub(.5).mul(.08)).add(small.sub(.5).mul(.03))
     const lump=clods(torn(coarse.yw,fine.zw).add(3),LUMPS[1]),crumb=clods(torn(coarse.wx,fine.wz),LUMPS[2])
-    const slope=lump.xy.mul(.08).add(crumb.xy.mul(.026)).add(fine.xz.sub(.5).mul(.25))
+    const slope=lump.xy.mul(.045).add(crumb.xy.mul(.016)).add(fine.xz.sub(.5).mul(.25))
     facing.assign(normalize(smooth.sub(vec3(slope.x,0,slope.y))))
-    // A white heap under a white sky shows its form only by its own shade: little light reaches the hollows, and one side faces the sun.
+    // Snow passes light on from side to side, so its form is a faint shade and never a dark outline on the lawn. These factors multiply, so each stays near one.
     const hollow=smoothstep(-.05,.42,crown.mul(.4).add(lump.z.mul(.35)).add(crumb.z.mul(.25)))
-    shade.assign(hollow.mul(.42).add(.6).mul(facing.y.mul(.45).add(.6)).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.45).add(1)).mul(fine.y.mul(.1).add(.95)))
+    shade.assign(hollow.mul(.2).add(1.02).mul(facing.y.mul(.2).add(.82)).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.16).add(1)).mul(fine.y.mul(.1).add(.95)))
+    facing.assign(normalize(facing.add(vec3(0,1.2,0))))
     const low=one.sub(smoothstep(-.01,.1,rise.add(coarse.x.sub(.5).mul(.1)))).mul(.5)
     const specks=smoothstep(.8,.9,coarse.y.mul(.75).add(old.mul(.25))).mul(one.sub(smoothstep(.05,.25,rise))).mul(.35)
     const dirt=max(low,specks).toVar()
     clean.assign(one.sub(dirt))
     // Snow that has lain for days is a little greyer than what covers the lawn.
-    return mix(vec3(...SNOW).mul(old.mul(.14).add(.84)),vec3(.25,.235,.215).mul(coarse.x.mul(.7).add(.62)),dirt)
+    return mix(vec3(...SNOW).mul(old.mul(.12).add(.92)),vec3(.25,.235,.215).mul(coarse.x.mul(.7).add(.62)),dirt)
   })()
   const material=new SheenMaterial(light=>{
     // As on the street beside it: the share of the sky, the lamps, and the shade of the form over both.

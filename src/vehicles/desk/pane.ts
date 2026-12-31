@@ -94,7 +94,11 @@ function worn(view:V3):V3{
     const n=normalize(vec3(pane.y.mul(p.x).mul(-2),pane.x.negate(),1)).toVar(),ray=reflect(view,n).toVar()
     const gives=one.sub(abs(dot(view,n)).min(1)).pow(5).mul(.92).add(.08).mul(night).toVar()
     const driver=driverSeen(p,ray).toVar()
-    light.addAssign(saloonSeen(p,ray).mul(driver.x.oneMinus()).mul(.9).add(driver.yzw).mul(gives))
+    // Dirt on two panes takes the edge off the lamps, and the dark cab around the partition swallows the rest towards every side. What is
+    // left is just there against a dark sky and gone before anything lit.
+    const saloon=saloonSeen(p,ray).toVar(),behind=p.add(ray.mul(float(1.68).sub(p.z).div(ray.z.max(.05)))).toVar()
+    const fades=smoothstep(2.05,2.6,behind.y).mul(smoothstep(2.92,2.66,behind.y)).mul(smoothstep(.8,.25,abs(behind.x.add(.23)))).toVar()
+    light.addAssign(saloon.div(saloon.mul(2.2).add(1)).mul(fades).mul(driver.x.oneMinus()).mul(.55).add(driver.yzw).mul(gives))
     light.addAssign(vec3(.5,.42,.36).mul(smoothstep(.062,.034,pastArm(p,ray))).mul(gives).mul(.4))
   })
   return light

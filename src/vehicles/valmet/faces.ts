@@ -159,7 +159,7 @@ export function faces(group:Group){
   /** Dark letters on the grey-green glass of the radio, lit from behind at night. */
   function call(light:number){
     const [x,y,w,h]=at.radio,face='Consolas, "DejaVu Sans Mono", monospace',ink=light>.5?'#0e140a':'#161b14'
-    c.fillStyle=light>.5?'#3b4823':'#4d5644'
+    c.fillStyle=light>.5?'#2a3418':'#4d5644'
     c.fillRect(x,y,w,h)
     text(c,'KANAVA 1',x+14,y+34,42,ink,'left',w-28,face)
     text(c,'KESKUS',x+14,y+84,42,ink,'left',w-28,face)
