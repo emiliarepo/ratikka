@@ -112,6 +112,18 @@ export const dice=(seed:number)=>()=>{
   t=t+Math.imul(t^t>>>7,61|t)^t
   return ((t^t>>>14)>>>0)/4294967296
 }
+/** How high the sun stands at noon, which decides what a day may bring. */
+const NOON:Readonly<Record<Season,number>>={spring:.66,summer:.79,autumn:.42,winter:.14}
+/** How much there is to see in a sky. */
+const sights=({rows,torn,veil,heaps,ashore,ice,hooks,trails,pale,rolls}:DaySky)=>3*rows+2*torn+2*veil+1.6*heaps*(1+.5*Math.abs(ashore))+ice*(1.2+.4*hooks)+.5*trails+.3*rolls-.6*pale
+const DRAWN=24
+/** The air at noon of a date, counted in days. Each date draws a few and ranks them by what there is to see. Steps of the golden section choose the rank: over
+ * a year all ranks come equally often, so rare skies stay rare, and within a week no two are neighbours. */
+export function airOn(today:number,season:Season,weather:Weather):Air{
+  const roll=dice(today*7+[...`${season} ${weather}`].reduce((sum,c)=>sum*31+c.charCodeAt(0)|0,0)),ground={height:NOON[season],warm:WARM[season]}
+  const drawn=Array.from({length:DRAWN},()=>{const air=airFor(roll,season,weather,ground);return {air,seen:sights(skyOf(air,ground,weather))}}).sort((a,b)=>a.seen-b.seen)
+  return drawn[Math.floor(today*.6180339887%1*DRAWN)]!.air
+}
 /** How fast the sky follows the sun and the front, as a share of the way in a second. */
 const PACE=1/240
 export interface Asked {season:Season;weather:Weather;/** The height of the sun. */height:number;hour:number;live?:boolean;date?:Date;turning?:Turning}
@@ -127,12 +139,13 @@ export function createDays(random:()=>number=Math.random){
     step(seconds:number,{season,weather,height,hour,live=false,date,turning}:Asked):DaySky{
       // Under rain, snow and mist lies a closed deck. What comes after rain comes behind a front.
       const wet=weather==='rain'||weather==='snow',base=wet||weather==='mist'?'overcast':weather,ground={height,warm:WARM[season]}
-      const today=live&&date?Math.floor(date.getTime()/864e5):0,key=`${season} ${weather} ${live} ${today}`
+      const today=date?Math.floor(date.getTime()/864e5):0,key=`${season} ${weather} ${live} ${today}`
       const behind=(from:Air):Air=>({...from,front:1,wind:[Math.max(from.wind[0],10),Math.max(from.wind[1],14),from.wind[2]]})
       if(!air||key!==last){
-        const roll=today||days.fixed?dice(today*7+[...`${season} ${weather}`].reduce((sum,c)=>sum*31+c.charCodeAt(0)|0,0)):random
-        if(!air)field=today?today%256:Math.floor(roll()*256)
-        air=airFor(roll,season,base,ground)
+        const roll=days.fixed?dice([...`${season} ${weather}`].reduce((sum,c)=>sum*31+c.charCodeAt(0)|0,0)):random
+        if(!air)field=today?today*97%256:Math.floor(roll()*256)
+        if(today){const noon=airOn(today,season,base);air={...noon,front:noon.front+hour-12}}
+        else air=airFor(roll,season,base,ground)
         if(rained&&!wet)air=behind(air)
         // The real weather turns slowly. A choice of the player counts at once.
         if(!live)shown=undefined

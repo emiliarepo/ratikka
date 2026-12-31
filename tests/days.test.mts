@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Color,Scene,Vector3} from 'three'
 import {readFileSync} from 'node:fs'
 import {UNSEEN,createClouds} from '../web/render/clouds.js'
-import {WARM,airFor,airOf,createDays,dice,kindOf,reported,skyOf,type Air,type DaySky,type Kind} from '../web/render/days.js'
+import {WARM,airFor,airOf,airOn,apart,createDays,dice,kindOf,reported,skyOf,type Air,type DaySky,type Kind} from '../web/render/days.js'
 import {blankBeam,veilBeam} from '../web/render/daylight.js'
 import type {Display} from '../web/render/gpu/display.js'
 import {startGraphics} from '../web/render/levels.js'
@@ -152,4 +152,17 @@ test('another ride draws its sky at once, and a day that moves on never does',()
   days.reset()
   step(0)
   assert.ok(work.includes('Clouds')&&work.includes('Cloud plan'))
+})
+
+test('no two days of a week look alike, and rare skies stay rare',()=>{
+  const first=Math.floor(Date.parse('2026-01-01T12:00Z')/864e5)
+  for(const [season,weather] of [['spring','clear'],['summer','clear'],['summer','clouds'],['autumn','clouds'],['winter','clear']] as const){
+    const ground={height:.6,warm:WARM[season]},skies=Array.from({length:1000},(_,i)=>skyOf(airOn(first+i,season,weather),ground,weather))
+    let alike=0,pairs=0
+    for(let i=0;i<skies.length;i++)for(let k=1;k<7&&i+k<skies.length;k++){pairs++;if(apart(skies[i]!,skies[i+k]!)<.1)alike++}
+    assert.ok(alike/pairs<.01,`${season} ${weather}: ${alike} of ${pairs} pairs look alike`)
+    // Drawn by date or by chance, each kind comes equally often.
+    const share=(all:readonly DaySky[],kind:Kind)=>all.filter(sky=>kindOf(sky)===kind).length/all.length,roll=dice(4),chance=Array.from({length:1000},()=>skyOf(airFor(roll,season,weather,{height:.6,warm:WARM[season]}),ground,weather))
+    for(const kind of ['torn','rows','veil','hooks','bank'] as const)assert.ok(Math.abs(share(skies,kind)-share(chance,kind))<.08,`${season} ${weather} ${kind}: ${share(skies,kind)} by date, ${share(chance,kind)} by chance`)
+  }
 })

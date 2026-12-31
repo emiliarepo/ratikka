@@ -151,7 +151,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   const heaps=number(),deck=number(),calm=number(),fall=number(),low=number(),drift=pair(),clock=number(),sun=triple(),spent=number(),picture=number(),row=number()
   /** How torn, how tall and how wide they are, where they may stand, how far the wind has gone, the share of small clouds half way up, how far the deck lies in rolls,
    * and metres to the front. */
-  const rag=number(),tall=number(1),broad=number(1),ashore=number(),gone=pair(),rows=number(),rolls=number(),puffs=number(2),seldom=number(.55),full=number(),front=number(UNSEEN)
+  const rag=number(),tall=number(1),broad=number(1),ashore=number(),gone=pair(),rows=number(),rolls=number(),puffs=number(2),seldom=number(.55),uneven=number(),full=number(),front=number(UNSEEN)
   const thick=tall.max(1).mul(TOP)
 
   /** The plan of the heaps, seen from above. Each is a handful of balls, and it swells and shrinks in its own time. Kept are
@@ -171,7 +171,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
         const age=fract(own(0).add(clock.div(life))).toVar(),born=own(1).toVar(),size=own(2).toVar(),turn=own(3).mul(6.2832).toVar()
         const grown=smoothstep(0,.3,age).mul(float(1).sub(smoothstep(.62,1,age))).mul(smoothstep(born,born.add(.16),share.sub(rare))).toVar()
         If(grown.greaterThan(.02),()=>{
-          const r=mix(from,to,size.mul(mix(size,1,full))).mul(wide).mul(n>20?1:broad).mul(sqrt(grown)).toVar()
+          const r=mix(from,to,size.mul(mix(size,1,full))).mul(wide).mul(n>20?1:broad).mul(sqrt(grown)).mul(n===7?1:mix(1,own(15).mul(own(15)).mul(.95).add(.42),uneven)).toVar()
           const middle=cell.add(at).add(.5).add(vec2(own(4),own(5)).sub(.5).mul(.75)).sub(q).mul(wide).toVar()
           for(let k=0;k<BALLS;k++){
             const way=turn.add(k*2.4),far=Math.sqrt(k/BALLS)*1.15,ball=r.mul(between(.72,.3,k/(BALLS-1))).mul(own(6+k).mul(.5).add(.75)).toVar()
@@ -235,9 +235,10 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       const grain=small.sub(.42).mul(430).add(tiny.sub(.42).mul(110)).toVar()
       inside.addAssign(mix(grain.negate(),grain,torn).mul(fine).mul(drawn.mul(.7).add(1)).mul(smoothstep(-140,0,inside)))
     }
-    // The rim is thin, so blue shows through it.
-    const body=lift(inside.div(mix(130,300,rag))).toVar()
-    return vec2(pow(body,1.6).mul(thin).mul(smoothstep(0,120,p.y.add(big.b.sub(.5).mul(130)))).mul(mix(1,.4,fall)),inside)
+    // The rim is thin, so blue shows through it. Where a heap still boils up it is crisp. Low down, and where a part of it dries out, it frays.
+    const frays=lift(smoothstep(700,60,p.y).mul(.45).add(smoothstep(.47,.62,torn4.a).mul(.75))).mul(deck.oneMinus()).toVar()
+    const body=lift(inside.div(mix(mix(120,430,frays),300,rag))).toVar()
+    return vec2(pow(body,1.6).mul(thin).mul(smoothstep(0,mix(210,120,fall),p.y.add(big.b.sub(.5).mul(170)))).mul(mix(1,.4,fall)),inside)
   }
 
   const phase=(c:F,g:number)=>float(1-g*g).div(pow(float(1+g*g).sub(c.mul(2*g)),1.5))
@@ -279,11 +280,11 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
             depth.addAssign(density(q,far<100?fine:undefined).x.mul(far-before))
             before=far
           }
-          const lit=exp(depth.mul(-.05)).mul(once).mul(.55).add(exp(depth.mul(-.014)).mul(twice).mul(.4)).add(exp(depth.mul(-.0035)).mul(.15)).mul(under)
+          const lit=exp(depth.mul(-.05)).mul(once).mul(.55).add(exp(depth.mul(-.014)).mul(twice).mul(.4)).add(exp(depth.mul(-.0026)).mul(.2)).mul(under)
           const part=float(1).sub(exp(here.mul(step).mul(-.06))).mul(left).toVar()
           sunny.addAssign(part.mul(lit))
-          // The sky lights it from above, so whatever lies over a place takes its share.
-          const covered=density(p.add(vec3(0,320,0))).x.toVar()
+          // The sky lights it from above, so whatever lies over a place takes its share. The base darkens by and by from its edge inwards.
+          const over=sqrt(max(planned.sample(vec3(p.xz.div(REGION),.5)).level(float(0)).x,0)).mul(1000).add(HANGS).mul(tall).sub(p.y),covered=lift(over.div(850)).toVar()
           airy.addAssign(part.mul(mix(1,.72,deck)).mul(lift(p.y.div(900).mul(.6).add(.4))).mul(mix(1,.2,covered)))
           left.subAssign(part)
           t.addAssign(step)
@@ -297,25 +298,28 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     // The front stands behind the heaps, and rain hangs out of it down to the ground.
     const nearing=dot(d.xz,COMING).toVar()
     If(front.lessThan(UNSEEN*.9).and(left.greaterThan(.015)).and(nearing.greaterThan(.05)),()=>{
-      const edge=max(front.sub(dot(drift.sub(gone),COMING)),0).toVar(),wall=edge.add(1800).div(nearing).toVar(),up=d.y.mul(wall).toVar()
-      // From afar it is a wall of towers. Their heads shine where they face the sun, and their feet are dark.
-      If(wall.lessThan(FAR*1.4),()=>{
-        const along=d.x.mul(COMING.y).sub(d.z.mul(COMING.x)).mul(wall).add(dot(gone,vec2(COMING.y,COMING.x.negate()))).toVar()
-        // Heads of three sizes on each other. One size alone is a wall of balls.
-        const head=(a:F|number,b:F|number)=>{
-          const x=along.add(a),y=up.sub(clock.mul(.4)).add(b),large=shape(vec3(x,y.mul(.8),700),17000).toVar(),small=shape(vec3(x.add(large.b.mul(2600)),y.add(large.a.mul(1900)),2900),5600).toVar()
-          return large.r.mul(.62).add(large.b.mul(.2)).add(small.r.mul(.2)).add(small.g.mul(.1)).toVar()
-        }
-        const lump=head(0,0),wide=shape(vec3(along,3300,0),23000).b.sub(.5).toVar()
-        const top=wide.mul(9000).add(4300).add(lump.sub(.5).mul(6500)).toVar()
-        const part=smoothstep(0,420,top.sub(up)).mul(smoothstep(low.mul(.75),low.mul(1.25),up)).mul(smoothstep(FAR*1.4,FAR*.7,wall)).mul(smoothstep(700,3200,edge)).mul(left).toVar()
-        const next=head(sun.x.mul(COMING.y).sub(sun.z.mul(COMING.x)).mul(420),sun.y.mul(420)),slope=lump.sub(next)
-        // With the sun behind it only the rim shines, and all else is dark.
-        const high=lift(up.div(max(top,1500))).toVar(),faced=lift(dot(sun.xz,COMING).mul(-.8).add(.3)).toVar(),rim=smoothstep(900,60,top.sub(up)).mul(.5)
-        sunny.addAssign(part.mul(lift(slope.mul(1.9).add(.45)).mul(high.mul(.75).add(.1)).mul(faced).add(rim.mul(rim).mul(1.5).mul(faced.oneMinus()))).mul(.75))
-        airy.addAssign(part.mul(high.mul(high).mul(.95).add(.02)).mul(lump.mul(2).sub(.15).max(0)))
-        left.subAssign(part)
-      })
+      const edge=max(front.sub(dot(drift.sub(gone),COMING)),0).toVar()
+      // From afar it is a wall of towers. Their heads shine where they face the sun, and their feet are dark. Lower ones stand before the tallest, or it is one flat shape.
+      for(const [back,size,aside,deep] of [[1200,.5,31000,.72],[3600,1,0,1]] as const){
+        const wall=edge.add(back).div(nearing).toVar(),up=d.y.mul(wall).toVar()
+        If(wall.lessThan(FAR*1.4).and(left.greaterThan(.015)),()=>{
+          const along=d.x.mul(COMING.y).sub(d.z.mul(COMING.x)).mul(wall).add(dot(gone,vec2(COMING.y,COMING.x.negate()))).add(aside).toVar()
+          // Heads of three sizes on each other. One size alone is a wall of balls.
+          const head=(a:F|number,b:F|number)=>{
+            const x=along.add(a),y=up.sub(clock.mul(.4)).add(b),large=shape(vec3(x,y.mul(.8),700),17000).toVar(),small=shape(vec3(x.add(large.b.mul(2600)),y.add(large.a.mul(1900)),2900),5600).toVar()
+            return large.r.mul(.62).add(large.b.mul(.2)).add(small.r.mul(.2)).add(small.g.mul(.1)).toVar()
+          }
+          const lump=head(0,0),wide=shape(vec3(along,3300,0),23000).b.sub(.5).toVar()
+          const top=wide.mul(9000).add(4300).mul(size).add(lump.sub(.5).mul(6500*(.4+.6*size))).toVar()
+          const part=smoothstep(0,size<1?800:420,top.sub(up)).mul(smoothstep(low.mul(.75),low.mul(1.25),up)).mul(smoothstep(FAR*1.4,FAR*.7,wall)).mul(smoothstep(700,3200,edge)).mul(left).toVar()
+          const next=head(sun.x.mul(COMING.y).sub(sun.z.mul(COMING.x)).mul(420),sun.y.mul(420)),slope=lump.sub(next).toVar()
+          // With the sun behind it the rims of the tallest shine. On the low ones that was a white line. And what bulges out of the dark still gets light from above.
+          const high=lift(up.div(max(top,1500))).toVar(),faced=lift(dot(sun.xz,COMING).mul(-.8).add(.3)).toVar(),rim=smoothstep(900,60,top.sub(up)).mul(size<1?.12:.5)
+          sunny.addAssign(part.mul(lift(slope.mul(1.9).add(.45)).mul(high.mul(.75).add(.1)).mul(faced).add(rim.mul(rim).mul(1.5).mul(faced.oneMinus()))).mul(.75*deep))
+          airy.addAssign(part.mul(high.mul(high).mul(.8).add(.05)).mul(lift(slope.mul(2.6).add(.55)).mul(.8).add(.35)).mul(lump.mul(2).sub(.15).max(0)).mul(deep))
+          left.subAssign(part)
+        })
+      }
       const s=edge.add(3500).div(nearing).toVar(),q=vec3(d.x.mul(s).add(drift.x),0,d.z.mul(s).add(drift.y)).toVar()
       const streak=shape(vec3(q.x,900,q.z),5200).b.sub(.5).mul(1.5).add(shape(vec3(q.x,1500,q.z),1300).b.sub(.5).mul(.5)).add(1.05)
       const part=lift(streak).mul(smoothstep(FAR*1.2,FAR*.4,s)).mul(smoothstep(low.add(500),low.mul(.4),d.y.mul(s))).mul(.94).mul(left).toVar()
@@ -436,6 +440,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     puffs.value=day&&u.front.value>UNSEEN*.9?between(between(0,.6,smooth((day.wide-.4)/.4)),2,closed):2
     seldom.value=day?between(between(.5,.08,smooth((day.wide-.5)/.35)),.55,closed):.55
     full.value=day?day.heaps*(1-closed):0
+    uneven.value=day?1-closed:0
     ashore.value=day?day.ashore*(1-closed):0
     rows.value=day?day.rows*(1-closed):0
     rolls.value=day?.rolls??0
