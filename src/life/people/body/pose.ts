@@ -296,7 +296,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const level=actor.driving?turn-wring:moving||heed?turn-wring*.9:turn,upright=actor.driving?-slant:.043*sway*(1-moving)-(sitting?0:slant*.8)-.165*towards
   // Cold and rain pull the shoulders up to the ears.
   const hunch=.014*air.cold+.012*air.wet
-  const drop=fit?.035*ease((17-look.age)/7.5):0
+  const drop=fit?lerp(.018,.035,ease((17-look.age)/7.5)):0
   transform(torso,.029*towards,headPivot[1]-HIP-hunch*.6-drop-.005*Math.abs(towards),headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
   transform(torso,.013*towards,.505-drop*.5,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
