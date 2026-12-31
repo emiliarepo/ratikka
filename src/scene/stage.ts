@@ -22,7 +22,8 @@ import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
-import {Ground,bytes} from "../town/ground/spatial.js"
+import {Ground,bytes,cellKey} from "../town/ground/spatial.js"
+import {holds} from "../town/ground/earth.js"
 import {section} from "../town/bridges/index.js"
 import {createEscalatorView} from '../stations/parts/escalator/index.js'
 import {streetArtwork} from '../town/landmarks/kaisa/index.js'
@@ -130,6 +131,7 @@ import {budgetOf} from './midnight/fire.js'
 import {createShow,type MidnightShow} from './midnight/show.js'
 import {createThunderstorm} from './storm/index.js'
 import type {Midnight} from '../core/midnight.js'
+import {Nights} from '../core/nights.js'
 import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
 import {allRoads} from '../life/traffic/flow/roads.js'
 import {decorate} from '../town/buildings/decoration.js'
@@ -666,7 +668,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
   const market=markets(city,track.furniture,()=>life.walkers)
-  const streetLife=pavement(city,track.furniture,game.solids,market)
+  const streetLife=pavement(city,track.furniture,sky.u,game.solids,market)
   const walks={entrances:city.buildings.entrances,stops:track.furniture,fronts:frontWalks}
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
   const fleet=new Fleet(routes,shadows.join),bed=trackbeds(routes,table.sharing)
@@ -763,11 +765,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   life.stories=stories
   let storyRoute:string|undefined
   const scenes=createScenes(city.ground,sound)
-  const marine=createMarine(boats)
+  const marine=createMarine(boats,sky.lift)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky):undefined
-  const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
+  const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover,(x,z)=>{const tile=city.ground.tiles.get(cellKey(x,z));return tile?holds(tile,x,z):1}):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
   const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.
@@ -845,7 +847,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       weather,turning,spell:spells.now(!!settings.live),wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic),covered:screen.covers}
   }
-  const spells=new Spells(),damp=createWetness(),frosty=createWinterDay(),passing=createPassing(),menuSky=createPassing()
+  const spells=new Spells(),nights=new Nights(),damp=createWetness(),frosty=createWinterDay(),passing=createPassing(),menuSky=createPassing()
   let openingAge=0
   function releaseMenuLight(){opening=undefined}
   const cadence=createCadence()
@@ -1070,6 +1072,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     restWires()
     happenings.clear()
     spells.reset()
+    nights.reset()
     damp.reset()
     frosty.reset()
     passing.reset()
@@ -1179,6 +1182,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     restWires()
     happenings.clear()
     spells.reset()
+    nights.reset()
     thunder.reset()
     flags?.reset()
     passing.reset()
@@ -1354,6 +1358,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     thunder.step(ctx,camera.position,elapsed,{weather:settings.weather,live:!!settings.live,away:menu||!!game.work||!!preview})
     // Under a wall of water a street is wet within half a minute.
     ctx.wet=damp.step(elapsed*(1+9*(ctx.storm?.pour??0)),{weather:ctx.weather,turning:ctx.turning,wind:ctx.wind,sun:sky.u.sunBright.value})
+    ctx.aloft=menu?undefined:nights.step(elapsed,{season:ctx.season,frost:(ctx.spell?.degrees??(ctx.spell?.depth===1?-16:0))<-14?1:0,month:ctx.date?.getMonth()})
     const lapse=lens.bird?.hours
     if(preview)Object.assign(ctx,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)},preview)
     const melted=frosty.step(elapsed,ctx)
@@ -1472,7 +1477,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
       ?sky.land.mirror(camera,dt,cut||dt===0):0
     const mirror=share>0
-    streetLife(camera,forward,ctx.season,ctx.hour,ctx.weather==='rain',ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird)
+    streetLife(camera,forward,ctx.season,ctx.hour,ctx.weather==='rain',ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird,ctx.weather==='snow')
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
     spent.city=performance.now()-cityBegan
@@ -1725,7 +1730,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    stories,scenes,hold,passing,damp,spells,midnight,thunder,flags,
+    stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

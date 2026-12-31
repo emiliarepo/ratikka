@@ -1,6 +1,7 @@
 import {Color} from 'three'
 import type {Batch,Ink,Point} from '../../../render/mesh.js'
 import {dice,type Draw} from './draw.js'
+import {lengthOf,write} from './letters.js'
 
 /** What stands in a pot: a clipped ball of box, a tuft of thin leaves, pansies, or the spruce and twigs of the winter. */
 export type Plant='ball'|'leaves'|'bloom'|'twigs'
@@ -107,7 +108,7 @@ export const plants=(few:boolean):Record<Plant,Draw>=>({
 })
 
 /** A board that opens like an A. One reads both sides walking along the wall. `few` writes less on it, in larger letters. */
-const leaning=(s:number,y:number,z:number,lift=0):Point=>[s*(.262-y*.225+lift),y,z]
+export const leaning=(s:number,y:number,z:number,lift=0):Point=>[s*(.262-y*.225+lift),y,z]
 function stand(m:Batch,ink:number,low:number,thick:number,few=false){
   const d=thick/2
   for(const s of [-1,1]){
@@ -130,48 +131,58 @@ function stroke(m:Batch,s:number,a:readonly [number,number],b:readonly [number,n
   const n=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=(b[1]-a[1])/n*w,v=(b[0]-a[0])/n*w,at=(z:number,y:number)=>leaning(s,y,-s*z,.012)
   m.quad(at(a[0]-u,a[1]+v),at(a[0]+u,a[1]-v),at(b[0]+u,b[1]-v),at(b[0]-u,b[1]+v),ink)
 }
-/** A line of handwriting, without letters. */
-function scrawl(m:Batch,s:number,seed:number,from:number,to:number,y:number,high:number,ink:number,w:number){
-  let at:[number,number]=[from,y]
-  for(let i=0;at[0]<to;i++){
-    if(i>2&&dice(seed+i*7)<.2){at=[at[0]+high*.6,y];continue}
-    const next:[number,number]=[at[0]+high*(.2+.32*dice(seed+i)),y+(i%2?0:high*(dice(seed+i*3)<.25?1.35:.7))+high*.16*(dice(seed+i*5)-.5)]
-    if(next[0]>to)break
-    stroke(m,s,at,next,w,ink)
-    at=next
+/** A line of writing that begins at `from` and is no longer than `room`. */
+function line(m:Batch,s:number,text:string,from:number,room:number,y:number,high:number,ink:number,w:number,seed:number){
+  const size=Math.min(high,room/lengthOf(text))
+  write(text,from,y,size,seed+s,(a,b)=>stroke(m,s,a,b,w*(.55+.45*size/high),ink))
+}
+/** `lunch` and `coffee` stand before those who serve it, `open` before all other shops. */
+export type Board='lunch'|'coffee'|'open'|'poster'
+const serves=new Set(['cafe','restaurant','pub','bakery','bar','fast_food','kitchen'])
+export type Menu=readonly [head:string,...lines:(readonly [string,string?])[]]
+/** What is written on the boards: a heading, and lines with a price or without one. */
+export const menus:Readonly<Record<Exclude<Board,'poster'>,Menu>>={
+  lunch:['LOUNAS',['KEITTO','9,80 €'],['SALAATTI','11,50 €'],['PÄIVÄN KALA','13,90 €']],
+  coffee:['KAHVI & PULLA',['YHDESSÄ','5,90 €'],['TEE','3,20 €'],['MUSTIKKAPIIRAS','4,80 €']],
+  open:['AVOINNA',['TERVETULOA'],['SISÄÄN!']],
+}
+/** Nobody advertises ice cream in the snow. With `few`, two of them are enough. */
+export const boardOf=(seed:number,season:string,few=false,shop=''):Board=>
+  !serves.has(shop)?'open':few?'lunch':season==='winter'||seed%5<3?seed%2?'coffee':'lunch':'poster'
+const chalk=0xe8e6dc,warm=0xe9b95e
+type At=readonly [number,number]
+/** What is written on a slate with chalk, in metres from the middle of the board and from the ground. `pen` gets half the width of each stroke. */
+export function written([head,...lines]:Menu,few:boolean,seed:number,pen:(a:At,b:At,half:number,ink:number)=>void){
+  const say=(text:string,from:number,room:number,y:number,high:number,ink:number,w:number,seed:number)=>{
+    const size=Math.min(high,room/lengthOf(text))
+    write(text,from,y,size,seed,(a,b)=>pen(a,b,w*(.55+.45*size/high),ink))
+  }
+  say(head,-.215,.43,.82,few?.13:.115,warm,few?.0105:.0068,seed)
+  if(!few)pen([-.2,.785],[.19,.792],.003,warm)
+  // On a phone only the first line is large enough to read.
+  for(const [i,[text,price]] of lines.slice(0,few?1:3).entries()){
+    const y=few?.6:.67-i*.115
+    say(text,-.215,price?.225:.42,y,few?.11:price?.06:.085,chalk,few?.0075:.0042,seed+i*5+2)
+    if(price)say(price,.035,.19,y,few?.1:.06,warm,few?.0075:.0044,seed+i*7+3)
+  }
+  // A cup with steam.
+  if(!few&&lines[0][1])for(const [a,b] of [[[-.07,.36],[-.05,.28]],[[-.05,.28],[.03,.28]],[[.03,.28],[.05,.36]],[[-.07,.36],[.05,.36]],[[.05,.345],[.085,.325]],[[.085,.325],[.04,.3]],[[-.03,.385],[-.015,.41]],[[-.015,.41],[-.03,.435]],[[.015,.385],[.03,.41]],[[.03,.41],[.015,.435]]] as const)
+    pen([a[0],a[1]-.05],[b[0],b[1]-.05],.004,chalk)
+}
+/** A slate in a frame of wood. */
+function slate(m:Batch,few:boolean,board:Exclude<Board,'poster'>){
+  stand(m,0x9b6d42,.2,few?.05:.036,few)
+  for(const s of [-1,1]){
+    m.quad(leaning(s,.2,-.27),leaning(s,.2,.27),leaning(s,1,.27),leaning(s,1,-.27),0x232a28)
+    // Somebody wiped the old menu away with a wet sleeve.
+    for(let i=0;i<(few?1:3);i++)stroke(m,s,[-.2+i*.06,.42+i*.17],[.17,.47+i*.16],few?.07:.045,0x2b3331)
+    written(menus[board],few,board.length+s,(a,b,w,ink)=>stroke(m,s,a,b,w,ink))
   }
 }
-export type Board='chalk'|'poster'
-/** Nobody advertises ice cream in the snow. */
-export const boardOf=(seed:number,season:string,few=false):Board=>few||season==='winter'||seed%5<3?'chalk':'poster'
 export const boards=(few:boolean):Record<Board,Draw>=>({
-  chalk(m){
-    const chalk=0xe8e6dc,warm=0xe9b95e
-    stand(m,0x9b6d42,.2,few?.05:.036,few)
-    for(const s of [-1,1]){
-      m.quad(leaning(s,.2,-.27),leaning(s,.2,.27),leaning(s,1,.27),leaning(s,1,-.27),0x232a28)
-      if(few){
-        stroke(m,s,[-.19,.3],[.16,.36],.07,0x2c3432)
-        scrawl(m,s,s+3,-.2,.19,.76,.15,warm,.0105)
-        for(let i=0;i<2;i++){
-          scrawl(m,s,i*41+s*9,-.215,.07,.58-i*.155,.085,chalk,.0075)
-          stroke(m,s,[.13,.6-i*.155],[.21,.6-i*.155],.016,warm)
-        }
-        continue
-      }
-      // Somebody wiped the old menu away with a wet sleeve.
-      for(let i=0;i<3;i++)stroke(m,s,[-.2+i*.06,.42+i*.17],[.17,.47+i*.16],.045,0x2c3432)
-      scrawl(m,s,s+3,-.19,.17,.82,.1,warm,.0065)
-      stroke(m,s,[-.18,.79],[.12,.795],.003,warm)
-      for(let i=0;i<3;i++){
-        scrawl(m,s,i*41+s*9,-.215,.09,.67-i*.115,.05,chalk,.0036)
-        scrawl(m,s,i*17+90,.145,.22,.67-i*.115,.055,warm,.004)
-      }
-      // A cup with steam.
-      for(const [a,b] of [[[-.07,.36],[-.05,.28]],[[-.05,.28],[.03,.28]],[[.03,.28],[.05,.36]],[[-.07,.36],[.05,.36]],[[.05,.345],[.085,.325]],[[.085,.325],[.04,.3]],[[-.03,.385],[-.015,.41]],[[-.015,.41],[-.03,.435]],[[.015,.385],[.03,.41]],[[.03,.41],[.015,.435]]] as const)
-        stroke(m,s,[a[0],a[1]-.04],[b[0],b[1]-.04],.004,chalk)
-    }
-  },
+  lunch:m=>{slate(m,few,'lunch')},
+  coffee:m=>{slate(m,few,'coffee')},
+  open:m=>{slate(m,few,'open')},
   poster(m){
     stand(m,0xa9afb2,.17,.024)
     for(const s of [-1,1]){
@@ -190,7 +201,7 @@ export const boards=(few:boolean):Record<Board,Draw>=>({
       m.quad(cone(-.088,.7),cone(-.008,.49),cone(.008,.49),cone(.088,.7),0xc98f4e)
       stroke(m,s,[-.06,.69],[.02,.53],.004,0xa06c35)
       stroke(m,s,[.06,.69],[-.02,.53],.004,0xa06c35)
-      scrawl(m,s,s+12,-.2,.2,.365,.06,0x2a2d2f,.008)
+      line(m,s,'JÄÄTELÖ',-.2,.4,.355,.085,0x2a2d2f,.007,12)
       for(let i=0;i<3;i++)stroke(m,s,[-.2,.32-i*.035],[.19-.09*dice(i+s),.32-i*.035],.004,0x6b6a66)
     }
   }

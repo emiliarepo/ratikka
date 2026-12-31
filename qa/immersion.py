@@ -140,6 +140,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   s.midnight&&(s.midnight.lots.on=()=>!!v.midnight)
   s.flags&&(s.flags.lots.fixed=v.flags?new Date(v.flags):false)
   if(s.spells)s.spells.fixed=v.frost?1:0
+  if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.open){

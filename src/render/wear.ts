@@ -1,4 +1,6 @@
-import {random} from '../../core/random.js'
+import {random} from '../core/random.js'
+import {crushedPicture} from './crushed.js'
+import {initialLevel} from './levels.js'
 import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RGBAFormat,RepeatWrapping} from 'three'
 
 /** Texels along the picture, and the metres that it covers before it repeats. */
@@ -108,10 +110,11 @@ export function trodden(id:(x:number,z:number)=>number|null|undefined,x:number,z
 }
 
 /** A 3 m square of cut grass. Blue holds blade light and alpha holds clover.
- * Share the asphalt texture so compact devices need no new texture binding. */
+ * Share the asphalt texture so compact devices need no new texture binding. On Ultra ground/road.ts draws all asphalt, and crushed snow takes
+ * the place of the cracks, as the shader of the ground holds no more textures. */
 export const LAWN_METRES=3
 function groundPicture(){
-  const road=wearPicture(),data=new Uint8Array(SIDE*SIDE*4)
+  const road=initialLevel.passes===3?crushedPicture(SIDE):wearPicture(),data=new Uint8Array(SIDE*SIDE*4)
   const rand=random(4752)
   for(let i=0;i<SIDE*SIDE;i++){
     data[4*i]=road[2*i]
@@ -149,8 +152,10 @@ function groundPicture(){
   return data
 }
 
+let shared:DataTexture|undefined
 export function wearTexture(){
-  const map=new DataTexture(groundPicture(),SIDE,SIDE,RGBAFormat)
+  if(shared)return shared
+  const map=shared=new DataTexture(groundPicture(),SIDE,SIDE,RGBAFormat)
   map.wrapS=map.wrapT=RepeatWrapping
   map.magFilter=LinearFilter
   // Smaller copies hold the average, so that a crack fades before it gets thinner than a pixel.

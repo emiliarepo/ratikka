@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,MAPPED,MOST,RAISED,linePicture,packLines,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,MAPPED,MOST,RAISED,linePicture,packLines,rowHeights,trace,withLines} from '../web/town/ground/edges/lines.js'
 import {cornered,kerbRuns} from '../web/town/ground/edges/runs.js'
 
 const ROAD=7,SLABS=6,ASPHALT=23,N=194
@@ -141,4 +141,47 @@ test('the picture knows how high a stone of the map is, down to the street at a 
   const high=(x:number)=>(data[2*(Math.round(68*LINE_SCALE+.5)*LINE_SIDE+column(x))]>>>24)/255*MOST,middle=(column(51)-.5)/LINE_SCALE
   assert.ok(Math.abs(high(45)-.11)<.001)
   assert.ok(Math.abs(high(51)-.11+(middle-50)*.05)<.001)
+})
+
+/** A block of paving with its corner at 60, 60 and streets on two sides. */
+const block=(x:number,z:number)=>x>60&&z>60?SLABS:ROAD
+const beside=(x:number,z:number)=>Math.max(60-x,60-z)
+
+test('a sharp corner is one arc between two straight sides that do not swing out',()=>{
+  const {kerbs}=trace(tile(block)),{x,z}=kerbs.reduce((a,b)=>b.x.length>a.x.length?b:a)
+  let turned=0
+  for(let i=0;i<x.length;i++){
+    assert.ok(beside(x[i],z[i])<.04,`${x[i]}, ${z[i]} lies in the street`)
+    if(Math.max(x[i],z[i])>61&&Math.max(x[i],z[i])<189)assert.ok(Math.abs(beside(x[i],z[i]))<.04)
+    else if(Math.max(x[i],z[i])<60.55){
+      turned++
+      assert.ok(Math.abs(Math.hypot(x[i]-60.6,z[i]-60.6)-.6)<.05)
+    }
+  }
+  assert.ok(turned>5)
+})
+
+test('a kerb of the map that ends at a corner goes round it in the same arc and meets the painted one without a kink',()=>{
+  const found=trace({...tile(block),kerbRuns:[[6010,6000,1,90,0,10,1900,0,0]]}),runs=found.runs
+  assert.equal(runs.length,1)
+  const [tip]=runs[0]
+  assert.ok(Math.abs(tip[0]-60)<.04&&Math.abs(tip[1]-60.6)<.06&&Math.abs(tip[2]-LOW*MOST)<1e-6)
+  const k=found.kinds.findIndex(kinds=>kinds.includes(MAPPED)),{x,z}=found.kerbs[k]
+  for(let i=1;i<x.length-1;i++){
+    const a=[x[i]-x[i-1],z[i]-z[i-1]],b=[x[i+1]-x[i],z[i+1]-z[i]],m=Math.hypot(a[0],a[1])*Math.hypot(b[0],b[1])
+    if(Math.hypot(x[i]-60,z[i]-60)<4&&m>1e-4)assert.ok((a[0]*b[0]+a[1]*b[1])/m>.9,`a kink at ${x[i]}, ${z[i]}`)
+  }
+})
+
+test('a row climbs steadily and stays low between two low places that are close',()=>{
+  const z=new Float64Array(41),x=Float64Array.from(z,(_,i)=>i*.5),kinds=Uint8Array.from(x,s=>s<5?LOWERED:RAISED),high=rowHeights({x,z,closed:false},kinds)
+  for(let i=1;i<high.length;i++)assert.ok(high[i]-high[i-1]>=-1e-6&&high[i]-high[i-1]<.28)
+  assert.ok(Math.abs(high[0]-LOW)<1e-6&&high[20]===1)
+  const bars=(at:number)=>[at-1,59.5,at+1,59.5,at-1,60.5,at+1,60.5].map(n=>Math.round(n*100))
+  const kindsAt=(gap:number)=>{
+    const {kerbs,kinds}=trace({...tile(straight),crosswalks:{one:['a','b',false,[bars(80),bars(80+gap)]]}}),k=kerbs.findIndex(line=>line.z[5]<64)
+    return Array.from(kinds[k]).filter((_,i)=>Math.abs(kerbs[k].x[i]-80-gap/2)<.3)
+  }
+  assert.ok(kindsAt(6).every(kind=>kind===LOWERED))
+  assert.ok(kindsAt(16).every(kind=>kind===RAISED))
 })

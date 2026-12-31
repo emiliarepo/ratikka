@@ -127,6 +127,10 @@ Each house has one colour for its window frames, chosen by its seed: pale paint,
 
 Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts, and [`decorateShed`](../src/town/buildings/residential/shed.ts) adds doors and windows to sheds. Their orientation, spacing and share are judgements from photos.
 
+On Ultra, blocks of flats of 1960–1989 from four storeys and 11 m up have balcony towers. `slabHouse` picks them by year, use and height, and there is no list of places. [`towers.ts`](../src/town/buildings/residential/towers.ts) hangs a stack of slabs between side walls on every third bay, which the wall already glazes from floor to ceiling, so the window grid stays as it was. A stack stands on the ground, or ends 2.7 m above a door or an obstacle and 4.4 m above a carriageway. It is left out beside another house, a shop front or a neighbouring window, and on walls under 30 % of the longest one. The seed of the house decides the depth, the width, one or two side walls, the share of the solid front, the glazing and the tone, so neighbours differ. Snow, lamps and strings of bulbs lie in the seasonal tail of the batch and change at dusk and with the season.
+
+`secondTone` gives such a house the darker sister of its paint for blind gables, stairs and some parapets. Three of its eight pairs are brown clinker tiles. The skyline has no year for surveyed houses, so far off their gables keep the first tone until the near tile loads. The tones, shares and belongings are judgements from photos.
+
 ## Fitted street fronts
 
 `src/town/buildings/stone/` dresses selected stone buildings on the central street and `src/town/buildings/shopfronts/` places mapped shops on real walls. The list uses register IDs, year, façade class and bearing. No street photography was used, so ornament, tenants and displays are interpretations. Recheck the OSM node, wall and width together when a source changes.
@@ -139,7 +143,7 @@ Most shells and all extruded outlines are solid, so [`house_passages.py`](../scr
 
 [`passage_floors.py`](../compiler/passage_floors.py) paves a `building_passage` with its mapped surface, or with the hardest one that it meets at its ends.
 
-The old occupancy bitset still decides where scenery can stand. Decks and piers have their own barriers.
+The old occupancy bitset still decides where scenery can stand. Decks and piers have their own barriers. The side walls of a balcony tower that reaches the ground stop a walker too, and so does the whole plot where the first floor hangs under 2.2 m.
 
 ## Sources
 

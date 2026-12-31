@@ -7,23 +7,30 @@ import {cabPartition,doorMotion} from '../m300/model.js'
 import {sides,orange,rubber,chrome,face,underframe,windowPane,markings} from './body.js'
 import {saloon,cab} from './interior.js'
 import {letIn,type Opening} from '../saloon/sunlight.js'
+import {dayIn,follows} from '../saloon/daylit.js'
+import {leftBehind} from '../saloon/leftbehind.js'
+import {insides,lined} from '../saloon/railroom.js'
+import {notices} from '../metro-screens/notices.js'
+import {fits,leaf,room} from './room.js'
 
 function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:ClassicStock,doors:number[],lights:Opening[]){
   const moving=new T.Group()
   group.add(moving)
-  const kit=batch(moving,materials),{box}=kit
+  const kit=batch(moving,materials),{box}=kit,furnish=near&&follows(),inner=furnish?batch(moving,insides(fits[stock],notices(),materials.print)):undefined
   const modern=stock==='M200', {doorWidth,leafTravel}=stockGeometry(stock)
   const half=doorWidth/2,x=modern?1.572:1.542,y=modern?2.16:2.41,h=modern?1.57:1.04
   for(const side of sides)for(const centre of doors)for(const dir of sides){
     const z=centre+dir*half/2
     const slab=(a:number,b:number,u=z,w=half-.002)=>{
       box(orange,x*side,(a+b)/2,u,.039,b-a,w)
-      if(near)box(0xece7df,(x-.023)*side,(a+b)/2,u,.006,b-a,w-.008,'glow')
+      if(near&&!inner)box(0xece7df,(x-.023)*side,(a+b)/2,u,.006,b-a,w-.008,'glow')
     }
     slab(1.11,y-h/2)
     slab(y+h/2,3.126)
     for(const s of sides)slab(y-h/2,y+h/2,z+s*(half-.048)/2,.046)
-    lights.push(windowPane(kit,side,z,half-.096,modern,near,true))
+    const glass=windowPane(kit,side,z,half-.096,modern,near,true)
+    lights.push(glass)
+    if(inner)leaf(inner,stock,side,z,half-.01,glass)
     box(rubber,(x-.002)*side,2.117,centre+dir*.012,.058,2.023,.022)
     box(rubber,x*side,1.255,z,.048,.289,half+.006)
     if(near&&modern){
@@ -33,13 +40,14 @@ function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:Clas
     }
   }
   yield* kit.finishing()
+  if(inner)yield* inner.finishing()
   yield
   return doorMotion(moving,doors,leafTravel,modern?.085:0)
 }
 
 function* sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:boolean,start:number,end:number,lights:Opening[]):Work{
   const {box,grid}=kit,centre=(start+end)/2,len=end-start
-  const [first,mid,last]=doors
+  const [first,mid,last]=doors,plain=near&&!follows()
   box(orange,0,3.637,centre,2.14,.086,len)
   box(orange,0,.963,centre,3.192,.229,len)
   for(const side of sides){
@@ -53,7 +61,7 @@ function* sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:boo
       if(b<=a)return
       const y=(y0+y1)/2,z=(a+b)/2
       box(orange,side*1.58,y,z,.024,y1-y0,b-a)
-      if(near){
+      if(plain||near&&b<-8.6){
         box(modern?0xe5e7e4:0xfdf6ee,side*1.488,y,z,.023,y1-y0,b-a,'glow')
         if(y0===1.1){
           box(0x817e78,side*1.467,1.169,z,.024,.138,b-a-.008,'glow')
@@ -104,11 +112,11 @@ function* sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:boo
   const span=modern?.771:1.592,x=1.592-span/2
   for(const side of sides){
     box(orange,side*x,2.219,end-.046,span,2.684,.1)
-    if(near)box(0xdbdad1,side*(x-.004),2.154,end-.104,span,2.111,.012,'glow')
+    if(plain)box(0xdbdad1,side*(x-.004),2.154,end-.104,span,2.111,.012,'glow')
   }
   if(modern)box(orange,0,3.364,end-.046,1.654,.36,.1)
   box(orange,0,3.597,end-.046,2.624,.135,.1)
-  if(near){
+  if(plain){
     box(0x2d2928,0,3.101,-8.486,1.367,.182,.123,'glow')
     kit.strip(0xffffff,[[-.642,3.018,-8.42],[.642,3.018,-8.42]],[[-.642,3.181,-8.42],[.642,3.181,-8.42]],'print',[0,.25,1,.50])
   }
@@ -131,7 +139,7 @@ export function* buildClassicCar(stock:ClassicStock,materials:Materials,near:boo
   underframe(kit,geometry.bogie,near,front,modern?11:11.05,geometry.centres[3]-geometry.length/2)
   if(near){
     yield
-    saloon(kit,stock,local,end-.11)
+    if(!follows())saloon(kit,stock,local,end-.11)
     yield
     cab(kit,stock,front)
   }
@@ -142,6 +150,15 @@ export function* buildClassicCar(stock:ClassicStock,materials:Materials,near:boo
   if(near){
     yield
     letIn(car,1.546,lights)
+    if(follows()){
+      const inner=new T.Group(),own=batch(inner,insides(fits[stock],notices(),materials.print))
+      inner.name='Room'
+      const {hall,look}=yield* room(own,stock,i,local,end-.11,lights.filter(o=>o.left>-8.6))
+      yield* own.finishing()
+      leftBehind(inner,{paint:lined(fits[stock])},{from:-7.6,to:end-2,aside:.38,floor:1.104},(modern?200:100)+i)('')
+      car.add(inner)
+      yield* dayIn(car,hall,look)
+    }
   }
   return {body,shell:car,partition,open:mirrored?(left:number,right:number)=>open(right,left):open}
 }

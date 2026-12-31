@@ -1,5 +1,7 @@
 import {Color,Vector3} from 'three'
 import {TRADES} from './room.js'
+import {furnishRoom} from './interior.js'
+import type {Look} from './looks.js'
 import {eatery} from './model.js'
 import {BOARD} from '../solid/fronts.js'
 import {doorPaint,moulded,type Fit,type Fitter,type Spot} from '../residential/units.js'
@@ -27,8 +29,15 @@ export interface ShopFront {
   door?:{wide:number;side:number}
   /** The share of shops that are shut when this one shuts. */
   shuts:number
+  look:Pick<Look,'light'|'night'>
+  /** From 0 to 1, for the paint of its walls. */
+  chance:number
+  /** Takes the space from so many to so many metres behind the wall, if that is free. */
+  depth:(from:number,to:number)=>boolean
 }
-/** Where the shop is and how close the camera must come for it to have a real front. `back` is how far its painted room moves behind the stage then,
+/** Room depths that a shop asks for, the deepest first. Where another shop round the corner is in the way it takes less. */
+const DEPTHS=[4.4,3.8,3.2,2.6,2,1.5]
+/** Where the shop is the shop is and how close the camera must come for it to have a real front. `back` is how far its painted room moves behind the stage then,
  * from the plane of its panes. */
 export interface Place {middle:Vector3;reach:number;back?:number}
 /** What the simple shape of a front needs to look like it from afar: the paint of the frames, where they stand from the middle of the shop,
@@ -37,11 +46,11 @@ export interface Cut {coat:Color;cuts:readonly number[];entry?:number}
 
 /** Puts a real front on a shop: frames, glass and a door in the opening, a stage with goods and lamps behind the glass. The room
  * that the panes paint moves to the back of the stage. */
-export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,door:entry,shuts}:ShopFront):Place&Cut&{back:number}{
+export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,door:entry,shuts,look,chance,depth}:ShopFront):Place&Cut&{back?:number}{
   // A narrow shop has a shallow stage, or whoever comes along the street sees only its side wall.
   const deep=Math.min(1,Math.max(.6,width*.25)/DEEP),out=GLASS*(deep-1)
   const style=timber?'timber':'metal',coat=timber?new Color(paint):metals[seed%metals.length],canvas=new Color(paint)
-  const [x,y,z]=spot(0),shop={reach:REACH,coat,trim:cloths[seed%cloths.length],bay:[seed%97,shuts,trade,0]} as const
+  const [x,y,z]=spot(0),shop={reach:REACH,coat,trim:cloths[seed%cloths.length],bay:[look.light+8*look.night,shuts,0,0]} as const
   // All of them come and go with the shop.
   const put=(part:string,along:number,up:number,size:readonly [number,number],more:Fit={})=>fit(part,spot(along,up),size,{...shop,about:along,...more})
   // The panes share what the door leaves.
@@ -70,7 +79,16 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
   for(let i=0;i<spots;i++)put('spot',from+(i+.5)*rest/spots,HEAD-.035,[1,1])
   if(awning)put('awning',0,HEAD,[width,.6],{trim:canvas})
   else if(timber||eatery(kind))for(let i=0,k=Math.max(2,Math.round(width/1.6));i<k;i++)put('swan',-width/2+(i+.5)*width/k,HEAD+.5,[1,1])
-  return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH,back:DEEP*deep-out+.08,coat,cuts,entry:door?left?0:n:undefined}
+  const shopEnd=DEEP*deep-out,to=DEPTHS.slice(seed%3).map(metres=>shopEnd+metres).find(end=>depth(.12,end))
+  if(to){
+    const [,,,dx,dz]=spot(0),ways={out:[1,0],right:[0,1],left:[0,-1],in:[-1,0]} as const
+    furnishRoom((part,u,behind,size,way='out',{hue=0,up=0,...more}={})=>{
+      // Its own axes along the wall and out of it, after the turn.
+      const [c,s]=ways[way],[px,py,pz]=spot(u,up),ax=dx*c+dz*s,az=dz*c-dx*s,X=u*c+behind*s,Z=u*s-behind*c
+      fit(part,[px+dz*behind,py,pz-dx*behind,ax,az],size,{...shop,...more,about:X,away:Z,wall:[-dz,dx],bay:[look.light+8*look.night+32+(way==='out'||way==='in'?0:64)+128*hue,shuts,0,0]})
+    },{trade,seed,chance,width,from:shopEnd,to,door:entry?.side??0})
+  }
+  return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH,back:to?undefined:shopEnd+.08,coat,cuts,entry:door?left?0:n:undefined}
 }
 /** The street door of a house between its shops, with its frame and its lamp. */
 export function houseDoor({fit}:Fitter,{age,seed}:{age:Age;seed:number},spot:ShopFront['spot']):Place{

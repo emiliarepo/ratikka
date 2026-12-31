@@ -1,4 +1,6 @@
-import {Color,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
+import {Color,DataTexture,Group,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,RepeatWrapping} from 'three'
+import {initialLevel} from '../../render/levels.js'
+import {bored} from './walls.js'
 import {Batch,stationRoom,type Point} from '../parts/platforms/frame.js'
 import type {Station} from '../parts/platforms/index.js'
 import {sidingBore} from './siding.js'
@@ -11,6 +13,7 @@ type Track=ReturnType<typeof alignment>
 type Portal=Track['halls'][number]['entry']
 const sides=[-1,1]
 const bay=6
+const ultra=initialLevel.passes===3
 
 function aggregate(){
   const n=256,data=new Uint8Array(n*n*4)
@@ -208,7 +211,21 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
       }
     }
   }
+  if(ultra&&!hall)for(let i=Math.ceil(start/1.5);i*1.5<end;i++){
+    const s=i*1.5
+    if(fork(s)||track.daylight(s)<7||portalDistance(s)<4)continue
+    // Brackets carry the cables, and a water pipe for the fire brigade runs along one side.
+    const shade=new Color(0x6b6a68).multiplyScalar(light(s,0)*1.3).getHex()
+    for(const side of sides){
+      box(s,.7,2.69*side,.05,.55,.09,shade)
+      box(s,2.88,2.69*side,.05,.24,.09,shade)
+    }
+    if(i%4===0)box(s,2.02,-2.68,.09,.19,.2,shade)
+    const l=light(s,-1),m=light(s+1.5,-1),r=.055,ring=(k:number,x:number):Point=>[Math.min(end,x),2.12+r*Math.sin(k*Math.PI/4),-2.64+r*Math.cos(k*Math.PI/4)]
+    for(let k=0;k<8;k++)solid.quad(ring(k,s),ring(k,s+1.5),ring(k+1,s+1.5),ring(k+1,s),0x8c2a22,[l,m,m,l].map(v=>v*(.75+.25*Math.sin(k*Math.PI/4))) as [number,number,number,number])
+  }
   const release=[solid.finish(group),rock.finish(group)]
+  if(ultra)for(const o of group.children)if(o instanceof Mesh&&o.material instanceof MeshBasicMaterial)bored(o.material)
   return ()=>{for(const free of release)free()}
 }
 
