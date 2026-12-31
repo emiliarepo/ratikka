@@ -27,6 +27,8 @@ const TRAMWAY=13,KERBSTONE=12,POND=31
 const PITCH=.5,STIFF=3
 /** Metres that a line may leave the surveyed edge. */
 const SLACK=.3
+/** The same for the border of two materials beside the road. */
+const SEAM_SLACK=.5
 /** Metres from a kerb of the map within which a traced line is the same kerb. */
 const SAME=.75
 /** Metres of the widest way in for cars whose stones all lie low. */
@@ -536,7 +538,7 @@ export function trace(tile:LineTile):Traced {
   const seams=follow(rest,n,factor,(i,below)=>{
     const j=below?i+n:i+1
     return rest[i]===ground[i]&&rest[j]===ground[j]?crossing((below?down:across)[i],ground[i],ground[j],id=>id):.5
-  }).filter(line=>line.x.length>1).map(line=>smooth(line,.5))
+  }).filter(line=>line.x.length>1).map(line=>smooth(line,SEAM_SLACK))
   return {kerbs,kinds,highs,seams,rest,runs:surveyed}
 }
 
@@ -550,7 +552,7 @@ export function linePicture(tile:LineTile){
   const data=new Uint32Array(side*side*2),nearest=new Float32Array(side*side)
   const sample=(x:number,z:number)=>Math.min(n-1,Math.max(0,Math.floor(x*factor)+1))+n*Math.min(n-1,Math.max(0,Math.floor(z*factor)+1))
   const code=(id:number)=>id===255?POND+1:id===254?0:id+1
-  const lay=(layer:number,line:Line,along:boolean,tag:(i:number,t:number,s:number,texel:number,x:number,z:number,wx:number,wz:number)=>number)=>{
+  const lay=(layer:number,line:Line,along:boolean,tag:(i:number,t:number,s:number,texel:number,x:number,z:number,wx:number,wz:number)=>number|undefined)=>{
     let length=0
     const {x,z}=line
     for(let i=0;i<x.length-1;i++){
@@ -562,13 +564,14 @@ export function linePicture(tile:LineTile){
         const px=(u-.5)/LINE_SCALE-x[i],pz=(v-.5)/LINE_SCALE-z[i],t=Math.min(1,Math.max(0,(px*dx+pz*dz)/(long*long)))
         const ax=px-dx*t,az=pz-dz*t,away=Math.hypot(ax,az),texel=v*side+u
         if(away>=LINE_REACH||away>=nearest[texel])continue
+        const own=tag(i,t,length+t*long,texel,x[i]+dx*t,z[i]+dz*t,-dz/long,dx/long)
+        if(own===undefined)continue
         nearest[texel]=away
         // Across, towards the right of the line. Past the end of a piece it points from that end, so round corners stay round.
         const right=(px*-dz+pz*dx)/long,sign=right<0?-1:1
         let wx=-dz/long,wz=dx/long
         if(away>.02&&(t>0&&t<1||(i>0||t>0)&&(i<x.length-2||t<1))){wx=ax/away*sign;wz=az/away*sign}
         const d=Math.round((away*sign/LINE_REACH*.5+.5)*1023)&1022,turn=Math.round(Math.atan2(wz,wx)/(2*Math.PI)*1024)&1023
-        const own=tag(i,t,length+t*long,texel,x[i]+dx*t,z[i]+dz*t,-dz/long,dx/long)
         data[2*texel+layer]=(d|own>>12|turn<<10|(own&4095)<<20)>>>0
       }
       if(along)length+=long
@@ -595,9 +598,20 @@ export function linePicture(tile:LineTile){
   }))
   const kerbed=nearest.map(away=>away<LINE_REACH?1:0)
   nearest.fill(9)
-  for(const line of seams)lay(1,line,false,(i,t,s,_,x,z,wx,wz)=>{
-    const step=.72/factor
-    return code(rest[sample(x-wx*step,z-wz*step)])|code(rest[sample(x+wx*step,z+wz*step)])<<6
+  for(const line of seams)lay(1,line,false,(i,t,s,texel,x,z,wx,wz)=>{
+    // A line lies no further off than that. Where the map has something else beyond, as past the end of a strip as narrow as a wall, the line is
+    // wrong. It painted the strip 90 cm wide.
+    const px=(texel%side-.5)/LINE_SCALE,pz=(Math.floor(texel/side)-.5)/LINE_SCALE,far=Math.hypot(px-x,pz-z)>SEAM_SLACK,behind=(px-x)*wx+(pz-z)*wz>=0
+    // Smoothing cuts a corner by up to half a metre, and both sides of the line lie in one material there. Look further out until they differ,
+    // with the higher one on the right as in the trace. Else a lawn or a bed was painted 90 cm out over the paving, in squares.
+    for(const step of [.72/factor,.4,.6,.8]){
+      const before=code(rest[sample(x-wx*step,z-wz*step)]),after=code(rest[sample(x+wx*step,z+wz*step)])
+      // Far out on a road a side has no name, and the line says nothing.
+      if(step===.72/factor?before!==after||!before:after>before)
+        return far&&before&&after&&(behind?after:before)!==code(rest[sample(px,pz)])?undefined:before|after<<6
+    }
+    // The map alone knows better.
+    return undefined
   })
   // Beside a kerb the material of the pavement has to be known even where no seam is near.
   for(let v=0,texel=0;v<side;v++)for(let u=0;u<side;u++,texel++)if(kerbed[texel]&&!data[2*texel+1]){

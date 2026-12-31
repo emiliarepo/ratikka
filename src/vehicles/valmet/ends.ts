@@ -3,6 +3,7 @@ import { green, yellow, seal, steel, dark, pane } from './panels.js';
 import { sign, fleet } from '../artic/finishes.js';
 import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
+import { blacken } from '../wiper.js';
 import { Rounds } from '../../core/rounds.js';
 import { initialLevel } from '../../render/levels.js';
 import { modelled } from '../../render/models.js';
@@ -206,7 +207,10 @@ export function blade(group: T.Group, materials: Materials) {
   }
   b.finish();
   group.add(arm);
+  // The paint of the car would mirror the sky in arms as thin as these, and lay the slush of the street on them.
+  if (real) blacken([arm, twin, rubber]);
   arm.name = 'Valmet wiper arm';
+  rubber.name = 'Valmet wiper blade';
   const rounds = arm.userData.rounds = new Rounds(),
     period = Math.PI / 2;
   return (on: boolean, time?: number) => {
