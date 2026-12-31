@@ -10,7 +10,7 @@ from compiler import far_houses, far_view
 from compiler.geo import pack
 from qa import far_houses as check
 
-BOUNDS = [-1536, -1536, 3072, 1536]
+BOUNDS = [-2112, -576, 2304, 1920]
 
 
 def city(path, slope=.02, foot=0):
@@ -21,7 +21,7 @@ def city(path, slope=.02, foot=0):
     heights = np.tile(np.round(ground(BOUNDS[0]+8*np.arange(width))*100), (depth, 1)).astype('<i2')
     encode = lambda a: base64.b64encode(a.tobytes()).decode()
     rows = {}
-    for x in range(-1400, 3000, 40):
+    for x in range(-1400, 2200, 40):
         rows.setdefault(f'{x//192}_0', []).append([ground(x+10)+foot, ground(x+10)+foot+18, 'classic', [x, 20, x+20, 20, x+20, 40, x, 40], f'h{x}', 1])
     pack(path/'horizon.rc', dict(version=1, step=8, h=encode(heights), ground=encode(np.zeros((depth, width), 'uint8')), skyline=rows, crowns={}))
     pack(path/'paths.rc', dict(routes={}))
