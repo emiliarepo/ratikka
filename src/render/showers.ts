@@ -39,6 +39,8 @@ export interface Over {scene:T.Scene;clear(ahead:Node<'float'>):Node<'float'>
   rest(ahead:Node<'float'>):Node<'float'>
   /** Where in front of the eye the thing lies that shows at a place of the picture, counted from the lower left corner, and what it looks like. */
   eyeAt(uv:Node<'vec2'>):Node<'vec3'>
+  /** The way that surface faces, seen from the eye. `p` is where it lies. */
+  normalAt(p:Node<'vec3'>,uv:Node<'vec2'>):Node<'vec3'>
   picture(uv:Node<'vec2'>):Node<'vec3'>
   /** For soft clouds: drawn at half the size, under the drops of `scene`. */
   veil:T.Scene}
