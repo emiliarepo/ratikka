@@ -21,6 +21,8 @@ import { dayIn, follows } from '../saloon/daylit.js';
 import { leftBehind } from '../saloon/leftbehind.js';
 import { namesake } from '../saloon/lived.js';
 import { cab } from './cab.js';
+import { bumperSnow } from './snow.js';
+import { modelled } from '../../render/models.js';
 import { foldedUp, jointHalf, seats as layout } from './interior.js';
 import type { Behind } from '../saloon/glass.js';
 import { joint, roof, truck, underframe } from './running.js';
@@ -213,6 +215,8 @@ export function* valmetSteps({
     const length = spec.lengths[i];
     const section = { length, group: new T.Group() };
     section.group.name = 'Section ' + 'ACB'[i];
+    // Where the roof ends over the windows, aside of the middle and above the rails.
+    section.group.userData.eaves = [1.17, 3.0115];
     section.group.position.z = z + length / 2;
     group.add(section.group);
     z += length;
@@ -233,6 +237,7 @@ export function* valmetSteps({
   const { section: a, body } = yield* buildSection(0);
   yield;
   const wire = collector(a.group, materials, spec.collector.z, false);
+  const heaps = !low && modelled() ? [bumperSnow(a.group, materials, -1, number)] : [];
   const screen = low ? undefined : {
     ...cab(body, a.group, materials, number),
     wipe: blade(a.group, materials),
@@ -245,6 +250,7 @@ export function* valmetSteps({
     return section;
   }
   const c = yield* finishSection(1), b = yield* finishSection(2);
+  if (heaps.length) heaps.push(bumperSnow(b.group, materials, 1, number + 1));
   yield;
   const sections = [a, c, b];
   namesake(sections, number);
@@ -303,6 +309,7 @@ export function* valmetSteps({
     }
     setNext(state.nextStop);
     strew?.(state.season);
+    for (const heap of heaps) heap.visible = state.season === 'winter';
     daylight.value = 1 - 0.91 * (state.night ?? 0);
     const reverse = state.reverse ?? state.direction === -1;
     setLamps(reverse, state.night ?? 0);

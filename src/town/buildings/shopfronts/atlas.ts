@@ -306,6 +306,8 @@ export function tileLabels(measure:CanvasRenderingContext2D){
       }
     })
     texture.repeat.y=1/names.length
+    // The graphics card names it when it complains.
+    texture.name='Shop signs'
     return texture
   }
   return {label,draw}

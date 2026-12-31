@@ -2,7 +2,7 @@ import {Color} from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createFitter} from '../web/town/buildings/residential/units.js'
-import {HEAD,fitOut} from '../web/town/buildings/shopfronts/fitout.js'
+import {HEAD,fitOut,freeSpot} from '../web/town/buildings/shopfronts/fitout.js'
 import {claim} from '../web/town/buildings/shopfronts/index.js'
 import {LIGHTS,NIGHTS,buildsOf,looksOf} from '../web/town/buildings/shopfronts/looks.js'
 import {TRADES} from '../web/town/buildings/shopfronts/room.js'
@@ -94,4 +94,15 @@ test('a window shows its goods in groups with space between, and changes with th
     assert.ok(fitter.units.filter(u=>u.part==='bust').length<=4)
     assert.equal(fitter.units.filter(u=>u.opening).length,fitter.units.filter(u=>/^(bay|porch)/.test(u.part)).length,'one hole in the wall for each pane, and one before the door')
   }
+})
+
+test('paper on the glass hangs beside the figures, or nowhere',()=>{
+  assert.equal(freeSpot(0,-1.3,1.3,.21,[]),0)
+  const spot=freeSpot(0,-1.3,1.3,.21,[[.1,.3],[-.7,.3]])!
+  assert.ok(Math.abs(spot-.61)<1e-9,`${spot}`)
+  assert.equal(freeSpot(0,-.6,.6,.21,[[0,.3]]),undefined)
+  const fitter=createFitter(),front=fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:9,count:3,trade:TRADES.indexOf('clothes'),kind:'clothes',seed:3,paint:0,timber:false,awning:0,build:{sign:'stone',porch:false},stone:new Color(.3,.3,.3),shuts:.5,look:{light:1,night:2},chance:.3,depth:()=>true})
+  const busts=fitter.units.filter(u=>u.part==='bust').map(u=>u.matrix.elements[12]).sort((a,b)=>a-b)
+  assert.ok(busts.length>1)
+  assert.deepEqual(front.figures.map(([middle])=>middle).sort((a,b)=>a-b).map(v=>v.toFixed(4)),busts.map(v=>v.toFixed(4)))
 })

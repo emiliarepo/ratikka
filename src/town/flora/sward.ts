@@ -1,7 +1,9 @@
+import {thawed} from '../../render/winter-day.js'
 import type {Node} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,diffuseColor,distance,dot,float,fract,length,luminance,max,min,mix,normalLocal,normalize,positionGeometry,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import type {Work} from '../../core/works.js'
 import {blow,wind} from '../../render/wind.js'
+import {lays,rush,stirs} from '../../render/stir/air.js'
 import type {Light} from '../../render/gpu/lit.js'
 import {within as inside} from '../../render/gpu/nodes.js'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
@@ -331,14 +333,21 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02).mul(smoothstep(8,16,away)),autumn)
     const fallen=step(one.sub(share),lot(29.3)).mul(leaf).mul(one.sub(snow)).toVar()
     const grown=mix(mix(lot(3.17).mul(.8).add(.42).mul(lush.mul(.75).add(.68)),lot(3.17).mul(.55).add(.55),long),lot(3.17).mul(.4).add(.7),seed)
-    const tall=mix(kind.x.mul(grown),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
+    // The snow of a whole winter has pressed it flat.
+    const tall=mix(kind.x.mul(grown),pick.mul(.03).add(.045),fallen).mul(kept).mul(thawed.mul(pick.mul(.3).add(.45)).oneMinus()).toVar()
     const head=smoothstep(.66,.8,up).mul(seed).toVar()
     const narrow=mix(mix(pick.mul(.0013).add(.0015),pick.mul(.0018).add(.0021),long),mix(.0009,pick.mul(.0022).add(.0024),head),seed)
     // A blade never gets thinner than its pixel, or far rows would sparkle.
     const breadth=max(mix(narrow,.022,fallen),away.mul(pixel).mul(mix(.7,.26,seed))).mul(step(.001,kept))
     const blows=blow(p).toVar(),sway=blows.mul(sin(t.mul(own.mul(3).add(4)).add(own.mul(90))).mul(.24).add(1)).div(blows.mul(.6).add(1))
     const loose=lot(11.3).toVar(),lay=mix(mix(loose.mul(loose).mul(1.05).add(.16),loose.mul(.95).add(.3),long),loose.mul(.3).add(.05),seed)
-    const lean=ahead.mul(lay).add(way.zw).sub(way.xy.mul(.4)).add(wind.way.mul(sway.mul(1.15).sub(.12))).toVar()
+    const lean=ahead.mul(lay).add(way.zw).sub(way.xy.mul(.4)).add(wind.way.mul(sway.mul(1.15).sub(.12))).toVar(),flutter=float(0).toVar()
+    // The wake of a tram lays it down for a moment, its tips whip, and a leaf that lies on it flaps.
+    if(stirs()){
+      const gale=rush(p).toVar()
+      lean.addAssign(lays(gale).add(across.mul(sin(t.mul(own.mul(6).add(13)).add(own.mul(90))).mul(gale.z).mul(.2))))
+      flutter.assign(sin(t.mul(own.mul(9).add(16)).add(own.mul(70))).mul(.5).add(.5).mul(gale.z.mul(.035).min(.09)))
+    }
     // On a steep side the long grass hangs downhill and its tips point at the foot.
     const rise=length(way.xy).toVar(),hang=smoothstep(.38,1.15,rise).mul(mix(1,.35,seed)).mul(smoothstep(.08,.2,kind.x)).toVar()
     lean.subAssign(way.xy.div(rise.max(.01)).mul(hang).mul(lot(19.1).mul(.5).add(.35)))
@@ -355,13 +364,14 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     ink.assign(mix(ink,ink.mul(vec3(1.24,.96,.74)),autumn))
     ink.assign(mix(ink,mix(vec3(.19,.19,.088),mix(vec3(.31,.27,.155),vec3(.25,.18,.135),fract(root.w.mul(91.7))),head),seed))
     ink.assign(mix(ink,vec3(.36,.285,.16),snow))
+    ink.assign(mix(ink,mix(vec3(.062,.056,.028),vec3(.19,.155,.085),lot(31.7)),thawed.mul(.8)))
     const yellow=mix(vec3(.52,.36,.05),vec3(.38,.15,.032),step(.7,turn.fract()))
     ink.assign(mix(ink,mix(vec3(.15,.095,.055),yellow,autumn.mul(step(pick,.8))),fallen))
     const top=smoothstep(0,1,up).toVar(),shade=mix(mix(.4,1.24,top).mul(lot(41.3).mul(.34).add(.86)),1,calm.mul(.85))
     bladeColour.assign(ink.mul(mix(shade,lot(41.3).mul(.5).add(.7),fallen)).mul(one.sub(rain.mul(.2))))
     bladeTip.assign(top.mul(one.sub(fallen)))
     // A leaf rests on the mown tips and hardly rises.
-    const height=mix(up.mul(tall).mul(one.sub(bend.mul(bow))),min(kind.x,.09).mul(lot(5.9)).mul(.7).mul(kept).add(up.mul(.012)),fallen)
+    const height=mix(up.mul(tall).mul(one.sub(bend.mul(bow))),min(kind.x,.09).mul(lot(5.9)).mul(.7).mul(kept).add(up.mul(.012)).add(flutter.mul(kept)),fallen)
     out.addAssign(ahead.mul(fallen).mul(up).mul(.05))
     return vec3(p.x.add(out.x),root.y.add(dot(apart,way.xy)).add(height).sub(.008),p.y.add(out.y))
   })()
