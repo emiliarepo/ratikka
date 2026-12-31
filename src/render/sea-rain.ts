@@ -1,0 +1,36 @@
+import type {Node} from 'three/webgpu'
+import {If,cos,exp,float,floor,fract,hash,length,mix,smoothstep,uint,vec2} from 'three/tsl'
+import {rainClock,raining} from './rain/air.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+/** Metres across the squares in which one drop falls at a time, and how many a second. Two grids that do not fit each other hide both. */
+const GRIDS=[[.43,1.25],[.29,1.6]] as const
+/** Metres from crest to crest in a ring. */
+const RING=.034
+
+/** What rain does to the sea at `p`. `pixel` is the size of a point of the picture in metres, `way` the way of the wind, and `noise` a smooth grain.
+ * `slope` are the rings of single drops near by. Further off nobody tells them apart, and there `rough` is how much they roughen the water. Showers fall
+ * in long streaks, which drift with the wind: `heavy` is how hard it rains in this one, about 1 on the average. */
+export function pelted(p:V2,pixel:F,way:V2,noise:(p:V2)=>F){
+  const slope=vec2(0).toVar(),rough=float(0).toVar(),heavy=float(0).toVar()
+  If(raining.greaterThan(.01),()=>{
+    const q=vec2(p.dot(way).sub(rainClock.mul(6)),p.dot(vec2(way.y.negate(),way.x))).toVar(),bent=noise(q.mul(.009)).sub(.5)
+    heavy.assign(smoothstep(.25,.75,noise(vec2(q.x.mul(.0045),q.y.mul(.026).add(bent.mul(1.6)))).mul(.65).add(noise(vec2(q.x.mul(.016),q.y.mul(.11).add(bent.mul(3)))).mul(.35))).mul(1.5).add(.25).mul(raining))
+    const near=smoothstep(.009,.03,pixel).oneMinus().toVar()
+    rough.assign(heavy.mul(.0045).mul(near.mul(-.6).add(1)))
+    If(near.greaterThan(0),()=>{
+      GRIDS.forEach(([size,rate],layer)=>{
+        const at=p.div(size).add(layer*.37).toVar(),cell=floor(at).add(4096).mod(1024).toVar(),seed=uint(cell.x).add(uint(cell.y).mul(uint(1024))).add(uint(layer*1048576)).toVar()
+        const beat=rainClock.mul(rate).add(hash(seed)).toVar(),turn=uint(floor(beat)).mul(uint(2097152)).toVar(),old=fract(beat).toVar(),lot=(n:number)=>hash(seed.add(turn).add(uint(n*4194304+n)))
+        // The middle keeps so far from the rim of its square that the ring never touches it.
+        const off=fract(at).sub(vec2(lot(1),lot(2)).sub(.5).mul(.34).add(.5)).mul(size).toVar(),far=length(off).toVar(),past=far.sub(old.mul(size*.3)).toVar()
+        const strong=lot(3).lessThan(heavy.mul(.8).min(1)).select(old.oneMinus().pow2(),0)
+        slope.addAssign(off.div(far.max(.002)).mul(cos(past.mul(2*Math.PI/RING)).mul(exp(past.div(RING*.7).pow2().negate())).mul(strong).mul(.34).mul(near)))
+      })
+    })
+  })
+  return {slope,rough,heavy}
+}
+/** The haze of all the crowns that drops throw up, as a share of what one sees. It is thin from above and adds up over flat water. */
+export const spattered=(heavy:F,cot:F)=>heavy.mul(mix(.02,.17,smoothstep(1.5,16,cot))) as F

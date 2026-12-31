@@ -43,8 +43,9 @@ function readMarine(data:unknown):MarineData|undefined{
 
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {modelWorldMatrix,normalize,positionLocal,vec2,vec3,vec4} from 'three/tsl'
-import {dress} from '../../../render/dress.js'
+import {mix,modelWorldMatrix,normalize,positionGeometry,positionLocal,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {grain} from '../../../render/gpu/grain.js'
+import {dress,painted} from '../../../render/dress.js'
 import {APART,POINTS,WAKES,surround,wakes} from '../../../render/wakes.js'
 import {vessel} from './models.js'
 
@@ -57,7 +58,11 @@ function afloat<M extends T.MeshLambertMaterial|T.MeshBasicMaterial>(material:M,
   const at=(way:Node<'vec2'>,metres:number)=>lift(middle.add(way.mul(metres)),length*.4).toVar(),x=length*.32,z=beam*.5
   const bow=at(ahead,x),stern=at(ahead,-x),starboard=at(right,z),port=at(right,-z)
   const up=bow.add(stern).add(starboard).add(port).mul(.25).add(bow.sub(stern).mul(positionLocal.x).div(2*x)).add(starboard.sub(port).mul(positionLocal.z).div(2*z))
-  return dress(material,{positionNode:positionLocal.add(vec3(0,up,0))})
+  // The waves keep the planks above the water wet and dark, and a green film grows where they never dry. It goes up and down with the hull.
+  const ragged=grain(vec2(positionGeometry.x.mul(1.3),positionGeometry.z.mul(.9))).sub(.5),high=positionGeometry.y.add(ragged.mul(.16)).toVar()
+  const wet=smoothstep(.34,.12,high),film=smoothstep(.15,.02,high)
+  const worn=mix(painted.mul(wet.mul(-.48).add(1)),vec3(.05,.075,.024),film.mul(.62))
+  return dress(material,{positionNode:positionLocal.add(vec3(0,up,0)),...(material instanceof T.MeshLambertMaterial?{colorNode:worn}:{})})
 }
 
 

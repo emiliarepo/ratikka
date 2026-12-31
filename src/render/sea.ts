@@ -12,6 +12,7 @@ import {clearAir,cloudsOver,createAir,rimmed,stormy} from './sky.js'
 import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
 import {plates} from './pack.js'
 import {laneAt,lull,ruffled} from './calm.js'
+import {pelted,spattered} from './sea-rain.js'
 import {rainVeil} from './storm.js'
 import {wakeAt} from './wakes.js'
 import {blow,wind as air} from './wind.js'
@@ -414,9 +415,11 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       a.z.assign(ruffled(a.z,lane,.6).mul(mix(1,bare,lull)))
       const wake=wakeAt(p,pixel),stirred=wake.still.mul(smoothstep(.22,.72,noise(p.mul(.13)).mul(.5).add(noise(p.mul(.47)).mul(.5)))).toVar()
       a.yz.mulAssign(one.sub(stirred))
-      const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar()
+      const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar(),rain=pelted(p,pixel,air.way,noise as (p:V2)=>F)
+      s.addAssign(rain.slope)
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
+      rough.addAssign(rain.rough.mul(bare))
       // Measured on real seas, the last air still leans the faces between the lanes this much. The spectrum has no such ripples in so light a wind.
       rough.addAssign(lull.sub(lane).max(0).mul(bare).mul(stirred.oneMinus()).mul(.006))
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
@@ -554,6 +557,9 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Along stone and piles a thin line of it comes and goes with the waves, and pale scum gathers where the water stands.
       const swash=up.mul(.17).add(sin(u.t.mul(1.9).add(noise(p.mul(.7)).mul(19))).mul(.1)).add(.2).mul(smoothstep(1.5,6,breeze(strength)).mul(.8).add(.2)).add(wake.height.abs().mul(2.4)),scum=smoothstep(.56,.75,noise(p.mul(.21))).mul(.4)
       const contact=smoothstep(swash.add(scum),swash.add(scum).mul(.25),gap.add(lace.sub(.5).mul(.42))).mul(smoothstep(.25,.6,lace.add(scum.mul(.5)))).mul(smoothstep(45,90,d).oneMinus()).toVar()
+      // Right below a wall or a hull no sky reaches the water.
+      col.mulAssign(mix(.5,1,smoothstep(.03,.5,gap.add(lace.sub(.5).mul(.24)).add(up.mul(.1)))))
+      col.assign(mix(col,u.horizon.mul(.9),spattered(rain.heavy,cot).mul(one.sub(max(freeze,pack)))))
       const froth=max(white,max(netted(wash.mul(.8)).mul(.7),contact.mul(.72))).toVar()
       col.assign(mix(col,light.mul(mix(vec3(.4,.52,.53),vec3(.76,.79,.77),smoothstep(.1,.7,froth))).mul(lace.mul(.45).add(.76)),froth.mul(one.sub(max(freeze,pack)))))
       If(pack.greaterThan(.01),()=>{

@@ -9,17 +9,18 @@ type V3=Node<'vec3'>
 /** No wave wets a wall higher than this, in metres above the zero of the map. The sea stands at about .2. */
 export const SPLASHED=1.1
 
-/** What the sea does to stone, from the water up: weed as far as it always stands, then a dark wet band where the waves reach, with a ragged edge
- * and trickles that run down from it. `weed` and `wet` go from 0 to 1. */
+/** What the sea does to stone, from the water up: weed as far as it always stands, green slime above that in patches, and a dark wet band where the waves
+ * reach, with a ragged edge and trickles that run down from it. All go from 0 to 1. */
 export function waterline(at:V3){
   const along=at.x.add(at.z.mul(.83)).toVar(),broad=grain(vec2(along.mul(.55),at.z.mul(.31))).toVar(),fine=grain(vec2(along.mul(6.3),at.y.mul(3.1))).toVar()
   const weed=smoothstep(.36,.22,at.y.add(fine.sub(.5).mul(.12)).add(broad.sub(.5).mul(.1)))
   const wet=smoothstep(.95,.62,at.y.add(broad.sub(.5).mul(.34)).add(fine.sub(.5).mul(.14)))
-  return {weed:weed as F,wet:wet as F}
+  const slime=smoothstep(.6,.38,at.y.add(fine.sub(.5).mul(.16)).add(broad.sub(.5).mul(.26))).mul(smoothstep(.3,.6,fine.mul(.45).add(broad.mul(.55))))
+  return {weed:weed as F,wet:wet as F,slime:slime as F}
 }
 /** The colour of dry stone, soaked and grown over. Water fills the pores, so stone gets darker and richer. */
-export const steeped=(dry:V3,{weed,wet}:{weed:F;wet:F})=>{
-  const dark=dry.mul(mix(vec3(1),vec3(.43,.42,.4),wet))
+export const steeped=(dry:V3,{weed,wet,slime}:ReturnType<typeof waterline>)=>{
+  const dark=mix(dry.mul(mix(vec3(1),vec3(.43,.42,.4),wet)),vec3(.055,.085,.022).add(dry.mul(.16)),slime.mul(.72))
   return mix(dark,vec3(.03,.036,.013).add(dry.mul(.1)),weed.mul(.8)) as V3
 }
 /** The same for whatever stands in the sea: piles, piers and the feet of bridges. In deep frost rime covers it. Only Ultra draws it. */
