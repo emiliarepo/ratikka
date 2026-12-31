@@ -257,6 +257,8 @@ On High and Ultra, a button in Photo mode follows the light of the place before 
 - `meter.ts` exposes like a camera, further by day than at night. The shade of a sunny street is 2.8 stops below the sun, as outside. `LIFT` brings it nearer, as a camera does when it develops, and changes only the light, so stones keep their contrast.
 - Metres in the fourth channel and `optics.develop` give the picture the same bloom and film as the game.
 
+The card gets the work in parcels of 32 rows (`parcels`), each sent by itself. A slice used to grow to the whole picture over the sky, and the next one held the card for so long on a wet street with a tram that Windows may have started its driver anew. Never send more at once.
+
 `joinTrees` must not write into what the workers sent, as it runs twice. It did once, and the houses across the street were gone.
 
 ## Trees
