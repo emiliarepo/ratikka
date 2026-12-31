@@ -97,12 +97,12 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
     high.addAssign(rise.mul(body).mul(smoothstep(.05,.005,high).mul(1.1).add(1)))
   })
   /** How white the powder on top makes a place. */
-  const powdered=float(0).toVar(),/** Where it lies thick it hides what the street below is like, or the line between a pavement and the road shows through. */buried=float(0).toVar()
+  const powdered=float(0).toVar(),/** Where it covers the stone it hides what the street below is like, or the line between a pavement and the road shows through. */buried=float(0).toVar()
   if(dusted)If(dusted.greaterThan(.004),()=>{
     // It gathers in patches first, and wheels and many feet carry it off.
     const lies=dusted.mul(max(here.r,here.g.mul(.5)).mul(1.4).min(1).oneMinus()).toVar(),deep=lies.mul(DEEPEST).add(blot.r.sub(.72).mul(.03).add(lump.mul(.006)).mul(lies.mul(2.2).min(1).oneMinus())).toVar()
     powdered.assign(smoothstep(0,.006,deep))
-    buried.assign(smoothstep(.22,.55,lies))
+    buried.assign(smoothstep(.03,.15,lies))
     high.assign(max(high,deep).add(max(min(high,deep),0).mul(.6)))
     slope.mulAssign(powdered.mul(-.5).add(1))
   })
