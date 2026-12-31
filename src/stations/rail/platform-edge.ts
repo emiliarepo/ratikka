@@ -116,3 +116,18 @@ export function trackFence([a,b]:readonly [Point,Point],m:StationBatch,glass:Bat
   for(const h of [.15,HIGH-.05])m.solid.beam(up(a,h),up(b,h),.04,.05,colour)
   glass.quad(up(a,.15),up(b,.15),up(b,HIGH-.05),up(a,HIGH-.05),colour===black?0x11151a:colour)
 }
+
+/** Whether a place lies on a platform or within some metres of it. */
+export function platformsBeside(islands:readonly {points:readonly Point[]}[]){
+  const rims=islands.map(({points})=>({points,x0:Math.min(...points.map(p=>p[0])),x1:Math.max(...points.map(p=>p[0])),z0:Math.min(...points.map(p=>p[2])),z1:Math.max(...points.map(p=>p[2]))}))
+  return (x:number,z:number,reach:number)=>rims.some(({points,x0,x1,z0,z1})=>{
+    if(x<x0-reach||x>x1+reach||z<z0-reach||z>z1+reach)return false
+    let inside=false
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1)))
+      if(Math.hypot(a[0]+dx*t-x,a[2]+dz*t-z)<reach)return true
+      if(a[2]>z!==b[2]>z&&x<a[0]+(z-a[2])*dx/dz)inside=!inside
+    }
+    return inside
+  })
+}

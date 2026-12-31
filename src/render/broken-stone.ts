@@ -57,7 +57,9 @@ export interface Heap {
   readonly pixels:Uint8Array
   /** Metres from the lowest point to the highest. */
   readonly depth:number
-  /** Where the uppermost stones lie: x, y, z, size, three turns, kind and tone. */
+  /** Metres from the lowest point to where the surface lies on average. */
+  readonly mean:number
+  /** Where the uppermost stones lie: x, y, z, size, three turns, kind, tone, and the share of it that shows from above. */
   readonly laid:readonly number[][]
 }
 
@@ -121,17 +123,20 @@ export function* heap(size=512,metres=1.28,from=.03,to=.063):Work<Heap>{
   }
   let least=Infinity,most=0
   for(const y of high){least=Math.min(least,y);most=Math.max(most,y)}
-  const depth=Math.max(DEEP,most-least),around=blurred(high,size,Math.round(.03*scale)),pixels=new Uint8Array(size*size*4),seen=new Set<number>()
+  const depth=Math.max(DEEP,most-least),around=blurred(high,size,Math.round(.03*scale)),pixels=new Uint8Array(size*size*4),seen=new Map<number,number>()
+  let sum=0
   for(let i=0;i<high.length;i++){
     const sunk=Math.min(1,Math.max(0,(around[i]-high[i])/.03)),tone=whose[i]<0?.3:laid[whose[i]][8]
     // A steep face goes on below what the eye of the picture sees.
     pixels[4*i]=128+127*soft(slope[2*i]);pixels[4*i+1]=128+127*soft(slope[2*i+1])
     pixels[4*i+2]=255*(high[i]-least)/depth
     pixels[4*i+3]=255*(.5+.5*tone)*(1-.85*sunk)
-    seen.add(whose[i])
+    seen.set(whose[i],(seen.get(whose[i])??0)+1)
+    sum+=high[i]-least
     if(!(i&65535))yield
   }
-  return {size,metres,pixels,depth,laid:laid.filter((_,i)=>seen.has(i)).map(([x,y,...rest])=>[x,y-least,...rest])}
+  return {size,metres,pixels,depth,mean:sum/high.length,
+    laid:laid.flatMap(([x,y,z,big,...rest],i)=>seen.has(i)?[[x,y-least,z,big,...rest,(seen.get(i)??0)/(big*scale)**2]]:[])}
 }
 /** A slope that always fits in one byte, and back in the shader: s = v / (1 - |v|). */
 const soft=(s:number)=>s/(1+Math.abs(s))
