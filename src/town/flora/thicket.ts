@@ -14,7 +14,7 @@ const STEP=1/3,ACROSS=CELL/STEP
 const RIM=8,WIDE=ACROSS+1+2*RIM
 const SHRUB=3,KERB=12
 /** Shoots to a square metre of hedge, by kind: more of those with small leaves. */
-const SHOOTS=[180,180,205,240,130,130]
+const SHOOTS=[215,215,245,275,165,165]
 /** Pavement, granite, setts, concrete and asphalt walks, by their numbers in a tile. */
 const PAVED=new Set([6,10,11,19,23,24]),ROAD=new Set([7,22,25])
 /** Metres between the middle of a track and the nearest shoot, between it and a weed, and between it and cow parsley, whose heads would brush the trams. */
@@ -25,9 +25,11 @@ export const kinds=SHRUBS
 export const KEPT=32,LONG=64
 /** Metres between two pieces of a long shoot, by kind. */
 const PIECE=kinds.map((_,kind)=>shootOf(shrubSort(kind),0).long*BLADE[kind]*.62)
-export const herbs=['dandelion','clover','plantain','tuft','clock','buttercup','yarrow','daisy','parsley'] as const
+export const herbs=['dandelion','clover','plantain','tuft','clock','buttercup','yarrow','daisy','parsley','fallen'] as const
 /** Cow parsley is as tall as a child and leans in the wind. */
-const PARSLEY=herbs.indexOf('parsley')
+const PARSLEY=herbs.indexOf('parsley'),FALLEN=herbs.indexOf('fallen')
+/** Metres across a mass of shoots, and how far the skin of a bush and of a clipped hedge sinks between two of them. */
+const MASS=.21,HOLLOW=.1,CLIPPED=.045
 /** Where shoots stand and which way they look. `root` holds the place and the rank, from 0 for the last to go; `way` the
  * direction and how much sky there is; `sort` the picture of a shoot with `KEPT` or `LONG`, or the size of a weed. */
 export interface Shoots {n:number;root:Float32Array<ArrayBuffer>;way:Float32Array<ArrayBuffer>;sort:Float32Array<ArrayBuffer>}
@@ -103,7 +105,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
     deep[n]=RIM
   }
   let body:Thicket['body']
-  const shoots:number[][]=[]
+  const shoots:number[][]=[],fallen:[x:number,z:number][]=[]
   if(any){
     yield
     for(let n=0;n<deep.length;n++)if(deep[n]&&(track(...place(n),TRACK)||taken(...place(n))))deep[n]=0
@@ -151,7 +153,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
           const v=(n:number,j:number)=>position[n*3+j],ux=v(d,0)-v(c,0),uy=v(d,1)-v(c,1),uz=v(d,2)-v(c,2),wx=v(e,0)-v(c,0),wy=v(e,1)-v(c,1),wz=v(e,2)-v(c,2)
           const nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx,twice=Math.hypot(nx,ny,nz)
           if(!(parts[c*3]+parts[d*3]+parts[e*3]))continue
-          for(let left=twice*.5*SHOOTS[parts[c*3+2]]*(kept[c]?1.6:1);left>r();left--){
+          for(let left=twice*.5*SHOOTS[parts[c*3+2]]*(kept[c]?2.2:1);left>r();left--){
             let f=r(),g=r()
             if(f+g>1){f=1-f;g=1-g}
             const mix=(j:number)=>v(c,j)+(v(d,j)-v(c,j))*f+(v(e,j)-v(c,j))*g,open=parts[c*3+1]*(1-f-g)+parts[d*3+1]*f+parts[e*3+1]*g
@@ -159,8 +161,11 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
             const at=f>g?f+g>.5?d:c:f+g>.5?e:c,kind=parts[at*3+2],cut=kept[at],lot=r(),low=ny/twice<.6&&open<.3
             // A hedge is bare at its foot, where it gets no light, and wood dies there and inside.
             if(low&&lot<.35)continue
-            const x=mix(0),y=mix(1),z=mix(2),dead=r()<(low?.3:.035)
-            shoots.push([x,y,z,nx/twice,ny/twice,nz/twice,cut?Math.min(1,.6+open*.5):open,(dead?DEAD:kind*VARIANTS+(r()<.5?1:0))+(cut?KEPT:0)])
+            const x=mix(0),y=mix(1),z=mix(2),dead=r()<(low?.3:.06)
+            // Shoots crowd into masses. Between them the skin sinks, and what stands there sees little of the sky. Some have stayed short in the shade of the others.
+            const sunk=Math.max(0,1-1.9*vary((x+y*.63)/MASS,(z-y*.71)/MASS,51)),short=r()<.22?.55+.45*r():0,hollow=Math.max(sunk,short),into=(cut?CLIPPED:HOLLOW)*hollow/twice
+            if(low&&r()<.06)fallen.push([x+nx/twice*.3*(r()-.35),z+nz/twice*.3*(r()-.35)])
+            shoots.push([x-nx*into,y-ny*into,z-nz*into,nx/twice,ny/twice,nz/twice,(cut?Math.min(1,.68+open*.45)*(1-.5*hollow):open*(1-.72*hollow)),(dead?DEAD:kind*VARIANTS+(r()<.5?1:0))+(cut?KEPT:0)])
             // A few shoots have grown out since the hedge was cut. A bush that nobody cuts has more of them, and they hang over.
             if(dead||ny/twice<.6||r()>(cut?.008:.028))continue
             let a=(r()-.5)*(cut?.5:1.1),b=(r()-.5)*(cut?.5:1.1),px=x,py=y,pz=z
@@ -180,6 +185,8 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
 
   const weeds=herbs.map(():number[][]=>[])
   const stand=(herb:number,x:number,z:number,size:number)=>weeds[herb].push([x,localSurface(tile,x,z).y,z,0,1,0,1,size])
+  // What a hedge has dropped lies at its foot.
+  for(const [x,z] of fallen)if(inside(x,z)&&!taken(x,z))stand(FALLEN,x,z,.7+.6*r())
   const free=(x:number,z:number,herb=0)=>inside(x,z)&&!track(x,z,herb===PARSLEY?TALL:VERGE)&&!taken(x,z)
   for(let n=0;n<1500;n++){
     if(n%300===299)yield
