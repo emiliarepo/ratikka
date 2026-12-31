@@ -142,7 +142,9 @@ export function rounded(runs:readonly (readonly RunPoint[])[],kerbs:readonly Lin
     const kerb=kerbs[line],step=last?1:-1,n=kerb.x.length
     const beyond=(metres:number)=>{
       let i=point,gone=0
-      while(gone<metres){
+      // A ring can be shorter than this, and one of two points has no length at all.
+      for(let left=n;gone<metres;left--){
+        if(!left)return
         let j=i+step
         if(j<0||j>=n){if(!kerb.closed)return;j=j<0?n-2:1}
         gone+=Math.hypot(kerb.x[j]-kerb.x[i],kerb.z[j]-kerb.z[i])

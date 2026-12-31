@@ -144,6 +144,7 @@ class Skin:
         # The load room of a van has the outline of the sides below it, so that both are one wall.
         self.top = Plan(self.w, self.foot-.1, self.l, 7, style.get('q', 5.2), 0) if self.tall else Plan(self.w-.1, self.foot-.1, self.heel, 4.4, style.get('back_', 3.3))
         self.arch = self.r+style.get('arch', .032)
+        self.crest = self.height(0, -self.l), self.height(0, self.l)
 
     # The lower shape.
 
@@ -152,10 +153,11 @@ class Skin:
         if z < self.foot:
             t = clamp((z+self.l)/(self.foot+self.l))
             line = mix(self.nose, self.belt, 1-(1-t)**self.style.get('bonnet', 1.7))
-            swell = .055+.015*math.sin(math.pi*t)
+            # It has to meet the crown of the rest where the windscreen begins, or the wing gets a dent there.
+            swell = .035+(.02*math.sin(math.pi*t) if self.tall else .024*(1-smooth(t)))
         elif z > self.tail:
             t = clamp((self.l-z)/max(.05, self.l-self.tail))
-            line, swell = mix(self.deck, self.belt+self.style.get('wedge', .03), t), .03
+            line, swell = mix(self.deck, self.belt+self.style.get('wedge', .03), t if self.tall else smooth(t)), .03 if self.tall else .035
         else:
             t = (z-self.foot)/(self.tail-self.foot)
             line, swell = self.belt+self.style.get('wedge', .03)*smooth(t), .035
@@ -165,8 +167,8 @@ class Skin:
         ridge = 0
         if z < self.foot and not self.tall:
             # Two lines run from the pillars to the lamps, and the middle of the bonnet stands a little higher between them.
-            run = mix(.52, .74, t)
-            ridge = self.style.get('ridge', .011)*smooth((run-k)/.09)*smooth(t/.25)*smooth((1.02-t)/.2)
+            run = mix(.62, .8, t)
+            ridge = self.style.get('ridge', .011)*smooth((run-k)/.34)*smooth(t/.25)*smooth((1.02-t)/.2)
         return line+haunch+swell*(1-k**2.2)+ridge-.012
 
     def creases(self, z):
@@ -178,10 +180,14 @@ class Skin:
         """The height of such a line at a u."""
         x, z = self.low.at(u)
         z = self.low.m+z*(self.low.a if z < 0 else self.low.b)
-        return self.clear+self.creases(z)[which]*(self.rim(u)+self.bend(z)-self.clear)
+        top = self.rim(u)+self.bend(z) if self.tall else self.waist(z)
+        return self.clear+self.creases(z)[which]*(top-self.clear)
 
     def tuck(self, y, z, top):
         """How far the side lies inside its widest line."""
+        if not self.tall:
+            # The lines run along the car by its waist alone. The round of a corner must not lift them.
+            top = self.waist(z)
         k = clamp((y-self.clear)/(top-self.clear))
         style = self.style
         # The sill tucks in under the doors, and the side is a barrel: widest a hand below the middle.
@@ -201,7 +207,7 @@ class Skin:
         if self.tall:
             # The side of a van is one sheet: nearly flat, with a soft bow under its crease. Hollows would bend the street it shows.
             plane = style.get('bow', .012)*clamp((line-k)/line)**2
-        flare, wide = style.get('flare', .034 if self.tall else .026), style.get('lip', .075 if self.tall else .11)
+        flare, wide = style.get('flare', .034 if self.tall else .012), style.get('lip', .075 if self.tall else .13)
         out = 0
         for a, flare in zip(self.axles, (flare, flare+style.get('hips', 0))):
             d = math.hypot(z-a, y-self.r)
@@ -212,11 +218,14 @@ class Skin:
         for a in self.axles:
             d = math.hypot(z-a, y-self.r)-self.arch
             out += style.get('roll', .007)*(1-smooth((d-.012)/.022))
-        total = under+lean+plane+style.get('flare', .026)*.75+.007-out
+        total = under+lean+plane+style.get('flare', .012)*.75+.007-out
         return (total+math.sqrt(total*total+.00012))/2
 
     def end(self, y, top, rear):
         """How far the nose or the tail lies behind the tip of its bumper."""
+        if not self.tall:
+            # Its steps are level from one side to the other.
+            top = self.crest[rear]
         k = clamp((y-self.clear)/(top-self.clear))
         if rear:
             lip = self.style.get('ledge', .52)
@@ -230,6 +239,10 @@ class Skin:
         x, z = self.low.at(u)
         side = self.low.m+z*(self.low.a if z < 0 else self.low.b)
         return x*(self.w-self.tuck(y, side, top)), side-math.copysign(1, z)*self.ending(x, z)*self.end(y, top, z > 0)
+
+    def waist(self, z):
+        """The height of the shoulder beside the outermost line of the car."""
+        return self.height(self.w, z)
 
     def ending(self, x, z):
         """How much of the lean of the nose or the tail a place takes part in. The corners lean back further than the middle."""
