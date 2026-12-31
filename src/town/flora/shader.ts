@@ -376,7 +376,10 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
         // A crown's outward normals turn that part away from the sky.
         const grass=cell.equal(5).or(cell.equal(6))
         facing.assign(select(grass,up().add(facing.mul(.23)),facing))
-        tint.mulAssign(select(grass,vec3(.5,.71,.85).mul(mix(1.82,.81,position.y)),vec3(1)))
+        // What brings the painted blades to the colour of the lawn that they stand in. With less red and more blue a tuft was a
+        // blue-green patch on it. The curve of a phone was matched on its own.
+        const meadow=initialLevel.compact?vec3(.5,.71,.85):mix(vec3(.725,.63,.5),vec3(.33,.43,.3),u.autumn)
+        tint.mulAssign(select(grass,meadow.mul(mix(1.82,.81,position.y)),vec3(1)))
       }
     }
     if(street){
