@@ -5,6 +5,7 @@ import {number} from '../render/gpu/nodes.js'
 import {tones,windowSun} from '../render/rainlight/shaders.js'
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {unitId} from '../vehicles/commuter/coupling.js'
+import {cabGrip} from '../vehicles/saloon/cab-glass.js'
 import {follows} from '../vehicles/saloon/daylit.js'
 import {sandy,tremor} from '../vehicles/saloon/lived.js'
 import {runningTrainSteps} from '../vehicles/commuter/service.js'
@@ -93,13 +94,13 @@ export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):Stre
   // On Ultra their back is a dark shape behind the glass of the cab, as seen from the saloon.
   const behind=follows()&&dz>.45&&dz<30&&Math.abs(p.x)<1.2&&dy<.9
   if(!behind&&!(dz< -1.15||Math.abs(p.x)>1.3||dy>1.3))return
-  // Whoever looks from behind sees no pedals, but would see a back that leans through the wall.
-  // Seat the driver a hand's breadth behind the controls, with the
-  // right hand a little further forward on the lever.
-  const {x,y,z}=body.localToWorld(p.set(seat.x,seat.y-1.18,seat.z+(behind?-.14:.18)))
-  const m=body.matrixWorld.elements,desk=room.x+1.18+.052
+  // Keep the hips on the cushion from both sides of the glass.
+  // Leave the free hand in the lap, as for any seated passenger.
+  const forward=.14,height=1.18
+  const {x,y,z}=body.localToWorld(p.set(seat.x,seat.y-height,seat.z-forward))
+  const m=body.matrixWorld.elements,handle=cabGrip(body,p)
   return {id,x,y,z,yaw:Math.atan2(m[8],m[10]),pose:'sit',driving:true,tall:1,speed:0,look:[0,.045],
-    hands:{left:[-.2,desk,-.44],right:[.19,desk,-.53]}}
+    hands:handle?{left:[handle.x,handle.y+height,handle.z+forward]}:undefined}
 }
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 

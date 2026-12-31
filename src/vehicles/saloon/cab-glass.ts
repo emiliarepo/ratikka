@@ -1,7 +1,7 @@
-import {Vector4} from 'three'
+import {Vector3,Vector4,type Object3D} from 'three'
+import type {Cab,Part} from '../desk/parts.js'
 import {Break,Fn,If,Loop,abs,cameraPosition,cameraWorldMatrix,clamp,distance,dot,exp,float,fract,length,max,min,mix,modelWorldMatrix,normalView,normalize,positionWorld,reflect,select,sign,smoothstep,step,uniform,varying,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
-import type {Object3D,Vector3} from 'three'
 import {openSky} from '../../render/gpu/lit.js'
 import {initialLevel} from '../../render/levels.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
@@ -17,9 +17,35 @@ type At=readonly [x:number,y:number,z:number]
 const one=float(1)
 
 /** The cab in a car body: where the eye of its driver is, with x to the driver's right, and heights over the rail of its desk and of the top of its glass. */
-export interface CabOf {eye:Pick<Vector3,'x'|'y'|'z'>;desk:number;top:number;/** Tells the drivers apart. */crew:number}
+export interface CabOf {
+  eye:Pick<Vector3,'x'|'y'|'z'>;desk:number;top:number
+  /** Tells the drivers apart. */
+  crew:number
+  controls?:Pick<Cab,'seat'|'parts'>|null
+}
+
+// Both ends of the long Artic share the moving desk. Its points are
+// measured from the tip of the car, the driver's pose from the seat.
+const handles=new WeakMap<Object3D,{seat:Cab['seat'];lever:Part}>()
+const pivot=new Vector3(),axis=new Vector3()
+/** The handle in metres from the eye, in the driver's own frame. */
+export function cabGrip(body:Object3D,out:Vector3){
+  const desk=handles.get(body)
+  if(!desk)return
+  const {seat,lever}=desk
+  if(!lever.grip||!lever.pivot)return
+  pivot.fromArray(lever.pivot)
+  axis.fromArray(lever.axis??[1,0,0])
+  out.fromArray(lever.grip).sub(pivot).applyAxisAngle(axis,lever.value*(lever.swing??0)).add(pivot)
+  return out.sub(pivot.fromArray(seat))
+}
+
 /** Give a car body a cab. The sign of `eye.z` is the end that it is at. Returns how to say whether somebody drives from there. */
-export function cabIn(body:Object3D,{eye,desk,top,crew}:CabOf,manned=true){
+export function cabIn(body:Object3D,{eye,desk,top,crew,controls}:CabOf,manned=true){
+  if(initialLevel.deep&&controls){
+    const lever=controls.parts.find(part=>part.action==='lever'&&part.grip)
+    if(lever)handles.set(body,{seat:controls.seat,lever})
+  }
   const seat=new Vector4(eye.x,eye.y,eye.z,0),room=new Vector4(desk-eye.y,top-eye.y,crew,0)
   const drive=(on:boolean)=>{seat.w=on?1:.5}
   drive(manned)
