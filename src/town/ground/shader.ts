@@ -15,7 +15,7 @@ import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
 import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
-import {JOINT,crushed,sink,sweep,untouched} from '../../render/cleared-snow.js'
+import {JOINT,crushed,sink,sweep,untouched,snowedIn} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
@@ -962,6 +962,8 @@ export function createGround(u:GroundUniforms){
             If(reach.lessThan(44),()=>{
               const share=smoothstep(.1,.4,spill).toVar(),torn=smoothstep(.3,.42,spill.add(heaped(share).mul(7)))
               spill.assign(mix(torn,spill,smoothstep(30,44,reach)))
+              // New snow lies on the pavement as well, so nothing white ends there.
+              spill.mulAssign(snowedIn.mul(.92).oneMinus())
             })
           }else spill.mulAssign(along(g5))
         })
