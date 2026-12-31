@@ -2,10 +2,10 @@ import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh} from 'three'
 import {MeshLambertNodeMaterial,type Node} from 'three/webgpu'
 import {attribute,mix,normalWorldGeometry,smoothstep,vec3} from 'three/tsl'
 import {random} from '../../core/random.js'
-import type {Boulder} from './rock/field.js'
+import {rockAt,type Boulder} from './rock/field.js'
 import {SIZE,type Tile} from './spatial.js'
 
-type Bank=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'|'h'>&Partial<Pick<Tile,'blocked'>>
+type Bank=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'|'h'>&Partial<Pick<Tile,'blocked'|'bedrock'>>
 type Point=readonly [number,number,number]
 
 /** Loose granite on exposed rock and reed beds in sheltered pockets.
@@ -38,18 +38,21 @@ export function waterline(tile:Bank,snow:Node<'float'>,autumn:Node<'float'>){
     const p=z*stride+x,y=h[p]
     if(y<21||y>152)continue
     const id=kind(x,z)
-    if(id<1||id>4||id!==4&&y>65)continue
+    // Where the waves washed the granite bare, stones lie as on mapped rock.
+    const rock=id===4||rockAt(tile,tile.x+x,tile.z+z)>.5
+    if(id<1||id>4||!rock&&y>65)continue
     const dx=h[p-3]<0?-1:h[p+3]<0?1:0
     const dz=h[p-3*stride]<0?-1:h[p+3*stride]<0?1:0
     if(!dx&&!dz)continue
     let clear=true
     for(let b=-2;b<=2&&clear;b++)for(let a=-2;a<=2;a++){
       const q=p+a+b*stride
-      if(kind(x+a,z+b)>=5&&h[q]>20||blocked&&(blocked[q>>3]&1<<(q&7))){clear=false;break}
+      // The stones of a narrow bank lie right beside its path, but never on it.
+      if(kind(x+a,z+b)>=5&&h[q]>20&&(!rock||id===4||Math.abs(a)+Math.abs(b)<2)||blocked&&(blocked[q>>3]&1<<(q&7))){clear=false;break}
     }
     if(!clear)continue
     const u=tile.x+x,v=tile.z+z,next=random(Math.imul(u,374761393)^Math.imul(v,668265263))
-    if(id===4){
+    if(rock){
       // Tuck a group of loose stones into the flooded side of the
       // bank. Use the same granite as the exposed face behind them.
       if(next()<.42)continue

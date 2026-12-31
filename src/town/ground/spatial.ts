@@ -225,7 +225,8 @@ function traced(tile:Parameters<typeof linePicture>[0]){
   return {lines:packLines(picture),...picture.runs.length?{stoneRuns:picture.runs}:{}}
 }
 /** The picture of where materials meet takes 1.3 MB. Unless it is kept `open` for a tile that is drawn at once, it opens again then.
- * Posts beside the road stay clear of the `trams`. `lines` also traces the kerbs. */
+ * Posts beside the road stay clear of the `trams`. `lines` also traces the kerbs
+ * and bares the rock of the shores, for the finest step of the graphics. */
 export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Tile {
   if(!record(tile)||tile.version!==1)throw Error('Expected RC format version 1')
   const {i,k,factor,walls,props,plants,buildings,edges}=tile
@@ -260,7 +261,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   // The map has a few signals as bare points, without what they are for. The rule above places all of them.
   hydrated.props=[...props.filter(([kind])=>kind!=='signal'),...posts.values()]
   hydrated.props.push(...yards(hydrated))
-  return Object.assign(hydrated,{bedrock:fitBedrock(hydrated),roadside:beside})
+  return Object.assign(hydrated,{bedrock:fitBedrock(hydrated,lines),roadside:beside})
 }
 
 export function elevation(h:ArrayLike<number>,x:number,z:number,width=193){
