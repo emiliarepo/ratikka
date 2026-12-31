@@ -159,7 +159,7 @@ export function createAir(u:SkyUniforms,grains:Texture){
 /** The glow of a lit city low in a clear night sky. */
 const OVER_TOWN=[.013,.0095,.0075] as const
 /** What is left of the light of the air over a city without current, and how much more of the stars an eye sees by then. */
-const UNLIT=.3,OPENED=1.1
+const UNLIT=.13,OPENED=.9
 
 export function createDome(u:SkyUniforms,grains:Texture){
   const {noise,gradient,glow}=createAir(u,grains),flat=u.clouds.value?undefined:flatClouds(u,noise)

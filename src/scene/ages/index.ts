@@ -204,7 +204,8 @@ export class AgesFilm extends Bird {
     pen.fillStyle='#fcf9eb'
     pen.shadowColor='rgb(0 0 0/.5)'
     pen.shadowBlur=size*.4
-    pen.fillText(String(Math.round(this.year)),width-size*1.2,height-size*1.2)
+    // In the cab the desk is below, and its buttons would shine through the number.
+    pen.fillText(String(Math.round(this.year)),width-size*1.2,this.inside?size*1.9:height-size*1.2)
     pen.restore()
   }
   private expose(){

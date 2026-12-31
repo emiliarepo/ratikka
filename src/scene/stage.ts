@@ -19,6 +19,7 @@ import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {mains} from '../render/mains.js'
 import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
+import {stationOnMains} from '../render/dress.js'
 import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
@@ -692,6 +693,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     // The others are built on the way there.
     builder.built.add(packStationLighting)
+  }
+  // Phones have no nights without current.
+  if(initialLevel.detail>1){
+    for(const root of [metroNetwork?.root,city.east?.group,...rooms,eastern?.scenery.group,...halls.map(h=>h.group),...components.map(d=>d.group),...westRooms.map(room=>room.group)])if(root)stationOnMains(root)
+    builder.built.add(stationOnMains)
   }
   const stationShapes=()=>[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
     ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])
@@ -2048,7 +2054,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   return {get level(){return level},far:{land:far.land,stored},places:()=>city.places,relief:(x:number,z:number)=>far.land.relief(x,z),
     /** What belongs to houses and what stands in the streets, but in no layer of the city. */
-    homes:()=>[details.units?.group],kerbside:()=>[signals.group,marine.group,harbour?.group,yard.group,farTrains.group,...stationShapes()],
+    homes:()=>[details.units?.group],kerbside:()=>[signals.group,life.lenses,marine.group,harbour?.group,yard.group,farTrains.group,...stationShapes()],
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,hush,blizzard,flags,days,photoDays,

@@ -10,6 +10,8 @@ const MEADOW=1,WOOD=2,ROCK=4,SOIL=15,GRAVEL=9,SETTS=11,ROAD_SETTS=22
 /** The years between which each kind of street gives way to the one before it, the oldest places last. No map says when a street was paved, so this is
  * a rule: asphalt after the war, setts in the stone city, gravel before that, and in the end the ground as it was. */
 const ASPHALT_YEARS=[1928,1958],SETTS_YEARS=[1868,1896],GRAVEL_YEARS=[1752,1812]
+/** The years between which grass and mud come and go on a street of gravel: thin when the stone city begins, and half of it before. */
+const COUNTRY=[1812,1884]
 /** Metres above the sea below which the shore is bare, and how steep the ground is where soil no longer holds. */
 const SHORE=1.4,STEEP=.34
 
@@ -31,11 +33,13 @@ export function agedGround({id,second,blend,p,height,slope,grown}:Place){
   If(running.greaterThan(0),()=>{
     const broad=grown(p,.021,5).mul(.65).add(grown(p,.09,3).mul(.35)).toVar(),fine=grown(p,.9).mul(.6).add(grown(p,4.1).mul(.4)).toVar()
     const lot=smoothstep(.22,.78,broad.mul(.6).add(fine.mul(.4))).toVar(),wild=wildAt(height,slope,broad,fine).toVar()
+    const tufts=grown(p,.34,11).mul(.5).add(broad.mul(.15)).add(fine.mul(.35)).toVar(),back=smoothstep(COUNTRY[0],COUNTRY[1],now).oneMinus()
+    const gravel=select(tufts.lessThan(mix(.37,.475,back)),MEADOW,select(tufts.greaterThan(mix(.66,.575,back)),SOIL,GRAVEL)).toVar()
     const older=(years:readonly number[])=>now.lessThan(mix(years[0],years[1],lot))
     const change=(m:F)=>{
       const paved=m.greaterThan(5.5).and(among(m,14,15,20).not()).and(m.lessThan(30)).toVar()
       If(among(m,7,23,24,18,8,25).and(older(ASPHALT_YEARS)),()=>{m.assign(select(among(m,8,23,24),SETTS,ROAD_SETTS))})
-      If(paved.and(older(SETTS_YEARS)),()=>{m.assign(GRAVEL)})
+      If(paved.and(older(SETTS_YEARS)),()=>{m.assign(gravel)})
       If(paved.and(older(GRAVEL_YEARS)),()=>{m.assign(wild)})
     }
     change(id as never)

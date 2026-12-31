@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mainsAt} from '../mains.js'
+import {mains,mainsAt} from '../mains.js'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
@@ -334,7 +334,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         sum.addAssign(vec3(log2(light.clamp(.0005,1)),1,smoothstep(...LIT_PLACE,light).mul(step(z,FAR_AWAY))).mul(step(ABOARD,z)))
       })
       const seen=smoothstep(UNLIT,LAMPLIT,sum.x.div(max(sum.y,1))).oneMinus().mul(step(1,sum.y)).mul(smoothstep(...LIT_SHARE,sum.z.div(max(sum.y,1))).oneMinus())
-      wanted.mulAssign(mix(1,DARK_STREET,seen.mul(night).mul(smoothstep(.5,1,sky.u.shutter))))
+      // Without current the plan of that night opens the eye, and both together made a blue dusk of it.
+      wanted.mulAssign(mix(1,DARK_STREET,seen.mul(mains.gone.oneMinus()).mul(night).mul(smoothstep(.5,1,sky.u.shutter))))
     })
     // A grey day has no light of its own to go by: a narrow street in the rain was black under a white sky. So whatever the weather, the eye of Ultra brings a
     // view that drowns or glares back into the range that a film can show. The sky counts for less than the street.

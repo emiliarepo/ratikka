@@ -17,7 +17,7 @@ const KINDS:readonly (readonly [RegExp,number])[]=[
 ]
 /** The kind of what has no name that says it. */
 const OTHER=1935
-/** The year of the landmarks beyond the map of plots, on which nobody can see from afar what stands: most towers of the skyline are about so old. */
+/** The year of landmarks beyond the map of plots, and of the parts that stand on no plot, such as canopies. Most towers of the skyline are about so old. */
 const TOWERS=1912
 export interface Layers {/** These go with their plots alone. */houses:readonly (Object3D|undefined)[];/** So do these, but their towers are seen from farther than the plots reach. */landmarks:readonly (Object3D|undefined)[]
   /** These go with their kind too. */things:readonly (Object3D|undefined)[]}
