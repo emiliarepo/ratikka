@@ -193,8 +193,14 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
     }
     for(let i=0;i<3;i++){
       const a=i*2.1+r(),d=.05+.1*r(),h=.55+.3*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
-      // As thick as a pencil, or the heads seem to float.
-      stalk([0,0,0],[x,h,z],.0045,PALE)
+      // As thick as a pencil up to the middle and as a knitting needle above, or the heads seem to float.
+      for(const [from,to,low,high] of [[0,.5,.0042,.0034],[.5,1,.0026,.002]] as const){
+        const at=(t:number,u:number,v:number)=>[x*t+u,h*t,z*t+v]
+        for(const [u,v] of [[1,0],[0,1]] as const){
+          tri(at(from,-low*u,-low*v),at(from,low*u,low*v),at(to,high*u,high*v),PALE)
+          tri(at(from,-low*u,-low*v),at(to,high*u,high*v),at(to,-high*u,-high*v),PALE)
+        }
+      }
       for(let j=0;j<9;j++){
         const b=j*2.4,far=.0145*Math.sqrt(j),u=x+Math.cos(b)*far,v=z+Math.sin(b)*far,y=h+.045-far*.3
         stalk([x,h-.01,z],[u,y,v],.0012,PALE)
