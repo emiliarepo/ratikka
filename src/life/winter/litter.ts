@@ -3,6 +3,7 @@ import {NodeMaterial,StorageInstancedBufferAttribute,type Node} from 'three/webg
 import {Fn,Loop,attribute,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float,fract,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
 import {random} from '../../core/random.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
+import {sunAt} from '../../render/sun-at.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 import type {Display} from '../../render/gpu/display.js'
 import type {Over} from '../../render/showers.js'
@@ -78,7 +79,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
   g.instanceCount=count
   g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
-  const u={time:number(),eye:triple(),lit:number(1),/** 1 while flying leaves are drawn apart. */apart:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const u={time:number(),eye:triple(),/** 1 while flying leaves are drawn apart. */apart:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=initialLevel.passes===3?stirred?.over:undefined
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
   const ahead=varyingProperty('float','litterAhead')
@@ -142,11 +143,12 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   mesh.visible=false
   const high=over&&flying(over)
   function flying(over:Over){
-    const material=new NodeMaterial(),{lit}=u,{u:day}=sky
+    const material=new NodeMaterial(),sunny=varyingProperty('float','leafSunny'),{u:day}=sky
     Object.assign(material,{name:'Flying leaves',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
     material.vertexNode=Fn(()=>{
-      const view=cameraViewMatrix.mul(vec4(leaf('flying'),1)).toVar()
+      const p=leaf('flying').toVar(),view=cameraViewMatrix.mul(vec4(p,1)).toVar()
       ahead.assign(view.z.negate())
+      sunny.assign(sunAt(p.add(vec3(0,.1,0))))
       return cameraProjectionMatrix.mul(view)
     })()
     material.fragmentNode=Fn(()=>{
@@ -154,7 +156,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       seen.lessThan(.02).discard()
       const n=normalize(facing).mul(faceDirection as unknown as F).toVar(),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,sun=cameraViewMatrix.mul(vec4(day.sunDir,0)).xyz,beam=dot(n,sun)
       // A leaf in the air lets the sun through.
-      const light=mix(day.horizon,day.skyMid,.5).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(lit).mul(max(beam,0).add(max(beam.negate(),0).mul(.6))).mul(1.5))
+      const light=mix(day.shaded,mix(day.horizon,day.skyMid,.5),sunny).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(sunny).mul(max(beam,0).add(max(beam.negate(),0).mul(.6))).mul(1.5))
       return vec4(colour.mul(light).mul(1.25),seen)
     })()
     const mesh=new T.Mesh(g,material)
@@ -235,7 +237,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   return {
     mesh,
     /** One tree sheds its leaves in a picture. After a jump all of them do. */
-    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** The share of the sun that reaches the street here. */lit=1,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false){
+    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false){
       if(!autumn){
         if(mesh.visible)clear()
         mesh.visible=false
@@ -260,7 +262,6 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       if(mesh.visible)loose?.update(eye,wet,jump>=30)
       u.time.value=time%4096
       u.eye.value.copy(eye)
-      u.lit.value=lit
       let n=0
       for(const {x,z,speed,half} of near){
         if(n===MOVERS)break
