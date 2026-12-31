@@ -61,7 +61,7 @@ export function stairwell(part:Part,people:Company,ground:Land,ways:Ways,fronts:
       if(!list){
         if(!ways(eye.x,eye.z,1))continue
         list=[]
-        for(const b of tile.buildings)for(const row of frontsOf(fronts,b)){
+        for(const b of tile.buildings)for(const row of frontsOf(fronts,tile,b)){
           const door=doorway(row,ground,ways)
           if(door)list.push(door)
         }
