@@ -46,6 +46,10 @@ export const ownTexture=<M>(stand:Texture,get:(material:M)=>Texture)=>{
 export const ownNumber=<M>(get:(material:M)=>number)=>uniform(0,'float').onObjectUpdate(frame=>get(own(frame)))
 export const ownTriple=<M>(get:(material:M)=>Vector3)=>uniform(new Vector3(),'vec3').onObjectUpdate(frame=>get(own(frame)))
 
+/** Join one more number to an edition. It stays within 32 bits: a plain sum passes 2^53 with six numbers, and then
+ * one step more is lost in rounding. The factor is odd, so a change of any single number always shows. */
+export const also=(edition:number,next:number)=>Math.imul(edition,1021)+next|0
+
 /** Three's `equal` for a list: is the value one of these? */
 export const among=(value:Node<'float'>,...options:number[])=>options.slice(1)
   .reduce((all,option)=>all.or(value.equal(option)),value.equal(options[0]))
@@ -71,5 +75,5 @@ export const steady=<M extends Material>(material:M,...changing:Watched[])=>{
  * their binding generation instead of forcing every user to rebuild its bindings. */
 export function editionOf(material:Material,uploaded?:(map:Texture)=>number|undefined){
   // No eye sees less than a step of 1/255.
-  return watched.get(material)?.reduce((sum,one)=>sum*1021+('value' in one?Math.round(one.value*255):uploaded?.(one)??one.version),0)
+  return watched.get(material)?.reduce((sum,one)=>also(sum,'value' in one?Math.round(one.value*255):uploaded?.(one)??one.version),0)
 }
