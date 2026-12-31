@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Calendar,awningsOut,bikesOut,dayAfter,gritOut,iceCream,inItsWeek,lightsUp,on,polesOut,sandOn,seasonOfMonth,sledgesOut,terraceOut,typical,usualOn,ydayOf,type Day} from '../web/core/calendar.js'
+import {Calendar,awningsOut,bikesOut,dayAfter,gritOut,iceCream,inItsWeek,lightsUp,on,polesOut,sandOn,sledgesOut,terraceOut,typical,usualOn,ydayOf,type Day} from '../web/core/calendar.js'
+import {seasonOfMonth} from '../web/core/season.js'
 import {temperature} from '../web/render/frost.js'
 import {isGateOpen} from '../web/life/encounters/choreography.js'
 
