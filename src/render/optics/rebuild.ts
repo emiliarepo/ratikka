@@ -5,6 +5,7 @@ import {number,pair} from '../gpu/nodes.js'
 import {mayChange,swapping} from '../gpu/marks.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
 import {wiperAt,wiperBefore,type CinemaUniforms} from './cinema.js'
+import type {Limbs} from './limbs.js'
 import type {Space} from './space.js'
 
 type F=Node<'float'>
@@ -40,12 +41,14 @@ const CORNERS=[[0,0],[-1,-1],[1,-1],[-1,1],[1,1]] as const
 const AROUND=[[0,0],[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as const
 /** Which of them are a point and the four beside it. */
 const CROSS=[0,2,4,5,7] as const
+/** A point and those right beside it. */
+const BESIDE=[[0,0],[-1,0],[1,0],[0,-1],[0,1]] as const
 /** A drawn picture has changed here when its points differ from what was seen there by more than this share of all contrast around. */
 const ANEW=[.18,.4] as const
 
 /** Puts the picture together at the size of the screen from what was drawn now and from the pictures before.
  * `depth` has the four samples of the city, `metres` turns it into metres, and `reversed` says that near is above far. */
-export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,depth:TextureNode,metres:V2,reversed:boolean,space:Space,cinema:CinemaUniforms){
+export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,depth:TextureNode,metres:V2,reversed:boolean,space:Space,cinema:CinemaUniforms,movers?:Limbs){
   const inner=space.size,screen=pair(1,1),beside=pair(),keep=number(),redrawn=number(),moved=pictureNode(moves)
   /** Where a place before the eye was in the last picture. */
   const then=(q:V3)=>cinema.lastClip.mul(vec4(cinema.motion.before(q),1)).toVar()
@@ -59,31 +62,54 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
   /** Where the nearest surface around each point was in the last picture, seen from here. Z and W are the metres to it and to
    * the farthest one, at that time. An edge moves with what stands in front. */
   const motion=Fn(()=>{
-    const at=floor(uv().mul(inner)).toVar(),near=float(reversed?-1:2).toVar(),far=float(reversed?2:-1).toVar(),where=at.toVar()
+    const at=floor(uv().mul(inner)).toVar(),near=float(reversed?-1:2).toVar(),far=float(reversed?2:-1).toVar(),where=at.toVar(),own=float(0).toVar(),spread=float(0).toVar()
     for(const [x,y] of CORNERS){
       const q=at.add(vec2(x,y)).clamp(vec2(0),inner.sub(1)).toVar()
       // A wire may lie between the points, but one of the four samples of a point meets it.
       const [a,b,c,d]=samples(q)
       const hi=max(max(a,b),max(c,d)).toVar(),lo=min(min(a,b),min(c,d)).toVar(),[front,back]=reversed?[hi,lo]:[lo,hi]
+      if(!x&&!y){
+        own.assign(a.add(b).add(c).add(d).mul(.25))
+        spread.assign(hi.sub(lo))
+      }
       If(reversed?front.greaterThan(near):front.lessThan(near),()=>{
         near.assign(front)
         where.assign(q)
       })
       far.assign(reversed?min(far,back):max(far,back))
     }
+    // On one slanted wall the nearest of these places is only another place of the same wall. To take its way for this one laid the past
+    // up to .6 of a point too far out, on every front the tram passes. Depth is even across a plane, so there the middle lies half way.
+    const all=abs(near.sub(far)).toVar(),tiny=abs(own).mul(.002).toVar(),nearest=reach(near).toVar()
+    If(abs(near.add(far).mul(.5).sub(own)).lessThan(all.mul(.2).add(tiny)).and(spread.lessThan(all.mul(.5).add(tiny))),()=>{
+      near.assign(own)
+      where.assign(at)
+    })
     const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
     const p=space.ray(seen).mul(z).toVar()
     // A wiper moves by itself. Without its own past a fast blade was as coarse as the smaller picture, and torn.
     If(wiperAt(p,cinema),()=>{p.assign(wiperBefore(p,cinema))})
-    const old=then(p)
+    const old=then(p).toVar()
+    // What moves by itself was drawn once more with the way each of its points has come: a leg, a spoke. Next to an edge that point may lie a little aside.
+    if(movers){
+      movers.map.mergeable=false
+      const found=movers.some.oneMinus().toVar()
+      for(const [x,y] of BESIDE)If(found.equal(0),()=>{
+        const way=read(movers.map,where.add(vec2(x,y))).toVar()
+        If(way.w.greaterThan(0).and(abs(way.w.sub(z)).lessThan(z.mul(.01).add(.05))),()=>{
+          found.assign(1)
+          old.assign(cinema.lastClip.mul(vec4(p.add(way.xyz),1)))
+        })
+      })
+    }
     const to=old.xy.div(max(old.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
-    return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
+    return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w.add(nearest.sub(z)),reach(far).add(old.w.sub(z)))
   })()
 
-  /** A smooth look at the last picture that keeps its edges, in five reads. In motion each picture is a look at the one before, and with the
-   * usual -.5 stone and plaster lost a third of their grain that way. Below -.7 lines grow a rim. */
+  /** A smooth look at the last picture that keeps its edges, in five reads. In motion each picture is a look at the one before.
+   * Below -.5 every look sharpens a little more, until the limits around it cut the rim off and leave dark teeth along windows and bricks. */
   const before=(at:V2)=>{
-    const p=at.mul(screen).toVar(),base=floor(p.sub(.5)).add(.5).toVar(),f=p.sub(base).toVar(),g=f.oneMinus().toVar(),CRISP=-.65
+    const p=at.mul(screen).toVar(),base=floor(p.sub(.5)).add(.5).toVar(),f=p.sub(base).toVar(),g=f.oneMinus().toVar(),CRISP=-.5
     const w0=f.mul(g).mul(g).mul(CRISP).toVar(),w3=f.mul(f).mul(g).mul(CRISP).toVar()
     const w1=f.mul(f).mul(f.mul(CRISP+2).sub(CRISP+3)).add(1).toVar(),w2=float(1).sub(w0).sub(w1).sub(w3).toVar(),w12=w1.add(w2).toVar()
     const a=base.sub(1).div(screen).toVar(),b=base.add(w2.div(w12)).div(screen).toVar(),c=base.add(2).div(screen).toVar()
@@ -97,14 +123,18 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
   }
 
   const rebuild=Fn(()=>{
-    const at=uv().mul(inner).toVar(),tap=floor(at.sub(beside)).toVar(),m=read(moved,tap).toVar(),from=place.add(m.xy).toVar()
+    const at=uv().mul(inner).toVar(),tap=floor(at.sub(beside)).toVar(),m=read(moved,tap).toVar(),way=m.xy.toVar()
+    // The way was found for the middle of a drawn point, and a point of the screen lies beside it. Where the ways around agree, read between them.
+    const even=look(moved,place.sub(beside.mul(vec2(1,-1)).div(inner))).xy.toVar()
+    If(length(even.sub(way).mul(screen)).lessThan(1),()=>{way.assign(even)})
+    const from=place.add(way).toVar()
     const rim=min(from,from.oneMinus()),z=space.rangeAt(vec2(tap.x.add(.5),inner.y.sub(tap.y).sub(.5)).div(inner)).toVar()
     // What was seen there has to lie between the nearest and the farthest surface around this point. A wall that a tram has
     // just uncovered starts anew, and so does whatever comes into the way.
     const seen=abs(pick(past,from,screen).a).toVar()
     const known=keep.greaterThan(0).and(min(rim.x,rim.y).greaterThan(0))
       .and(seen.greaterThan(m.z.mul(.97).sub(.06))).and(seen.lessThan(m.w.mul(1.03).add(.06))).toVar()
-    const mean=vec3(0).toVar(),square=vec3(0).toVar(),lo=vec3(1e4).toVar(),hi=vec3(-1e4).toVar(),speed=length(m.xy.mul(screen)).toVar()
+    const mean=vec3(0).toVar(),square=vec3(0).toVar(),lo=vec3(1e4).toVar(),hi=vec3(-1e4).toVar(),speed=length(way.mul(screen)).toVar()
     const raws=AROUND.map(([x,y])=>read(source,tap.add(vec2(x,y))).toVar()),around=raws.map(raw=>pack(raw.rgb).toVar())
     // Half of a house that comes nearer may still be paint. The points of its model and of its paint each have a mean here. Both move
     // to what lies between them by its share. Little of what differs from point to point stays, or a bright edge that only one of them has breaks into dots.
@@ -167,7 +197,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       // The smooth look goes past an edge on both sides, which would lay a black line along a rail.
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       // A still picture takes its time. In motion each look back costs sharpness, so there the new points count more.
-      const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
+      const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.13).add(.1)).add(clamp(speed.div(40),0,1).mul(.05)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
       // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture. At the edge of a
       // pole or a house a new picture differs only because it looks a little to the side, and taking it would leave every edge in steps.
       If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7).mul(passing))})

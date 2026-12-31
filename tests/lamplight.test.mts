@@ -8,7 +8,8 @@ import {trades} from '../web/render/shop-hours.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {FULL,beamSide,cabGlow,darkCar,overhead,passBy,passing,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
-import {cabBeams,eachLamp,eachShop,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {cabBeams,eachLamp,eachShop,lit,poolAt,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {lampTint} from '../web/town/streets/lamp-colour.js'
 
 test('the nearest street lamp shines into a saloon and has faded before the next one takes over',()=>{
   const glow=(z:number)=>{
@@ -333,4 +334,31 @@ test('lit windows leave the headlight and the street lamp behind them their line
   const way=Math.floor((Math.atan2(.5,12)/(2*Math.PI)+1)*256)%256,from=(first-256+way)*4
   const seen=[0,1,2,3].flatMap(i=>[data[from+i]%1024,Math.floor(data[from+i]/1024)])
   assert.ok(seen.includes(12)&&seen.includes(13),seen.join())
+})
+
+test('at dusk the pool of a street lamp only begins, wet ground shows its line, and by night all is as before',()=>{
+  const before=levels.indexOf(initialLevel)
+  try{
+    startGraphics(levels.findIndex(({passes})=>passes===3))
+    // The sun is 1.3 degrees down at .49 and 8 degrees at .98.
+    assert.ok(poolAt(.49,0)>.1&&poolAt(.49,0)<.3)
+    assert.equal(poolAt(.49,1),lit(.49))
+    assert.ok(poolAt(.98,0)>.99&&poolAt(1,0)===1&&poolAt(0,0)===0)
+    for(let n=0;n<1;n+=.01)assert.ok(poolAt(n+.01,0)>=poolAt(n,0)&&poolAt(n+.01,0)-poolAt(n,0)<.04)
+    startGraphics(levels.findIndex(({passes})=>passes!==3))
+    assert.equal(poolAt(.49,0),.49)
+  }finally{startGraphics(before)}
+})
+
+test('the lamps of the streets are white all over the city, warm in one part and cold in another',t=>{
+  const before=levels.indexOf(initialLevel)
+  startGraphics(levels.findIndex(({passes})=>passes===3))
+  t.after(()=>startGraphics(before))
+  const kinds=new Set<string>()
+  for(let x=-6000;x<6000;x+=90)for(let z=-6000;z<6000;z+=90){
+    const [r,g,b]=lampTint(x,z)
+    assert.ok(Math.max(r,g)<1.3*Math.min(r,g)&&b>.8,`${r} ${g} ${b}`)
+    kinds.add([r,g,b].join())
+  }
+  assert.equal(kinds.size,2)
 })
