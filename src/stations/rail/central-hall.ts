@@ -21,7 +21,7 @@ import {stationPrint} from './slabs.js'
 import * as has from './hall-furniture.js'
 import {diningRooms} from './hall-dining.js'
 import {mural,poster,timetable} from './hall-art.js'
-import {Printed,at,fit,hallStone,sheetOf,yard,type Box,type Facing} from './hall-kit.js'
+import {Printed,at,fit,hallStone,sheetOf,shopsByDay,yard,type Box,type Facing} from './hall-kit.js'
 import {wetWays} from './hall-wet.js'
 import {westWing} from './west-wing.js'
 import {StationBatch,glowing} from './station-batch.js'
@@ -96,6 +96,7 @@ const SOFT=.15
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),tables=new StationBatch(),slippery=new StationBatch(),wet=wetWays(),disposables:{dispose():void}[]=[]
   let job:Steps|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
+  let shopLight:ReturnType<typeof shopsByDay>|undefined
   const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
   let reflected:Group['children']=[],dined:Group['children']=[],restaurants:Group|undefined,boards:Mesh|undefined
   /** What stops people in these halls now. */
@@ -630,7 +631,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
     yield
     const closed=[kiosks.solid(frames,root),frames.finish(root)]
+    const first=root.children.length
     closed.push(yield* kiosks.finishing(root))
+    shopLight=shopsByDay(root,first)
     disposables.push(...closed.map(dispose=>({dispose})))
     yield
 
@@ -740,7 +743,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       root.visible=d<SEEN
       if(restaurants)restaurants.visible=u> -92&&u< -5&&v> -56&&v<14
       if(!ready||!root.visible)return
-      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?2.7:1.4)*(1-night))
+      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?1.3:1.4)*(1-night))
+      shopLight?.(night)
       show?.update(clock??43200,night)
       wet.update()
       if(boards)boards.visible=surfaceWater.value>.15
