@@ -12,7 +12,7 @@ const ALL=[...SORTS,...SHRUBS] as const
 /** The number of a shrub among all leaves. */
 export const shrubSort=(kind:number)=>SORTS.length+kind
 /** Metres that the blade of a shrub is long. */
-export const BLADE=[.04,.042,.031,.024,.058,.055] as const
+export const BLADE=[.034,.036,.026,.021,.046,.045] as const
 /** After the shrubs, the sheet of leaves ends with a head of flowers, and that of shoots with a dead twig and the same head. */
 export const HEAD_LEAF=SHRUBS.length,DEAD=SHRUBS.length*2,HEAD=DEAD+1
 /** Metres that a dead twig is long, and from its middle to either side. */
