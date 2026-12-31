@@ -54,5 +54,5 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     try{draw.draw(display,map)}
     finally{display.setRenderTarget(saved)}
   }
-  return {environment,mirrored,update,dispose(){map.dispose();draw.dispose()}}
+  return {environment,mirrored,update,/** The picture itself, for whoever follows the light of the whole sky. */picture:map.texture,dispose(){map.dispose();draw.dispose()}}
 }

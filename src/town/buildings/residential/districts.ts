@@ -255,6 +255,8 @@ function hashSeed(v:number){
   return (v^v>>>16)>>>0
 }
 
+/** Whether a place lies in a district that is described here. All others only get the nearest likeness. */
+export const described=(x:number,z:number)=>ORDERED_DISTRICTS.some(id=>DISTRICT_PROFILES[id].bounds.some(b=>inBounds(x,z,b)))
 export function classifyDistrict(input:DistrictInput):DistrictId{
   if(input.sompa)return 'harbour'
   for(const id of ORDERED_DISTRICTS){

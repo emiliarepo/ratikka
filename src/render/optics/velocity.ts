@@ -5,7 +5,7 @@ import {number} from '../gpu/nodes.js'
 
 type List={element(i:Node<'int'>):Node<'vec4'>}
 type Section={group:Object3D,length:number}
-export type MovingCar={train:{sections:readonly Section[],halfWidth:number},dist:number,entry:{uid:string}}
+export type MovingCar={train:{sections:readonly Section[],halfWidth:number;readonly stock?:string},dist:number,entry:{uid:string}}
 
 type Kind='car'|'van'|'lorry'|'artic'|'bus'
 /** Somebody on foot or on a bicycle. Riders move with their tram. */

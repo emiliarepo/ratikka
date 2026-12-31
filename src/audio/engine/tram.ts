@@ -59,6 +59,8 @@ export const natures={
 } satisfies Record<string,Nature>
 export type Machine=keyof typeof natures
 export const machines=Object.keys(natures) as Machine[]
+/** Older cars have hatches in the floor and folding doors, which let in the hiss of the rails that a new one keeps out. */
+export const leaky:ReadonlySet<string>=new Set<Machine>(['x34','valmet','sparakoff'])
 
 /** What a tram does now. */
 export interface Motion {
@@ -75,8 +77,13 @@ export interface Motion {
   far:boolean
   /** 1 for each bogie on a bridge. */
   bridge:[number,number,number]
+  /** Decibels that the rail under each bogie is rougher than others, and that the ground answers louder. */
+  rough:[number,number,number]
+  ground:[number,number,number]
   /** The ears are in this one, with its roof above them. */
   indoor:boolean
+  /** They are in its cab, right above the first bogie. */
+  cab:boolean
   /** Sand falls before the front wheels, and the wheels slip, from 0 to 1. */
   sand:number
   slip:number
@@ -90,8 +97,14 @@ export interface Motion {
 const CRACK=4
 /** Seconds in which wheels and rail have rung out. */
 const RUNG=1.5
+/** How much of the hiss of the rails is in a car that lets it in. */
+const LEAK=8.4
 /** How hard steel cracks on steel where a rail has a gap. */
 const CLACK=14
+/** How much harder a crossing strikes in the car than a weld, beyond its bend. */
+const BLOW=3.2
+/** The pull of the motors comes up through the floor. */
+const PULL=1.35
 /** The same as heard in the street, where the thud of the axle is what carries. Even a good weld gives one there. */
 const OUTSIDE={clack:8,thud:1.9}
 /** Loudness in dB of what the wheels shake out of the ground at 40 km/h, and its pitches. One feels it more than one hears it. */
@@ -128,6 +141,7 @@ class Truck{
   private hollow=0
   /** How many dents it still is until the next one, and seconds since anything last moved the wheels. */
   private until=0
+  private hard=1
   private quiet=0
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.modes=new Modes(rate,12)
@@ -149,19 +163,24 @@ class Truck{
   }
   become(nature:Nature){
     this.modes.set(nature.rail)
+    // Rubber in the wheels of a new tram takes the edge off a crossing.
+    this.hard=Math.min(.8,.95*nature.rattle)
     this.flat=this.noise.chance(.06+.12*nature.rattle)?this.noise.between(.02,.06):0
   }
   /** An axle is thrown up by a gap in the rail, at so many m/s, and comes down again. */
-  hit(force:number,delay:number,indoor=true,carries=1){
+  hit(force:number,delay:number,indoor=true,carries=1,cab=false){
     const {knocks,noise}=this,f=Math.min(1.3,force*4.3),clack=carries*(indoor?CLACK:OUTSIDE.clack)
-    knocks.add(delay,3*f*(indoor?1:OUTSIDE.thud/(1+1.9*f)),indoor?.0068:.0068+.0024*Math.max(0,1-f))
-    knocks.add(delay+.0004,4.2*f*noise.between(.8,1.2),.0011)
-    knocks.add(delay+.0007,1.5*f*noise.between(.6,1.3),.0006)
+    // Under a floor the rolling drowns whatever is not hard. A crossing is, and the body of the car answers it a little later and lower.
+    const hard=cab?.2*this.hard:this.hard,blow=indoor?1+BLOW*hard*Math.min(f,.75):1
+    if(indoor)knocks.add(delay+.014,1.9*hard*Math.min(f,.75)*f*blow,.021)
+    knocks.add(delay,3*blow*f*(indoor?1:OUTSIDE.thud/(1+1.9*f)),indoor?.0068:.0068+.0024*Math.max(0,1-f))
+    knocks.add(delay+.0004,4.2*blow*f*noise.between(.8,1.2),indoor?.0019:.0011)
+    knocks.add(delay+.0007,1.5*blow*f*noise.between(.6,1.3),.0006)
     // Steel on steel: a crack that needs no mode to be heard, and that few joints have as hard as a crossing.
     this.cracks.add(delay+.0003,clack*f*noise.between(.7,1.3),.00016)
     this.cracks.add(delay+.0021,-.5*clack*f*noise.between(.5,1.2),.0003)
   }
-  render(out:Float32Array,nature:Nature,m:Motion,bend:number,bridge:number){
+  render(out:Float32Array,nature:Nature,m:Motion,bend:number,bridge:number,rough:number,ground:number){
     const {push,noise,rate}=this,v=Math.abs(m.speed),dt=BLOCK/rate
     // Rough rails and wheels shake each other. The faster it goes, the finer the bumps that reach into the audible.
     this.smooth.to(90+190*v)
@@ -169,7 +188,7 @@ class Truck{
     const turned=this.turn+v*dt/1.86
     this.turn=turned%1
     // A wheel that once slid has a flat side.
-    if(turned>=1&&this.flat&&v>2.5)this.hit(this.flat*Math.min(1,v/8),0,m.indoor)
+    if(turned>=1&&this.flat&&v>2.5)this.hit(this.flat*Math.min(1,v/8),0,m.indoor,1,m.cab)
     this.rough.rate=.3+v*.32
     this.patch.rate=v/26
     // One rail was ground last summer and the next one was not.
@@ -177,12 +196,15 @@ class Truck{
     // What stands and has rung out needs no work.
     this.quiet=v<.05&&!this.knocks.busy?this.quiet+dt:0
     if(this.quiet>RUNG)return
-    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*m.carries*(1-.25*m.snow)*2.2
+    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*m.carries*(1-.25*m.snow)*2.2*10**((.7*rough+.45*ground)/20)
     const step=(goal-this.roll)/push.length
     let level=this.roll
+    // An even rail takes the hiss from the wheels, and what lies under it takes the rumble.
+    const open=m.indoor&&leaky.has(machines[m.type]),top=(open?LEAK:.42)*10**((.2*rough-.4*ground)/20)
     const grit=v*(3.5+3*nature.rattle)/rate
     this.roll=goal
     this.steel.to(2100+130*v,.45)
+    this.edge.to(open?6200:1900)
     // A wheel rests on a centimetre of rail, so it feels no edge that is sharper.
     this.chip.to(500+110*v,.6)
     // Written out, for this is the busiest loop there is and a call for each filter costs a phone a tenth of its time.
@@ -201,7 +223,7 @@ class Truck{
       yw+=kw*(x-yh-yw)
       ye+=ke*(steel.run(w)-ye)
       push[i]=level*(4*yw+7*chip.low(dent))
-      out[i]+=level*.42*ye
+      out[i]+=level*top*ye
     }
     smooth.y=ys;hum.y=yh;iron.y=yw;edge.y=ye
     this.knock.fill(0)
@@ -358,7 +380,7 @@ class Halt{
 /** One tram or train with everything on it that makes a sound. It renders its front, middle and end, and its body. */
 export class Tram{
   readonly parts=[0,1,2,3].map(()=>new Float32Array(BLOCK))
-  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],indoor:false,sand:0,slip:0,carries:1,rests:false}
+  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],rough:[0,0,0],ground:[0,0,0],indoor:false,cab:false,sand:0,slip:0,carries:1,rests:false}
   private readonly trucks:Truck[]
   private readonly hits:Hits
   /** Relays have a chance of their own, so that the rest of a tram sounds as it did. */
@@ -450,7 +472,7 @@ export class Tram{
   /** Another vehicle took over this place. */
   reset(){this.type=-1;this.doors=NaN;this.pouring=this.skids=this.torque=this.sliding=this.blow=this.rub=0;this.charge=.55+.45*this.noise.share();this.hits.clear();this.clicks.clear();this.halt.reset();for(const gate of this.gates)gate.clear()}
   impact(part:number,force:number,delay:number){
-    this.trucks[part]?.hit(force,delay,this.motion.indoor,Math.max(1,this.motion.carries))
+    this.trucks[part]?.hit(force,delay,this.motion.indoor,Math.max(1,this.motion.carries),this.motion.cab)
     // Whatever is loose in the body answers.
     const loose=this.nature.rattle*Math.min(1.4,force*4.6)
     for(let i=0,at=delay+.012;i<4&&loose>.05;i++){
@@ -592,7 +614,7 @@ export class Tram{
     this.bed.rate=v/STRETCH
     m.carries=m.indoor?1:db(100+UNEVEN*(this.bed.step(dt)-.45))
     const [front,middle,rear,body]=parts
-    for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i],m.bridge[i])
+    for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i],m.bridge[i],m.rough[i],m.ground[i])
     this.motors(m.far?front:middle,front,rear,body,nature,m,v,dt)
     // The fans on the roof slow down after a while where nobody needs them. Otherwise they never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
@@ -642,7 +664,7 @@ export class Tram{
       // It climbs a little as the car gathers speed. A pitch that stands still for seconds wears an ear out.
       const hz=pulses?pulses*turn:drive.free*(.8+.2*Math.min(1,turn/drive.until))*loose
       const sing=(hz:number)=>.35+1/(1+((hz-drive.body)/(drive.body*.28))**2)
-      const starts=1-ramp(v,4.5,8.5),loud=db(drive.level)*(m.far?1.2:1)*starts,a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.55,c=loud*sing(hz)*.35
+      const starts=1-ramp(v,4.5,8.5),loud=db(drive.level)*(m.far?1.2:m.indoor&&!m.cab?PULL:1)*starts,a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.55,c=loud*sing(hz)*.35
       const slope=(now-was)/BLOCK,buzz=drive.buzz*loud*.5
       if(starts&&(now>.004||was>.004)){
         let e=was

@@ -17,6 +17,7 @@ import {DECK,streetsOf,type Street} from '../../town/streets/roads/record.js'
 import {Points,type Lines} from '../../core/route.js'
 import {packed,type Sealed} from '../../core/cells.js'
 import {drift} from '../../core/random.js'
+import {waysOf} from '../../town/yards/approach.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
 /** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a deck. Without a height, any of them. */
@@ -334,6 +335,26 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
 }
 /** Metres. What is higher the city carts away, and what is steeper falls down. */
 const TALLEST=.62
+/** What somebody has shovelled aside on the way to a door: a low ridge on both sides, higher here and lower there. */
+export function shovelled(tile:Tile):Heap[]{
+  const out:Heap[]=[]
+  for(const [x,z,dx,dz,length] of waysOf(tile))for(const side of [-1,1]){
+    const n=Math.max(2,Math.round((length-1)/1.1)),off=1.02
+    let before:Heap|undefined
+    for(let i=0;i<=n;i++){
+      const d=.8+(length-1)*i/n,X=x+dx*d-dz*off*side,Z=z+dz*d+dx*off*side,at=localSurface(tile,X,Z),load=drift(X*.6,Z*.6)
+      if(at.blocked||!soft.has(Number(at.id))){
+        if(before)before.high=0
+        before=undefined
+        continue
+      }
+      const heap:Heap={x:X,y:at.y,z:Z,yaw:Math.atan2(-dz*side,dx*side),wide:.34+.14*load,high:before&&i<n?.17+.26*load:0,clean:true}
+      if(before)before.next=heap
+      out.push(before=heap)
+    }
+  }
+  return out
+}
 /** The banks of a tile, all at once. */
 export function layBanks(tile:Tile,rails:Rails,raised?:Raised,removed?:ReturnType<Removed>,spans?:readonly Street[],doors?:readonly Doorway[]){
   const work=ploughTile(tile,rails,raised,removed,spans,doors)
@@ -479,7 +500,7 @@ interface Part {x:number;z:number;forms:readonly Snow[]}
 /** Parts along the side of a tile. Finer ones keep the most corners to the few metres that show them. */
 const PARTS=cleared?6:2
 /** The banks of one tile: still being laid while there is work left. `whole` is all of them from afar. */
-interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;whole:Snow|null;parts:Part[]}
+interface Bed {tile:Tile;/** How many ways to doors were known when their snow was laid. Only on a bed of such ways. */ways?:number;work:Generator<undefined,Heap[]>|null;count:number;up:number;whole:Snow|null;parts:Part[]}
 
 /** Ploughed snow around the eye. A tile is one draw, or one for each quarter close by, laid a little per frame and long before it matters. */
 export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:Removed,spans?:(tile:Tile)=>readonly Street[],doors?:(tile:Tile)=>readonly Doorway[]|undefined){
@@ -508,7 +529,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
       to.set([b.x,b.y,b.z,b.high],n*4)
       form.set([a.yaw+(a.clean&&!initialLevel.compact&&!cleared?CLEAN:0),b.yaw,a.wide,b.wide],n*4)
     }
-    profiles.set(bed.tile,{from,to,form})
+    if(!bed.ways)profiles.set(bed.tile,{from,to,form})
     /** Some of the banks, drawn as they look from nearby or from afar. */
     function make(ridges:readonly (typeof low)[],first:number,count:number,x:number,z:number,size:number){
       let lowest=Infinity,highest=-Infinity
@@ -541,7 +562,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
   }
   const drawn=({whole,parts}:Bed)=>[...whole?[whole]:[],...parts.flatMap(({forms})=>forms)]
   function drop(key:string,bed:Bed){
-    profiles.delete(bed.tile)
+    if(!bed.ways)profiles.delete(bed.tile)
     for(const mesh of drawn(bed)){
       mesh.removeFromParent()
       // All banks share the ridge. Disposing of it here would take it from the others too.
@@ -578,11 +599,16 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
         reach.value.set(from,to)
         if(!on)return
       }
-      for(const [key,bed] of beds)if(active.get(key)?.tile!==bed.tile||distance(bed.tile,eye)>REACH+SIZE/2)drop(key,bed)
+      for(const [key,bed] of beds)if(active.get(bed.tile.key)?.tile!==bed.tile||bed.ways&&bed.ways!==waysOf(bed.tile).length||distance(bed.tile,eye)>REACH+SIZE/2)drop(key,bed)
       const jumped=!beds.size,seconds=Math.min(.1,Math.max(0,now-last)/1000)
       last=now
       for(const [key,{tile}] of active)if(!beds.has(key)&&distance(tile,eye)<REACH)
         beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised,removed?.(tile),spans?.(tile),doors?.(tile)),count:0,up:0,whole:null,parts:[]})
+      if(!initialLevel.compact)for(const [key,{tile}] of active){
+        const {length}=waysOf(tile)
+        if(length&&!beds.has(key+' ways')&&distance(tile,eye)<NEAR.simple[1])
+          beds.set(key+' ways',{tile,ways:length,work:(function*(){yield;return shovelled(tile)})(),count:0,up:0,whole:null,parts:[]})
+      }
       // After a jump the street around the eye is finished at once, and then the nearest tile a little per frame.
       const waiting=[...beds.values()].filter(bed=>bed.work).map(bed=>({bed,d:distance(bed.tile,eye)})).sort((a,b)=>a.d-b.d)
       const start=performance.now(),budget=simple?.8:1

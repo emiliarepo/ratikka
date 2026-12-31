@@ -10,6 +10,7 @@ import type {CasterCity} from './distance.js'
 import {Gathering} from './gathering.js'
 import {createRays} from './rays.js'
 import type {Space} from './space.js'
+import {planted} from '../rainlight/met.js'
 import type {OpticsUniforms} from './steps.js'
 
 type F=Node<'float'>
@@ -199,6 +200,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
   function update(place:Vector3,by:number){
     const rounds=gathering.picture(place,by>0,rays.state.houses>0&&!rays.state.bare)
     share.value=by*Math.min(1,Math.max(0,turn.value-30)/60)
+    planted.value=by&&rays.state.houses&&!rays.state.bare?1:0
     if(!by||bounce.waiting())return
     rays.follow(place)
     if(!rays.state.houses)return

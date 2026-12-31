@@ -220,6 +220,9 @@ test('passenger profiles use the real rows and leave the X54 doorways empty',asy
       return 0
     }
     assert(top(0)>20&&top(1)>top(0)+20,'scene did not paint both poses for passenger '+col)
+    // An edge that fills part of a point holds only that part, or heads have the outline of a staircase.
+    const part=Array.from({length:CELL*ROW},(_,i)=>data[(Math.floor(i/CELL)*WIDTH+col*CELL+i%CELL)*4+3]).filter(a=>a>0&&a<255)
+    assert(part.length>40,'passenger '+col+' has hard edges')
   }
   tram.dispose()
 })
