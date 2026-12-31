@@ -2,6 +2,7 @@ import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,abs,cross,dot,float,floor,fract,int,inverseSqrt,ivec2,max,min,screenCoordinate,select,vec2,vec3} from 'three/tsl'
 import {four,number,pair} from '../gpu/nodes.js'
+import {initialLevel} from '../levels.js'
 import {pick,pictureNode} from '../gpu/passes.js'
 
 type F=Node<'float'>
@@ -23,7 +24,11 @@ export function createSpace(picture:Texture,ranges:Texture){
   // One-sided differences avoid normals stretched across the skyline.
   const slope=(p:V3,uv:V2,by:V2)=>{
     const a=eyeAt(uv.add(by)).sub(p).toVar(),b=p.sub(eyeAt(uv.sub(by))).toVar()
-    return select(abs(a.z).lessThan(abs(b.z)),a,b)
+    if(initialLevel.passes<3)return select(abs(a.z).lessThan(abs(b.z)),a,b)
+    // Along the ground one row of the picture lies metres behind the next, as far as a wheel stands from it, so the nearer neighbour may be the wheel. On a plane one
+    // over the metres grows evenly from point to point, so the side that goes on evenly for two points is the surface.
+    const at=(far:number)=>float(1).div(rangeAt(uv.add(by.mul(far)))),own=float(-1).div(p.z).toVar(),bend=(way:number)=>abs(at(way).mul(2).sub(at(way*2)).sub(own))
+    return select(bend(1).lessThan(bend(-1)),a,b)
   }
   const facing=(step:V2)=>Fn(([p,uv]:[V3,V2])=>{
     const n=cross(slope(p,uv,vec2(step.x,0)),slope(p,uv,vec2(0,step.y))).toVar()
