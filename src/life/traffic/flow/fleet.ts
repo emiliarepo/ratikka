@@ -6,6 +6,7 @@ import {lookOf} from '../../people/body/look.js'
 import {passengerLoad} from '../../../vehicles/saloon/layout.js'
 import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
+import {modelled} from '../../../render/models.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
 import {turningWheels} from './turning.js'
@@ -431,7 +432,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       const type:Make=a.type==='van'||a.type==='lorry'||a.type==='artic'||a.type==='bus'?a.type:'car',h=seed(a.id+311),pitch=a.pitch??0
       const artic=type==='artic',shape=type==='car'?bodyOf(h>>>9):shapes[type],bend=a.bend??0,wheels=artic?pulled:axles[shape]
       ink.set(type==='car'?colourOf(h):type==='lorry'||artic?liveries[h%liveries.length]:tint(h,type))
-      register(ink,h,axles[shape].axles)
+      register(ink,h,(type==='car'&&modelled()?stands[sculptOf(shape,h)]:axles[shape]).axles)
       const level:0|1=a.d<150*150?0:1
       const ready=a.d<(reach*AHEAD)**2&&wholeAll(shape,artic)
       rollInput.id=a.id;rollInput.x=car.x;rollInput.z=car.z;rollInput.yaw=car.yaw+bend;rollInput.speed=car.speed;rollInput.d=a.d;rollInput.braking=car.braking

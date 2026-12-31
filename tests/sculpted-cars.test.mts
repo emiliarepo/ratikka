@@ -10,7 +10,7 @@ import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {readModel,type Shape} from '../web/render/models.js'
 import {bodyOf,coachworks,SCULPTS,sculptOf,shapeOf,sizesOf} from '../web/vehicles/cars/coachwork.js'
 import {seed} from '../web/life/people/kit.js'
-import {sculpted} from '../web/vehicles/cars/sculpted.js'
+import {joined,sculpted,standing} from '../web/vehicles/cars/sculpted.js'
 
 const read=async()=>{
   const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL('../web/models/cars.bin',import.meta.url)))
@@ -38,6 +38,32 @@ test('a sculpted car fills the place that traffic and parking keep for it, and i
     assert.ok(glass[1]<roof+.02)
     const [,tyre]=box(parts.get(i+'-wheel')![0].position)
     assert.ok(Math.abs(tyre[1]-r)<.002&&Math.abs(tyre[0]+r)<.002)
+  }
+})
+
+test('a sculpted car stands on its wheels inside its own sides, and what looks up from it sees the sky',async()=>{
+  const {materials,parts}=await read(),paint=materials.indexOf('paint'),gloss=materials.indexOf('gloss')
+  for(let i=0;i<SCULPTS;i++){
+    const {w,r,belt,roof,van,axles}=sizesOf(i),[across]=box(parts.get(i+'-wheel')![0].position)
+    assert.ok(w-.012+across[1]<=w+.001,`the tyres of body ${i} stand out by ${across[1]-.012}`)
+    // Beside each wheel the opening reaches further out than the tyre.
+    const {position:p,material}=parts.get(i+'-half')![0]
+    for(const axle of axles){
+      let lip=0
+      for(let k=0;k<material.length;k++)if(material[k]===paint&&Math.abs(p[3*k+2]-axle)<.12&&p[3*k+1]>r*1.9&&p[3*k+1]<r*2.5)lip=Math.max(lip,p[3*k])
+      assert.ok(lip>w-.035&&lip<w+.03,`the opening of body ${i} at ${axle} lies at ${lip}`)
+    }
+    for(const shape of parts.get(String(i))!){
+      let up=0,down=0,open=0
+      for(let k=0;k<shape.material.length;k++){
+        const y=shape.position[3*k+1],n=shape.normal[3*k+1]
+        if(shape.material[k]!==paint&&shape.material[k]!==gloss||Math.abs(n)<.9||y<(van?roof-.25:belt-.05)||y>roof+.01)continue
+        if(n>0){up++;open+=shape.open[k]}else down++
+      }
+      // The inner edge of a lid looks down, and nothing else does.
+      assert.ok(up>4*down,`body ${i}: ${up} corners look up and ${down} down`)
+      assert.ok(open/up>.8*255,`the roof of body ${i} sees ${open/up/255} of the sky`)
+    }
   }
 })
 
@@ -108,6 +134,20 @@ test('no single corner of a panel is darker than its neighbours, or it shows as 
       assert.ok(mean-open[a]<.08*255,`body ${name}, level ${level}: the corner at ${at} sees ${open[a]} of the sky and its neighbours ${mean.toFixed()}`)
     }
   }
+})
+
+test('a standing tyre is flat where it touches the road, and never below it',async()=>{
+  const {materials,parts}=await read(),wheel=parts.get('3-wheel')![0],car=sizesOf(3)
+  const shape=standing(wheel,car).slice(0,1),g=joined(shape,materials),p=g.attributes.position
+  let low=Infinity,flat=0,wide=0
+  for(let i=0;i<p.count;i++){
+    low=Math.min(low,p.getY(i))
+    if(p.getY(i)<.0005)flat++
+    wide=Math.max(wide,Math.abs(p.getX(i)))
+  }
+  assert.ok(Math.abs(low)<1e-6)
+  assert.ok(flat>=8,`${flat} corners touch the road`)
+  assert.ok(wide<car.w+.012)
 })
 
 test('only Ultra asks for the sculpted cars, and the electric one shares the sizes of the tall one',()=>{
