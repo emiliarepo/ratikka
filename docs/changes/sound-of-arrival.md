@@ -1,1 +1,0 @@
-A tram at a stop now sounds as near and as heavy as it is: you feel it round the corner before you see it, and the clicks of a crossing no longer drown it. Every street answers from its real houses, an underpass booms, and doors are heard in the cab in the rain.
