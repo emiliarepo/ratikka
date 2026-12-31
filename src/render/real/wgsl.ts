@@ -16,7 +16,7 @@ struct Now {
   shade:mat4x4f,     // from the world to the map of the sun
   haze:vec4f,        // colour of the haze, w: how thick it is
   snow:f32, rain:f32, count:f32, reversed:f32,
-  gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it
+  gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it, w: how far the game opens it
   ground:vec4f,      // where the picture of the ground begins, metres of one of its squares, w: 1 if there is one
   rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are
 }
@@ -346,7 +346,7 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
     if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){
       e+=lamp.light*c/PI;
       // The mirrored ray below meets the windows by itself. Asked here as well, they turned wet stone white.
-      if(lamp.size<SHEET){s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),12.);}
+      if(lamp.size<SHEET){s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),select(12.,3.,glass));}
     }
   }
   // Then one ray for all that comes from around, either scattered or mirrored.
@@ -431,7 +431,10 @@ fn spread(map:texture_2d<f32>,p:vec2i)->f32{
   // A camera develops the shade of a sunny street lighter than it is. Only the light is evened, so walls and stones keep their contrast.
   // What shines by itself or shows a picture of its own, as water does, lies in no shade. Lifted too, a lake was twice as bright as its shore.
   let falls=lum(textureLoad(lightIn,p,0).rgb);let lift=select(1.,pow(clamp(falls/now.gain.y,.05,20.),-now.gain.z),paint[i].w>0.&&now.gain.y>0.);
-  textureStore(lightOut,p,vec4f(min((c*lift+glow[i].rgb/n)*now.gain.x,vec3f(6e4)),min(far,6e4)));
+  // What the game has drawn itself, water above all, holds the light of its own street, so it is developed as there. Opened as far as the traced shore,
+  // a lake mirrored its trees brighter than they are.
+  let drawn=select(clamp(1.-length(faces[i].xyz)/n,0.,1.),0.,paint[i].w<=0.);
+  textureStore(lightOut,p,vec4f(min(c*lift*now.gain.x+glow[i].rgb/n*mix(now.gain.x,min(now.gain.x,now.gain.w),drawn),vec3f(6e4)),min(far,6e4)));
 }
 /** What a light meter reads at points spread over the picture: its light, the light that falls there, the colour of the paint and the metres. */
 @group(1) @binding(5) var<storage,read_write> points:array<vec4f>;

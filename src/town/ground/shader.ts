@@ -2,6 +2,7 @@ import {initialLevel} from '../../render/levels.js'
 import {streetLight} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
+import {outputMode} from '../../render/gpu/marks.js'
 import {sides,traced,tracesAt} from '../../render/traces.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
@@ -95,6 +96,8 @@ const DULL=initialLevel.passes===3?1:.46
 /** What a road of roughness .58 mirrors when seen along the ground, by the formula that Three has for the sun: half of it comes from less than .13 to the side
  * and a fifth from beyond .4, and most from .14 to .9 above the horizon. Each look is about a third as wide as it is `tall`. */
 const STREET_LOOKS=[{aside:0,up:.4,tall:.75,part:.5},{aside:-.38,up:.5,tall:1.1,part:.25},{aside:.38,up:.5,tall:1.1,part:.25}] as const
+/** How rough wet slabs and setts are. */
+const FILM=.24
 export function createGround(u:GroundUniforms){
   const {sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // Where streets are cleared, snow and water are not the season of the whole picture but what lies at one place.
@@ -1651,7 +1654,9 @@ export function createGround(u:GroundUniforms){
   // One node for all tiles, or Three would write the whole shader once more for each of them.
   const position=facetPosition(u.grains.value,rock),plain=mix(look.rough,.9,look.snow)
   // Gravel and the edges of setts turn inside one pixel, and a lamp in smooth wet stone would light single pixels of them.
-  const finish=initialLevel.compact?plain:plain.pow(4).add(unevenness(look.lean).mul(2)).pow(.25).min(1)
+  const calm=initialLevel.compact?plain:plain.pow(4).add(unevenness(look.lean).mul(2)).pow(.25).min(1)
+  // Whoever follows the light by itself looks at each pixel hundreds of times, so there the stone is as smooth as it is. A film of rain fills its pores.
+  const finish=initialLevel.compact?calm:select(outputMode.lessThan(-10.5),mix(plain,plain.min(FILM),look.soaked.clamp(0,1).mul(step(plain,.72))),calm)
   function near(map:Texture,at:Vector3,skin:{map:Texture;at:Vector3},edgeMap:Texture|null,facets:boolean){
     const m=new GroundMaterial(map,at,nearLight)
     m.rock=skin.map
