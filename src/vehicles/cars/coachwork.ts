@@ -95,14 +95,14 @@ export const sculptOf=(shape:number,chance:number)=>shape===1&&chance>>>6&1?ELEC
 export const shapeOf=(sculpt:number)=>sculpt===ELECTRIC?1:sculpt
 /** How the sculpted bodies stand: on wheels that fill their arches, close to the ends of the car. Traffic and parking keep the plain axles. */
 const stances:readonly Pick<Coachwork,'axles'|'r'>[]=[
-  {axles:[-1.28,1.29],r:.33},
-  {axles:[-1.51,1.48],r:.375},
-  {axles:[-1.52,1.47],r:.345},
-  {axles:[-1.53,1.51],r:.345},
+  {axles:[-1.21,1.23],r:.315},
+  {axles:[-1.45,1.34],r:.365},
+  {axles:[-1.47,1.35],r:.335},
+  {axles:[-1.47,1.35],r:.335},
   {axles:[-1.47,1.44],r:.35},
-  {axles:[-1.53,1.52],r:.345},
-  {axles:[-1.36,1.31],r:.31},
-  {axles:[-1.54,1.5],r:.375},
+  {axles:[-1.47,1.35],r:.335},
+  {axles:[-1.36,1.29],r:.3},
+  {axles:[-1.47,1.38],r:.37},
 ]
 const stood=stances.map((stance,i):Coachwork=>({...coachworks[shapeOf(i)],...stance}))
 export const SCULPTS=stood.length
