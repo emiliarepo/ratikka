@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| What eased from its own last value in `ctx` stayed at nothing, as every frame has a new `ctx`, and the light of the street lay on the walls of Helsinki Central | `tests/central-hall.test.mts` refuses such a line in `stage.ts`. Keep the value in a variable of the stage. |
 | The basement under the courtyard at Kasarmikatu 13 blocked the path | `tests/test_kasarmikatu.py` checks walking room beside the east wing and keeps the wing solid. |
 | A stopped raw bake lost hours of finished land cover and paving | `tests/test_checkpoints.py` interrupts each later step and compares resumed tiles, heights, counts and fault records with an uninterrupted run. |
 | A finer survey split a shop wall into shorter triangles and stopped the city build | `tests/test_shop_planes.py` checks the whole span, refuses gaps, recesses and reversed pieces, and keeps reviewed corners specific to each house. |

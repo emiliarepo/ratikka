@@ -979,6 +979,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
   }
   let lastMirrorHour=NaN,mirrorSkipped=0,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
+  /** How far the eye is in a hall. `ctx` is a new one in every frame and remembers nothing. */
+  let hallward=0
   const settled=new T.Vector3(Infinity,0,0),windscreen=new T.Vector3()
   let below=0,platform=0,roof=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
@@ -1628,7 +1630,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
-    ctx.inHall=(ctx.inHall??0)+(Number(inHall)-(ctx.inHall??0))*(cut?1:1-Math.exp(-3*dt))
+    hallward+=(Number(inHall)-hallward)*(cut?1:1-Math.exp(-3*dt))
+    ctx.inHall=hallward
     if(below>.99)tunnelLamps(camera.position,forward,platform)
     const overhead=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     roof+=(overhead-roof)*(cut?1:1-Math.exp(-3*dt))
