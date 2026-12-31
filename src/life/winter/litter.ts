@@ -32,12 +32,15 @@ const LIES=.016
 const SWEPT=new Set([7,8,13,20,22,24,25]),PATHS=new Set([6,9,10,11,16,18,19,23])
 const SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const
 
+/** Paved tram tracks. No tyre and hardly a broom comes there, so leaves lie between the rails until a tram takes them along. */
+const RAILS=7
+
 /** Where a leaf comes to rest that falls at a place. From the carriageway the wind takes it to the nearest kerb, where the leaves lie in a drift. Undefined if a
  * wheel or a broom has taken it away. */
-export function settle(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,z:number,r:()=>number):readonly [x:number,z:number,drift:boolean]|undefined {
+export function settle(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,z:number,r:()=>number,/** The share of them that stays on a paved track. */railed=.07):readonly [x:number,z:number,drift:boolean]|undefined {
   const own=surfaceId(tile,x,z),swept=SWEPT.has(own)
   if(!swept&&!PATHS.has(own))return [x,z,false]
-  if(r()<(swept?.07:.3))return [x,z,false]
+  if(r()<(own===RAILS?railed:swept?.07:.3))return [x,z,false]
   // The nearest edge between what is swept and what is not.
   let best:readonly [x:number,z:number,far:number]|undefined
   for(const [u,v] of SIDES)for(let d=.33;d<5.5&&d<(best?.[2]??9);d+=.33){
@@ -71,7 +74,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
   g.instanceCount=count
   g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
-  const u={time:number(),eye:triple()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const u={time:number(),eye:triple(),lit:number(1)},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=stirred?.over
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
   const ahead=varyingProperty('float','litterAhead')
@@ -135,7 +138,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   mesh.visible=false
   const high=over&&flying(over)
   function flying(over:Over){
-    const material=new NodeMaterial(),{u}=sky
+    const material=new NodeMaterial(),{lit}=u,{u:day}=sky
     Object.assign(material,{name:'Flying leaves',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
     material.vertexNode=Fn(()=>{
       const view=cameraViewMatrix.mul(vec4(leaf('flying'),1)).toVar()
@@ -145,9 +148,9 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     material.fragmentNode=Fn(()=>{
       const colour=colours().rgb.toVar(),seen=over.clear(ahead.sub(.03)).toVar()
       seen.lessThan(.02).discard()
-      const n=normalize(facing).mul(faceDirection as unknown as F).toVar(),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,sun=cameraViewMatrix.mul(vec4(u.sunDir,0)).xyz,beam=dot(n,sun)
+      const n=normalize(facing).mul(faceDirection as unknown as F).toVar(),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,sun=cameraViewMatrix.mul(vec4(day.sunDir,0)).xyz,beam=dot(n,sun)
       // A leaf in the air lets the sun through.
-      const light=mix(u.horizon,u.skyMid,.5).mul(dot(n,up).mul(.35).add(1)).add(u.sunlight.mul(u.sunBright).mul(max(beam,0).add(max(beam.negate(),0).mul(.6))).mul(1.5))
+      const light=mix(day.horizon,day.skyMid,.5).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(lit).mul(max(beam,0).add(max(beam.negate(),0).mul(.6))).mul(1.5))
       return vec4(colour.mul(light).mul(1.25),seen)
     })()
     const mesh=new T.Mesh(g,material)
@@ -175,7 +178,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056][shape]??.048
     for(let n=0;n<EACH;n++){
       const i=slot*EACH+n,falls=n<FALLING,a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62),px=x+Math.cos(a)*out,pz=z+Math.sin(a)*out
-      const home=falls?[px,pz,false] as const:settle(tile,px,pz,r)
+      const home=falls?[px,pz,false] as const:settle(tile,px,pz,r,loose?.34:undefined)
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
       const age=r(),pile=home[2]?.022*r():.008*r()
@@ -224,7 +227,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   return {
     mesh,
     /** One tree sheds its leaves in a picture. After a jump all of them do. */
-    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0){
+    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** The share of the sun that reaches the street here. */lit=1){
       if(!autumn){
         if(mesh.visible)clear()
         mesh.visible=false
@@ -245,6 +248,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       if(mesh.visible)loose?.update(eye,wet,jump>=30)
       u.time.value=time%4096
       u.eye.value.copy(eye)
+      u.lit.value=lit
       let n=0
       for(const {x,z,speed,half} of near){
         if(n===MOVERS)break

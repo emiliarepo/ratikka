@@ -73,9 +73,9 @@ export function createAir(display:Display){
         const bow=exp(max(ahead,0).div(1.9).pow(2).negate()).mul(exp(out.div(1.7).pow(2).negate())).mul(step(-.6,ahead)).mul(nose).mul(bulk).toVar()
         const parts=normalize(spot.zw.mul(ahead.add(1.4)).add(right.mul(abs(side).add(.01))))
         // Along its sides the layer that it drags grows with every metre.
-        const thick=mix(.45,1.25,smoothstep(0,14,half.sub(along))).mul(bulk.mul(.5).add(.5)),beside=step(abs(along),half).mul(exp(out.div(thick).negate())).mul(bulk).toVar()
+        const thick=mix(.5,1.6,smoothstep(0,14,half.sub(along))).mul(bulk.mul(.5).add(.5)),beside=step(abs(along),half).mul(exp(out.div(thick).negate())).mul(bulk).toVar()
         // Behind the tail air rushes in from both sides and follows.
-        const gap=smoothstep(-.8,.3,behind).mul(exp(max(behind,0).div(-3.2))).mul(exp(out.div(1.5).pow(2).negate())).mul(tail).mul(bulk).toVar()
+        const gap=smoothstep(-.8,.3,behind).mul(exp(max(behind,0).div(-3.2))).mul(exp(out.div(2.1).pow(2).negate())).mul(tail).mul(bulk).toVar()
         const wish=(share:F)=>min(share.mul(1-Math.exp(-BEAT*15)),1)
         air.xy.assign(mix(air.xy,parts.mul(speed).mul(.6),wish(bow)))
         air.xy.assign(mix(air.xy,spot.zw.mul(.46).add(right.mul(.07)).mul(speed),wish(beside)))

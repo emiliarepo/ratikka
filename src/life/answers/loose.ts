@@ -33,7 +33,7 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
       const wind=air.airAt(at.xz).toVar(),hard=length(wind.xy).add(wind.z.mul(1.5)).toVar(),here=floorAt(at.xz).toVar()
       const ground=select(here.lessThan(UNKNOWN+1),from.y,here.add(lift)).toVar(),aloft=at.y.sub(ground).toVar()
       // Some lie flat and stick, more of them when it is wet.
-      const holds=mix(.75,2.7,own.mul(own)).mul(soaked.mul(1.7).add(1)),moves=length(way.xyz).greaterThan(.02).or(aloft.greaterThan(.03))
+      const holds=mix(.45,2.3,own.mul(own)).mul(soaked.mul(1.7).add(1)),moves=length(way.xyz).greaterThan(.02).or(aloft.greaterThan(.03))
       If(moves.or(hard.greaterThan(holds)),()=>{
         const down=step(aloft,.02).toVar()
         If(down.greaterThan(0).and(hard.greaterThan(holds)),()=>{
