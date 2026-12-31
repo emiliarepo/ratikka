@@ -1,6 +1,7 @@
 import {SIZE,localSurface,surfaceId,type Building,type Tile} from '../ground/spatial.js'
 import {streetsOf} from '../streets/roads/record.js'
 import {list,numbers} from '../../core/rc.js'
+import {readEnclosures} from '../streets/fences/record.js'
 import {gateways} from '../buildings/solid/gateways.js'
 
 /** Grounds by the numbers of the compiler. */
@@ -10,7 +11,7 @@ export const LAWN:ReadonlySet<number>=new Set([0,1]),SOFT:ReadonlySet<number>=ne
 const PUBLIC:ReadonlySet<number>=new Set([8,12,13,16,17,18,20,22,23,24,25])
 /** Squares of half a metre say what is taken. */
 const FINE=2,WIDE=192*FINE,FAR=60
-export type YardTile=Pick<Tile,'x'|'z'|'h'|'ground'|'blocked'|'dim'|'factor'|'shift'|'key'|'props'|'plants'|'flights'>&{buildings:readonly Building[];streets?:unknown;roads?:unknown;retaining?:unknown;barriers?:unknown;crosswalks?:unknown}
+export type YardTile=Pick<Tile,'x'|'z'|'h'|'ground'|'blocked'|'dim'|'factor'|'shift'|'key'|'props'|'plants'|'flights'>&{buildings:readonly Building[];streets?:unknown;roads?:unknown;retaining?:unknown;barriers?:unknown;enclosures?:unknown;crosswalks?:unknown}
 /** A box on the ground: its middle, the way it runs, and half its size along that way and across it. */
 export interface Plot {x:number;z:number;tx:number;tz:number;long:number;wide:number}
 
@@ -37,6 +38,7 @@ export class Survey {
   private readonly busy=new Uint8Array(SIZE*SIZE)
   /** Asphalt that is broad both ways, such as a car park without marked aisles. */
   readonly lots:readonly Lot[]
+  private readonly fences:[x:number,z:number][]=[]
   /** The ground in the middle of every square metre. */
   private readonly ids=new Uint8Array(SIZE*SIZE)
   constructor(readonly tile:YardTile){
@@ -78,6 +80,15 @@ export class Survey {
     for(const [x,,z,height] of tile.plants)if(height>1)this.disc(x,z,.6)
     for(const way of passages(tile))this.stamp(way,.3)
     for(const f of tile.flights??[])this.disc(f.x,f.z,f.count*f.run+f.width/2+1.5)
+    // Beside a fence of the map one can still walk, and its gates stay open.
+    for(const {points} of readEnclosures(tile))points.slice(1).forEach(([c,d],i)=>{
+      const [a,b]=points[i],m=Math.ceil(Math.hypot(c-a,d-b))
+      for(let j=0;j<=m;j++){
+        const x=a+(c-a)*j/(m||1),z=b+(d-b)*j/(m||1)
+        this.disc(x,z,1)
+        this.fences.push([x,z])
+      }
+    })
     if(list(tile.retaining))for(const row of tile.retaining)if(list(row)&&numbers(row[1]))for(let i=0;i+7<row[1].length;i+=4){
       const [x,z,,,u,v]=row[1].slice(i,i+6),m=Math.ceil(Math.hypot(u-x,v-z))
       for(let j=0;j<=m;j++)this.disc(x+(u-x)*j/(m||1),z+(v-z)*j/(m||1),1)
@@ -171,6 +182,8 @@ export class Survey {
     const off=mid-1.12
     return {x:x+nx*off,z:z+nz*off,tx:-nz,tz:nx,long:2.43,wide:.95}
   }
+  /** Whether a mapped fence or garden wall is so near that nobody would set up another. */
+  fenced(x:number,z:number){return this.fences.some(([a,b])=>Math.abs(a-x)<3&&Math.abs(b-z)<3)}
   free(x:number,z:number){return this.inside(x,z,0)&&!this.taken[Math.floor((z-this.tile.z)*FINE)*WIDE+Math.floor((x-this.tile.x)*FINE)]}
   /** Whether one gets from a house to a place without crossing a public way, or a driveway unless it is `shared`. */
   same(x:number,z:number,u:number,v:number,shared:boolean){

@@ -379,7 +379,7 @@ function borders(tile:YardTile,s:Survey,houses:readonly House[],out:Prop[],add:A
         const luck=random(h.seed^0x5bd1),kind=luck()<.5?'hedge':luck()<.45?'fence':undefined
         if(!kind)return
         const [long,wide]=sizes[kind],high=.85+luck()*.6
-        if(s.fits({x,z,tx:nz,tz:-nx,long:long*.9,wide},SOFT,{wall:1.8,road:.6,rise:.6}))held.push([kind,x,z,Math.atan2(-nx,nz),high,h.seed])
+        if(s.fits({x,z,tx:nz,tz:-nx,long:long*.9,wide},SOFT,{wall:1.8,road:.6,rise:.6})&&!s.fenced(x,z))held.push([kind,x,z,Math.atan2(-nx,nz),high,h.seed])
       })
     }
   }
@@ -399,7 +399,7 @@ function borders(tile:YardTile,s:Survey,houses:readonly House[],out:Prop[],add:A
       for(let t=-length;t<=length;t+=1.5){
         const x=h.x+ax*far-az*t,z=h.z+az*far+ax*t,a=beside(h,x,z),b=beside(n,x,z)
         if(Math.abs(a-b)>5||small.some(o=>o!==h&&o!==n&&beside(o,x,z)<Math.min(a,b)))continue
-        if(s.fits({x,z,tx:-az,tz:ax,long:long*.9,wide},SOFT,{wall:2,road:.8,rise:.5}))held.push([kind,x,z,Math.atan2(ax,-az),high,h.seed^n.seed])
+        if(s.fits({x,z,tx:-az,tz:ax,long:long*.9,wide},SOFT,{wall:2,road:.8,rise:.5})&&!s.fenced(x,z))held.push([kind,x,z,Math.atan2(ax,-az),high,h.seed^n.seed])
       }
     }
   })

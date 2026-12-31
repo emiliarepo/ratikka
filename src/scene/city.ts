@@ -67,6 +67,7 @@ import {createFlora,understory} from '../town/flora/index.js'
 import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {blowing,type Squall} from '../render/wind.js'
+import {HEDGE,hedgerow} from '../town/yards/hedges.js'
 import {createBlades} from '../town/flora/blades.js'
 import {BED,createBeds} from '../town/flora/beds.js'
 import {planted} from '../town/places/karhupuisto/index.js'
@@ -912,8 +913,8 @@ export class CityView {
       if(feet)groups.push(feet)
     }
     if(level<2){
-      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile))
-      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z])=>surfaceId(tile,x,z)===3))
+      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile)).concat(hedgerow(tile))
+      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z,,,,id])=>id===HEDGE||surfaceId(tile,x,z)===3))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return groups
