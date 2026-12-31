@@ -19,7 +19,7 @@ export interface Soil {
 }
 
 /** Stones of one size. `share` of the squares hold one. */
-function stones({p,footprint,sun,lot}:Soil,scale:number,share:F|number){
+export function stones({p,footprint,sun,lot}:Omit<Soil,'slid'>,scale:number,share:F|number){
   const cell=p.mul(scale).toVar(),own=lot(cell).toVar(),at=fract(cell).sub(.5).add(own.xy.sub(.5).mul(.36)).toVar()
   const shaped=(q:V2)=>{const x=q.x.add(q.y.mul(own.z.sub(.5))).toVar(),y=q.y.mul(own.y.mul(.7).add(.95)).toVar();return max(length(vec2(x,y)),abs(x.add(y.mul(.54))).mul(1.06))}
   const radius=own.x.mul(own.x).mul(.2).add(.08),aa=footprint.mul(scale*.6).max(.012).toVar(),there=step(one.sub(share),own.w).mul(one.sub(smoothstep(.22,.5,footprint.mul(scale)))).toVar()

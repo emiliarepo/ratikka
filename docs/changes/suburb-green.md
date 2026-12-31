@@ -3,3 +3,4 @@ Banks are closed tall grass that hangs downhill, thinner and yellower near the t
 Where feet wore the grass away there is sand with grit, twigs and footprints, and rain leaves puddles in it.
 In October curled leaves of the trees above lie on lawns and sand, and limes, maples, oaks and willows have true bark.
 On High and Ultra, grass in the shade of houses is no longer nearly black, and on Ultra the wild flowers there no longer glow.
+On High and Ultra, flower beds hold real plants that change with the season, and the paths and squares of parks are of fine crushed stone.
