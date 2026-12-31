@@ -1039,6 +1039,59 @@ test('an oncoming cyclist allows a car to pass before turning across its lane',(
   }
 })
 
+const pair=(x:number)=>[{z:1.675,id:22,waitingFor:90},{z:8,id:90}].map(b=>({x,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,...b}))
+test('the queue in front of a tram leads to a cyclist through drivers who let others cross first',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  for(const stands of [true,false]){
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{}),focus={x:0,z:0}
+    // The second cyclist holds up the first.
+    if(stands)streets.others=pair(6)
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',880,6))
+    assert.ok(flow.accept(32,3,'car',870,4))
+    assert.ok(flow.accept(32,4,'car',860,4))
+    let found:(number|undefined)[]=[]
+    for(let i=1;i<=150;i++){
+      streets.advance(.1,[],focus,at+i/10)
+      if(i===120)found=[2,3,4].map(id=>flow.cyclistAhead(id))
+    }
+    assert.deepEqual(found,stands?[22,22,22]:[undefined,undefined,undefined])
+  }
+})
+
+test('nobody lets a driver go first who stands there for a cyclist',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  for(const alone of [true,false]){
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{}),focus={x:0,z:0}
+    streets.others=pair(6).slice(0,alone?1:2).map(b=>({...b,waitingFor:alone?undefined:b.waitingFor}))
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',880,6))
+    assert.ok(flow.accept(32,3,'car',870,4))
+    for(let i=1;i<=200;i++)streets.advance(.1,[],focus,at+i/10)
+    const side=flow.visible(at+20,0,0).find(a=>a.id===3)!
+    // If the cyclist waits for somebody in turn, that one could need the room.
+    assert.equal(side.z>10,alone)
+  }
+})
+
+test('nobody lets a driver go first who can only leave after them',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  for(const ring of [true,false]){
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{}),focus={x:0,z:0}
+    streets.others=pair(6)
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',880,6))
+    assert.ok(flow.accept(32,3,'car',870,4))
+    const slot=(id:number)=>flow['id'].indexOf(id)
+    for(let i=1;i<=200;i++){
+      // At another junction the way out of the first car leads back to the second.
+      if(ring)flow['refuse'](slot(2),slot(3))
+      streets.advance(.1,[],focus,at+i/10)
+    }
+    assert.equal(flow.visible(at+20,0,0).find(a=>a.id===3)!.z>10,ring)
+  }
+})
+
 test('a driver checks the rail crossing again if a cyclist stops after the turn was granted',()=>{
   const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
   const route=line('1-0',[[-4.7,-300],[-4.7,300]],[0,600])

@@ -1,8 +1,8 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,RGFormat,Vector2,type BufferGeometry,type InstancedMesh,type Material,type Mesh} from 'three'
 import {NodeMaterial,type Node,type NodeBuilder} from 'three/webgpu'
 import {If,abs,attribute,float,floor,int,ivec2,max,mix,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,property,referenceAttribute,select,smoothstep,texture,uniform,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
-import {initialLevel} from '../../render/levels.js'
-import {number,pair} from '../../render/gpu/nodes.js'
+import {initialLevel} from './levels.js'
+import {number,pair} from './gpu/nodes.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>

@@ -608,10 +608,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     if(surrounded)If(z.lessThan(space.outside),()=>{faces.assign(normalAt(p,lies))})
     c.assign((drawn?drawn.rgb:exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5)))).add(lampLight(uv)))
     // No map of the sun, of the clouds or of the street knows the roof of a hall or of a stop. Out in the open behind it the street has its light.
-    const under=(surrounded?cinema.roofed.mul(one.sub(smoothstep(45,90,z))):float(0)).toVar(),outside=(share:F)=>surrounded?share.mul(under.oneMinus()):share
+    const hall=one.sub(smoothstep(45,90,z)),under=(surrounded?cinema.roofed.mul(hall):float(0)).toVar(),covered=surrounded?cinema.sheltered.mul(hall).toVar():undefined,outside=(share:F)=>covered?share.mul(covered.oneMinus()):share
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{
       const shade=farShade(p,z,lies,markAt(lies))
-      c.mulAssign(surrounded?mix(shade,1,under):shade)
+      c.mulAssign(covered?mix(shade,1,covered):shade)
     })
     const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.

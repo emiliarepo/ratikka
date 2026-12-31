@@ -134,13 +134,13 @@ export const LAMPS=wired(WARM)
 /** One cover of so many keeps its light on the battery. */
 const FEW=4
 const live=mains.wire.sub(BATTERY).div(1-BATTERY).clamp(0,1)
-/** What is left of a cover `z` metres along the car, where covers are `long` metres. */
-export const coverAt=(z:F,long:F|number)=>(initialLevel.detail<2?float(1):mix(mod(floor(z.div(long)),FEW).lessThan(.5).select(.5,0),1,live)) as unknown as F
+/** What is left of the light of a cover `z` metres along the car, where covers are `long` metres. The shaders of phones say nothing of it. */
+export const coverAt=<T extends 'float'|'vec3'>(light:Node<T>,z:F,long:F|number):Node<T>=>initialLevel.detail<2?light:(light as unknown as Node<'vec3'>).mul(mix(mod(floor(z.div(long)),FEW).lessThan(.5).select(.5,0),1,live) as unknown as F) as unknown as Node<T>
 /** What is left of the light of all of them in the room `z` metres along the car. */
-export const lampsAlong=(z:F,long:F|number)=>{
-  if(initialLevel.detail<2)return float(1) as unknown as F
+export const lampsAlong=(light:Node<'vec3'>,z:F,long:F|number):Node<'vec3'>=>{
+  if(initialLevel.detail<2)return light
   const every=(typeof long==='number'?float(long):long).mul(FEW),far=abs(fract(z.div(every).add(.5-.5/FEW)).sub(.5)).mul(every)
-  return mix(exp(far.div(1.25).pow2().negate()).mul(.3).add(.02),1,live) as unknown as F
+  return light.mul(mix(exp(far.div(1.25).pow2().negate()).mul(.3).add(.02),1,live) as unknown as F)
 }
 /** How brightly the lamps of a saloon at night light it. */
 export const LIT=2.1

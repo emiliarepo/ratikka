@@ -1,7 +1,7 @@
 import type {Node} from 'three/webgpu'
 import {Fn,If,float,mix,positionWorld,select,smoothstep,varying,vec3} from 'three/tsl'
 import {among} from '../../render/gpu/nodes.js'
-import {houseAt,now,plotAt,running} from './cut.js'
+import {houseAt,now,plotAt,running} from '../../render/standing.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>

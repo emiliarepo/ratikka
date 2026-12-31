@@ -1,5 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
-import {ages,fallen,site} from '../years/cut.js'
+import {ages,fallen,site} from '../../render/standing.js'
 import {modelled} from '../../render/models.js'
 import {deck} from './roof.js'
 import {FIRST_LAMP,LAMP_EVERY,ONE_END} from './solid/gateways.js'

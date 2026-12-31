@@ -1,4 +1,4 @@
-import {standing} from '../years/cut.js'
+import {standing} from '../../render/standing.js'
 import {DoubleSide} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
@@ -41,7 +41,7 @@ const tilt=property('vec3','woodTilt')
 /** A grown tree, from the trunk to the last twig, with its leaves or needles and the snow that lies on it. With `close` every leaf stands
  * for itself, and without it one card shows all leaves of a shoot. */
 export class WoodMaterial extends SheenMaterial {
-  /** While years go by, it grows and is never cut. See years/cut.ts. */
+  /** While years go by, it grows and is never cut. See render/standing.ts. */
   readonly grows=true
   readonly dry=true
   /** The trunk is solid. */

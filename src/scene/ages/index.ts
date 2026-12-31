@@ -1,7 +1,7 @@
 import {createYearSound} from '../../audio/year.js'
 import {clamp,smooth} from '../../core/route.js'
 import type {SessionTraffic} from '../../travel/session.js'
-import {now} from '../../town/years/cut.js'
+import {now} from '../../render/standing.js'
 import {Plots} from '../../town/years/plots.js'
 import {fates} from '../../town/years/fates.js'
 import {Works} from '../../town/years/works.js'

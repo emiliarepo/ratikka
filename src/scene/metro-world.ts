@@ -13,7 +13,7 @@ import {stationRooms} from '../stations/parts/access/station-rooms.js'
 import {inHall} from '../stations/parts/access/street-portal.js'
 import {platformTrains} from '../stations/parts/platforms/gleam.js'
 import type {Point} from '../stations/parts/platforms/frame.js'
-import type {Direction} from '../stations/tunnel/alignment.js'
+import type {CorridorSection,Direction} from '../stations/tunnel/alignment.js'
 import type {M300Pose} from '../vehicles/m300/index.js'
 import {createBores} from '../stations/tunnel/index.js'
 import {metroPeople} from '../life/metro-crowd/bodies.js'
@@ -156,6 +156,8 @@ export function metroRideSurface({id,bore,surface,stops,points}:Direction,pose:(
 
 // Metres into a covered stretch from where its open end is no longer in sight, and how close to that end a station is.
 const DEEP=190,HALL=300
+/** Half the length of a platform. */
+const PLATFORM=67
 // Every tunnel shows the way out this close to its end.
 const EXIT=50
 /** Whether daylight can be seen from here on the eastern lines. Stations there have open ends or glass walls. A tunnel
@@ -394,6 +396,14 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     return {daylight,cover}
   }
+  /** Is this place along the line below the roof of the stop at `s`? A tunnel that ends below a platform is the end of a hall that covers all
+   * of it, as at Kontula. */
+  function roofedAt(sections:readonly CorridorSection[]|undefined,s:number,along:number){
+    const covered=sections?.filter(c=>c.kind==='covered')??[]
+    if(covered.some(c=>c.fromS<=along&&along<=c.toS))return true
+    const ends=covered.reduce((sum,c)=>sum+Math.max(0,Math.min(c.toS,s+PLATFORM)-Math.max(c.fromS,s-PLATFORM)),0)
+    return Math.abs(along-s)<=PLATFORM&&ends>PLATFORM*.75
+  }
   /** How far the roof of a stop of the Metro covers a place, for every eye, also one that follows a tram or a film. */
   function roofOver(eye:T.Vector3){
     const {route}=journey,{corridorSections}=route.direction
@@ -402,7 +412,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(x*x+z*z>160*160)continue
       const deep=T.MathUtils.smoothstep(stage.city.cover(eye),6,12)
       const along=s+x*p.tx+z*p.tz,beside=Math.abs(z*p.tx-x*p.tz)
-      return Math.max(deep,Number(beside<26&&eye.y>p.y-1&&eye.y<p.y+5&&!!corridorSections?.some(c=>c.kind==='covered'&&c.fromS<=along&&along<=c.toS)))
+      return Math.max(deep,Number(beside<26&&eye.y>p.y-1&&eye.y<p.y+5&&roofedAt(corridorSections,s,along)))
     }
     return 0
   }
@@ -432,7 +442,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
-    network.roofed=hall?0:Math.max(cover,roofOver(eye))
+    network.sheltered=hall?1:Math.max(cover,roofOver(eye))
+    network.roofed=hall?0:network.sheltered
     if(own){
       const {route}=j,{surface}=route.direction,at=own.frame.s,pose=route.pose(at),along=at+(eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz
       track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
@@ -590,7 +601,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of near)car.riders?.update(car.model,clock,people,eye,settings.season)
     exchange.update(clock,eye,near,settings.season)
     wheels.update(clock,eye,near,settings.season)
-    network.roofed=roofOver(eye)
+    network.sheltered=network.roofed=roofOver(eye)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
     // A film camera sees the same polished floors as somebody who walks there.
     floors?.update(stage.display,initialLevel.passes===3&&!aboard&&network.roofed?stage.level.detail:0,reflectedActors)
