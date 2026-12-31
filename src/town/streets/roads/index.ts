@@ -195,6 +195,9 @@ function bay(a:Vertex,b:Vertex,height:number,first:boolean,last:boolean,batch:Pi
   if(last)batch.quad(E,H,G,F,panel)
 }
 
+/** The section of a guard rail from its foot up: metres out from its posts, and above its lower edge. */
+const WAVES=[[.05,0],[.09,.035],[.09,.09],[.05,.13],[.05,.18],[.09,.22],[.09,.275],[.05,.31],[-.045,.31]] as const
+
 function barrier(tile:RoadTile,row:Barrier,level:number,batch:Pick<Batch,'quad'|'beam'>){
   const world=([x,z,y]:Barrier['points'][number],h:number):Vertex=>[x+tile.x,(y??ground(tile,x,z))+h,z+tile.z]
   const every=row.kind?6:level?16:4
@@ -211,7 +214,13 @@ function barrier(tile:RoadTile,row:Barrier,level:number,batch:Pick<Batch,'quad'|
           batch.beam(world(end,-.2),world(end,row.height+.08),.2,.2,frame)
       }else{
         const top=row.height,low=top-.31
-        batch.quad(world(p,low),world(p,top),world(q,top),world(q,low),zinc)
+        if(level)batch.quad(world(p,low),world(p,top),world(q,top),world(q,low),zinc)
+        else{
+          // Rolled steel: two waves with a hollow between them, and an edge on top that snow can lie on.
+          const long=Math.hypot(q[0]-p[0],q[1]-p[1])||1,x=(p[1]-q[1])/long,z=(q[0]-p[0])/long
+          const fold=(at:Barrier['points'][number],[out,h]:readonly [number,number]):Vertex=>{const v=world(at,low+h);return [v[0]+x*out,v[1],v[2]+z*out]}
+          for(let k=1;k<WAVES.length;k++)batch.quad(fold(p,WAVES[k-1]),fold(p,WAVES[k]),fold(q,WAVES[k]),fold(q,WAVES[k-1]),zinc)
+        }
         if(!level)batch.beam(world(p,-.1),world(p,top-.05),.09,.09,post)
       }
     }

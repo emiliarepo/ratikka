@@ -1,4 +1,5 @@
 import {MathUtils} from 'three'
+import {DEPTH,blizzard} from './blizzard.js'
 import {temperature} from './frost.js'
 import {number,pair} from './gpu/nodes.js'
 import {initialLevel} from './levels.js'
@@ -72,6 +73,13 @@ export function createWinterDay(){
         if(fall)laidBy.value.lerp(wind.way.value,Math.min(1,seconds*fall/BURY)).normalize()
         level=MathUtils.clamp(level+(fall?seconds*fall/BURY:-seconds/WORK),0,1)
         above=MathUtils.clamp(above+(fall?seconds*fall/BURY:-seconds/SINK),0,1)
+      }
+      // A snowstorm buries all of it within minutes, and what it leaves stays for the rest of the ride.
+      const storm=blizzard.deep.value/DEPTH
+      if(storm){
+        level=Math.max(level,Math.min(1,storm*3.5))
+        above=Math.max(above,Math.min(1,storm*1.8))
+        laidBy.value.lerp(wind.way.value,Math.min(1,seconds>0?seconds*blizzard.hard.value/30:0)).normalize()
       }
       fresh.value=level
       laden.value=SUNKEN+(1-SUNKEN)*above

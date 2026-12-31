@@ -31,13 +31,13 @@ export function term(v:number,gap:number,lead:number){
   return want*want/(room*room)
 }
 
-export function drive(c:Cars,l:Links,n:number,dt:number){
+export function drive(c:Cars,l:Links,n:number,dt:number,/** Share of their usual speed that all drivers keep. */pace=1){
   const {link,s,v,next,half,top,pull,ahead,cap,brake}=c,{first,count,length,v:limit}=l
   for(let i=0;i<n;i++){
     const k=link[i]
     if(k<0)continue
     const f=s[i]*count[k]/length[k],j=Math.min(count[k]-1,Math.max(0,Math.floor(f))),p=first[k]+j,t=f-j
-    let goal=(limit[p]+(limit[p+1]-limit[p])*t)*top[i]
+    let goal=(limit[p]+(limit[p+1]-limit[p])*t)*top[i]*pace
     if(cap[i]<goal)goal=cap[i]
     if(goal<.3)goal=.3
     const q=v[i]/goal
