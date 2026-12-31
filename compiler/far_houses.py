@@ -32,6 +32,7 @@ import shapely as sh
 
 from .far_view import FILE, SQUARE, read_skyline
 from .geo import T, compact, write
+from .own_city import own_city
 
 NAME = 'houses.rc'
 STEP = .25
@@ -215,7 +216,7 @@ def save(city, files=None, out=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('city', type=Path)
+    parser.add_argument('city', type=own_city, help='A folder of its own, not a link')
     parser.add_argument('--out', type=Path, help='Write only the list, and to this folder')
     args = parser.parse_args()
     release = args.city.parent/'release.json'
