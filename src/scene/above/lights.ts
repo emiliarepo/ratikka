@@ -24,8 +24,10 @@ export interface Vehicle {
   next?:string
   late:number
   x:number;y:number;z:number
-  /** One can sit down in it. */
+  /** One can sit down in it. The Metro has a world of its own, and nobody boards a long-distance train. */
   entry?:SessionTraffic
+  /** The eye came from here. */
+  own?:boolean
 }
 
 /** Every tram, commuter train and Metro train that runs now, as a small lit box with its headlights. Far away it stays as large as a point of the picture. */
@@ -102,7 +104,7 @@ export class Lights {
       if(p.y<(stage.relief(p.x,p.z)??p.y)-DEEP)continue
       draw(p,half,1)
       const stop=route.stops.find(q=>q.s>t.s+4&&q.name)
-      vehicles.push({id:t.uid,line:route.line??'',next:stop?.name,late:t.local===undefined?0:game.clock-t.offset-t.local,x:p.x,y:p.y+2,z:p.z,...t.uid===own||route.far||!route.line?{}:{entry:t}})
+      vehicles.push({id:t.uid,line:route.line??'',next:stop?.name,late:t.local===undefined?0:game.clock-t.offset-t.local,x:p.x,y:p.y+2,z:p.z,...t.uid===own?{own:true}:route.far||!route.line?{}:{entry:t}})
     }
     void table
     const seen=new Set<string>()
@@ -122,11 +124,12 @@ export class Lights {
     this.buffer.addUpdateRange(0,at*STRIDE)
     this.buffer.needsUpdate=true
   }
-  /** The vehicle that is drawn nearest to a point of the picture, from -1 to 1, within so many pixels. */
+  /** The vehicle that one can enter and that is drawn nearest to a point of the picture, from -1 to 1, within so many pixels. */
   at(eye:PerspectiveCamera,x:number,y:number,width:number,height:number,within:number):{vehicle:Vehicle;x:number;y:number}|undefined{
     this.matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     let best:{vehicle:Vehicle;x:number;y:number}|undefined,least=within
     for(const vehicle of this.vehicles){
+      if(!vehicle.entry&&!vehicle.own)continue
       const p=this.place.set(vehicle.x,vehicle.y,vehicle.z)
       if(p.clone().applyMatrix4(eye.matrixWorldInverse).z>-1)continue
       p.applyMatrix4(this.matrix)

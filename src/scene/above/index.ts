@@ -316,7 +316,7 @@ export class Above extends Bird {
   }
   private pick(){
     const {aimed}=this
-    if(this.phase==='aloft'&&aimed?.entry)this.enter(aimed.entry)
+    if(this.phase==='aloft'&&aimed)this.enter(aimed.entry)
   }
   /** Fall into this vehicle, or into the one that the player came from. */
   enter(entry?:SessionTraffic){

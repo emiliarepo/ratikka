@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {float,floor,hash,log2,max,mix,positionGeometry,positionWorld,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {float,floor,fwidth,hash,log2,max,mix,positionGeometry,positionWorld,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
 import type {RegionalRelief} from '../../render/land.js'
@@ -74,11 +74,13 @@ export class FarLand {
     // Its last row would go on for ever as stripes. The further out, the broader are the coasts it still makes.
     const what=mix(texture(this.map,uv),texture(this.map,uv).level(log2(max(out,1).div(40).add(1)).min(8)),smoothstep(0,60,out)) as unknown as V4
     const water=smoothstep(.42,.58,what.r),kept=smoothstep(-1400,-150,out).oneMinus().toVar(),wood=mix(float(1),at(xz).g,kept).toVar(),green=what.g.mul(kept).toVar(),street=smoothstep(.15,.7,what.b).mul(kept).toVar()
-    const cell=floor(xz.div(9)),grain=hash(cell.x.add(cell.y.mul(4001)).add(2e7))
+    const cell=floor(xz.div(9)),fine=smoothstep(9,3,max(fwidth(xz.x),fwidth(xz.y)))
+    // Finer than a point of the picture it would flicker.
+    const grain=mix(float(.5),hash(cell.x.add(cell.y.mul(4001)).add(2e7)),fine).toVar()
     const lawn=mix(vec3(.105,.125,.062),vec3(.022,.036,.021),max(wood,green.mul(.35)))
     const town=mix(vec3(.17,.168,.15),vec3(.2,.2,.19),grain)
     const plain=mix(vec3(.022,.036,.021),mix(mix(town,lawn,max(green,wood)),vec3(.115,.117,.12),street),kept).mul(grain.mul(.24).add(.88))
-    m.colorNode=mix(plain,vec3(.66,.72,.77),u.snow.mul(mix(float(.86),float(.42),wood)).mul(street.mul(.45).oneMinus()))
+    m.colorNode=mix(plain,vec3(.66,.72,.77),u.snow.mul(mix(float(.86),grain.mul(.62).add(.12),wood)).mul(street.mul(.45).oneMinus()))
     // The sea has a plane of its own. A lake is only here, and mirrors the sky.
     const pool=what.a.mul(255/LIT).pow2().mul(street.mul(.55).add(.42)).mul(kept)
     m.emissiveNode=vec3(1,.66,.32).mul(pool).mul(u.night).mul(this.lamps).mul(u.shutter).mul(mix(plain.add(.05),vec3(.6),u.snow.mul(.7)))
