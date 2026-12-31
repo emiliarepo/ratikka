@@ -3,7 +3,9 @@ import type {Steps} from '../../core/works.js'
 import {Batch,group,paint} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
 import {roomLight} from '../../render/room-light.js'
+import {eastTables,westTables,type Dining} from '../../town/landmarks/asema/dining-plan.js'
 import {hallFloor as F,rooms,type Area} from '../../town/landmarks/asema/hall-plan.js'
+import {polishedStone} from './hall-light.js'
 import {lakeland,lettering,painting} from './hall-art.js'
 import * as has from './hall-furniture.js'
 import {Printed,Skin,at,dice,fit,grain,lightUp,sheetOf,yard,type RoomLamp} from './hall-kit.js'
@@ -24,7 +26,14 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
   const names=sheetOf([lettering('Ravintola Hidas Juna','#1d332b','#e8d3a0'),lettering('Ravintola Vaaran Laella','#6d3d22','#f6e3bd')],1,1024,96)
 
   function shell(room:Area,wall:number,ground:number,over:number,inner:'east'|'west'){
-    floor.flat(room,F,ground);walls.flat(room,TOP,over)
+    floor.flat(room,F,ground)
+    // Worn pale where everybody walks: in from the hall, and along the bar.
+    // Each step is a little paler and narrower, so that no edge shows.
+    for(let i=0;i<5;i++){
+      const pale=ground+0x030202*(i+1),edge=i*.16,h=F+.003+i*.0008
+      floor.flat({u0:room.u0+1.2+edge*3,u1:room.u1-1.2-edge*3,v0:-21.3+edge,v1:-18.8-edge},h,pale,false);floor.flat({u0:room.u0+2.6+edge*3,u1:room.u1-1.7-edge*3,v0:-32.6+edge*.6,v1:-31.2-edge*.6},h,pale,false)
+    }
+    walls.flat(room,TOP,over)
     const windows=Array.from({length:5},(_,i)=>room.u0+(room.u1-room.u0)*(i+.5)/5)
     // Five tall windows of oak towards Kaivokatu.
     walls.wall(room.u0,room.v1,room.u1,room.v1,F,TOP,wall,windows.map(u=>({from:u-1.15-room.u0,to:u+1.15-room.u0,low:F+1,high:9.3})))
@@ -46,14 +55,46 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
   /** A wide drum of cloth with a brass rim, on a rod. */
   function drum(room:Area,u:number,v:number,r:number,shade:number){
     const f=fit(own,u,v,F)
-    f.soft.box(0,4.7,0,.035,TOP-F-4.7,.035,brass);f.soft.post(0,3.95,0,r,.62,shade,r,18);f.glow.post(0,3.93,0,r*.96,.02,glowing,r*.9,18)
-    for(const y of [3.93,4.55])f.soft.post(0,y,0,r+.015,.04,brass,r+.015,18)
-    lamp(room,u,v,F+3.7,15)
+    f.soft.box(0,3.75,0,.03,TOP-F-3.75,.03,brass);f.soft.post(0,3.2,0,r,.5,shade,r,24);f.glow.post(0,3.19,0,r*.96,.02,glowing,r*.9,24)
+    for(const y of [3.18,3.7])f.soft.post(0,y,0,r+.015,.04,brass,r+.015,18)
+    lamp(room,u,v,F+3.1,9)
+  }
+
+  /** Tables, sofas and guests' things by the plan, with a low lamp over every other table. */
+  function lay(room:Area,plan:Dining,kind:'marble'|'oak',inks:readonly number[],cloth:number,shade:number,seed:number){
+    const d=dice(seed),rich=!initialLevel.compact
+    plan.tables.forEach(({u,v,yaw,chairs},i)=>{
+      const f=fit(own,u,v,F,yaw),turn=(at:number)=>Math.sin(at),ink=d.pick(inks)
+      has.tableTop(f,kind,i%3===0&&!plan.lamps.some(([a,b])=>Math.hypot(a-u,b-v)<.9),seed+i)
+      for(const c of chairs){
+        // Chairs stand as the last guests left them, a hand's breadth out of line.
+        const g=fit(own,c.u+d.between(-.04,.04),c.v+d.between(-.04,.04),F,Math.atan2(u-c.u,v-c.v)+.16*turn(i*7+c.u))
+        has.chair(g,0,0,0,kind==='marble'?'velvet':'cane',has.near(ink,d,.05))
+      }
+    })
+    for(const {u,v,length,faces} of plan.sofas)if(!plan.dividers.some(p=>Math.abs(p.u-u)<.01&&Math.abs(p.v-v)<.5))has.banquette(fit(own,u,v,F,faces),length,cloth,seed+(u|0))
+    for(const {u,v,length} of plan.dividers)has.divider(fit(own,u,v+.37,F,'south'),fit(own,u,v-.37,F,'north'),length,cloth,seed+(u|0))
+    for(const [u,v] of plan.lamps){
+      has.pendant(fit(own,u,v,F),0,0,TOP-F,1.72,shade,rich?.2:.17)
+      lamp(room,u,v,F+1.62,1.5)
+    }
+    has.hostDesk(fit(own,...plan.desk,F,plan.desk[0]>-47.5?'west':'east'),oakDark)
+    plan.coats.forEach(([u,v],i)=>has.coatStand(fit(own,u,v,F),seed+i))
+  }
+  /** Panels of wood up to the height of a door along a wall, with a rail on top. */
+  function panelled(u0:number,v0:number,u1:number,v1:number,s:number,ink:number,high:number,skip?:(d:number)=>boolean){
+    const length=Math.hypot(u1-u0,v1-v0),n=Math.round(length/1.15),w=length/n,along=u0!==u1,d=dice(77)
+    for(let i=0;i<n;i++){
+      const t=(i+.5)*w,u=u0+(along?t:0),v=v0+(along?0:t)
+      if(skip?.(t))continue
+      const slab=(out:number,h:number,wide:number,tall:number,deep:number,c:number)=>box(u+(along?0:s*out),v+(along?s*out:0),F+h,along?wide:deep,along?deep:wide,tall,c)
+      slab(.02,high/2,w,high,.04,ink);slab(.046,high/2+.05,w-.2,high-.42,.014,has.near(ink,d,.07));slab(.05,high+.03,w,.06,.1,oakDark);slab(.035,.07,w,.14,.07,iron)
+    }
   }
 
   // ---- West: green pilasters, velvet chairs and a long bar
   {
-    const a=west,d=dice(301),windows=shell(a,0xcdc2a4,0x3b3d3f,0xb9ac8c,'east')
+    const a=west,d=dice(301),windows=shell(a,0xcdc2a4,0x5a4636,0xb9ac8c,'east')
     for(const u of [a.u0+.3,...windows.slice(1).map((u,i)=>(u+windows[i])/2),a.u1-.35])for(const [v,s] of [[a.v1,-1],[a.v0,1]] as const){
       box(u,v+s*.12,(F+TOP-.7)/2,.62,.24,TOP-.7-F,0x24483b)
       for(let k=0;k<8;k++)box(u,v+s*.245,F+.5+k*.72,.63,.012,.018,0x16302a)
@@ -77,22 +118,16 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
       if(i===3)continue
       box(a.u0+.04,v+2,F+2.75,.08,2.7,1.8,brass);art.hang(view,i+1,a.u0+.09,v+2,F+2.75,2.5,1.6,'east')
     }
-    has.banquette(fit(own,a.u0+.36,-25,F,'east'),14.4,0x2f5b4c,305)
-    for(let i=0;i<7;i++){has.table(fit(own,a.u0+1.25,-31+i*2,F,Math.PI/2),{kind:'marble',chairs:1,lamp:true,ink:0x8a4a37,seed:310+i});lamp(a,a.u0+1.2,-31+i*2,F+1.15,.7)}
-    for(let i=0;i<5;i++)for(const v of [-29.4,-26.4,-23.4,-16.4]){
-      const u=-79.2+i*3.7+d.between(-.25,.25)
-      if(v>-24&&v< -22&&i===4)continue
-      has.table(fit(own,u,v+d.between(-.2,.2),F,d.between(0,3)),{kind:'marble',chairs:d.next()<.3?2:d.next()<.7?3:4,lamp:d.next()<.55,ink:d.pick([0x2f5b4c,0x8a4a37,0x8f7a3f]),seed:330+i*10+(v|0)})
-    }
-    for(const [u,v] of [[-78,-28],[-71.8,-28],[-65.6,-28],[-78,-19.4],[-71.8,-19.4],[-65.6,-19.4]] as const)drum(a,u,v,.85,0xd9c49a)
-    has.plant(fit(own,a.u1-1,-25.4,F),2.4,351);has.plant(fit(own,a.u1-1,-15,F),2.5,352);has.plant(fit(own,a.u0+.8,-33.4,F),2.2,353)
+    lay(a,westTables,'marble',[0x2f5b4c,0x8a4a37,0x8f7a3f],0x2f5b4c,0x24483b,310)
+    panelled(a.u0,a.v0,a.u0,a.v1,1,0x5a4430,1.35);panelled(a.u1,a.v0,a.u1,-24.8,-1,0x5a4430,1.35);panelled(a.u1,-15.6,a.u1,a.v1,-1,0x5a4430,1.35)
+    for(const [u,v] of [[-78,-28.9],[-66.8,-28.9],[-72.6,-20.2],[-78.6,-18.4],[-66.4,-18.4]] as const)drum(a,u,v,.8,0xd9c49a)
+    has.plant(fit(own,a.u1-.8,-26.2,F),2.4,351);has.plant(fit(own,a.u1-.75,-14.8,F),2.3,352);has.plant(fit(own,a.u0+.8,-33.4,F),2.2,353)
     names.hang(print,0,bar,a.v0+.3,F+3.35,6.2,.58,'south')
-    fit(own,a.u1-1.3,-22.1,F,'east').hard.box(0,0,0,.6,1.12,.5,oakDark)
   }
   yield
   // ---- East: the painting over a timber opening, a bar in orange-brown tiles, cane chairs
   {
-    const a=east,d=dice(401),windows=shell(a,0xd8c7a6,0x6a4c34,0xa88f68,'west'),mid=-24.6
+    const a=east,d=dice(401),windows=shell(a,0xd8c7a6,0x8a5f3c,0xa88f68,'west'),mid=-24.6
     for(const u of [a.u0+.35,...windows.slice(1).map((u,i)=>(u+windows[i])/2),a.u1-.3])for(const [v,s] of [[a.v1,-1],[a.v0,1]] as const){
       box(u,v+s*.1,(F+TOP-.7)/2,.56,.2,TOP-.7-F,0xb99a6c);box(u,v+s*.13,F+.65,.66,.26,1.3,oakDark);box(u,v+s*.13,TOP-.78,.7,.26,.2,oak)
     }
@@ -112,20 +147,15 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
     for(let i=0;i<7;i++)has.stool(fit(own,bar-3.6+i*1.2,a.v0+3.45,F),0,0,0x7a4a2c)
     for(let i=0;i<6;i++){has.pendant(fit(own,bar-3.6+i*1.45,a.v0+2.7,F),0,0,TOP-F,2.3,0xa8622f,.2);lamp(a,bar-3.6+i*1.45,a.v0+2.7,F+2.2,3)}
     names.hang(print,1,bar,a.v0+.32,F+3.1,5.6,.52,'south')
-    for(let i=0;i<4;i++)for(const v of [-29.2,-26,-23,-16.4]){
-      const u=-30.6+i*4.1+d.between(-.25,.25)
-      has.table(fit(own,u,v+d.between(-.2,.2),F,d.next()*.5),{kind:'oak',chairs:d.next()<.5?4:2,lamp:d.next()<.6,ink:d.pick([0xb8894f,0xa8743c,0x7a4a2c]),seed:430+i*10+(v|0)})
-    }
-    has.banquette(fit(own,a.u1-.42,mid,F,'west'),8.2,0x7a4426,405)
-    for(let i=0;i<4;i++)has.table(fit(own,a.u1-1.3,mid-3+i*2,F,-Math.PI/2),{kind:'oak',chairs:1,lamp:true,ink:0xb8894f,seed:470+i})
-    for(const [u,v] of [[-29.4,-27.6],[-23.6,-27.6],[-17.8,-27.6],[-29.4,-19.4],[-23.6,-19.4],[-17.8,-19.4]] as const)drum(a,u,v,.75,0xe2cfa6)
-    for(const [u,v,k] of [[a.u0+1,-25.4,1],[a.u0+1,-15,2],[a.u1-.8,-30.2,3],[a.u1-.8,-15.2,4]] as const)has.plant(fit(own,u,v,F),2.2+.1*k,480+k)
-    fit(own,a.u0+1.3,-22.1,F,'west').hard.box(0,0,0,.6,1.12,.5,oakDark)
+    lay(a,eastTables,'oak',[0xb8894f,0xa8743c,0x7a4a2c],0x7a4426,0x8c4a24,430)
+    panelled(a.u0,a.v0,a.u0,-24.8,1,0x6a4226,1.9);panelled(a.u0,-15.6,a.u0,a.v1,1,0x6a4226,1.9);panelled(a.u1,a.v0,a.u1,-29,-1,0x6a4226,1.9);panelled(a.u1,-20.2,a.u1,a.v1,-1,0x6a4226,1.9)
+    for(const [u,v] of [[-29.6,-28.9],[-18.6,-28.9],[-24.2,-20.2],[-29.4,-18.4],[-18.4,-18.4]] as const)drum(a,u,v,.72,0xe2cfa6)
+    for(const [u,v,k] of [[a.u0+.8,-26.2,1],[a.u0+.75,-14.8,2],[a.u1-.6,-33.4,3]] as const)has.plant(fit(own,u,v,F),2.2+.1*k,480+k)
   }
   yield
-  const stone=grain('terrazzo'),trowel=grain('plaster')
+  const stone=grain('planks'),trowel=grain('plaster'),polish=initialLevel.stations==='high'
   yield* lightUp(floor,light,.16);yield* lightUp(walls,light,.2);yield* lightUp(own,light,.24,true)
-  const ground=roomLight(paint({map:stone}),40,.62,3,.2),plaster=roomLight(paint({map:trowel}),40,.6,3,.12),plain=roomLight(paint(),40,.6,3,.16)
+  const ground=roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{light.directSpecular.addAssign(polishedStone(stone,F).mul(.55))}:undefined),plaster=roomLight(paint({map:trowel}),40,.6,3,.12),plain=roomLight(paint(),40,.6,3,.16)
   const inks=[new MeshBasicMaterial({map:art.map}),new MeshBasicMaterial({map:names.map})]
   disposables.push(stone,trowel,ground,plaster,plain,...inks,art.map,names.map)
   floor.hang(root,ground,'Ravintoloiden lattia');walls.hang(root,plaster,'Ravintoloiden seinät')

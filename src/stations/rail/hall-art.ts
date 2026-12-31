@@ -54,21 +54,37 @@ export const painting=(seed:number):Paint=>(c,[,,w,h])=>{
     c.fillStyle='rgba(30,30,34,'+(.2+.6*d.next())+')';c.fillRect(w*.2+i*w*.01,h*(.2+.2*d.next()),w*.006,h*(.2+.4*d.next()))
   }
 }
-/** Rows of short lines, as timetables and notices look from two steps away. */
-export const list=(title:string,ink:string,rows:number,seed:number):Paint=>(c,[,,w,h])=>{
-  const d=dice(seed),head=h*.14
+const lines=['A','E','I','K','L','P','U','X','Y'],towns=['Tampere','Turku','Oulu','Joensuu','Kuopio','Vaasa','Pori','Jyväskylä','Rovaniemi','Mikkeli','Lahti','Kouvola','Riihimäki','Hämeenlinna','Kirkkonummi','Lentoasema','Kerava','Leppävaara','Järvenpää','Karjaa'] as const
+/** A printed timetable in two columns: the time, where the train goes and its track. It reads from two steps away. The trains are ours. */
+export const timetable=(title:string,ink:string,seed:number,hour=12):Paint=>(c,[,,w,h])=>{
+  const d=dice(seed),head=h*.125,rows=12,row=(h-head*1.62)/rows
   c.fillStyle='#f7f5ee';c.fillRect(0,0,w,h);c.fillStyle=ink;c.fillRect(0,0,w,head)
-  c.fillStyle='#fff';c.font='600 '+Math.round(head*.62)+'px Arial';c.textAlign='left';c.fillText(title,8,head*.74,w-16)
-  for(let k=0;k<3;k++)for(let i=0;i<rows;i++){
-    const y=head+8+i*(h-head-14)/rows,x=8+k*w/3
-    c.fillStyle='#2a2f38';c.fillRect(x,y,w*.045,3)
-    c.fillStyle='#6a707a';c.fillRect(x+w*.06,y,w*(.08+.13*d.next()),3)
+  c.fillStyle='#fff';c.textAlign='left';c.font='600 '+Math.round(head*.56)+'px Arial';c.fillText(title,w*.02,head*.7,w*.96)
+  let minutes=hour*60+3
+  for(let k=0;k<2;k++){
+    const x=w*(.02+k*.5),wide=w*.46
+    c.fillStyle='#5b616b';c.font=Math.round(head*.24)+'px Arial'
+    for(const [word,at] of [['Aika',0],['Juna',.2],['Asema',.34],['Raide',.88]] as const)c.fillText(word,x+wide*at,head*1.4)
+    for(let i=0;i<rows;i++){
+      const y=head*1.55+i*row,long=d.next()<.4
+      minutes+=2+Math.floor(d.next()*7)
+      if(i%2===0){c.fillStyle='#e6e9ee';c.fillRect(x-w*.006,y,wide+w*.012,row)}
+      c.fillStyle='#1b1e24';c.font='700 '+Math.round(row*.62)+'px Arial'
+      c.fillText(String(Math.floor(minutes/60)%24).padStart(2,'0')+'.'+String(minutes%60).padStart(2,'0'),x,y+row*.74)
+      c.fillStyle=long?'#a03a2a':'#2f6a45';c.font='600 '+Math.round(row*.5)+'px Arial'
+      c.fillText(long?'IC '+(20+Math.floor(d.next()*160)):d.pick(lines),x+wide*.2,y+row*.71,wide*.125)
+      c.fillStyle='#1b1e24';c.font=Math.round(row*.6)+'px Arial'
+      c.fillText(d.pick(long?towns.slice(0,10):towns.slice(10)),x+wide*.34,y+row*.74,wide*.5)
+      c.font='700 '+Math.round(row*.62)+'px Arial';c.fillText(String(1+Math.floor(d.next()*19)),x+wide*.9,y+row*.74)
+    }
   }
 }
 export const poster=(words:readonly [string,string],back:string,ink:string,seed:number):Paint=>(c,[,,w,h])=>{
   const d=dice(seed)
   c.fillStyle=back;c.fillRect(0,0,w,h)
   for(let i=0;i<7;i++){c.fillStyle='rgba(255,255,255,'+.12*d.next()+')';c.beginPath();c.arc(d.next()*w,d.next()*h,h*.4*d.next(),0,7);c.fill()}
+  // A printed edge with round corners.
+  c.strokeStyle=ink;c.globalAlpha=.55;c.lineWidth=2;c.beginPath();c.roundRect(w*.03,h*.05,w*.94,h*.9,h*.07);c.stroke();c.globalAlpha=1
   c.fillStyle=ink;c.textAlign='center';c.font='700 '+Math.round(h*.2)+'px Arial';c.fillText(words[0],w/2,h*.48,w-24)
   c.font='400 '+Math.round(h*.11)+'px Arial';c.fillText(words[1],w/2,h*.7,w-24)
 }

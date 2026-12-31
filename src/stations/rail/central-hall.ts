@@ -15,13 +15,14 @@ import {HALL_HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departures} 
 import {initialLevel} from '../../render/levels.js'
 import {surfaceWater} from '../../render/materials.js'
 import {roomLight} from '../../render/room-light.js'
-import {stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
+import {shopGlass,stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
 import {wideShow} from '../../town/adverts/wide-show.js'
 import {stationPrint} from './slabs.js'
 import * as has from './hall-furniture.js'
 import {diningRooms} from './hall-dining.js'
-import {list,mural,poster} from './hall-art.js'
+import {mural,poster,timetable} from './hall-art.js'
 import {Printed,at,fit,hallStone,sheetOf,yard,type Box,type Facing} from './hall-kit.js'
+import {wetWays} from './hall-wet.js'
 import {westWing} from './west-wing.js'
 import {StationBatch,glowing} from './station-batch.js'
 
@@ -93,7 +94,7 @@ const SOFT=.15
 
 /** The entrance hall and the long hall of Helsinki Central with their kiosks, signs and lobbies. */
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
-  const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),tables=new StationBatch(),slippery=new StationBatch(),disposables:{dispose():void}[]=[]
+  const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),tables=new StationBatch(),slippery=new StationBatch(),wet=wetWays(),disposables:{dispose():void}[]=[]
   let job:Steps|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
   let reflected:Group['children']=[],restaurants:Group|undefined,boards:Mesh|undefined
@@ -508,7 +509,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       lamp(u,centre,11.3,17,100)
     }
     // The west end is a room to wait in: benches, heaters, timetables, plants, and pictures between the pilasters.
-    const pictures=sheetOf([mural(5),mural(6),list('Lähtevät · Avgående · Departures','#14305c',17,8),poster(['Lounas on katettu','juna ei odota'],'#5a2f22','#f3d9a0',6),
+    const pictures=sheetOf([mural(5),mural(6),timetable('Lähtevät · Avgående · Departures','#14305c',8),poster(['Lounas on katettu','juna ei odota'],'#5a2f22','#f3d9a0',6),
       poster(['Pohjoiseen yöllä','aamiainen on jo pohjoisessa'],'#1f3550','#e9d9a6',7)],2,initialLevel.compact?1024:2048,initialLevel.compact?192:384)
     const wallArt=new Printed(),art=(i:number,u:number,v:number,h:number,w:number,t:number,facing:Facing)=>{
       const s=facing==='south'?1:-1
@@ -521,7 +522,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     // Somebody has been waiting here for a while, and somebody else has washed the floor.
     has.wheeledCase(fit(m,-87.2,west.v1-.5,F,'north'),0,0,0x7c2f35);has.wheeledCase(fit(m,-87.2,west.v1-.46,F,'north'),-.52,0,0x2f4a63,.5)
     has.floorWasher(fit(m,-93.6,west.v1-.48,F,Math.PI*1.47))
-    for(const [v,s] of [[west.v0,1],[west.v1,-1]] as const)for(const u of [-97.2,-86.1])if(s<0||u< -96){box(u,v+s*.34,7.1,.34,.2,.62,steel);box(u,v+s*.36,7.1,.28,.18,.52,glowing,m.glow)}
+    for(const [v,s] of [[west.v0,1],[west.v1,-1]] as const)for(const u of s>0?[-97.2]:[-86.1]){box(u,v+s*.34,7.1,.34,.2,.62,steel);box(u,v+s*.36,7.1,.28,.18,.52,glowing,m.glow)}
     sign(7,(passage.u0+passage.u1)/2,west.v0+.12,8.75,4,'south')
     yield
 
@@ -566,10 +567,18 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     art(2,1.95,east.v1,6.1,2.5,1.45,'north');art(4,-9.65,east.v1,7.4,2.4,1.5,'north')
     yield
 
+    // ---- What the weather leaves inside the doors
+    for(const {x} of railFrontage.leaves)wet.add(x,-2.1,0,-1,5,3.6,floorHeight)
+    for(const d of westDoors)wet.add(d.from,d.at,1,0,5,3,floorHeight)
+    for(const d of eastDoors)wet.add(d.from,d.at,-1,0,5,3.4,floorHeight)
+    // Cut flowers stand in buckets before their shop.
+    has.flowerBuckets(fit(m,-80.7,long.v0+.42,F,'south'),1.5,61);has.flowerBuckets(fit(m,-76.2,long.v0+.42,F,'south'),1.2,62)
     // ---- Kiosks, counters, benches and ticket machines
     // Boards on the stone inside the doors. They come out when it rains.
     for(const [u,v,yaw] of [[-50.25,-6.6,.12],[-44.85,-6.9,-.2],[-101.5,-44.85,1.4],[2.9,-45,1.75]] as const)has.wetFloor(fit(slippery,u,v,floorHeight(u),yaw))
-    const kiosks=shopRooms(F,3.45,!initialLevel.compact,2.55,0x4a3a28),frames=new Panels(q=>q)
+    const shopWindow=shopGlass(F)
+    disposables.push(shopWindow)
+    const kiosks=shopRooms(F,3.45,!initialLevel.compact,2.55,0x4a3a28,shopWindow),frames=new Panels(q=>q)
     const place=(u:number,v:number)=>{const {x,z}=hallWorld(u,v);return [x,z] as const}
     function draw({kind,u0,u1,v0,v1,name=0}:Stall,seed:number){
       const u=(u0+u1)/2,v=(v0+v1)/2,w=u1-u0,d=v1-v0,h=floorHeight(u),colour=(counters[name-6]??counters[0])[2]
@@ -643,6 +652,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     red.add(root,plain,'Asemahallien graniitti')
     boards=slippery.add(root,plain,'Märän lattian kyltit')??undefined
     const pavement=floor.hang(root,paved,'Asemahallien lattia')
+    const trodden=wet.hang(root,'Asemahallien märkä lattia',disposables)
     const ceiling=vault.hang(root,dressed,'Asemahallin holvi')
     // The paint runs along an ellipse. Neighbouring strips share the
     // normal of the curve even though each has its own texture corners.
@@ -661,7 +671,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     adverts.hang(root,show.material,'Asemahallin mainosnäytöt')
     glass.add(root,clear,'Tuulikaappien lasit')
     m.glow.add(root,lit,'Asemahallien valaisimet')
-    reflected=root.children.filter(child=>child!==pavement)
+    reflected=root.children.filter(child=>child!==pavement&&child!==trodden)
     lamps.push(...m.lamps)
     m.clear();m.glow.clear()
     root.updateMatrixWorld(true)
@@ -727,6 +737,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       if(!ready||!root.visible)return
       pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?2.7:1.4)*(1-night))
       show?.update(clock??43200,night)
+      wet.update()
       if(boards)boards.visible=surfaceWater.value>.15
       const now=clock===undefined?720:Math.floor(clock/60)
       if(!text||now===minute&&departures===source)return
