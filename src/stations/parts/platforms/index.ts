@@ -648,7 +648,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     if(panes)dispose.push(yield* panes.finishing(group,.2))
     if(enamel){dispose.push(yield* enamel.finishing(group));dressLast(group,enamelled)}
     const bright=island&&island!=='sea'&&island!=='ice'
-    const lamps=yield* platformLightSteps(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile,{half:half(length/2)})
+    const lamps=yield* platformLightSteps(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile,!harbour&&(!island||bright)&&{half:half(length/2)})
     if(lamps)dispose.push(lamps)
     if(opening?.length){
       const materials=new Set<Material>(),keep=outside(opening)

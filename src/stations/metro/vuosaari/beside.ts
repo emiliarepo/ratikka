@@ -24,7 +24,7 @@ const clear=0xa9cfe6
 const colours=[clear,clear,0x4b87c9,0x2a57b0,clear,0x7a3aa0,0xb52a6d,0xd0342c,0xd96a1f,0xe0ae22,0xb9bd2b,0x3f9a4c,0x2b7f86,0x2a57b0,clear,clear]
 const painted=Fn(()=>{
   const p=positionWorld,run=grain(vec2(p.x.add(p.z).mul(1.1),p.y.mul(3.1))),fine=grain(vec2(p.x.sub(p.z).mul(6),p.y.mul(9)))
-  return ink.mul(run.mul(.75).add(fine.mul(.3)).add(.42)).mul(sky).mul(1.5)
+  return ink.mul(run.mul(.75).add(fine.mul(.3)).add(.42)).mul(sky).mul(1.15)
 })() as V3
 const slope=Fn(()=>{
   const p=positionWorld,tile=fract(p.x.add(p.z).mul(1.4)).sub(.5).abs(),joint=smoothstep(.46,.49,tile)

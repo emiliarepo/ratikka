@@ -47,7 +47,7 @@ export const enamelled=Fn(()=>{
   const wiped=grain(vec2(p.x.mul(9).add(p.y.mul(3)),p.y.mul(2))).mul(.09).add(.955)
   const rim=smoothstep(0,.05,edge.x.min(edge.y)).mul(.3).add(.7)
   const lit=smoothstep(.1,1,at.y).mul(.16).add(.9)
-  const coat=ink.mul(vec3(.8,.69,.26))
+  const coat=ink.mul(vec3(1.26,1.16,.3))
   return mix(coat,coat.mul(vec3(.5,.52,.8)),scuff.mul(.75)).mul(own).mul(wiped).mul(rim).mul(lit)
 })() as V3
 

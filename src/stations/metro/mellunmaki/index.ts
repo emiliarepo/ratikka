@@ -71,12 +71,24 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   const hung=ultra&&station.id===kontula,old=ultra&&terminal
   // The signs of Mellunmäki hang over the platform in lit cases.
   const boards=signPanels<string>((c,_,h)=>hallStrip(c,0,h,station.fi,station.sv))
-  const marks=signPanels<'escape'|'lift'>((c,kind,h)=>{
+  const marks=signPanels<'escape'|'lift'|'band'>((c,kind,h)=>{
+    if(kind==='band'){
+      c.fillStyle=metroRed;c.fillRect(0,0,1024,h/2)
+      c.fillStyle=signPaper;c.fillRect(0,h/2,1024,h/2)
+      return
+    }
     c.fillStyle=signPaper;c.fillRect(0,0,1024,h)
     const signs=kind==='escape'?['←','escape','→'] as const:['↑','lift','access','M'] as const
     const wide=1024/signs.length,s=Math.min(wide,h)
     for(const [i,symbol] of signs.entries()){
-      if(kind==='escape'){c.fillStyle='#009c59';c.fillRect(i*wide,0,wide,h)}
+      if(kind==='escape'){
+        c.fillStyle='#009c59';c.fillRect(i*wide,0,wide,h)
+        if(symbol!=='escape'){
+          c.fillStyle='white';c.font='bold '+Math.floor(s*.9)+'px Arial';c.textAlign='center';c.textBaseline='middle'
+          c.fillText(symbol,(i+.5)*wide,h*.5)
+          continue
+        }
+      }
       signSymbol(c,symbol,i*wide+(wide-s)/2,(h-s)/2,s)
     }
   })
@@ -180,7 +192,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       marks.face([x+side*.47,2.985,z],[x-side*.47,2.985,z],.3,'escape')
       marks.face([x+3.4+side*.6,2.985,z],[x+3.4-side*.6,2.985,z],.3,'lift')
     }
-    metalCeiling(solid,[...whole.map(([a,b])=>[a,b,true] as const),...beside.map(([a,b])=>[a,b,false] as const)],half,roof-.235,length,(a,b,h)=>signs.face(a,b,h,station.fi+'   '+station.sv))
+    metalCeiling(solid,[...whole.map(([a,b])=>[a,b,true] as const),...beside.map(([a,b])=>[a,b,false] as const)],half,roof-.235,length,(a,b,h)=>signs.face(a,b,h,station.fi+'   '+station.sv),(a,b,h)=>marks.face(a,b,h,'band'))
   }else for(const [a,b] of lined)if(b-a>4)hallCeiling(solid,{l:a,r:b,back:old?-half-3.7:-half-.15,front:old?half+3.7:half+.15},roof-.235,
     ultra?{color:mylly?0xb9b3a4:terminal?0x7b756d:0x85888b,joint:mylly?0x9c9585:terminal?0x6d6760:0x4c5053,pitch:mylly?1.6:2.2,lamp:'spot'}:
     {color:mylly?0xcdc8bb:terminal?0x9b958c:0xb4b7b7,joint:mylly?0xa8a294:terminal?0x7c766e:0x83888a,pitch:1.8,lamp:'spot'})

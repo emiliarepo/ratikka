@@ -38,9 +38,10 @@ export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,ro
 /** Project the luminous faces of the actual ceiling fittings onto the platform.
  * Red is irradiance, green and blue point back towards the lamps, alpha is
  * contact under seats, cabinets and bins. One texel covers about 30 cm. */
-export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture,own:Own={half:5}){
-  // Ultra lights a hall from its own lamps. Rautatientori and Tapiola have ceilings that shine as a whole.
-  const real=initialLevel.passes===3&&room!=='central'&&room!=='diffuse'
+export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture,own:Own|false={half:5}){
+  // Ultra lights a hall from its own lamps. Rautatientori and Tapiola have ceilings that shine as a whole. `own` is false for halls
+  // whose walls or ceilings have lamps of their own that are not built, such as the waves of Koivusaari.
+  const real=own&&initialLevel.passes===3&&room!=='central'&&room!=='diffuse'
   const central=room==='central',western=room==='island',outside=room==='open'
   const [x,y,z]=frame.world([0,0,0]),[ux,,uz]=frame.world([frame.length,0,0]),[vx,,vz]=frame.world([0,0,across])
   const det=(ux-x)*(vz-z)-(uz-z)*(vx-x)
@@ -110,7 +111,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
   const map=new DataTexture(pixels,width,depth)
   map.minFilter=map.magFilter=LinearFilter
   map.needsUpdate=true
-  const block=real&&lamps.length>7?yield* gatherLight(lamps,frame.length,own.half,own.openings):undefined
+  const block=own&&real&&lamps.length>7?yield* gatherLight(lamps,frame.length,own.half,own.openings):undefined
   fields.set(group,{map,origin:[x,y,z],axes})
   // Survey coordinates are local to the station mesh, including at Kalasatama.
   const offset=positionLocal.xz.sub(vec2(x,z))
@@ -144,7 +145,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
         .mul(smoothstep(9,34,length(ray)).oneMinus()).mul(paving).mul(contact))
       const night=outside?smoothstep(-.12,.24,tones.sunDir.y).oneMinus().mul(.8).add(.2):float(1)
       const blend=night.mul(smoothstep(5,8,abs(h)).oneMinus())
-      if(block){
+      if(own&&block){
         const far=1/Math.hypot(ux-x,uz-z),across3=vec3(place.x.mul(frame.length),h,place.y.sub(.5).mul(across))
         const lit=ownLight(block,across3,[(ux-x)*far,(uz-z)*far],sky,own.beyond).toVar()
         // The boxes are painted a little darker on their sides already.

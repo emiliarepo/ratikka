@@ -22,7 +22,7 @@ const STONE=.5,BALLAST=.12
 const ROUND=.17
 
 /** The sky behind the panes: hardly anything by night, and more in the sun. */
-export const sky=smoothstep(-.1,.3,(tones.sunDir as unknown as V3).y).mul(windowSun.mul(.5).add(.75)).add(.035)
+export const sky=smoothstep(-.1,.3,(tones.sunDir as unknown as V3).y).mul(windowSun.min(1).mul(.4).add(.6)).add(.035)
 
 /** A row of clear windows along both sides of a hall. */
 export const sideWindows=(length:number,across:number,low:number,high:number)=>{
