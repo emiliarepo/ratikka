@@ -1,6 +1,7 @@
 /* The way of the light, in the words of the graphics card. A ray leaves from what the game itself has drawn, and goes on among the triangles
  * of the city, from wall to street to sky. */
 import {LAMP,MOST,NEXT,ROOM} from '../optics/rooms.js'
+import {MOST as CROWD,PACK} from '../gpu/lamplight.js'
 import {ACROSS,ALONG,LEVEL,NEAR,POWER,THROWN,TURNS,WIDEST} from '../gpu/street-pool.js'
 
 /** What all steps know. The numbers stand in this order in `Uniforms` of index.ts. */
@@ -154,9 +155,9 @@ fn streetLampAt(p:vec3f,n:vec3f)->Lamp{
   var best=Lamp(vec3f(0,1,0),0.,vec3f(0),0.);
   let cell=floor(p.xz/8.)-now.square;
   if(now.lamps<.5||any(cell<vec2f(0))||any(cell>=vec2f(48))){return best;}
-  let first=i32(cell.y*48.+cell.x)*2;let u=chance();let v=chance();let w=chance();
+  let first=i32(cell.y*48.+cell.x)*${CROWD/PACK};let u=chance();let v=chance();let w=chance();
   var sum=0.;var pick=w;
-  for(var i=0;i<16;i++){
+  for(var i=0;i<${CROWD};i++){
     let four=lamps[first+i/8];let both=four[(i/2)%4];let id=select(floor(both/1024.),both%1024.,i%2==0);
     if(id>=1023.){break;}
     let o=i32(id)*2+i32(now.ways);let place=lamps[o];let light=lamps[o+1];
@@ -187,8 +188,8 @@ const PANES=`
 fn paneAt(p:vec3f)->vec3f{
   let cell=floor(p.xz/8.)-now.square;var sum=vec3f(0);
   if(now.lamps<.5||any(cell<vec2f(0))||any(cell>=vec2f(48))){return sum;}
-  let first=i32(cell.y*48.+cell.x)*2;
-  for(var i=0;i<16;i++){
+  let first=i32(cell.y*48.+cell.x)*${CROWD/PACK};
+  for(var i=0;i<${CROWD};i++){
     let four=lamps[first+i/8];let both=four[(i/2)%4];let id=select(floor(both/1024.),both%1024.,i%2==0);
     if(id>=1023.){break;}
     let light=lamps[i32(id)*2+i32(now.ways)+1];

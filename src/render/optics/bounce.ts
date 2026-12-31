@@ -3,7 +3,7 @@ import {mains,mainsAt} from '../mains.js'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {MOVING,WINDOW} from '../gpu/lamplight.js'
+import {Lamplight,MOVING,WINDOW} from '../gpu/lamplight.js'
 import {lanternLight} from '../gpu/street-pool.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
@@ -105,19 +105,18 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   const lamplit=(p:V3,n:V3)=>{
     const sum=vec3(0).toVar()
-    lamps?.around(p,(place,light)=>{
+    lamps?.around(p,(place,light,size)=>{
       const pane=light.w.greaterThan(WINDOW)
       // Trams and cars pass faster than the points can follow, and would leave a trail.
       If(select(pane,light.w.lessThan(WINDOW+MOVING),light.w.lessThanEqual(0)),()=>{
         const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=max(0,float(1).sub(d.div(reach.mul(reach)))).toVar()
         const l=delta.mul(inverseSqrt(max(d,.0001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).toVar()
-        If(pane,()=>{
-          const way=light.w.sub(4+WINDOW)
-          shape.assign(smoothstep(.02,.7,l.x.mul(sin(way)).add(l.z.mul(cos(way))).negate()))
-        })
         const sent=left.mul(left).mul(shape).div(d.add(30)).mul(4.1).toVar()
         If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,left,light.w))})
-        sum.addAssign(light.rgb.mul(sent).mul(max(0,dot(n,l))))
+        sent.mulAssign(max(0,dot(n,l)))
+        // The paving before a shop throws its light back at the wall around the window.
+        if(initialLevel.passes===3)If(pane,()=>{sent.assign(Lamplight.fromPane(place,light.w.sub(4+WINDOW),size(),p,n))})
+        sum.addAssign(light.rgb.mul(sent))
       })
     })
     // A spot right by a lamp must not outshine the whole street. On Ultra the lit foot of a wall lights the road before it, as it is all that a shadow there gets.

@@ -37,10 +37,12 @@ export const GLINT=.1
 /** What a surface takes of the light of a car, by how squarely it faces the lamps. The road lies so flat in the beam that a kerb which faces it gets thirty times as much.
  * A film has no room for both, and kerbs and the joints of walls turned white. */
 export const taken=(facing:F)=>float(1).div(facing.mul(2.5).add(1))
-/** The share of that light which something as white as snow scatters over its small slopes. Without that each was either lit or black, like torn paper. */
-export const scattered=(own:V3)=>smoothstep(.4,.65,min(own.x,min(own.y,own.z))).mul(.65)
 /** A bank that a plough threw up is loose all through, its dirt too: this much of the light is scattered there, whatever its colour. */
 export const LOOSE=.85
+/** The share of that light which something as white as snow scatters over its small slopes. Without that each was either lit or black, like torn paper. The thin grey snow at the edge of the road counts too. */
+export const scattered=(own:V3)=>smoothstep(.14,.5,min(own.x,min(own.y,own.z))).mul(LOOSE)
+/** What the film takes of a beam on something that white. In a dark street the snow beside the road was brighter than anything but the lamps. */
+export const HELD=.6
 /** How squarely the lumps of such a bank face a lamp, all together, where the bank as a whole faces it by `level`. A side that leans a little away still has lumps that look back. */
 const LEANS=.3
 export const lumps=(level:F)=>{
