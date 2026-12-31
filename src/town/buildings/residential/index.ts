@@ -289,6 +289,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
     group.userData.masts=masts
+    group.userData.pipes=pipes
     const builtForWinter=winter,builtForDark=dark
     for(const batch of [solids,bands,panes,tubes,frames,surrounds]){
       if(!batch.length)continue

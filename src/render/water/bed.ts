@@ -16,6 +16,8 @@ export interface Lying {shape:Float32Array;holds:Float32Array;west:number;north:
 const GROOVE=.484
 /** Metres that a wheel rut, a groove and a grate lie below the street. */
 const RUT=.006,DEEP=.008,GRATE=.012
+/** How many times the rain that falls beside a kerb comes to it from the street further up. */
+const FEED=5
 /** Noise at `.293` texels to the metre from which on a place has sunk, and by how many metres. Elsewhere asphalt is even to some millimetres. */
 const SUNK=[.66,.86] as const,DIP=.04,EVEN=.014
 
@@ -43,9 +45,11 @@ export function createBed(noise:Texture,side:number,step:number){
       const [shape,holds]=lies(p),raised=smoothstep(-.04,.04,shape.y).mul(shape.z).toVar()
       const groove=smoothstep(.1,.05,holds.y.sub(GROOVE).abs()),grate=holds.z
       // Every street has more ways out for its water than the map has drains.
-      const gutter=exp(shape.y.add(.25).div(.3).pow2().negate()).mul(.011)
+      const kerb=exp(shape.y.add(.25).div(.3).pow2().negate()).toVar(),gutter=kerb.mul(.011)
+      // And the grids see 19 m of a street only. What runs along the kerb comes from much further up, as if it rained more there.
+      const feed=kerb.mul(smoothstep(.02,.08,shape.z)).mul(holds.x.lessThan(.5).select(FEED,0))
       const finer=raised.sub(hollow(p)).sub(groove.mul(DEEP)).sub(grate.mul(GRATE)).toVar()
-      return {height:shape.x.add(finer),unseen:shape.w.add(finer),drinks:holds.x,drain:grate.mul(2.5).add(gutter)}
+      return {height:shape.x.add(finer),unseen:shape.w.add(finer),drinks:holds.x.sub(feed),drain:grate.mul(2.5).add(gutter)}
     },
     start(p){
       const [shape,holds]=lies(p),gutter=smoothstep(-.7,-.1,shape.y).mul(smoothstep(-.02,.02,shape.y).oneMinus()).mul(shape.z.mul(9).min(1))
