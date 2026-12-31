@@ -41,6 +41,9 @@ ENCLOSED = 1/3        # Share of the horizon closed by buildings around a dense 
 AVENUE_LIT = 24.      # A lamp on either side of a main street serves this far along it.
 AVENUE_PITCH = 28.
 HOUSES = 24.          # A street belongs to houses this near to its middle.
+FRONT = 2.            # Room that a row of poles leaves before a wall, where a door may be.
+GATE = 9.             # It keeps clear of a gateway this far in front of it, and
+GATE_SIDE = 2.        # this far to either side.
 PARK_SIZE = .62       # A 5 m pole beside a path.
 KERB_SIZE = 1.15      # A 9 m pole, where an ordinary street has 8 m.
 MAST_RISE = 1.2       # Lantern above the tram mast, clear of its stay wires.
@@ -362,6 +365,22 @@ class City:
                 return p, y
         return None
 
+    def in_the_way(self, p, y):
+        """Whether a pole at p stands close before a wall, or before a gateway: a wall that starts only above."""
+        shell = self.around((floor(p[0]/T), floor(p[1]/T))).shell(p, GATE+GATE_SIDE)
+        low, high = section(shell, y+1.5), section(shell, y+7)
+        if len(low) and sh.MultiLineString(list(low)).distance(sh.Point(p)) < FRONT:
+            return True
+        if not len(high):
+            return False
+        above, square = first_hits(p, COMPASS, high)
+        for way in COMPASS[(above < GATE) & (square > .99)]:
+            for aside in np.linspace(-GATE_SIDE, GATE_SIDE, 5):
+                q = p+np.array([-way[1], way[0]])*aside
+                if first_hits(q, way[None], low)[0][0] > first_hits(q, way[None], high)[0][0]+2:
+                    return True
+        return False
+
     def enclosed(self, p):
         """Whether buildings at least 8 m high close off enough of the horizon for a city street."""
         key = floor(p[0]/T), floor(p[1]/T)
@@ -611,8 +630,13 @@ def parks(city, register, walk, lit, report):
     return poles
 
 
-def rows_of_poles(city, ways, streets, lit, report):
-    """Light dark side streets with tall houses on one side, as beside a park, from one row of poles at the kerb."""
+def rows_of_poles(city, ways, streets, lit, report, green=()):
+    """Light dark side streets with tall houses on one side, as beside a park, from one row of poles at the kerb.
+
+    `green` holds the lamps of the parks, which light no street but make a pole right beside them needless."""
+    beside = Spots()
+    for x, z in green:
+        beside.add(x, z)
     poles = {}
     paved, lines = named(ways, streets, [k for k in STREETS if k not in MAIN and k != 'pedestrian'])
     for line, group in lines:
@@ -630,13 +654,13 @@ def rows_of_poles(city, ways, streets, lit, report):
                     # A door, a crossing or a tree can rule out the middle of the pitch.
                     for j in (middle, middle-1, middle+1, middle-2, middle+2):
                         spot = city.kerb(options[j][0], options[j][1]*side) if start <= j < end else None
-                        if spot:
+                        if spot and not city.in_the_way(*spot):
                             spots.append((options[j][0], spot))
                             break
-                sides.append(spots)
-            # A street has its lamps in one row. It is on the side with more room.
-            for p, spot in max(sides, key=len):
-                if lit.within(*spot[0], AVENUE_PITCH*.6):
+                sides.append((len(spots), min(np.median([o[2][0 if side > 0 else 1] for o in options[start:end]]), HOUSES), spots))
+            # A street has its lamps in one row. It is on the side with more places, or else away from the houses.
+            for p, spot in max(sides, key=lambda row: row[:2])[2]:
+                if lit.within(*spot[0], AVENUE_PITCH*.6) or beside.within(*spot[0], AVENUE_PITCH*.6):
                     continue
                 owner = min(group, key=lambda f: (f.g.distance(sh.Point(p)), f.id))
                 poles[f'{ROW}{owner.id}:{round(owner.g.project(sh.Point(p)))}'] = spot
@@ -678,7 +702,7 @@ def facade_span(city, line, s, paved, lit):
 
 
 def half_open(city, line, s, paved, lit):
-    """A dark place of a street with a wall at least nine metres high beside it, and the way across."""
+    """A dark place of a street with a wall at least nine metres high beside it, the way across, and how far the walls are."""
     a, p, b = points_at(line, [s-1, s, s+1])
     if lit.within(*p, UNLIT) or not paved.touches(sh.Point(p), .5) or city.covered(p):
         return None
@@ -689,7 +713,8 @@ def half_open(city, line, s, paved, lit):
     d = (b-a)/max(np.linalg.norm(b-a), 1e-9)
     across = np.array([-d[1], d[0]])
     walls = section(city.around(key).shell(p, HOUSES), block.at(*p)[0]+HEIGHTS[0]+RISE+PARAPET)
-    return (p, across) if first_hits(p, np.array([across, -across]), walls)[0].min() <= HOUSES else None
+    room = first_hits(p, np.array([across, -across]), walls)[0]
+    return (p, across, room) if room.min() <= HOUSES else None
 
 
 def pole_yaw(route, x, z):
@@ -737,7 +762,7 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE, workers=1):
     masts, kerbs = avenues(city, ways, streets, lit, report)
     rows += masts
     poles.update(kerbs)
-    poles.update(rows_of_poles(city, ways, streets, lit, report))
+    poles.update(rows_of_poles(city, ways, streets, lit, report, [r[2:] for r in green]))
     # Last, so that a lamp on a park path never stands in for a street lamp.
     paths_lit = parks(city, green, walk, lit, report)
     poles.update(paths_lit)

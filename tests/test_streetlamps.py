@@ -89,6 +89,37 @@ def test_street_with_houses_on_one_side_gets_one_row_of_poles(tmp_path):
     assert 17 < min(np.diff(xs)) and max(np.diff([0, *xs, T])) < 40
 
 
+def test_the_row_of_poles_stands_away_from_the_houses(tmp_path):
+    _, tile = city(tmp_path, south=8.)
+    poles = [p for p in tile['props'] if p[6].startswith('estimated-row:')]
+    assert len(poles) > 4 and all(p[3] > 100 for p in poles)
+
+
+def test_the_row_of_poles_leaves_gateways_free(tmp_path):
+    def wall(x0, x1, y0, y1, z=90.):
+        a, b, c, d = (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)
+        return [[a, b, c], [a, c, d]]
+    # A wall with a gateway 3.5 m wide and 4 m high at x=60.
+    tri = np.array(wall(0, 58.25, 5, 25)+wall(61.75, T, 5, 25)+wall(58.25, 61.75, 9, 25)+wall(0, T, 5, 25, 78.))
+
+    class Shell:
+        def shell(self, p, reach):
+            return tri
+    town = streetlamps.City.__new__(streetlamps.City)
+    town.around = lambda key: Shell()
+    assert town.in_the_way(np.array([60., 95.]), 5.) and town.in_the_way(np.array([61., 95.]), 5.)
+    assert not town.in_the_way(np.array([80., 95.]), 5.) and not town.in_the_way(np.array([60., 104.]), 5.)
+    assert town.in_the_way(np.array([80., 91.]), 5.), 'right before a wall'
+
+
+def test_a_park_lamp_beside_the_street_keeps_a_pole_away(tmp_path):
+    def near(tile):
+        return [p for p in tile['props'] if p[6].startswith('estimated-row:') and abs(p[1]-60) < 16]
+    _, plain = city(tmp_path/'a', south=8.)
+    _, lit = city(tmp_path/'b', south=8., parks=[(7, 'Valaisinpylväs', 60, 104)])
+    assert near(plain) and not near(lit)
+
+
 def test_merge_keeps_one_lamp_per_survey_position(tmp_path):
     props = [['light', 20., 5., 104., 0., 1., 'n1'],          # Same pole as register row 11.
              ['light', 60., 5., 103.5, 0., 1., 'n2'],         # The register says this one hangs.
