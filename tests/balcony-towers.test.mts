@@ -64,7 +64,7 @@ test('the side walls that reach the ground stop a walker, and making the tile ag
   balconyTowers(b as never,b,tile(),undefined,true,[],[],undefined,barriers)
   const [t]=plan(b).towers
   assert.ok(t.grounded&&barriers.length)
-  const ground:WallTile={walls:[['slab',b.rings[0] as [number,number][][]]]}
+  const ground:WallTile & {i:number;k:number}={i:Math.floor(t.x/192),k:Math.floor(t.z/192),walls:[['slab',b.rings[0] as [number,number][][]]]}
   // Along the front of the house, a metre out, straight at the first side wall.
   const x=t.x-t.dz-t.dx*(t.w/2+1),z=t.z+t.dx-t.dz*(t.w/2+1),walk=()=>{const to=sweep(ground,x,z,t.dx*1.5,t.dz*1.5);return !!to}
   assert.ok(walk())
@@ -75,6 +75,24 @@ test('the side walls that reach the ground stop a walker, and making the tile ag
   assert.equal(ground.walls!.length,count)
   fence(ground)
   assert.equal(ground.walls!.length,1)
+})
+
+test('a side wall on the seam of two tiles stands in both, whichever comes first',()=>{
+  const seam=192,wall=(x:number):Barrier=>['slab',[[[x,20],[x+.17,20],[x+.17,22],[x,22]]]]
+  const make=(i:number)=>({i,k:0,walls:[] as NonNullable<WallTile['walls']>}),[a,b]=[make(0),make(1)]
+  const at=(i:number,k:number)=>k?undefined:[a,b][i]
+  fence(a,[wall(seam+.5),wall(50)],at)
+  assert.equal(b.walls.length,1)
+  assert.equal(sweep(b,seam+2,21,-2,0),null)
+  // The house is made again, for another distance.
+  fence(a,[wall(seam+.5),wall(50)],at)
+  assert.deepEqual([a.walls.length,b.walls.length],[2,1])
+  // The neighbour is read again.
+  b.walls=[]
+  fence(b,[],at)
+  assert.equal(b.walls.length,1)
+  fence(a,[],at)
+  assert.deepEqual([a.walls.length,b.walls.length],[0,0])
 })
 
 test('only the short end of a slab house loses its windows',()=>{

@@ -808,7 +808,7 @@ export class CityView {
     yield
     const props=this.customTile?yield* this.customTile(tile,level):undefined
     if(props)made.push(props)
-    fence(tile,props?.userData.barriers)
+    fence(tile,props?.userData.barriers,(i,k)=>this.ground.tiles.get(i+'_'+k))
     const ground=yield* this.terrain.shape(tile,level)
     yield
     // From here on everything happens in one picture.
