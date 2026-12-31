@@ -1,4 +1,4 @@
-import {sunDay} from './helsinki.js'
+import {momentOf,sunDay} from './helsinki.js'
 import {streetImage,type streetSky} from './street-sky.js'
 import * as T from 'three'
 import {grit} from './grit.js'
@@ -17,7 +17,11 @@ import {iceIn,type Spell} from './frost.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
-import {createClouds,type Clouds} from './clouds.js'
+import {MOON,createClouds,type Clouds} from './clouds.js'
+import {daysAt,moonWay,overCity,turnOf} from '../core/heavens.js'
+import {USUAL,type Aloft} from '../core/nights.js'
+import {createAloft} from './night/aloft.js'
+import {moonlight} from './night/moon.js'
 import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.js'
 import type {StormNow} from '../core/storm.js'
 import {initialLevel} from './levels.js'
@@ -67,6 +71,8 @@ export interface SkyTime {
   towards?:readonly [east:number,south:number]
   /** How cold this winter is. Left out, it is a deep frost. */
   spell?:Spell
+  /** What this night has above the clouds, and the year of its moon. */
+  aloft?:Aloft
   /** A thunderstorm, while there is one. */
   storm?:StormNow
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
@@ -150,6 +156,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   /** Every cloud, and the shadow it throws. A level without a `sky` and WebGL have none. */
   clouds:{value:undefined as Clouds|undefined},
   /** The thunderstorm along a view, close by and from its small picture, where there are such clouds. */
+  /** Northern lights and silver clouds. */
+  aloft:{value:undefined as ReturnType<typeof createAloft>|undefined},
   storm:{value:undefined as {close:StormSky;kept:StormSky}|undefined},
   /** How far warm ground smokes. */
   steam:number(),
@@ -176,8 +184,13 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   thin:triple(0,0,SWING),
   /** How much mist lies low on the ground and the water. */
   banks:number(),
-  /** How far the sky has turned since midnight, and how long the arcs of the stars are, as angles. They stand still in the street. */
-  heavens:number(),arcs:number(),
+  /** The ways to the places where right ascension is 0 and 6 hours on the equator of the sky, which turn with the stars, and how long the arcs of the
+   * stars are, as an angle. They have none in the street. */
+  aries:triple(1,0,0),quarter:triple(0,1,0),arcs:number(),
+  /** The same turn since midnight, for the plain stars of a phone. */
+  heavens:number(),
+  /** The way to the moon, and how much of its light reaches the street, from 0 to 1. */
+  moon:triple(...MOON),moonlight:number(1),
   /** How far the light is that of a clear day, in the proportions of nature. */
   clearDay:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
@@ -232,8 +245,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   const clouds=u.clouds.value=webGPU(renderer)&&initialLevel.sky?createClouds(renderer,u,initialLevel.sky):undefined
   const towers=clouds&&webGPU(renderer)?createTowers():undefined,gale=clouds&&towers?createStormSky(u,clouds.shape,towers.look,initialLevel.deep?44:26):undefined,all=gale&&webGPU(renderer)?createStormMap(renderer,gale,towers):undefined
   if(gale&&all)u.storm.value={close:gale,kept:all.look}
+  const aloft=clouds&&webGPU(renderer)?u.aloft.value=createAloft(renderer):undefined
   const sky=createDome(u,u.grains.value)
   if(all)sky.material.addEventListener('dispose',()=>{all.dispose();towers?.dispose()})
+  if(aloft)sky.material.addEventListener('dispose',aloft.dispose)
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
@@ -300,7 +315,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,aloft:tonight}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -323,7 +338,18 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     u.steam.value=storm?.steam??0
     all?.update()
     if(swells&&webGPU(renderer)&&water.visible)swells.update(renderer,u.t.value)
-    const key=[Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
+    const lamp=sunPosition(hour,season,undefined,date)
+    if(initialLevel.detail===2){
+      const days=daysAt(momentOf(hour,season,date,tonight?.year??USUAL)),turn=turnOf(days)
+      u.aries.value.set(...overCity([1,0,0],turn))
+      u.quarter.value.set(...overCity([0,1,0],turn))
+      u.moon.value.set(...overCity(moonWay(days),turn))
+      u.moonlight.value=moonlight(u.moon.value,lamp)
+    }
+    // The first northern lights can be seen some forty minutes after sunset. They stand still for whoever is under the ground.
+    const seen=below<1?tonight:undefined,renewed=!!aloft?.update(seen,lamp,1-T.MathUtils.smoothstep(lamp.y,-.2,-.1),(turning??LOOKS[weather]).open),shone=Math.round((aloft?.glow.g??0)*60)/60
+    if(aloft?.glow.g)aloft.glow.multiplyScalar(shone/aloft.glow.g)
+    const key=[renewed?Math.random():0,shone,Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{mist}=look
@@ -403,7 +429,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffa353),Math.max(low*.75,amber))
       sun.color.copy(u.sunlight.value).lerp(color(0x9abbee),night)
       // Behind a closed cloud the moon throws no shadow.
-      sun.intensity=bright*mix(3.26,2.27,low)+moon*night*(1-grey)
+      sun.intensity=bright*mix(3.26,2.27,low)+moon*night*(1-grey)*(initialLevel.detail===2?smooth((h+.15)/.03)+u.moonlight.value*1.7*smooth((-.15-h)/.05):1)
       fill.color.setHex(0xd0e4ff).lerp(color(0xd6e0e9),grey).lerp(color(0xadbfdf),amber).lerp(color(0x779ada),night)
       fill.groundColor.setHex(season==='winter'?0xd2d8e6:0xe9cfb8).lerp(color(0xb49883),amber).lerp(color(0x766584),night)
       // Diffuse, cool fill in open shade. Keep the warm sea at low sun angles.
@@ -583,6 +609,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
         fill.color.lerp(color(0xa9c4c4),.55*gloom)
         sun.intensity*=1-.9*gloom
       }
+      if(shone&&aloft){
+        // Northern lights are a second sky. They stand in the north, and snow gives them back.
+        const more=aloft.glow,snowy=season==='winter'?1:.6
+        // The eye gets used to them, and the blue of the night beside them pales.
+        fill.color.multiply(color(0xffffff).setRGB(1-.3*shone,1-.1*shone,1-.85*shone))
+        fill.color.add(color(0xffffff).copy(more).multiplyScalar(1/Math.max(fill.intensity,.05)))
+        fill.groundColor.add(color(0xffffff).copy(more).multiplyScalar(.5*snowy/Math.max(fill.intensity,.05)))
+        fill.position.z-=.6*shone
+      }
       const indoors=Math.max(below,platform*night)
       // An eye used to the lamps of a room does not close for the day outside. Dim what gets in of that instead.
       const dim=mix(1,metered(light),clearDay*strength*roof)
@@ -629,13 +664,14 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     u.heavens.value=hour*Math.PI/12
     u.arcs.value=over?.arcs??0
     u.wind.value=wind
-    const d=u.sunDir.value
+    // At night the moon takes the place of the sun.
+    const d=initialLevel.detail===2&&u.sunDir.value.y<-.15&&u.moonlight.value?u.moon.value:u.sunDir.value
     const aim=sun.target.position
     aim.copy(camera.position).addScaledVector(forward,27)
     aim.y=clamp(camera.position.y-2,1.7,32)
     if(u.high.value>0){
       // Update the direction between whole-second palette samples.
-      sunPosition(hour,season,d,date)
+      sunPosition(hour,season,u.sunDir.value,date)
     }
     if(renderer.shadowMap.enabled){
       // Match the orthographic light camera's lookAt basis. Quantising
