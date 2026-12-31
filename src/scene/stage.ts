@@ -1725,7 +1725,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(started&&dt>0&&!menu)city.ride()
     const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
       ?sky.land.mirror(camera,dt,cut||dt===0):0
-    if(cut||city.recording)farSea.forget()
+    farSea.look(cut||!!city.recording)
     sky.rests.sea=farSea.hidden
     const mirror=share>0&&!farSea.hidden
     streetLife(camera,forward,ctx.season,ctx.hour,ctx.weather==='rain',ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird,ctx.weather==='snow',ctx.day)
