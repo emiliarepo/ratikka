@@ -18,6 +18,8 @@ export interface Dress {
   /** Where it stands for the sun, if that is somewhere else. */
   castShadowPositionNode?:Node<'vec3'>
   roughnessNode?:Node<'float'>
+  /** The finished colour. */
+  outputNode?:Node<'vec4'>
   /** Where the surface is there at all. */
   maskNode?:Node<'bool'>
 }

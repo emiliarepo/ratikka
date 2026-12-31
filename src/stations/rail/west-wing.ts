@@ -12,7 +12,8 @@ import {ROW,drawDial} from './departures.js'
 import {stationPrint} from './slabs.js'
 import {chalk,lettering,mural,painting,poster,timetable} from './hall-art.js'
 import * as has from './hall-furniture.js'
-import {Printed,Skin,at,dice,fit,grain,lightUp,sheetOf,shopsByDay,yard,type Facing,type Hole,type RoomLamp} from './hall-kit.js'
+import {Printed,Skin,at,dice,fit,grain,lampsOn,lightUp,sheetOf,shopsByDay,yard,type Facing,type Hole,type RoomLamp} from './hall-kit.js'
+import {traceIn,wingRooms} from './hall-rooms.js'
 import {wetWays} from './hall-wet.js'
 import {polishedStone,shopGlass,wingDaylight} from './hall-light.js'
 import {StationBatch,glowing} from './station-batch.js'
@@ -633,16 +634,19 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     const shine=roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{
       wingDaylight(light)
       light.directSpecular.addAssign(polishedStone(stone,F).mul(.75))
-    }:undefined),day=polish?wingDaylight:undefined
-    const plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day),plain=roomLight(paint(),40,.6,3,.16,day)
+    }:undefined,'baked'),day=polish?wingDaylight:undefined
+    const plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day,'baked'),plain=roomLight(paint(),40,.6,3,.16,day,'baked')
     const clear=paint({transparent:true,opacity:.13,depthWrite:false}),ink=new MeshBasicMaterial({map:board.map}),pictured=new MeshBasicMaterial({map:pictures.map,color:0xd9d2c6}),timed=new MeshBasicMaterial({map:times.map,color:0xd2cec6})
     disposables.push(stone,trowel,shine,plaster,plain,clear,ink,pictured,timed,board.map,pictures.map,times.map)
     const pavement=floor.hang(root,shine,'Länsisiiven lattia')
-    walls.hang(root,plaster,'Länsisiiven seinät')
+    const stands=walls.hang(root,plaster,'Länsisiiven seinät')
+    yield* lampsOn(pavement?.geometry,light,.2);yield* lampsOn(stands?.geometry,light,.24)
     const trodden=wet.hang(root,'Länsisiiven märkä lattia',disposables)
     yield
     const mesh=yield* m.meshing(plain,'Länsisiiven kalusteet')
+    yield* lampsOn(mesh?.geometry,light,.27,true)
     if(mesh)root.add(mesh)
+    traceIn(root,wingRooms(light),disposables)
     dial=face()
     const dialled=new MeshBasicMaterial({map:dial.map})
     disposables.push(dialled,dial.map)

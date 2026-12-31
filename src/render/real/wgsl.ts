@@ -1,5 +1,6 @@
 /* The way of the light, in the words of the graphics card. A ray leaves from what the game itself has drawn, and goes on among the triangles
  * of the city, from wall to street to sky. */
+import {LAMP,MOST,NEXT,ROOM} from '../optics/rooms.js'
 import {ACROSS,ALONG,LEVEL,NEAR,POWER,THROWN,TURNS,WIDEST} from '../gpu/street-pool.js'
 
 /** What all steps know. The numbers stand in this order in `Uniforms` of index.ts. */
@@ -17,6 +18,7 @@ struct Now {
   snow:f32, rain:f32, count:f32, reversed:f32,
   gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it
   ground:vec4f,      // where the picture of the ground begins, metres of one of its squares, w: 1 if there is one
+  rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are
 }
 @group(0) @binding(0) var<uniform> now:Now;
 const PI=3.14159265;
@@ -112,7 +114,40 @@ fn dimmed(place:vec4f,light:vec4f,p:vec3f)->vec3f{
   }
   return light.rgb*(left*left*shape*power/(d+near));
 }
+/** The room that a place lies in, or -1. See optics/rooms.ts for its rows. */
+fn roomOf(p:vec3f)->i32{
+  for(var i=0;i<i32(now.rooms.y);i++){
+    let a=lamps[i32(now.rooms.x)+i*${ROOM}];let b=lamps[i32(now.rooms.x)+i*${ROOM}+1];let q=p.xz-a.xy;
+    if(abs(q.x*a.z-q.y*a.w)<b.x&&abs(q.x*a.w+q.y*a.z)<b.y&&p.y>b.z&&p.y<b.w){return i;}
+  }
+  return -1;
+}
+/** One lamp or window of a room. */
+fn roomLampAt(p:vec3f,n:vec3f,room:i32)->Lamp{
+  var best=Lamp(vec3f(0,1,0),0.,vec3f(0),0.);let base=i32(now.rooms.x);let own=lamps[base+room*${ROOM}+2];
+  let u=chance();let v=chance();var pick=chance();var sum=0.;let high=v*2.-1.;let ball=vec3f(cos(u*2.*PI)*sqrt(1.-high*high),high,sin(u*2.*PI)*sqrt(1.-high*high));
+  for(var i=0;i<min(i32(own.y),${MOST});i++){
+    let row=base+i32(own.x)+i*${LAMP};let place=lamps[row];let ink=lamps[row+1];let kind=ink.w%4.;var at=place.xyz;var e=ink.rgb;
+    if(kind>.5){
+      let a=lamps[row+2].xyz;let b=lamps[row+3].xyz;at+=a*(u*2.-1.)+b*(v*2.-1.);
+      let q=at-p;let d=max(dot(q,q),.05);e*=max(-dot(cross(a,b),q),0.)/sqrt(d)*4./PI/d;
+    }else{at+=ball*place.w;let q=at-p;e/=max(dot(q,q),.09);}
+    let q=at-p;let far=length(q);let l=q/max(far,1e-3);
+    if(kind>1.5){e*=skyAt(l)*PI;}
+    let worth=lum(e)*max(dot(l,n),0.)*select(1.,${NEXT},ink.w>3.5);
+    if(worth<=0.){continue;}
+    sum+=worth;let share=worth/sum;
+    if(pick<share){best=Lamp(l,far,e/worth,.2);pick=pick/share;}else{pick=(pick-share)/(1.-share);}
+  }
+  best.light*=sum;
+  return best;
+}
 fn lampAt(p:vec3f,n:vec3f)->Lamp{
+  let room=roomOf(p+n*.1);
+  if(room>=0){return roomLampAt(p,n,room);}
+  return streetLampAt(p,n);
+}
+fn streetLampAt(p:vec3f,n:vec3f)->Lamp{
   var best=Lamp(vec3f(0,1,0),0.,vec3f(0),0.);
   let cell=floor(p.xz/8.)-now.square;
   if(now.lamps<.5||any(cell<vec2f(0))||any(cell>=vec2f(48))){return best;}
@@ -192,6 +227,8 @@ fn around(n:vec3f)->vec3f{
 }
 /** The share of the sun that arrives. The map of the game knows leaves, people and vehicles, and the triangles know the houses beyond it. */
 fn sunAt(p:vec3f,n:vec3f)->vec3f{
+  // No map of the sun knows the walls of a room.
+  if(roomOf(p)>=0){return vec3f(0);}
   if(now.beam.w<.5){return vec3f(0);}
   let u=sqrt(chance())*.00465;let a=chance()*2.*PI;
   let to=normalize(sides(now.sun.xyz)*vec3f(u*cos(a),u*sin(a),1.));
