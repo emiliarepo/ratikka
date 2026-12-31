@@ -66,6 +66,8 @@ export const measured=(drawn:F,lit:F,hidden:F)=>select(lit.greaterThan(0).and(li
 
 /** What is left of the light in a place that gets the share `sunlit` of the sun when a cloud takes that. Most walls and paving face the sun by half. */
 export const shadeOf=(sunlit:F,beam:F,sky:F)=>float(1).sub(sunlit.mul(beam.mul(.5).div(beam.mul(.5).add(sky).max(.001))))
+/** What a pane sends back by day, as a share of the light of the sky: a little mirror and a dim room. */
+const PANE=.12
 /** Beyond so many metres lies the sky, or what no map of the sun knows. */
 const FAR_AWAY=900
 
@@ -142,9 +144,22 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     })
     return seen
   }
+  /** Does a ray that met no wall go through a house? Windows are holes in the walls that rays know, and the sky shone through them onto the pavement.
+   * The first metres do not count, as the edge of a house lies between two points of the heights from above. */
+  const through=(p:V3,d:V3,missed:Node<'bool'>)=>{
+    const met=bool(false).toVar(),t=float(3).toVar()
+    If(missed,()=>{
+      Loop(9,()=>{
+        const q=p.add(d.mul(t)).toVar()
+        If(groundAt(q.xz).greaterThan(q.y.add(1.5)),()=>{met.assign(true);Break()})
+        t.mulAssign(1.5)
+      })
+    })
+    return met
+  }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
   const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3},beside?:(q:V3,n:V3)=>V3)=>{
-    const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar()
+    const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar(),holes=beside?through(p,d,found.lessThan(0)):bool(false)
     If(found.greaterThanEqual(0),()=>{
       const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
       If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,abs(n.y).lessThan(.5),q.y))})
@@ -168,7 +183,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       })
       seen.assign(light.mul(albedo))
     // No way out of a room leads to the roofs of the city. Its windows are among its lamps.
-    }).ElseIf(lost?lost.inside:bool(false),()=>{if(lost)seen.assign(lost.light)}).ElseIf(d.y.lessThan(.35),()=>{
+    }).ElseIf(lost?lost.inside:bool(false),()=>{if(lost)seen.assign(lost.light)}).ElseIf(holes,()=>{seen.assign(skyFill.mul(PANE))}).ElseIf(d.y.lessThan(.35),()=>{
       // Beyond the triangles only the heights from above are known.
       const t=float(reach).toVar()
       Loop(10,()=>{
