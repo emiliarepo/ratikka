@@ -13,7 +13,7 @@ test('a drop beside a lamp is as bright as paper at most, and one far away as be
 })
 
 test('whatever flies through the light of a lamp has an end to its light',()=>{
-  const files=(readdirSync('src',{recursive:true}) as string[]).filter(f=>f.endsWith('.ts')).map(f=>'src/'+f)
+  const files=(readdirSync('src',{recursive:true}) as string[]).filter(f=>f.endsWith('.ts')).map(f=>'src/'+f.replaceAll('\\','/'))
   // The passes in optics/ light walls and streets.
   const flies=files.filter(f=>!f.startsWith('src/render/optics/')&&/lamps\??\.around\(/.test(readFileSync(f,'utf8')))
   assert.ok(flies.length>=7,`${flies}`)
