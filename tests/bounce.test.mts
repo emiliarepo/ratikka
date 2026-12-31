@@ -4,7 +4,7 @@ import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,Hemisphe
 import {float,texture} from 'three/tsl'
 import {whiteSky} from '../web/render/daylight.js'
 import {createBounce,measured} from '../web/render/optics/bounce.js'
-import {THIN,leafy,pictured,thin} from '../web/render/gpu/marks.js'
+import {DRAWN,THIN,leafy,pictured,thin} from '../web/render/gpu/marks.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
 import {bareReach,initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
@@ -160,6 +160,8 @@ test('on Ultra a wire marks every point that it touches, and nothing else looks 
   const seen=(mark:number)=>!!valueOf(thin(float(mark)))[0],half=2**-11
   // One wire or three, in one of the four samples of a point or in all, as the picture rounds it.
   for(const wires of [1,2,3])for(const samples of [1,2,4])assert.ok(seen(1-samples/4*(1-THIN**wires)+half),`${wires} wires in ${samples} samples`)
-  // Plain walls, print, a pane with a room behind it and a model that comes. The edge of a crown has one to four samples of leaf.
-  for(const mark of [1,1-half,1.28,2,4.5,...[1,2,3,4].map(leaves=>1-leaves/4*(1-MARK))])assert.ok(!seen(mark),`${mark}`)
+  // Houses have a picture that the page draws. Not known for wires, those before a house cut a bar out of the haze.
+  for(const wires of [1,2,3,4,5])for(const samples of [1,2,4])assert.ok(seen(DRAWN*(1-samples/4*(1-THIN**wires))),`${wires} wires in ${samples} samples before a house`)
+  // Plain walls, print, a house and its edge before a wall, a pane with a room behind it and a model that comes. The edge of a crown has one to four samples of leaf.
+  for(const mark of [1,1-half,DRAWN,DRAWN-2**-11,...[1,2,3].map(n=>1+n/4*(DRAWN-1)),2,4.5,...[1,2,3,4].map(leaves=>1-leaves/4*(1-MARK))])assert.ok(!seen(mark),`${mark}`)
 })
