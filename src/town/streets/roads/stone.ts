@@ -7,12 +7,12 @@ import {grain} from '../../../render/gpu/grain.js'
 import {grit} from '../../../render/grit.js'
 import {SNOW,lying,surfaceWater} from '../../../render/materials.js'
 import type {Tile} from '../../ground/spatial.js'
-import {cornered,lengthOf,standing} from '../../ground/edges/runs.js'
+import {cornered,lengthOf,standing,type RunPoint} from '../../ground/edges/runs.js'
 import {STONE,frontLean,frontSky,frontSun,stoneOf} from '../../ground/kerb.js'
 import {ground} from './record.js'
 
 type V2=Node<'vec2'>
-type StoneTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {kerbRuns?:unknown}
+type StoneTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {kerbRuns?:unknown;stoneRuns?:readonly (readonly RunPoint[])[]}
 
 /** Metres that the front edge is worn round, and how deep the stone goes into the ground. */
 const ROUND=.024,SUNK=.02
@@ -20,7 +20,7 @@ const ROUND=.024,SUNK=.02
  * same line. For each corner `stone` holds the metres along the row, from the front edge to the back
  * and below zero down the front, above the street, and to the nearest end. */
 export function stoneShape(tile:StoneTile){
-  const runs=standing(tile)
+  const runs=tile.stoneRuns??standing(tile)
   if(!runs.length)return
   const position:number[]=[],normal:number[]=[],stone:number[]=[],index:number[]=[]
   for(const run of runs.map(own=>cornered(own,runs,STONE))){

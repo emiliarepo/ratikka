@@ -1,7 +1,9 @@
 import {complete} from '../../core/works.js'
 import * as T from 'three'
 import {trainDesk,trainSeat} from './desk.js'
-import {saloon} from './saloon.js'
+import {furnished,saloon} from './saloon.js'
+import {hallOf,look} from './room.js'
+import {dayIn} from '../saloon/daylit.js'
 import {trainSteps,trainTypes} from './index.js'
 import type {TrainStock} from '../train-type.js'
 import type {Service,VehicleState} from '../artic/index.js'
@@ -20,6 +22,8 @@ export function* runningTrainSteps({line,destination,detail,number}:Service & {n
     lengths.map((length,i)=>doorCentres.filter(z=>Math.abs(z-centres[i])<length/2).length)):undefined
   // Trains are never seen through their windscreens, so the desk shows only to whoever is inside.
   desk?.visible(false)
+  // Its light takes a second to work out, so that is done before somebody steps in.
+  if(detail==='high'&&furnished(trim))for(const [i,{group}] of sections.entries())yield* dayIn(group,hallOf(i,room,leaf),look)
   let rooms:ReturnType<typeof saloon>|undefined
   const local=new T.Vector3()
   const driverEye={section:0,position:new T.Vector3(eye.x,eye.y,eye.z+room.half-nose.tip-lengths[0]/2),yaw:0,pitch:driverSeat.pitch}

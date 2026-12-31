@@ -33,6 +33,8 @@ export function momentOf(hour:number,season:Season,date:Date|undefined,year:numb
   const local=new Date(date.getTime()+ahead*36e5)
   return Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate())+(hour-ahead)*36e5
 }
+/** How far a summer has dried the lawns: 0 until the start of July and 1 from the middle of August. */
+export const drought=(date?:Date)=>date?Math.max(0,Math.min(1,((date.getTime()-Date.UTC(date.getUTCFullYear(),6,1))/864e5)/45)):0
 function sunHeight(hour:number,season:Season,date?:Date){
   const {declination,noon}=sunDay(season,date)
   const latitude=60.17*Math.PI/180

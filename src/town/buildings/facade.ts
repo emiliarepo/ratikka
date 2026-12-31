@@ -712,16 +712,32 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       })
       // The slabs of a suburb: one to a bay and a storey, with a straight open joint around it, and no two of quite the same grey.
       if(aged)If(homes.and(brick.not()).and(era.greaterThanEqual(2)).and(nearby.greaterThan(0)),()=>{
-        const glazed=offset.greaterThan(0).and(field.w.greaterThanEqual(.91)),long=select(glazed,size.x,3.3).toVar(),tall=select(offset.greaterThan(0),size.y,2.9).toVar()
-        const at=vec2(select(glazed,uv.x.mul(size.x),fract(metres.x.div(3.3)).mul(3.3)),select(offset.greaterThan(0),y.mul(size.y),fract(metres.y.div(2.9)).mul(2.9))).toVar()
-        const near=vec2(select(at.x.greaterThan(long.mul(.5)),at.x.sub(long),at.x),select(at.y.greaterThan(tall.mul(.5)),at.y.sub(tall),at.y)).toVar()
-        const bed=groove(near.y,.014,.03,ray.y,metre.y),post=groove(near.x,.012,.03,ray.x,metre.x)
-        const own=hash(vec2(floor(select(glazed,wp.x,metres.x.div(3.3))),floor(select(offset.greaterThan(0),wp.y,metres.y.div(2.9)))).add(seed)).sub(.5).toVar()
-        const open=max(bed.open,post.open).toVar(),rain=exp(max(tall.sub(at.y),0).mul(-3.5)).mul(grit(metres.mul(vec2(5.3,.4))).x).mul(worn)
-        wall.mulAssign(own.mul(select(prefab,.13,.06)).add(1).mul(rain.mul(-.2).add(1).mul(nearby)).add(nearby.oneMinus()))
-        joints?.tint(mix(vec3(1),vec3(.26,.255,.25),open.mul(nearby)))
-        joints?.shade(max(bed.dark,post.dark).mul(inSun).mul(nearby).mul(SHADED))
-        joints?.tilt(vec2(post.lean,bed.lean).mul(.9).mul(nearby))
+        // A blind gable is clad in upright tiles, each fired a little differently.
+        const clad=bool(false).toVar()
+        If(offset.greaterThan(0).and(field.w.greaterThanEqual(.91)).and(wp.y.greaterThanEqual(0)).and(wp.y.lessThan(floorNo)),()=>{
+          const code=openingAt(table,offset.add(int(cell.x.clamp(0,field.w.sub(1))).mul(int(floorNo.add(.5)))).add(int(cell.y))).w
+          clad.assign(code.greaterThan(.002).and(code.lessThan(.006)))
+        })
+        If(clad,()=>{
+          const module=vec2(.3,.6),spot=metres.div(module).toVar(),at=fract(spot.add(.5)).sub(.5).mul(module).toVar()
+          const bed=groove(at.y,.005,.008,ray.y,metre.y),post=groove(at.x,.005,.008,ray.x,metre.x),open=max(bed.open,post.open).toVar()
+          const seen=one.sub(smoothstep(.1,.35,max(metre.x,metre.y))),own=hash(floor(spot.add(.5)).add(seed)).sub(.5).mul(.3).mul(seen)
+          wall.mulAssign(own.mul(nearby).add(1))
+          joints?.tint(mix(vec3(1),vec3(.55),open.mul(nearby)))
+          joints?.shade(max(bed.dark,post.dark).mul(inSun).mul(nearby).mul(SHADED))
+          joints?.tilt(vec2(post.lean,bed.lean).mul(.6).mul(nearby))
+        }).Else(()=>{
+          const glazed=offset.greaterThan(0).and(field.w.greaterThanEqual(.91)),long=select(glazed,size.x,3.3).toVar(),tall=select(offset.greaterThan(0),size.y,2.9).toVar()
+          const at=vec2(select(glazed,uv.x.mul(size.x),fract(metres.x.div(3.3)).mul(3.3)),select(offset.greaterThan(0),y.mul(size.y),fract(metres.y.div(2.9)).mul(2.9))).toVar()
+          const near=vec2(select(at.x.greaterThan(long.mul(.5)),at.x.sub(long),at.x),select(at.y.greaterThan(tall.mul(.5)),at.y.sub(tall),at.y)).toVar()
+          const bed=groove(near.y,.014,.03,ray.y,metre.y),post=groove(near.x,.012,.03,ray.x,metre.x)
+          const own=hash(vec2(floor(select(glazed,wp.x,metres.x.div(3.3))),floor(select(offset.greaterThan(0),wp.y,metres.y.div(2.9)))).add(seed)).sub(.5).toVar()
+          const open=max(bed.open,post.open).toVar(),rain=exp(max(tall.sub(at.y),0).mul(-3.5)).mul(grit(metres.mul(vec2(5.3,.4))).x).mul(worn)
+          wall.mulAssign(own.mul(select(prefab,.13,.06)).add(1).mul(rain.mul(-.2).add(1).mul(nearby)).add(nearby.oneMinus()))
+          joints?.tint(mix(vec3(1),vec3(.26,.255,.25),open.mul(nearby)))
+          joints?.shade(max(bed.dark,post.dark).mul(inSun).mul(nearby).mul(SHADED))
+          joints?.tilt(vec2(post.lean,bed.lean).mul(.9).mul(nearby))
+        })
       })
       // A ledge that stands out by `out` metres: its face, the dark line under it, and the shadow that it throws down the wall.
       const ledge=(down:F,tall:F,out:F,colour:V3,span:F,built=false)=>{

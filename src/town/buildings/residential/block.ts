@@ -15,8 +15,8 @@ const enamel=[0x3f7474,0x3f7474,0x3f7474,0x97563f,0x97563f,0x78899a,0x78899a]
 const fronts=[0xe2dfd6,0xe2dfd6,0xb9bfbf,0x8f9a9b,0xd8c9a8,0x5d676b,0xb06a50]
 
 // Balcony stacks, glazed stairs, canopies and roof edges for a dressed block.
-// Bays come from the same layout as its windows.
-export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],pitched:boolean,flats?:Balcony[]){
+// Bays come from the same layout as its windows. A house with `towers` gets its balconies elsewhere.
+export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],pitched:boolean,flats?:Balcony[],towers=false){
   if(b.kind!=='apartment'&&b.kind!=='modern')return
   const {planes,edges,levels,step}=layout({...b,kind:b.kind,mesh:false})
   if(levels<3)return
@@ -33,8 +33,8 @@ export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],p
     // The wall faces (-dz,dx), and z grows southwards.
     // Homes face the sun. Stairs and front doors take the shaded side.
     const outward=middle.dx
-    if(Math.abs(outward)>.15?outward<0:middle.dz<0)stairs(b,p,tile,near,solids,panes,levels,step)
-    else if(b.seed%5)balconies(b,p,tile,near,solids,panes,levels,step,seed,flats)
+    if(Math.abs(outward)>.15?outward<0:middle.dz<0)stairs(b,p,tile,near,solids,panes,levels,step,towers)
+    else if(!towers&&b.seed%5)balconies(b,p,tile,near,solids,panes,levels,step,seed,flats)
   }
 }
 
@@ -153,7 +153,7 @@ function balconies(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],pane
   }
 }
 
-function stairs(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],levels:number,step:number){
+function stairs(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],levels:number,step:number,towers:boolean){
   const cx=tile.x+96,cz=tile.z+96,n=Math.max(1,Math.round((p.hi-p.lo)/21)),door=Math.floor(p.count*.51)
   const trim=b.postwar?0x8b9392:metal
   for(let k=0;k<n;k++){
@@ -163,6 +163,8 @@ function stairs(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:I
     // Keep off the recessed balconies. At the door, cover the recess instead.
     const recess=(at:number)=>(at+b.seed%251)%3===0
     if(i!==door&&recess(i))i+=i+1<p.count?1:-1
+    // Its tower stands there.
+    if(towers&&recess(i))continue
     const u=p.lo+(i+.5)*p.pitch,half=recess(i)?p.pitch*.44:Math.min(.95,p.pitch*.3)
     const wall=fitsWallSpan(b,p,cx,cz,u,half,b.base+step,b.base+step*2)
     if(!wall)continue

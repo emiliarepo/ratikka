@@ -5,7 +5,7 @@ import {trodden} from '../ground/wear.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
-  select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3} from 'three/tsl'
+  select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
@@ -14,6 +14,7 @@ import {rockAt} from '../ground/rock/field.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
 import type {Low,LowPlants} from './low.js'
+import {bladeColour as colour,bladeTip as tip,drawn,swardPosition,swardSteps,tuftShape} from './sward.js'
 
 export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
@@ -39,9 +40,7 @@ const growth:Record<number,readonly [height:number,share:number]>={
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
-interface Shared {grains:{value:T.Texture};t:F;autumn:F;rain:F;sunDir:V3}
-/** Written by the vertex shader and read for each pixel: the colour, and the height along the blade. */
-const colour=varyingProperty('vec3','bladeColour'),tip=varyingProperty('float','bladeTip')
+interface Shared {grains:{value:T.Texture};t:F;autumn:F;late:F;rain:F;snow:F;sunDir:V3}
 
 function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
   const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
@@ -294,9 +293,18 @@ export function aboveReach(tile:Tile,i:number,k:number,eyeY:number,reach:number)
 
 /** Metres that a blade can stand out from its root, bent by the wind. */
 const LEAN=1.2
+function boxOf(root:Float32Array,kind:Float32Array,n:number){
+  const box=new T.Box3(),at=new T.Vector3()
+  for(let i=0;i<n;i++){
+    box.expandByPoint(at.fromArray(root,i*4))
+    at.y+=kind[i*4]
+    box.expandByPoint(at)
+  }
+  return box
+}
 /** Share the tufts of a cell out between squares, `side` along each side. They keep their random order. The box holds the roots and
  * the height of the blades. */
-export function patchesOf(root:Float32Array,kind:Float32Array,n:number,x:number,z:number,side:number){
+export function patchesOf(root:Float32Array<ArrayBuffer>,kind:Float32Array<ArrayBuffer>,n:number,x:number,z:number,side:number){
   const place=new Uint8Array(n),counts=new Array<number>(side*side).fill(0),at=(v:number)=>Math.min(side-1,Math.max(0,Math.floor(v/CELL*side)))
   for(let i=0;i<n;i++)counts[place[i]=at(root[i*4]-x)*side+at(root[i*4+2]-z)]++
   const patches=counts.map(count=>({count:0,root:new Float32Array(count*4),kind:new Float32Array(count*2),box:new T.Box3()}))
@@ -310,6 +318,16 @@ export function patchesOf(root:Float32Array,kind:Float32Array,n:number,x:number,
   return patches.filter(({count})=>count)
 }
 
+/** Side, height and strand number for every vertex of one tuft. */
+function plainShape(){
+  const outline=[-1,0, 1,0, -.86,.36, .86,.36, -.55,.72, .55,.72, 0,1],shape=new Float32Array(TUFT*21),index:number[]=[]
+  for(let i=0;i<TUFT;i++){
+    for(let j=0;j<7;j++)shape.set([outline[2*j],outline[2*j+1],i],i*21+j*3)
+    index.push(...[0,1,2,2,1,3,2,3,4,4,3,5,4,5,6].map(v=>v+i*7))
+  }
+  return {shape,index}
+}
+
 // Short grass around the eye. Every blade stands on the compiled
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
@@ -318,20 +336,15 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()
-  // Side, height and strand number for every vertex of one tuft.
-  const outline=[-1,0, 1,0, -.86,.36, .86,.36, -.55,.72, .55,.72, 0,1]
-  const shape=new Float32Array(TUFT*21),index:number[]=[]
-  for(let i=0;i<TUFT;i++){
-    for(let j=0;j<7;j++)shape.set([outline[2*j],outline[2*j+1],i],i*21+j*3)
-    index.push(...[0,1,2,2,1,3,2,3,4,4,3,5,4,5,6].map(v=>v+i*7))
-  }
+  // Ultra is built with the graphics it starts with, and so are its blades.
+  const rich=initialLevel.deep,{shape,index}=rich?tuftShape():plainShape()
   const reach=number(0),pixel=number(.001),material=new LitMaterial(({directDiffuse}:Light)=>{
     // Thin leaves glow when the sun is behind them.
     const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).toVar()
     directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
   })
   material.side=T.DoubleSide
-  material.positionNode=bladePosition(shared,pixel,reach)
+  material.positionNode=rich?swardPosition(shared,p=>(texture(shared.grains.value,p.div(256)) as unknown as TextureNode).level(float(0)).x as unknown as F,pixel,reach):bladePosition(shared,pixel,reach)
   // Both faces of a leaf see the same light.
   material.normalNode=normalViewGeometry
   material.colorNode=colour
@@ -352,6 +365,25 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
     laying=undefined
     return rails
   }
+  function plant(cell:Cell,roots:Float32Array<ArrayBuffer>,kinds:Float32Array<ArrayBuffer>,box:T.Box3,count:number,ways?:Float32Array<ArrayBuffer>){
+    const g=new T.InstancedBufferGeometry()
+    g.setAttribute('position',new T.BufferAttribute(shape,3))
+    // The shader makes its own normals. Three still asks for this attribute.
+    g.setAttribute('normal',new T.BufferAttribute(new Float32Array(shape.length),3))
+    g.setIndex(index)
+    g.setAttribute('root',new T.InstancedBufferAttribute(roots,4))
+    g.setAttribute('kind',new T.InstancedBufferAttribute(kinds,ways?4:2))
+    if(ways)g.setAttribute('way',new T.InstancedBufferAttribute(ways,4))
+    g.instanceCount=count
+    // Blades lean out of their patch, up to about their own height.
+    g.boundingSphere=box.getBoundingSphere(new T.Sphere())
+    g.boundingSphere.radius+=LEAN
+    const mesh=new T.Mesh(g,material)
+    mesh.receiveShadow=true
+    mesh.matrixAutoUpdate=false
+    cell.patches.push({mesh,box,count})
+    group.add(mesh)
+  }
   function* fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>){
     const x=i*CELL,z=k*CELL,cell:Cell={patches:[],x:x+CELL/2,z:z+CELL/2}
     if(low&&reach.value===REACH){
@@ -363,26 +395,14 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
     let green=false
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
     if(!green)return cell
+    if(rich){
+      const map=(yield* tracks())(i,k),grown=yield* swardSteps(tile,i,k,coverOf(tile,i,k,walked,removed(tile),taken),map,map.length?railSquares(x,z,map):undefined,GRAVEL)
+      if(grown.n)plant(cell,grown.root.slice(0,grown.n*4),grown.kind.slice(0,grown.n*4),boxOf(grown.root,grown.kind,grown.n),grown.n,grown.way.slice(0,grown.n*4))
+      return cell
+    }
     const {n,root,kind}=yield* sowSteps(tile,i,k,(yield* tracks())(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68,!initialLevel.compact)
     if(!n)return cell
-    for(const {count,root:roots,kind:kinds,box} of patchesOf(root,kind,n,x,z,reach.value===REACH?1:PATCHES)){
-      const g=new T.InstancedBufferGeometry()
-      g.setAttribute('position',new T.BufferAttribute(shape,3))
-      // The shader makes its own normals. Three still asks for this attribute.
-      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(shape.length),3))
-      g.setIndex(index)
-      g.setAttribute('root',new T.InstancedBufferAttribute(roots,4))
-      g.setAttribute('kind',new T.InstancedBufferAttribute(kinds,2))
-      g.instanceCount=count
-      // Blades lean out of their patch, up to about their own height.
-      g.boundingSphere=box.getBoundingSphere(new T.Sphere())
-      g.boundingSphere.radius+=LEAN
-      const mesh=new T.Mesh(g,material)
-      mesh.receiveShadow=true
-      mesh.matrixAutoUpdate=false
-      cell.patches.push({mesh,box,count})
-      group.add(mesh)
-    }
+    for(const {count,root:roots,kind:kinds,box} of patchesOf(root,kind,n,x,z,reach.value===REACH?1:PATCHES))plant(cell,roots,kinds,box,count)
     return cell
   }
   function drop(key:string,cell:Cell){
@@ -397,8 +417,10 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
 
   function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,radius:number,season?:Season){
     if(radius!==reach.value){clear();reach.value=radius}
-    group.visible=radius>0&&season!=='winter'
-    low?.show(group.visible&&radius===REACH)
+    // In winter only dry stalks stand out of the snow.
+    const winter=season==='winter'
+    group.visible=radius>0&&(rich||!winter)
+    low?.show(group.visible&&!winter&&radius===REACH)
     if(!group.visible){clear();return}
     const eye=camera.position
     pixel.value=2/(camera.projectionMatrix.elements[5]*Math.max(1,innerHeight*devicePixelRatio))
@@ -437,13 +459,16 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
     for(const [key,cell] of cells){
       const d=Math.hypot(cell.x-eye.x,cell.z-eye.z)
       if(d>radius+CELL*1.6){drop(key,cell);continue}
-      cell.low?.update(eye)
+      if(cell.low){
+        cell.low.group.visible=!winter
+        cell.low.update(eye)
+      }
       for(const {mesh,box,count} of cell.patches){
         // The shader takes a blade down to nothing at the end of its reach.
         mesh.visible=radius<REACH?box.distanceToPoint(eye)<radius:d<radius+CELL*.75
         // Blades are in random order, so a prefix is an even thinning.
         const edge=d-CELL*.75
-        mesh.geometry.setDrawRange(0,15*(radius<REACH?6:edge<13?TUFT:edge<26?3:1))
+        mesh.geometry.setDrawRange(0,rich?drawn(edge):15*(radius<REACH?6:edge<13?TUFT:edge<26?3:1))
         mesh.geometry.instanceCount=radius<REACH?count:Math.ceil(count*(1-.72*T.MathUtils.smoothstep(d,8,REACH)))
       }
     }

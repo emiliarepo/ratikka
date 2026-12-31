@@ -15,6 +15,8 @@ const IRON=vec3(.074,.066,.058)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
 const AGED=vec3(.58,.575,.545)
 const CONCRETE=vec3(.091,.083,.0565),RUST=vec3(.066,.045,.025),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
+/** How much paler dust and years of sun make dry asphalt by day. It gives back a tenth of the light then, and half as much when wet or by lamplight. */
+const PALE=.6
 /** The slots of a grate end before its frame, in metres from the middle. */
 const FRAME=.19
 /** Metres from the eye beyond which nobody can tell what lies in the road. */
@@ -75,7 +77,7 @@ export type Iron=ReturnType<typeof ironAmong>
 /** What people repaired in the asphalt, from `packMarks`. Every edge is as sharp as the pixel is small, and fades before it could flicker:
  * `x` and `y` say how far the place moves from one pixel to the next. `rough` is noise some centimetres wide. */
 function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
-  const tone=float(1).toVar(),tar=float(0).toVar(),smooth=float(0).toVar(),iron=float(0).toVar(),metal=vec3(0).toVar(),lean=vec2(0).toVar()
+  const tone=float(1).toVar(),tar=float(0).toVar(),smooth=float(0).toVar(),iron=float(0).toVar(),metal=vec3(0).toVar(),lean=vec2(0).toVar(),warm=float(0).toVar()
   const strip=float(0).toVar(),slab=vec3(0).toVar()
   const near=smoothstep(82,FAR,reach).oneMinus().toVar()
   marksAt(p,reach,({kind,value,seed,t,side,half,at})=>{
@@ -130,7 +132,7 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       tar.assign(max(tar,select(open,0,band)))
       tone.mulAssign(select(open,band.mul(-.62),0).add(1))
     }).Else(()=>{
-      const {plate,cast,disc}=ironwork(kind.equal(LID),half,at,foot,rough)
+      const lid=kind.equal(LID),{plate,cast,disc,far}=ironwork(lid,half,at,foot,rough)
       plate.mulAssign(near)
       // Bitumen and wet dirt lie around the frame.
       const ring=disc(.41,.1).mul(near).sub(plate).max(0)
@@ -138,14 +140,16 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       tar.assign(max(mix(tar,0,plate),ring.mul(.4)))
       metal.assign(mix(metal,cast,plate))
       iron.assign(max(iron,plate))
+      // Water that runs below keeps three lids in four warm, some of them more.
+      warm.assign(max(warm,smoothstep(.3,seed.mul(.5).add(.42),far.add(rough.sub(.5).mul(.22))).oneMinus().mul(select(lid.and(seed.greaterThan(.25)),1,0))))
     })
   })
-  return {tone,tar,smooth,iron,metal,lean,strip,slab}
+  return {tone,tar,smooth,iron,metal,lean,strip,slab,warm}
 }
 
 type Repaired=ReturnType<typeof repaired>
 /** Asphalt that nobody ever cut. */
-const untouched=():Repaired=>({tone:float(1).toVar(),tar:float(0).toVar(),smooth:float(0).toVar(),iron:float(0).toVar(),metal:vec3(0).toVar(),lean:vec2(0).toVar(),strip:float(0).toVar(),slab:vec3(0).toVar()})
+const untouched=():Repaired=>({tone:float(1).toVar(),tar:float(0).toVar(),smooth:float(0).toVar(),iron:float(0).toVar(),metal:vec3(0).toVar(),lean:vec2(0).toVar(),strip:float(0).toVar(),slab:vec3(0).toVar(),warm:float(0).toVar()})
 
 export interface Place {
   /** The plain colour of asphalt. */
@@ -165,16 +169,17 @@ export interface Place {
 /** The asphalt of a carriageway on Ultra, for the ground and for the decks of bridges, so that one road goes on over the other. Make it outside
  * every branch and `lay` it where there is asphalt. */
 export function carriageway(){
-  const albedo=vec3(0).toVar(),lean=vec2(0).toVar(),height=float(.6).toVar(),polish=float(0).toVar(),tar=float(0).toVar(),iron=float(0).toVar()
+  const albedo=vec3(0).toVar(),lean=vec2(0).toVar(),height=float(.6).toVar(),polish=float(0).toVar(),tar=float(0).toVar(),iron=float(0).toVar(),warm=float(0).toVar()
   function lay({base,p,x,y,reach,speck,patina,scatter,drift,fines,gutter,water,snow,night,deck,tyres=float(1)}:Place){
     const clean=water.oneMinus().toVar(),wide=max(length(x),length(y)),traffic=(deck??rutAt(p).rg).toVar(),mark=traffic.x,oil=smoothstep(.03,.33,traffic.y)
     const lanes=smoothstep(38,51,distance(cameraPosition.xz,p)).oneMinus().mul(smoothstep(.45,1.4,wide).oneMinus()).mul(snow.oneMinus()).mul(tyres).toVar()
     // No two tyres run on quite the same line, so a lane has no edge.
     const wheel=smoothstep(.1,.7,mark.add(speck.sub(.5).mul(.12)).add(patina.sub(.5).mul(.24))).mul(lanes).toVar()
-    const {tone,tar:sealed,smooth,iron:plate,metal,lean:edges,strip,slab}=deck?untouched():repaired({p,x,y,reach,rough:speck.mul(.6).add(patina.mul(.4))})
+    const {tone,tar:sealed,smooth,iron:plate,metal,lean:edges,strip,slab,warm:thawed}=deck?untouched():repaired({p,x,y,reach,rough:speck.mul(.6).add(patina.mul(.4))})
     polish.assign(mark.mul(lanes))
     tar.assign(sealed)
     iron.assign(plate)
+    warm.assign(thawed)
     // The road ages in broad fields, and dust and drops of tar lie on it.
     const age=patina.mul(.55).add(scatter.mul(.45)).sub(.5),grain=fines.b.sub(.5).mul(.4).add(speck.sub(.5).mul(.17))
     const colour=base.mul(AGED).mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1)).toVar()
@@ -198,7 +203,7 @@ export function carriageway(){
     tar.mulAssign(strip.oneMinus())
     // By day the dry road is pale with dust. By night and in rain it is what lies below.
     const dusty=clean.mul(night.oneMinus()),shoulder=gutter.mul(.37)
-    const dust=age.mul(.36).add(grain).add(.13).add(gutter.mul(smoothstep(.46,.79,fines.r.mul(.6).add(speck.mul(.4)))).mul(1.6)).sub(shoulder)
+    const dust=age.mul(.36).add(grain).add(PALE).add(gutter.mul(smoothstep(.46,.79,fines.r.mul(.6).add(speck.mul(.4)))).mul(1.6)).sub(shoulder)
     const bare=age.mul(1.14).add(polish.mul(.16)).sub(.17).sub(shoulder)
     colour.mulAssign(max(.28,mix(bare,dust,dusty).add(1)))
     colour.mulAssign(tar.mul(-.78).add(1))
@@ -209,5 +214,5 @@ export function carriageway(){
     lean.mulAssign(iron.oneMinus())
     tar.assign(max(tar.mul(iron.oneMinus()),polish.mul(.36)))
   }
-  return {albedo,lean,height,polish,tar,iron,lay}
+  return {albedo,lean,height,polish,tar,iron,warm,lay}
 }

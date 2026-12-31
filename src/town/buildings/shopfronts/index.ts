@@ -9,13 +9,14 @@ import {LitMaterial,SheenMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {tradeOf,TRADES} from './room.js'
 import {NEXT,TAPED,shopPane} from './pane.js'
+import {looksOf} from './looks.js'
 import {makeAtlas,tileLabels,type AtlasUV,type Note} from './atlas.js'
 import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,shopDoor,shopsOf,streetSign,styleOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
 import {closedShops,type SkyUniforms} from '../../../render/weather.js'
-import type {Tile} from '../../ground/spatial.js'
+import type {Building,Tile} from '../../ground/spatial.js'
 import {createFitter,shifting,type Fitter,type createUnits} from '../residential/units.js'
 import {ageOf,type Age} from '../residential/sashes.js'
 import {HEAD,fitOut,houseDoor,type Cut,type Place} from './fitout.js'
@@ -28,13 +29,12 @@ import {billow} from './cloth.js'
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
 type Atlas=Pick<ReturnType<typeof makeAtlas>,'panes'|'notes'> & {
-  label(name:string,bg:number,serif?:boolean):{uv:AtlasUV;blank:AtlasUV;aspect:number;ink:Batch}
+  label(name:string,bg:number,face?:number):{uv:AtlasUV;blank:AtlasUV;aspect:number;ink:Batch}
 }
 
 const ivory=0xf6f3df, bronze=0xbd9254, iron=0x203138, stone=0x73695d
 /** What the models are made of. */
 const granite=0x9c9793,zinc=0x868a8d,linen=0xdad1c2
-const colors=[0x23504b,0x293f56,0x71372e,0x453531,0x723745]
 
 /** Shop windows and signs, each with a sheet of drawings of its own. */
 class PrintMaterial extends LitMaterial {
@@ -108,6 +108,28 @@ function batch(moving=false,cloth=false){
   return {quad,mesh,with(next?:{place:Place;back?:number}){own=next}}
 }
 
+type Corners=readonly (readonly [x:number,z:number])[]
+/** Whether a room with these corners lies in its house and meets no other. If so, it is taken. */
+type Free=(room:Corners)=>boolean
+function within(ring:Corners,[x,z]:readonly [number,number]){
+  let inside=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [a,b]=ring[i],[c,d]=ring[j]
+    if(b>z!==d>z&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
+  }
+  return inside
+}
+/** Whether a line along one of the sides parts two rooms. */
+const apart=(one:Corners,two:Corners)=>[one,two].some(([[x,z],...rest])=>rest.slice(0,2).some(([u,v])=>{
+  const span=(room:Corners)=>room.map(([a,b])=>a*(u-x)+b*(v-z)),p=span(one),q=span(two)
+  return Math.min(...p)>=Math.max(...q)||Math.min(...q)>=Math.max(...p)
+}))
+export const claim=(rings:Building['rings'],taken:Corners[]):Free=>room=>{
+  if(!room.every(p=>rings.some(polygon=>polygon.filter(ring=>within(ring,p)).length%2===1))||taken.some(other=>!apart(room,other)))return false
+  taken.push(room)
+  return true
+}
+
 function display(kind:string,i:number,seed:number){
   switch(kind){
     case 'pub': return i%2?14:2
@@ -122,7 +144,7 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number}){
+function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free){
   const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
@@ -158,8 +180,8 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     box(x,y,d+.066,.024,h,.024,bronze)
     for(const s of [-1,1])box(x,y+s*h*.38,d+.046,.018,.03,.046,iron)
   }
-  function text(name:string,x:number,y:number,d:number,w:number,h:number,bg:number,serif?:boolean){
-    const s=atlas.label(name,bg,serif)
+  function text(name:string,x:number,y:number,d:number,w:number,h:number,bg:number,face=0){
+    const s=atlas.label(name,bg,face)
     panel(x,y,d,Math.min(w,h*s.aspect),h,0xffffff,s.uv,s.ink)
   }
   /** What stands for a real front from afar: the bars, boards and paint of scripts/models/shops.py without their mouldings. */
@@ -201,7 +223,9 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
   }
   // Let the sill follow the ground while the head of the glass stays level.
   const datum=row.shops[0]?.store?Math.max(...row.shops.map(s=>s.y)):0
+  const looks=looksOf(row.shops)
   for(const [section,shop] of row.shops.entries()){
+    const look=looks[section]
     const {x,y,width:w,kind,name}=shop
     const rise=shop.store?datum-y:0
     const seed=Number(shop.id.slice(1))%5
@@ -210,15 +234,16 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const goods=shop.store&&kind==='shop'?['books','clothes','florist'][(seed+Math.floor(section/2))%3]:kind
     const food=eatery(kind),code=tradeOf(goods,seed)+(Number(shop.id.slice(1))*.618+(shop.store?x*.27:0))%1*.98
     const awning=awned(shop,address,detailed)
-    const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[style]
+    const {paint,face}=look
     // Wood mullions divide cafés and bookshops into narrow bays. A
     // dress window needs a wider, uninterrupted view of the display.
     const timber=food||kind==='books'||kind==='bakery'
     const span=(initialLevel.compact?2.5:timber?2.28:3.26)*(.87+address%7*.045)
     const left=x-w/2
-    const panes=Math.max(1,Math.round(w/span)),own=frontLights(row,shop),shuts=own[0][1]
+    const panes=Math.max(1,Math.round(w/span)),own=frontLights(row,shop),shuts=own[0][1],lit=shuts+2*look.light
     lights.push(...own)
-    const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count:panes,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,shuts,
+    const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count:panes,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,shuts,look,chance:code%1,
+      depth:(from,to)=>free?.([-1,1].flatMap(s=>[from,to].map(d=>{const [px,,pz]=pt(x+s*(w/2-.03),0,-d);return [px,pz] as const})))??false,
       door:shopDoor(row,shop),spot:(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]}):undefined
     const cuts=real?.cuts.map(u=>x+u)??Array.from({length:panes+1},(_,i)=>left+i*w/panes),count=cuts.length-1
     const frame=timber?0x49332b:iron
@@ -240,8 +265,9 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const [s,t,r,v]=atlas.panes[pane]
       const crop=(seed+i*3)%5*.009
       // The window sheet is twice as wide as it is high. Crop equal pixel distances.
-      print.with(real&&{place:real,back:real.back})
-      panel(u,y+1.52+rise/2,.10,bay-(real?0:.12),2.38+rise,0xffffff,[s+crop,t,r,v-2*crop],print,shuts,
+      // Behind a real front with a room of its own there is nothing to paint.
+      print.with(real&&(real.back?{place:real,back:real.back}:{place:real}))
+      panel(u,y+1.52+rise/2,.10,bay-(real?0:.12),2.38+rise,0xffffff,[s+crop,t,r,v-2*crop],print,lit,
         {x0:cuts[i]-left+.06,x1:cuts[i+1]-left-.06,y0:.33,y1:2.71,width:w+NEXT*i,code})
       // Notices stay on the inside of the glass.
       print.with(real&&{place:real,back:.205})
@@ -275,6 +301,13 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     // Neighbouring store sections share a jamb. Extend it down to the
     // lower of the two sills instead of drawing two coincident boxes.
     const first=shop.store&&section?1:0
+    const door=near&&!shop.store?shopDoor(row,shop):undefined
+    if(door&&(seed+section+address)%3){
+      // Somebody wrote it by hand, so it hangs a little askew.
+      const {uv,w:wide,h:tall}=atlas.notes.scrawls[(address+section*2+seed)%atlas.notes.scrawls.length],u=door.x+door.side*.09,h=y+1.5,lean=(address%5-2)*.012
+      print.with(real&&{place:real,back:.205})
+      print.quad(pt(u-wide/2,h-tall/2-lean,.106),pt(u+wide/2,h-tall/2+lean,.106),pt(u+wide/2,h+tall/2+lean,.106),pt(u-wide/2,h+tall/2-lean,.106),0xffffff,uv,shuts,{...noRoom,code:TAPED})
+    }
     if(!real)for(let i=first;i<=count;i++){
       const u=cuts[i]
       const next=shop.store&&i===count?row.shops[section+1]:undefined
@@ -318,16 +351,16 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       }
       continue
     }
-    const sign=name.toLocaleUpperCase('fi')
+    const sign=look.capitals?name.toLocaleUpperCase('fi'):name
     if(!real){
       box(x,y+3.01,.26,w,.59,.22,paint)
       panel(x,y+3.27,.266,w,.029,bronze)
       panel(x,y+2.75,.266,w,.029,bronze)
     }
     // It stays in its place, but loses its ground to the board of the model.
-    const {ink}=atlas.label(sign,paint,food)
+    const {ink}=atlas.label(sign,paint,face)
     ink.with(real&&{place:real,back:0})
-    text(sign,x,y+3.005,.27,w-.28,.47,paint,food)
+    text(sign,x,y+3.005,.27,w-.28,look.capitals?.47:.55,paint,face)
     ink.with()
     if(near&&awning&&!real){
       const stripes=style===3?1:Math.round(w/(.34+style*.055))|1
@@ -344,13 +377,13 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     }
     solid.with()
     // A double-sided projecting blade, high enough for the pavement below. It hangs beside the board with the name, not in front of it.
-    const beside=near&&w>(detailed?2.25:4)?[1,-1].map(side=>x+(address%2?side:-side)*(w/2+.14)).find(u=>u>.2&&u<length-.2&&
+    const beside=near&&look.blade&&w>(detailed?2.25:4)?[1,-1].map(side=>x+(address%2?side:-side)*(w/2+.14)).find(u=>u>.2&&u<length-.2&&
       ![...row.shops,...row.doors].some(o=>o!==shop&&Math.abs(o.x-u)<('width' in o?o.width/2:1)+.1)):undefined
     if(beside!==undefined){
       const u=beside,h=y+3.03
       box(u,h+.41,1.24,.055,.056,1.06,iron)
       box(u,h,1.21,.075,.72,.92,paint)
-      const s=atlas.label(sign,paint,food)
+      const s=atlas.label(sign,paint,face)
       for(const side of [-1,1]){
         const v=u+side*.041,a=.75+side*.41,b=.75-side*.41
         const rise=Math.min(.21,.41/s.aspect)
@@ -444,21 +477,22 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   }
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>{
+    const rooms:Corners[]=[],walls=tile.buildings.flatMap(b=>{
       const address=addressOf(b)
       const age=typeof b.kind==='string'?ageOf(b.kind,finite(b.year)?b.year:null):undefined,house=age&&finite(b.seed)?{age,seed:b.seed}:undefined
-      return shopsOf(data,tile,b).map(row=>({row,address,house}))
+      const free=claim(b.rings,rooms)
+      return shopsOf(data,tile,b).map(row=>({row,address,house,free}))
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
     const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
-    const tileAtlas:Atlas={panes:atlas.panes,notes:atlas.notes,label(name,bg,serif){
-      const {page,...place}=labels.label(name,bg,serif)
+    const tileAtlas:Atlas={panes:atlas.panes,notes:atlas.notes,label(name,bg,face){
+      const {page,...place}=labels.label(name,bg,face)
       const ink=pages[page]??=batch(!!units)
       return {...place,ink}
     }}
-    for(const {row,address,house} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house)
+    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7

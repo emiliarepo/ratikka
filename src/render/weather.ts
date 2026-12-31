@@ -10,6 +10,7 @@ import type {Hollow} from './gpu/cut-map.js'
 import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
+import {dying} from './calm.js'
 import {falling,rainfall,wetness} from './wetness.js'
 import type {Squall} from './wind.js'
 import {awake,waking,wakes} from './lit-windows.js'
@@ -29,6 +30,7 @@ import {skyLight} from './sky-light.js'
 import {openSky,snowCaps,straight} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
+import {packAt} from './pack.js'
 import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
@@ -86,6 +88,8 @@ export interface SkyTime {
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const pi=Math.PI
+/** The share of the dust near the ground that is left at a clear noon. Ultra keeps a quarter, so that the end of a street is a tenth paler, as in crisp Helsinki air. */
+const CRISP=initialLevel.passes===3?.23:.03
 const UP=v3(0,1,0)
 /** The light of a station deep underground. */
 const ROOM={fill:2.5,develop:1}
@@ -205,7 +209,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   unaided:number(),
   /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */
   held:colour(),
-  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
+  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),/** How much of the sea in a sheltered bay carries drifting ice. */pack:number(),
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   /** The share of the lamps in homes and in offices that burn at this hour. */
@@ -256,7 +260,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,swells,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,mirror,sun,renderer})
+  const {water,swells,lift,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,drift:land.drift,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -358,6 +362,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       u.cloud.value=cloud
       u.mist.value=mist
       u.snow.value=season==='winter'?1:0
+      u.pack.value=season==='winter'?packAt(date,spell):0
       u.closed.value=closedShops(hour)
       u.awake.value.set(...awake(hour))
       waking.value=wakes(hour)
@@ -602,7 +607,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       streetHaze=mix(streetHaze,wet.city,washed)
       // The ground mist pass ends at 2.6 km. On a clear day leave
       // distance scattering to the continuous fog shared by all surfaces.
-      if(lighting?.post)u.air.value=mix(u.air.value*(1-.97*visibility),wet.street,washed)
+      if(lighting?.post)u.air.value=mix(u.air.value*(1-(1-CRISP)*visibility),wet.street*(initialLevel.passes===3?1+.7*(1-u.falling.value)*(1-u.snow.value):1),washed)
       streetAir=u.air.value
       if(gloom){
         fill.intensity*=1-.74*gloom
@@ -673,6 +678,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       // Update the direction between whole-second palette samples.
       sunPosition(hour,season,u.sunDir.value,date)
     }
+    dying(d.y,wind)
     if(renderer.shadowMap.enabled){
       // Match the orthographic light camera's lookAt basis. Quantising
       // world X/Z instead changes the depth-map sample phase while driving.
@@ -691,7 +697,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,clouds,water,swells,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end
