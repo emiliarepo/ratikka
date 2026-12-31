@@ -67,7 +67,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun}:Swept
     // Near the stone it loses its thickness slowly, so its rim is no line but a strip of slush in patches.
     const worked=old?plain.mul(min(abs(plain).div(.05),1).mul(.74).add(.26)):plain
     // New snow lies on all of it, and the first wheels and feet press it down.
-    return mix(worked,max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),fresh)
+    return mix(worked,max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(old?.037:.024)),fresh)
   }
   const high=height(here,lump).toVar(),slope=vec2(0).toVar()
   If(reach.lessThan(44).and(seen.greaterThan(0)),()=>{
@@ -104,6 +104,8 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun}:Swept
   if(old){
     // What wheels leave between them has been ground up with sand for weeks.
     tone.mulAssign(smoothstep(.02,.16,here.r).mul(pavement.oneMinus()).mul(fresh.oneMinus()).mul(-.3).add(1))
+    // The first wheels and boots press new snow into ice, which is darker than powder.
+    tone.mulAssign(smoothstep(.04,.45,mix(here.r,here.g.mul(.6),pavement)).mul(blot.g.mul(.5).add(.75)).mul(fresh).mul(-.26).add(1))
     // Exhaust, grit and salt stain what lies for weeks, here more and there less.
     tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())))
     // The last centimetres are slush: grey and soaked, and brown in patches where wheels throw the dirt of the street on it. Here a hand of it

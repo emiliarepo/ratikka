@@ -7,7 +7,7 @@ import type {Heap} from '../web/life/winter/banks.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 startGraphics(5)
-const {createWinterDay,fresh,meltwater}=await import('../web/render/winter-day.js')
+const {createWinterDay,fresh,laden,meltwater,SUNKEN}=await import('../web/render/winter-day.js')
 const {blanket}=await import('../web/vehicles/cars/blanket.js'),{coachworks}=await import('../web/vehicles/cars/coachwork.js')
 const {skyUniforms}=await import('../web/render/weather.js')
 const {wheelTracks}=await import('../web/town/ground/ruts.js')
@@ -20,6 +20,21 @@ function pass(day:ReturnType<typeof createWinterDay>,minutes:number,sky:Sky,hz=1
   for(let i=0;i<minutes*60*hz;i++)day.step(1/hz,sky)
   return fresh.value
 }
+
+test('snow stays on signs and boughs for hours after the street is clear, and some of it all winter',()=>{
+  const day=createWinterDay()
+  day.step(0,winter(9,'clouds'))
+  assert.equal(laden.value,SUNKEN)
+  day.step(0,winter(9,'snow'))
+  pass(day,5,winter(9,'snow'))
+  assert.equal(laden.value,1)
+  assert.equal(pass(day,25,winter(10,'clouds')),0)
+  assert.ok(laden.value>.8,'half an hour later it still lies there')
+  pass(day,240,winter(12,'clouds'),1)
+  assert.equal(laden.value,SUNKEN)
+  day.step(1,{...winter(12,'clouds'),season:'spring'})
+  assert.equal(laden.value,0)
+})
 
 test('snowfall buries a street in minutes, and ploughs, wheels and feet need longer to bring the stone back',()=>{
   const day=createWinterDay()

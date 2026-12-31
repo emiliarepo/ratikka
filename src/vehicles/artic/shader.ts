@@ -19,8 +19,8 @@ import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/s
 import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,gleaming,lampsByDay,mirrored,nestled,roomLight,ruling,sheet,streaking,toDoor,toEntry} from '../saloon/daylit.js'
 import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
-import {beaded,carRain,onWall,streaked} from './weather.js'
-import {PANEL,bentRay,dragged,evenPanel,glossy,heading,lines,sunIn,vivid} from './polish.js'
+import {beaded,carRain,hanging,onWall,streaked} from './weather.js'
+import {PANEL,bentRay,deepened,dragged,evenPanel,glossy,heading,lines,sunIn,vivid,wetNight} from './polish.js'
 import {modelled} from '../../render/models.js'
 import {lying} from '../../render/materials.js'
 import {flowing,rivulets} from '../../render/rain/walls.js'
@@ -80,8 +80,9 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
     a.assign(min(.89,rim.mul(.27).add(mix(.50,.70,pane.live))))
     if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
       // A true mirror needs the share that glass has: little of what falls straight on it, and most along the side.
-      const share=pow(one.sub(facing.clamp(0,1)),5).mul(.86).add(.12).toVar()
-      reflected.assign(mix(reflected,vivid(reflected,one),daylight.oneMinus().mul(.45)))
+      const share=pow(one.sub(facing.clamp(0,1)),5).mul(.8).add(mix(.12,.19,daylight)).toVar()
+      // By day the street stands in far more light than the saloon, and a picture shows both alike.
+      reflected.assign(mix(reflected.mul(daylight.mul(.5).add(1)),vivid(reflected,one),daylight.oneMinus().mul(.45)))
       a.assign(share.mul(.62).add(.38))
       sum.assign(lit.mul(.05).add(reflected.mul(share)).div(a))
       // Rain on the outside of the pane: round drops and rivers before the lit saloon.
@@ -499,15 +500,15 @@ const saloon=seen((sum,light)=>{
         lean.assign(run.lean)
         cover.assign(run.cover.mul(wet))
       })
-      const {ray,facing}=bentRay({normal:normalView,p,along,panel:select(numbered.greaterThan(.5),numbered,evenPanel(p.z)),run:{lean,cover}})
+      const {ray,facing}=bentRay({normal:normalView,p,along,panel:select(numbered.greaterThan(.5),numbered,evenPanel(p.z)),aged:valmet,run:{lean,cover}})
       // On a round edge a pixel holds a whole street, and one lamp of it would sparkle.
       const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
       // Dirt lies over the clear coat and takes its shine.
       const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(openSky).toVar()
       const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning)),dark).toVar()
-      street.addAssign(lines(ray,p.y).mul(dark))
+      street.addAssign(lines(ray,p.y,along).mul(dark))
       const sunlit=smoothstep(.12,.5,max(light.directDiffuse.r,max(light.directDiffuse.g,light.directDiffuse.b)).div(max(rgb.r,max(rgb.g,rgb.b)).max(.03))).mul(daylight)
-      sum.assign(sum.mul(skirt).mul(.9).mul(share.oneMinus()).add(street.mul(share)).add(sunIn(ray,sunlit).mul(share)))
+      sum.assign(sum.mul(skirt).mul(.9).mul(wetNight(p.y,dark)).mul(deepened(rgb,daylight,mix(.65,.75,calm))).mul(share.oneMinus()).add(street.mul(share)).add(sunIn(ray,sunlit).mul(share)))
     }).Else(rough)
   })
   // The desk and the bulkhead of the old tram screen its cab floor from both the sky and the saloon.
@@ -520,6 +521,8 @@ const saloon=seen((sum,light)=>{
     If(length(positionView).lessThan(9),()=>{sum.assign(beaded(sum,sky,p,at,flat))})
     const run=rivulets(at,p.y,pixel)
     sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
+    // Where the roof ends over the windows of the X54, the X34 and the old tram. At night the drops hold the light of the street.
+    If(length(positionView).lessThan(7),()=>{sum.assign(hanging(sum,sky.add(vec3(.5,.41,.28).mul(daylight.oneMinus())),p,along,mix(mix(2.737,2.692,calm),3.0115,valmet),flat,drag))})
   })
 })
 

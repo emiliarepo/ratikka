@@ -32,6 +32,13 @@ export async function askForDevice(gpu:Pick<GPU,'requestAdapter'>|undefined,opti
   return Promise.race([ask().catch((fault:unknown)=>({why:`${waiting} refused, ${String(fault).slice(0,120)}`})),giveUp()])
 }
 
+/** Whether this page can hope for WebGPU. An adapter that says nothing for `limit` still counts, as `askForDevice` waits longer. */
+export async function offersWebGPU(gpu:Pick<GPU,'requestAdapter'>|undefined,options:Wish={},limit=1500){
+  if(!gpu)return false
+  try{return await Promise.race([gpu.requestAdapter(options).then(adapter=>!!adapter),rest(limit).then(()=>true)])}
+  catch{return false}
+}
+
 /** A device should say when it is lost. In Safari it can stay silent when the graphics process ends, and from then on
  * refuses to start any work, which no device in order ever does. Ask once more after `again`, then tell. */
 export function noticeDeath(device:Pick<GPUDevice,'createCommandEncoder'>,dead:(why:string)=>void,again=1000){

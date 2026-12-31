@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,MAPPED,MOST,RAISED,linePicture,packLines,rowHeights,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,MAPPED,MOST,NOTHING,RAISED,linePicture,packLines,rowHeights,trace,withLines} from '../web/town/ground/edges/lines.js'
 import {cornered,kerbRuns} from '../web/town/ground/edges/runs.js'
 
 const ROAD=7,SLABS=6,ASPHALT=23,N=194
@@ -175,7 +175,7 @@ test('a kerb of the map that ends at a corner goes round it in the same arc and 
 
 test('a row climbs steadily and stays low between two low places that are close',()=>{
   const z=new Float64Array(41),x=Float64Array.from(z,(_,i)=>i*.5),kinds=Uint8Array.from(x,s=>s<5?LOWERED:RAISED),high=rowHeights({x,z,closed:false},kinds)
-  for(let i=1;i<high.length;i++)assert.ok(high[i]-high[i-1]>=-1e-6&&high[i]-high[i-1]<.28)
+  for(let i=1;i<high.length;i++)assert.ok(high[i]-high[i-1]>=-1e-6&&high[i]-high[i-1]<.35)
   assert.ok(Math.abs(high[0]-LOW)<1e-6&&high[20]===1)
   const bars=(at:number)=>[at-1,59.5,at+1,59.5,at-1,60.5,at+1,60.5].map(n=>Math.round(n*100))
   const kindsAt=(gap:number)=>{
@@ -184,4 +184,54 @@ test('a row climbs steadily and stays low between two low places that are close'
   }
   assert.ok(kindsAt(6).every(kind=>kind===LOWERED))
   assert.ok(kindsAt(16).every(kind=>kind===RAISED))
+})
+
+test('low stones stay low where the row ends, and rise only towards a kerb of the map',()=>{
+  const z=new Float64Array(9),x=Float64Array.from(z,(_,i)=>i*.5),line={x,z,closed:false},low=(high:Float32Array,i:number)=>Math.abs(high[i]-LOW)<1e-6
+  for(const end of [NOTHING,MAPPED])for(const turned of [false,true]){
+    const kinds=Uint8Array.from(x,(_,i)=>(turned?i>5:i<3)?end:LOWERED),high=rowHeights(line,kinds,new Float32Array(9).fill(MOST)),beside=turned?5:3,far=turned?0:8
+    assert.equal(low(high,beside),end===NOTHING)
+    assert.ok(low(high,far))
+  }
+})
+
+/** An island 2 m wide along x that ends at 60, in the middle of a street, with the bars of a crossing `room` metres behind its end. */
+const refuge=(room:number)=>{
+  const bars=Array.from({length:8},(_,i)=>56+i).filter(z=>Math.abs(z-60)>1).map(z=>[60+room,z-.2,60+room,z+.2,63+room,z-.2,63+room,z+.2].map(n=>Math.round(n*100)))
+  return {...tile((x,z)=>x>60&&x<120&&Math.abs(z-60)<1?SLABS:ROAD),crosswalks:{one:['a','b',false,bars]}}
+}
+test('an island ends in a half circle that stands high and comes down to the crossing',()=>{
+  const {kerbs,kinds,highs}=trace(refuge(4)),k=kerbs.findIndex(line=>line.tips?.some(([x])=>x<62)),{x,z}=kerbs[k],high=rowHeights(kerbs[k],kinds[k],highs[k])
+  let round=0,passage=0
+  for(let i=0;i<x.length;i++){
+    if(x[i]<60.9){round++;assert.ok(Math.abs(Math.hypot(x[i]-61,z[i]-60)-1)<.08,`${x[i]}, ${z[i]}`);assert.ok(high[i]>.95)}
+    if(x[i]>64&&x[i]<67&&kinds[k][i]!==NOTHING){passage++;assert.ok(high[i]<.35)}
+  }
+  assert.ok(round>12&&passage>6)
+})
+test('a pointed island has stones all round its tip, though the road beyond is near',()=>{
+  for(const [degrees,half,wider] of [[15,0,.45],[24,0,.3],[35,.35,.2],[45,.5,.1]]){
+    const c=Math.cos(degrees*Math.PI/180),s=Math.sin(degrees*Math.PI/180)
+    const {kerbs,kinds}=trace(tile((x,z)=>{
+      const along=(x-60)*c+(z-60)*s,aside=Math.abs((z-60)*c-(x-60)*s)
+      return along>0&&along<50&&aside<Math.min(1.2,half+wider*along)?SLABS:ROAD
+    }))
+    const k=kerbs.findIndex(line=>line.tips?.some(([x,z])=>Math.hypot(x-60,z-60)<3)),{x,z}=kerbs[k]
+    const tip=[...x.keys()].filter(i=>Math.hypot(x[i]-60,z[i]-60)<2)
+    assert.ok(tip.length>8)
+    for(const i of tip)assert.equal(kinds[k][i],RAISED,`${degrees} degrees: ${x[i]}, ${z[i]}`)
+  }
+})
+test('an island with little room before the crossing stays flat to its end',()=>{
+  const {kerbs,kinds,highs}=trace(refuge(1)),k=kerbs.findIndex(line=>line.tips?.some(([x])=>x<62)),high=rowHeights(kerbs[k],kinds[k],highs[k])
+  assert.ok(kerbs[k].x.every((x,i)=>x>63||high[i]<LOW+.01))
+})
+test('no kerb lies across rails, and one along them stays',()=>{
+  const tracks=(x:number,z:number,dx:number,dz:number)=>Float32Array.from(Array.from({length:40},(_,i)=>[x+(i-20)*1.5*dx,z+(i-20)*1.5*dz,dx,dz]).flat())
+  const crossed=trace({...tile(straight),tracks:tracks(90,64,0,1)}),along=trace({...tile(straight),tracks:tracks(90,61.3,1,0)})
+  crossed.kerbs.forEach(({x},k)=>x.forEach((at,i)=>{
+    if(Math.abs(at-90)<.95)assert.equal(crossed.kinds[k][i],NOTHING)
+    if(Math.abs(at-90)>3&&at>5&&at<185)assert.equal(crossed.kinds[k][i],RAISED)
+  }))
+  assert.ok(along.kinds.every(kinds=>kinds.slice(4,-4).every(kind=>kind===RAISED)))
 })

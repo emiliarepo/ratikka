@@ -1,9 +1,11 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,Float32BufferAttribute,MeshBasicMaterial,OneMinusSrcAlphaFactor,SrcAlphaFactor,ZeroFactor,type BufferGeometry,type Material,type Mesh} from 'three'
-import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,step,varying,vec4} from 'three/tsl'
+import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,sin,smoothstep,step,varying,vec3,vec4} from 'three/tsl'
 import {rime} from '../../../render/frost.js'
 import {THIN} from '../../../render/gpu/marks.js'
 import {NEEDLES,frosts} from '../../../render/rime.js'
+import {cleared,laden} from '../../../render/winter-day.js'
+import {SNOW} from '../../../render/materials.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {packPiece} from '../../../render/packed.js'
@@ -232,14 +234,17 @@ const moving=initialLevel.detail===2,PIECE=initialLevel.deep?3:5
 const CONTACT=.016
 function wireMaterial(){
   const m=new LitMaterial(),wire=attribute<'vec4'>('wire','vec4')
-  const place=moving?positionGeometry.add(lift(positionGeometry)).toVar():positionGeometry,sight=cameraPosition.sub(place)
+  // A roll of snow stands on every wire that no tram scrapes. It is higher than wide, so it grows upwards. Where a wire is steep it falls off.
+  const bears=step(.0005,abs(abs(wire.w).sub(CONTACT))),flat=smoothstep(.45,.8,length(wire.xz).div(max(length(wire.xyz),.0001)))
+  const roll=cleared?laden.sub(.3).max(0).mul(.034).mul(bears).mul(flat).mul(sin(positionGeometry.x.mul(1.7).add(positionGeometry.z.mul(2.3))).mul(.3).add(.8)).toVar():undefined
+  const hung=moving?positionGeometry.add(lift(positionGeometry)):positionGeometry,place=roll?hung.add(vec3(0,roll.mul(.5),0)).toVar():moving?hung.toVar():hung,sight=cameraPosition.sub(place)
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
   // Ultra finds the points between those it draws, so a wire is as fine there as the screen.
   const share=initialLevel.passes===3?ultraShare:1
   const pixel=max(.00001,depth.mul(2*share).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
   const white=frosts()?rime.mul(step(.0005,abs(abs(wire.w).sub(CONTACT)))).toVar():float(0)
-  const radius=abs(wire.w).mul(frosts()?white.mul(1.3).add(1).mul(THICK):THICK),width=max(radius.div(pixel),1)
+  const bare=abs(wire.w).mul(frosts()?white.mul(1.3).add(1).mul(THICK):THICK),radius=roll?bare.add(roll.mul(.5)):bare,width=max(radius.div(pixel),1)
   const span=width.add(1)
   m.side=DoubleSide
   m.vertexColors=true
@@ -254,7 +259,12 @@ function wireMaterial(){
   m.normalNode=positionViewDirection
   if(frosts()){
     m.vertexColors=false
-    m.colorNode=mix(attribute<'vec3'>('color','vec3'),NEEDLES,varying(white))
+    const iced=mix(attribute<'vec3'>('color','vec3'),NEEDLES,varying(white))
+    if(roll){
+      // The wire itself is the lowest part of what one sees.
+      const up=varying(across.y.mul(sign(wire.w)).sign()),share=varying(roll.div(radius.mul(2)))
+      m.colorNode=mix(iced,vec3(...SNOW),smoothstep(-.25,.25,up.mul(.5).add(.5).sub(share.oneMinus())).mul(smoothstep(0,.25,share)))
+    }else m.colorNode=iced
   }
   const distance=abs(varying(sign(wire.w).mul(span)))
   const edge=distance.sub(varying(width))

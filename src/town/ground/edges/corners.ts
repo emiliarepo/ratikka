@@ -46,6 +46,68 @@ export function sharp({x,z,closed}:Line):number[]{
     return closed&&found.length===1||i-before>=4&&after-i>=4
   })
 }
+/** How many points before and after the end of an island its own shape is not followed: the map draws it as a crooked tip. */
+export const TIP=4
+/** Metres that the end of an island may lie beside the nearest point of the map, of which there is one every half a metre. */
+const ASTRAY=.65
+/** The numbers of the points at which an evenly spaced line goes round the narrow end of an island and comes back: the middle of what lies foremost there. */
+export function ends({x,z,closed}:Line):number[]{
+  const n=x.length,size=closed?n-1:n,found:number[]=[]
+  if(n<=17)return found
+  const at=(i:number):Spot=>{const k=closed?(i%size+size)%size:i;return [x[k],z[k]]}
+  /** How far out a point lies on the end of an island. */
+  const out=(i:number)=>{
+    if(!closed&&(i<8||i>=n-8)||Math.min(...at(i))<=3||Math.max(...at(i))>=189)return
+    const p=at(i-TIP),q=at(i+TIP),a=way(at(i-8),p),b=way(q,at(i+8))
+    // The paving lies to the right, so the line comes back on that side.
+    if(Math.abs(turnOf(a,b))<=2.1||turnOf(a,way(p,q))<=.3||Math.hypot(q[0]-p[0],q[1]-p[1])>=2.8)return
+    const u=way([0,0],[a[0]-b[0],a[1]-b[1]])
+    return (at(i)[0]-(p[0]+q[0])/2)*u[0]+(at(i)[1]-(p[1]+q[1])/2)*u[1]
+  }
+  // A ring begins anywhere, also in the middle of an end.
+  let first=0
+  while(closed&&first<size&&out(first)!==undefined)first++
+  let group:[number,number][]=[]
+  for(let i=first;i<=first+size;i++){
+    const far=i<first+size?out(i):undefined
+    if(far!==undefined){group.push([i,far]);continue}
+    if(!group.length)continue
+    const most=Math.max(...group.map(([,far])=>far)),top=group.filter(([,far])=>far>most-.1)
+    const middle=top[top.length>>1][0]%size
+    if(found.every(other=>Math.min(Math.abs(middle-other),closed?size-Math.abs(middle-other):n)>=9))found.push(middle)
+    group=[]
+  }
+  return found.sort((a,b)=>a-b)
+}
+/** The half circle round the end of an island, between the two sides that lead to it and away. It reaches as far as the `tip` of the map does. An end cut off askew
+ * has none: its circle would lie far from its `own` edge. */
+export function capped(first:readonly Spot[],second:readonly Spot[],tip:Spot,own:readonly Spot[]){
+  const n=first.length
+  if(n<TIP+3||second.length<TIP+3)return
+  const p=first[n-1-TIP],q=second[TIP],a=way(p,first[n-2]),b=way(second[1],q)
+  const u=way([0,0],[a[0]-b[0],a[1]-b[1]]),w:Spot=[-u[1],u[0]],on=([x,z]:Spot,[c,d]:Spot)=>x*c+z*d
+  const lean=Math.atan2(on(a,w),on(a,u))
+  if(Math.abs(lean)>.6)return
+  // Across the island at a place along its axis: the two sides.
+  const left=(t:number)=>on(p,w)+(t-on(p,u))*Math.tan(lean),right=(t:number)=>on(q,w)-(t-on(q,u))*Math.tan(lean),half=(t:number)=>(right(t)-left(t))/2
+  const top=on(tip,u),radius=Math.max(.3,half(top)*Math.cos(lean)/(1-Math.sin(lean)))
+  if(radius>1.4)return
+  let along=top-radius
+  if(half(along)*Math.cos(lean)<radius-.01){
+    // Too pointed for its own circle: go back to where one fits.
+    if(lean<.05)return
+    along=top+(half(top)-radius/Math.cos(lean))/Math.tan(lean)
+  }
+  if(along<Math.max(on(p,u),on(q,u))-1)return
+  const aside=(left(along)+right(along))/2,centre:Spot=[u[0]*along+w[0]*aside,u[1]*along+w[1]*aside],turn=Math.PI-2*lean,steps=Math.ceil(radius*turn/.08)
+  const round=Array.from({length:steps+1},(_,k):Spot=>{
+    const by=turn*k/steps,c=Math.cos(by)*radius,s=Math.sin(by)*radius
+    return [centre[0]+a[1]*c+a[0]*s,centre[1]-a[0]*c+a[1]*s]
+  })
+  if(round.some(([x,z])=>own.every(([u,v])=>Math.hypot(x-u,z-v)>ASTRAY)))return
+  const keeps=([c,d]:Spot)=>([x,z]:Spot)=>(x-centre[0])*c+(z-centre[1])*d>.02||Math.hypot(x-centre[0],z-centre[1])>4
+  return {round,before:keeps([-a[0],-a[1]]),after:keeps(b)}
+}
 /** The arc between two smooth pieces that end and begin at a corner, and which points of either stay. Their last metre is not used, as the map cuts corners off there. */
 export function joined(first:readonly Spot[],second:readonly Spot[],corner:Spot){
   const n=first.length,a=way(first[n-4],first[n-2]),b=way(second[1],second[3]),turn=turnOf(a,b)
