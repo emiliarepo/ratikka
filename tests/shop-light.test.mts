@@ -6,7 +6,7 @@ import {startGraphics} from '../web/render/levels.js'
 import {valueOf} from './tsl-value.mjs'
 
 startGraphics(5)
-const {Lamplight,MOST,WINDOW}=await import('../web/render/gpu/lamplight.js'),{fades,past}=await import('../web/render/gpu/panes.js'),{window}=await import('../web/render/optics/lamps.js')
+const {Lamplight,MOST,WINDOW}=await import('../web/render/gpu/lamplight.js'),{fades,gleam,past}=await import('../web/render/gpu/panes.js'),{window}=await import('../web/render/optics/lamps.js')
 const {createShopShade,nearest}=await import('../web/render/optics/shop-shade.js'),{frontLights}=await import('../web/town/buildings/shopfronts/model.js')
 
 type P=readonly [number,number,number]
@@ -95,4 +95,25 @@ test('a long front is one lamp, and a square of a busy street keeps its street l
     return i%2?Math.floor(both/1024):both%1024
   })
   assert.ok(ids.includes(0))
+})
+
+test('dry stone shows a lit front as brightly as the exact sum over its glass, within a third',()=>{
+  const unit=(v:P):P=>{const d=Math.hypot(...v);return [v[0]/d,v[1]/d,v[2]/d]},dot=(a:P,b:P)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+  const wide=4.6,tall=1.2,n:P=[0,1,0]
+  const exact=(z:number,v:P,rough:number)=>{
+    const a=rough**4
+    let sum=0
+    for(let i=0;i<90;i++)for(let j=0;j<60;j++){
+      const at:P=[((i+.5)/45-1)*wide,1.5+((j+.5)/30-1)*tall,z],far=dot(at,at),l=unit(at),h=unit([l[0]+v[0],l[1]+v[1],l[2]+v[2]]),nl=dot(n,l),nv=dot(n,v),nh=dot(n,h)
+      const smooth=(x:number)=>Math.sqrt(x*x*(1-a)+a),d=a/(Math.PI*(nh*nh*(a-1)+1)**2),g=.5/(nl*smooth(nv)+nv*smooth(nl))
+      sum+=(.04+.96*(1-dot(v,h))**5)*d*g*nl*l[2]/far*4*wide*tall/5400
+    }
+    return sum
+  }
+  for(const [z,back] of [[3,2],[5,4],[8,6],[12,6]] as const)for(const rough of [.4,.52,.7]){
+    const v=unit([0,1.7,-back]),found=valueOf(gleam(vec3(0,1.5,z),vec3(...n),vec3(...v),float(wide),float(tall),float(rough)))[0],right=exact(z,v,rough)
+    assert.ok(Math.abs(found/right-1)<1/3,`${z} m, roughness ${rough}: ${found} for ${right}`)
+  }
+  // With the glass behind the eye there is next to nothing.
+  assert.ok(valueOf(gleam(vec3(0,1.5,5),vec3(...n),vec3(...unit([0,1.7,4])),float(wide),float(tall),float(.52)))[0]<.006)
 })
