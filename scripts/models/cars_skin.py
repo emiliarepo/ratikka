@@ -168,11 +168,14 @@ class Skin:
         plane += style.get('ledge_', .013)*smooth((k-line)/.032)+style.get('sill', .011)*smooth((k-foot)/.034)
         # Nose and tail are smooth.
         plane *= smooth((self.l-abs(z)-.12)/.4)
-        flare = style.get('flare', .034)
+        if self.tall:
+            # The side of a van is one sheet: nearly flat, with a soft bow under its crease. Hollows would bend the street it shows.
+            plane = style.get('bow', .012)*clamp((line-k)/line)**2
+        flare, wide = style.get('flare', .034), style.get('lip', .075)
         out = 0
         for a, flare in zip(self.axles, (flare, flare+style.get('hips', 0))):
             d = math.hypot(z-a, y-self.r)
-            out += flare*math.exp(-((d-self.arch)/.075)**2) if d > self.arch else flare
+            out += flare*math.exp(-((d-self.arch)/wide)**2) if d > self.arch else flare
         return max(0, under+lean+plane+style.get('flare', .034)*.75-out)
 
     def end(self, y, top, rear):

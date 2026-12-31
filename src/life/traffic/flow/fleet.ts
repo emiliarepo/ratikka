@@ -109,7 +109,7 @@ function bus(near:boolean){
 }
 const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0xa1493f,0xc9ced1,0x5a6067]
 
-export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;pitch?:number;bend?:number;braking?:boolean;signal?:number;d:number}
+export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;pitch?:number;bend?:number;braking?:boolean;signal?:number;d:number;tilt?:number;lean?:number}
 // The order of the shapes below. Cars come first.
 const CARS=coachworks.length,VAN=CARS,LORRY=CARS+1,TRAILER=CARS+2,BUS=CARS+3,TRACTOR=CARS+4
 const shapes:Readonly<Record<Exclude<Make,'car'>,number>>={van:VAN,lorry:LORRY,artic:TRAILER,bus:BUS}
@@ -414,6 +414,9 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       if(!close&&!wholeAll(shape,artic,level))return
       // The body swings on its springs. The wheels and the shade stay on the road, and a trailer only leans.
       const lean=close?.lean??0,tilt=pitch+(artic?0:close?.dive??0)
+      // The pictures before are looked up where the body really was.
+      car.tilt=tilt
+      car.lean=lean
       const shone=headlit(night),litLens=T.MathUtils.smoothstep(shone,.04,.45)
       const signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0
       const best=close&&type==='car'?sculpt(shape,h,close,a.d):undefined
