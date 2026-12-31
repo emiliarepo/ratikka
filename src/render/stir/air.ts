@@ -27,7 +27,7 @@ const CALMS=.95,SETTLES=1.7
 const LAYS=.1,SWEPT=.02,WEARS=900
 
 /** One stiff piece of a vehicle: its middle, which way it goes, half its length and width, its metres a second, and how much air it moves: 1 for a tram. */
-export interface Passer {x:number;z:number;tx:number;tz:number;half:number;wide:number;speed:number;bulk:number;/** Whether it is the first or the last piece. */nose:boolean;tail:boolean}
+export interface Passer {x:number;z:number;tx:number;tz:number;half:number;wide:number;speed:number;bulk:number;/** Whether it is the first or the last piece. */nose:boolean;tail:boolean;/** It pushes a blade. */plough?:unknown}
 
 /** Whether anything here may answer to a passing vehicle: on High and Ultra. */
 export const stirs=()=>!initialLevel.compact&&initialLevel.detail===2

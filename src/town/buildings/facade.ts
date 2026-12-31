@@ -10,8 +10,9 @@ import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,inverseSqrt,ivec2,length,luminance,max,min,mix,mod,normalLocal,
   normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4,ceil} from 'three/tsl'
+import {blizzard,drivenColour,plastered} from '../../render/blizzard.js'
 import {addLamplight} from '../../render/lamplight.js'
-import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
+import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,SNOW,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
@@ -1213,6 +1214,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             })
             if(aged)reflected.assign(throughGlass(reflected))
             reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
+            // In a snowstorm glass mirrors the grey that drives past it, and farther off that is all it shows.
+            if(!initialLevel.compact)If(blizzard.on.greaterThan(0),()=>{reflected.assign(mix(reflected,drivenColour(u.hazeTint).mul(.8),blizzard.on.mul(smoothstep(4,60,dist).mul(.45).add(.5))))})
             const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
             // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
             const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).mul(initialLevel.deep?mainsAt(positionWorld.xz):1).toVar()
@@ -1778,6 +1781,16 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(night)))
       })
     }).Else(()=>{roofs(colour)})
+    if(deep)If(blizzard.deep.greaterThan(0).and(house.x.greaterThanEqual(0)),()=>{
+      const white=plastered(surface,normalWorldGeometry,glassShare).toVar()
+      colour.assign(mix(colour,vec3(...SNOW).mul(.94),white))
+      glow.mulAssign(white.oneMinus())
+      // Far off a dark pane is lost in the grey, and only a warm lamp behind one comes through.
+      const warm=smoothstep(.08,.35,glow.r.sub(glow.b).div(glow.r.max(.0001))),gone=smoothstep(35,110,length(surface.sub(cameraPosition))).mul(glassShare).mul(blizzard.on)
+      glow.mulAssign(warm.oneMinus().mul(gone).mul(-.75).add(1))
+      rough.assign(mix(rough,.93,white))
+      relief.mulAssign(white.mul(.7).oneMinus())
+    })
     return colour
   })()
   // Every tile takes these very nodes. With a node of its own, Three would write the whole shader once more for each tile.
