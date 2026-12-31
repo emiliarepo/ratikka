@@ -61,9 +61,9 @@ export function blow(seconds:number){
 
 /** The share of a wall that is white with snow which the storm has thrown at it. It holds on the side that faces the wind, in torn patches that follow
  * the rough places of the wall, thickest at the foot and hardly on glass. */
-export function plastered(at:V3,out:V3,glass:F){
+export function plastered(at:V3,out:V3,glass:F,/** A thin post holds more than a wall. */much=1){
   const along=at.x.mul(out.z).sub(at.z.mul(out.x)),read=(metres:number,lean:number)=>texture(grit).sample(vec2(along.add(at.y.mul(lean)),at.y).div(metres*256)) as unknown as Node<'vec4'>
   const faces=smoothstep(.12,.85,dot(out.xz,blizzard.way).negate()).mul(smoothstep(.75,.3,out.y.abs())),rough=read(1.9,.35).x.mul(.42).add(read(.31,.2).y.mul(.36)).add(read(.045,0).z.mul(.22))
-  const holds=faces.mul(min(blizzard.deep.mul(1.35/DEPTH),1)).mul(glass.mul(-.75).add(1)).mul(.62)
+  const holds=faces.mul(min(blizzard.deep.mul(1.35/DEPTH),1)).mul(glass.mul(-.75).add(1)).mul(.62*much)
   return smoothstep(-.05,.07,holds.sub(rough)).mul(step(.001,holds)).mul(.92) as F
 }
