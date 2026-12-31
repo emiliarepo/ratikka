@@ -22,32 +22,6 @@ function draw(g: CanvasRenderingContext2D){
     g.fillStyle=ink
     g.fill()
   }
-  // Opposite rooflines in smoked glass, with long reflected sky streaks.
-  const sky=g.createLinearGradient(0,0,0,340)
-  const stops: [number,string][]=[[0,'#83adc5'],[.36,'#c1d9d4'],[.57,'#668492'],[.79,'#263f4c'],[1,'#577280']]
-  for(const [t,col] of stops)sky.addColorStop(t,col)
-  rect(0,0,1024,340,sky)
-  for(let i=0;i<8;i++){
-    const x=i*143-44,y=80+39*Math.sin(i*2.35)
-    rect(x,y,142,250,['#273e5090','#485b6f91','#855c508c','#3d5d6e91','#67483499'][i%5])
-    rect(x,y,142,6,'#28394788')
-    for(let j=0;j<5;j++)for(let k=0;k<6;k++){
-      rect(x+10+26*j,y+19+32*k,14,23,(j+i*3+k*5)%11?'#18354771':'#f3ce8c88')
-    }
-  }
-  rect(0,197,1024,143,'#10293785')
-  for(let i=0;i<8;i++){
-    rect(19+i*137,153,75,4,'#ffe7aacc')
-    rect(30+i*137,164,50,2,'#ffe7aa80')
-    rect(i*128,0,63,340,'#e1fff80a')
-  }
-  g.save()
-  g.transform(1,0,-.52,1,0,0)
-  for(const x of [104,332,703,981]){
-    rect(x,0,39,340,'#ddffff15')
-    rect(x+46,0,8,340,'#ddffff23')
-  }
-  g.restore()
   rect(0,344,1024,102,'#c72524')
   text('M  Hakaniemi   Hagnäs',452,421,852,'bold 90px Arial','#ffffff')
   rect(910,344,114,102,'#1b5281')

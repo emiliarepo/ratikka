@@ -137,6 +137,9 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed},v.legacy)
   // A day of qa/skies.json. Older builds have none.
   if(s.days)s.days.held=s.photoDays.held=v.air
+  // One day for each weather, and no shower that nobody asked for.
+  if(s.days)s.days.fixed=s.photoDays.fixed=true
+  if(s.passing)s.passing.chance=0
   s.resize()
   s.damp.before=()=>v.wet??0
   // The night of rockets comes by lot. Here it is always on or off.

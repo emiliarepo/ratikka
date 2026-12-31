@@ -60,8 +60,8 @@ export class WoodMaterial extends SheenMaterial {
       const kept=floor(own.x),light=fract(own.x).mul(2),leaf=step(3.5,grain.w).toVar(),place=positionGeometry
       const wide=length(matrix.mul(vec4(1,0,0,0)).xyz).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
       const away=distance(origin.xz,u.eye.xz).toVar(),range=max(length(vec2(away,tall.mul(.4))).mul(float(SMALL).div(tall.max(1)).clamp(1,2.5)).mul(mix(1,u.sparing,initialLevel.deep?smoothstep(BESIDE/2,BESIDE,away):1)),step(own.z,-.5).mul(mix(mix(RINGS[CAST],RINGS[CAST_FAR],step(CASTS,away)),RINGS[CAST-1],glimpsed))).toVar()
-      // Leaves, twigs and last the trunk go one by one while the picture for far away comes in.
-      const lot=select(grain.y.lessThanEqual(0),1,fract(grain.y.mul(91.7))).toVar(),trade=bareTrade(u,phase,away).toVar(),still=smoothstep(trade.mul(1.12).sub(.12),trade.mul(1.12),lot.add(.0001)).toVar()
+      // Leaves, twigs and last the trunk go one by one while the picture for far away comes in. Needles wait until it stands behind them, or they are dots before the sky.
+      const lot=select(grain.y.lessThanEqual(0),1,fract(grain.y.mul(91.7))).toVar(),trade=bareTrade(u,phase,away).toVar(),goes=mix(trade,smoothstep(.4,1,trade),step(1.5,grain.w.abs()).mul(step(3.5,grain.w).oneMinus())).toVar(),still=smoothstep(goes.mul(1.12).sub(.12),goes.mul(1.12),lot.add(.0001)).toVar()
 
       // The gust runs through the crown. The trunk leans, boughs swing, twigs tremble, and each is faster than the last.
       const {sway}=gale(u,origin,phase,tall,place.y),out=matrix.mul(vec4(place.x,0,place.z,0)).xyz.toVar(),blows=blow(origin.xz.add(out.xz)).toVar(),arm=length(out.xz).toVar()
@@ -100,8 +100,9 @@ export class WoodMaterial extends SheenMaterial {
       const radius=grain.x.mul(wide).add(frosts()?rime.mul(flat.sub(needles).sub(leaf)).mul(.0032):0).toVar(),least=range.mul(range.mul(LINE[1]).add(LINE[0])).mul(PIXEL).mul(needles.mul(range).mul(COARSE).add(1)).toVar()
       const there=smoothstep(grain.y.mul(.8).sub(.01),grain.y.add(.01),radius.div(least)).mul(still)
       // A needle ends in a point.
-      // From afar it stands for those beside it, so that the cushions close as they do in the picture.
-      const full=max(radius,least.mul(flat)).mul(there).mul(step(2.5,grain.w).oneMinus()).mul(needles.mul(smoothstep(26,52,away)).mul(mix(2.1,3.6,step(6.5,kept))).add(1)).toVar()
+      // From afar it stands for those beside it, so that the cushions close as they do in the picture. It gets longer more than wider: short wide ones are dots.
+      const full=max(radius,least.mul(flat)).mul(there).mul(step(2.5,grain.w).oneMinus()).mul(needles.mul(smoothstep(26,52,away)).mul(mix(1.7,1.6,step(6.5,kept))).add(1)).toVar()
+      p.addAssign(way.mul(step(2.5,grain.w)).mul(needles).mul(tall).mul(smoothstep(12,45,away).mul(.0075)))
       const toEye=normalize(cameraPosition.sub(p)),across=normalize(cross(way,toEye)).toVar()
       const edge=across.mul(side)
       p.addAssign(mix(way,edge,flat).mul(full))
@@ -214,8 +215,12 @@ export class WoodMaterial extends SheenMaterial {
         const lies=smoothstep(.36,.56,cleared?up.sub(fine.mul(mix(.34,.02,piled))).add(piled.mul(.1)):up.sub(fine.mul(.34)))
         colour.assign(mix(colour,vec3(.8,.85,.92),lies.mul(step(.12,lay.y)).mul(foot(height)).mul(u.broadleaf.oneMinus())))
         // Snow is blown against one side of the trunk, unevenly, and melts back from the bark elsewhere.
-        const blown=smoothstep(.03,-.05,height.sub(south.negate().max(0).mul(.2)).add(rough.mul(.12)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.08)).add(.06))
-        colour.assign(mix(colour,vec3(.62,.67,.74),blown.mul(thick).mul(u.broadleaf.oneMinus())))
+        const heaped=height.sub(south.negate().max(0).mul(.24)).add(rough.mul(.022)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.035)).add(sin(lay.z.mul(17).add(kind.y.mul(40))).mul(.012)).sub(.115).toVar(),blown=smoothstep(.014,-.012,heaped).toVar()
+        // Along its edge the trunk has melted a narrow hollow, where the bark is wet.
+        colour.mulAssign(smoothstep(.11,.01,heaped).mul(thick).mul(u.broadleaf.oneMinus()).mul(-.5).add(1))
+        colour.assign(mix(colour,vec3(.68,.72,.78),blown.mul(thick).mul(u.broadleaf.oneMinus())))
+        // It is a heap and shows none of the bark below it.
+        relief.assign(mix(relief,smoothstep(0,-.05,heaped).mul(.03),blown.mul(thick).mul(u.broadleaf.oneMinus())))
         if(cleared){
           // The storm pressed clumps of it into the bark of the side that it met, more of them low down. They fall off within hours.
           const world=vec4(out,0).mul(cameraViewMatrix).xyz.toVar(),beside=vec2(world.x.mul(laidBy.y).sub(world.z.mul(laidBy.x)).mul(radius).add(kind.y.mul(61)),place.y).toVar()

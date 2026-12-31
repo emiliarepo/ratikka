@@ -64,6 +64,15 @@ test('the bell, the doors and the joints together stay below full scale on every
     assert.ok(bent<1.5*RATE*2*.01,`${stock} ${view} ${bent}`)
   }
 })
+test('an ordinary joint has a hard edge in the cab and not only a thud',()=>{
+  for(const stock of ['x54','valmet'] as const){
+    // Half of the welds of line 12 throw a wheel up harder than this, at 30 km/h. Without the edge the band rises by 6 dB.
+    const {left}=hear(9,t=>{const frame:SoundFrame={stock,view:'cab',speed:8.3,traction:.15};return {...frame,placed:ownTram(frame).map((part,i)=>({...part,knocks:i||Math.round(t*HZ)%15?undefined:[.028,0]}))}})
+    const band=new Band(RATE,950,1.3),edge=left.map(v=>band.run(v)),mean=(from:number,to:number)=>{let sum=0,n=0;for(let t=2;t<8.4;t+=.5,n++)sum+=level(edge,t+from,t+to);return sum/n}
+    const rise=mean(0,.03)-mean(.2,.45)
+    assert.ok(rise>7,`${stock} ${rise}`)
+  }
+})
 test('whoever waits on the platform hears the doors over the fans on the roof',()=>{
   for(const stock of machines){
     const doors=(t:number)=>t<3?0:t<4.2?(t-3)/1.2:t<6?1:Math.max(0,1-(t-6)/1.2),{left}=hear(8,t=>({stock,view:'exterior',distance:5,speed:0,brake:.9,doors:doors(t)}))
@@ -221,7 +230,7 @@ test('no two sweeps of the wiper are alike',()=>{
     let sum=0
     for(let b=0;b<every;b++){
       left.fill(0)
-      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,floor:'stone',roof:0,drum:0,tin:0,wiper:b/every,sweep:1})
+      weather.sheltered(left,right,{still:1,current:0,rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,floor:'stone',roof:0,drum:0,tin:0,wiper:b/every,sweep:1})
       sum+=left.reduce((all,v)=>all+v*v,0)
     }
     return 10*Math.log10(sum)
@@ -329,7 +338,7 @@ test('in the heaviest rain most steps stand out where a small speaker plays them
   const n=14*375,every=206,band=(x:Float32Array)=>{const a=new Band(RATE,500,1.4);return x.map(v=>a.run(v))}
   const weather=new Weather(RATE,new Noise(5)),rain=new Float32Array(n*128)
   for(let b=0;b<n;b++){
-    weather.open({rain:1,wind:.3,snow:0,city:.4,leaves:.2,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1})
+    weather.open({still:1,current:0,rain:1,wind:.3,snow:0,city:.4,leaves:.2,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1})
     rain.set(weather.left,b*128)
   }
   const walk=(wet:number)=>{

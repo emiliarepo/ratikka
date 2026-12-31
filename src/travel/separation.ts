@@ -29,7 +29,7 @@ export interface RoadTram extends Car {
   own?:boolean
   stop?:number
   offset?:number
-  run?:FarRun & {live?:boolean;through?:unknown;layover?:unknown;depart?:readonly number[]}
+  run?:FarRun & {live?:boolean;through?:unknown;layover?:unknown;depart?:readonly number[];arrive?:readonly number[];driven?:readonly unknown[]}
   service?:{run:{depart:readonly number[]};offset:number}
 }
 export interface RoadRoom {

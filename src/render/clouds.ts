@@ -196,7 +196,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   const layer=(p:V3)=>{
     const wide=shape(vec3(p.x.add(p.z),clock.mul(.1),p.z.sub(p.x)),16000).b,mid=shape(vec3(p.x,clock.mul(.1).add(900),p.z),4800).toVar()
     // Wind that grows with the height lays the deck in rolls, which bend and run into each other.
-    const roll=sin(p.x.mul(.83).sub(p.z.mul(.56)).add(wide.sub(.5).mul(1900)).add(mid.b.sub(.5).mul(900)).div(104)).mul(rolls).mul(smoothstep(.35,.7,mid.a)).mul(.2)
+    const roll=sin(p.x.mul(.83).sub(p.z.mul(.56)).add(wide.sub(.5).mul(1900)).add(mid.b.sub(.5).mul(900)).div(150)).mul(rolls).mul(smoothstep(.3,.65,mid.a)).mul(.3)
     return wide.sub(.5).mul(1.3).add(mid.r.sub(.4).mul(mix(1.3,.7,fall))).add(mid.b.sub(.5).mul(.7)).add(.5).add(roll)
   }
   /** Metres that a place lies behind the edge of the front, which has bays and noses. */
@@ -446,8 +446,8 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     rolls.value=day?.rolls??0
     front.value=u.front.value
     deck.value=deckOf(cloud)
-    // The front brings its own deck. The rest of the sky closes when it is overhead.
-    if(front.value<UNSEEN*.9)deck.value*=1-smooth(front.value/3000)
+    // The front brings its own deck. The rest of the sky closes when it is overhead. What the light counts as closed has cloud in it, or it is blank white.
+    if(front.value<UNSEEN*.9)deck.value*=1-smooth(front.value/3000)*(1-u.lid.value)
     calm.value=1-u.folds.value
     // Heaps of fair weather grow over warm ground, and few are left at night. Under rain hang rags.
     const sunned=between(1,between(.45,1,smooth((y+.03)/.22)),smooth((.5-cloud)/.2)),usual=heapsOf(cloud)*sunned

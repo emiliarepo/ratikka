@@ -17,6 +17,7 @@ import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
 import {createAbove} from './above.js'
 import {LEAF} from './lumps.js'
+import {eyeInRoom,roomLights} from './rooms.js'
 import type {Rays} from './rays.js'
 import type {Casters,CasterCity} from './distance.js'
 
@@ -143,19 +144,26 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return seen
   }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
-  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number)=>{
+  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F)=>{
     const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar()
     If(found.greaterThanEqual(0),()=>{
       const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
       If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,n.y.lessThan(-2),q.y))})
+      const dry=indoors?albedo.toVar():albedo
       albedo.mulAssign(float(1).sub(rain.mul(max(n.y,0)).mul(.45)))
       albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
       const off=q.add(n.mul(.12)).toVar(),light=beam.mul(max(0,dot(n,towards))).toVar()
+      // A room has no sky, and no map of the street knows its walls. There `indoors` finds the light and says so.
+      const housed=indoors?indoors(q,n,light):float(0)
+      // Neither snow nor rain falls in there, and its paint is clean. What is lost from wall to wall adds up.
+      if(indoors)albedo.assign(mix(albedo,select(paint.w.lessThan(LEAF+.5),dry,dry.mul(.9/.8)),housed))
+      If(housed.lessThan(.5),()=>{
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
       // Without the lamps on the wall across, the shadow of a tram was black.
       If(night.greaterThan(.01),()=>{light.addAssign(lamplit(off,n))})
       const around=surroundings.at(q.add(n.mul(.6)),n)
       light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      })
       seen.assign(light.mul(albedo))
     }).ElseIf(d.y.lessThan(.35),()=>{
       // Beyond the triangles only the heights from above are known.
@@ -339,7 +347,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     })
     // A grey day has no light of its own to go by: a narrow street in the rain was black under a white sky. So whatever the weather, the eye of Ultra brings a
     // view that drowns or glares back into the range that a film can show. The sky counts for less than the street.
-    if(initialLevel.passes===3)If(night.lessThan(BY_DAY),()=>{
+    if(initialLevel.passes===3)If(night.lessThan(BY_DAY).or(eyeInRoom.greaterThan(0)),()=>{
       const sum=vec2(0).toVar(),size=vec2(maps.lit.size(int(0) as unknown as Node) as unknown as V2).toVar(),shown=wanted.mul(exposure).toVar()
       Loop(PLACES,({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
@@ -348,7 +356,12 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         sum.addAssign(vec2(log2(light.mul(shown).clamp(.004,1.5)),1).mul(counts))
       })
       const mean=exp2(sum.x.div(max(sum.y,1))),lid=sky.u.lid
-      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid)),smoothstep(0,BY_DAY,night).oneMinus().mul(step(PLACES/6,sum.y))))
+      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid)),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
+    })
+    // In a room the eye gets used to the colour of its lamps as well, though not all the way: white plaster stays a little warm.
+    if(initialLevel.passes===3)If(eyeInRoom.greaterThan(0),()=>{
+      const rooms=roomLights(),room=rooms.of(eyeAt).toVar()
+      If(room.greaterThanEqual(int(0)),()=>{white.assign(mix(white,whiteIn(rooms.mean(room,dome(vec3(0,1,0))),WHITE[0]),eyeInRoom))})
     })
     const held=eye.element(int(0))
     held.assign(mix(held,vec4(wanted,white),pace))
@@ -484,7 +497,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   /** Look at the city from above anew, as after a jump. */
   function again(){placed=false;above.stop()}
-  return {update,again,waiting:()=>waiting,ground:above.ground,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
+  /** The light that a window with this sky before it sends in from the way `d`. */
+  const dome=(d:V3)=>domeAt(vec3(d.x,max(d.y,.02),d.z)).mul(mix(.35,1,smoothstep(-.12,.06,d.y)))
+  return {update,again,dome,waiting:()=>waiting,ground:above.ground,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye,...kept?[kept]:[]])(store.value as unknown as {dispose?():void}).dispose?.()

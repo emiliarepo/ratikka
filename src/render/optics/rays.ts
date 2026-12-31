@@ -5,6 +5,7 @@ import {number} from '../gpu/nodes.js'
 import {BRANCH,NAMES,SHAPE} from './tree.js'
 import type {CasterCity} from './distance.js'
 import {LEAF,NEEDLE,type Crowns,type Grown,type Heights,type Lump} from './lumps.js'
+import {litRoots} from './rooms.js'
 import {piecesOf} from './shapes.js'
 
 type F=Node<'float'>
@@ -145,7 +146,7 @@ export function createRays(city:CasterCity){
     return box
   }
   function* housesOf(root:Object3D):Generator<Object3D>{
-    for(const child of root.children)if(child.visible){
+    for(const child of root.children)if(child.visible&&!litRoots().has(child)){
       if(child instanceof Mesh||!wide(boxOf(child)))yield child
       else yield* housesOf(child)
     }
@@ -228,7 +229,11 @@ export function createRays(city:CasterCity){
     const wanted:{name:string;from:object;box:Box3;far:number;lump:()=>Lump}[]=[]
     for(const root of [city.layers.buildings,city.layers.bridges,city.layers.landmarks])if(root instanceof Object3D&&root.visible)for(const child of housesOf(root)){
       const box=boxOf(child),name=child.uuid
-      wanted.push({name,from:child,box,far:box.isEmpty()?Infinity:box.distanceToPoint(eye),lump:()=>({name,pieces:piecesOf(child)})})
+      wanted.push({name,from:child,box,far:box.isEmpty()?Infinity:box.distanceToPoint(eye),lump:()=>({name,pieces:piecesOf(child,litRoots())})})
+    }
+    for(const room of litRoots())if(room.visible&&room.parent){
+      const box=boxOf(room),name=room.uuid
+      wanted.push({name,from:room,box,far:box.isEmpty()?Infinity:box.distanceToPoint(eye),lump:()=>({name,pieces:piecesOf(room,litRoots())})})
     }
     for(const [key,{tile}] of city.active)if(heights(tile)){
       const {x,z,h}=tile,box=new Box3(new Vector3(x,eye.y,z),new Vector3(x+192,eye.y,z+192)),name='ground '+key

@@ -1,7 +1,7 @@
 import {platformPaint} from '../../render/platform-light.js'
 import type {Group} from 'three'
 import {Batch,group,lerp3,xyz,type LinePose,type Point} from '../../render/mesh.js'
-import {accessDeck,deckAt,type Walk} from './access.js'
+import {accessDeck,deckAt,type Access,type Walk} from './access.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import {platformBoard} from './platform-boards.js'
 import {trackBands} from './platform-edge.js'
@@ -17,9 +17,7 @@ const steel=0x46525b,bright=0xa9afb2,concrete=0xb6b8b4,white=0xd9dcda,mesh=0x1b2
 const street=35.05,island=25.6,road=19.96
 /** The middle of the stairs over and under each other, and half of the space between their walls. */
 const STAIR=-.3,WALL=1.56
-/** The lower flight passes through the end wall of the railway bridge. */
-export const lowerStair={id:'w724036619',width:2.8,steps:33,covered:false,
-  points:[xyz(p,STAIR,road,5),xyz(p,STAIR,25.58,25.8)]}
+export const ilmalaLower:Access={id:'w724036619',width:2.8,steps:33,covered:false,points:[xyz(p,STAIR,road,5),xyz(p,STAIR,25.58,25.8)]}
 /** Where the upper stair starts, and where people walk below it to the lower one. */
 const FOOT=35.6,DOOR=[25.75,28.4] as const
 /** The road bridge at the northern stair, and the landing halfway up. */
@@ -94,7 +92,7 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
   path('Ilmalanrinne',5.56,0,[-1.37,road,-12.8],[-1.37,road,-1.24])
   path('Ilmala lower landing',2.93,0,[-2.68,road,-1.24],[-2.68,road,5])
   path('Ilmala stair landing',2.59,0,[.08,road,1.24],[.08,road,5])
-  stairs.push(accessDeck(lowerStair,m))
+  stairs.push(accessDeck(ilmalaLower,m))
   path('w160401171',2.96,53,[STAIR,island,FOOT],[STAIR,street,5.3])
   path('w466101182',2.9,0,[STAIR,street,5.3],[-2.6,street,2.6])
   cuts.push(cutAround(p,-1.38,-3.9,5.7,17.8),cutAround(p,-.25,15.4,4.5,41))

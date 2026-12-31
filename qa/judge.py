@@ -42,6 +42,13 @@ SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {
                    'yellow wall': (.835, .2, .02, .1), 'in the arch': (.96, .38, .03, .05)},
     'doorway': {'paving in the sun': (.4, .78, .1, .1), 'grass': (.1, .62, .06, .05), 'ground in the shade': (.6, .9, .06, .05), 'pillar': (.925, .5, .015, .2)},
 }
+# Rooms of Helsinki Central, each by day and by night.
+HALLS = {
+    'west-hallway': ([-297.7, 5.9, -196.1], [-299.6, 5.4, -220]), 'great-hall': ([-247.7, 6.1, -131.6], [-249.1, 8.6, -101.4]),
+    'long-hall': ([-281.2, 6.1, -140.3], [-242.4, 7.6, -145.9]), 'restaurant': ([-264, 6.1, -127.7], [-280.8, 5.6, -113.8])}
+VIEWS |= {f'{name}-{when}': fly(eye, aim, 66, hour, 'clear', season) for name, (eye, aim) in HALLS.items() for when, hour, season in (('day', 13, 'summer'), ('night', 22, 'winter'))}
+ROOM = {'floor': (.4, .85, .2, .1), 'floor further on': (.45, .62, .1, .04), 'left wall': (.04, .3, .08, .12), 'right wall': (.88, .3, .08, .12), 'above': (.4, .04, .2, .06)}
+SPOTS |= {name: ROOM for name in VIEWS if name.rpartition('-')[0] in HALLS}
 LUM = np.array([.2126, .7152, .0722])
 # Less paint than this is glass, a hole or black rubber, and its light cannot be told from what it mirrors.
 PAINT = .02

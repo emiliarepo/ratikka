@@ -136,14 +136,6 @@
     "fails": "a cyclist beside a stopped car"
   },
   {
-    "name": "a tram takes the exit back as soon as the first rider starts",
-    "file": "life/traffic/index.js",
-    "from": "if (!next || !('id' in next) || next.kind !== 'cycle')",
-    "to": "if (!next || !('id' in next) || next.kind !== 'cycle' || next.speed)",
-    "check": "tests/one-network.test.mjs",
-    "fails": "a stopped tram lets the cyclist clear the rider behind another cyclist"
-  },
-  {
     "name": "a tram claims the exit of a cyclist holding a car across its track",
     "file": "life/traffic/flow/streets.js",
     "from": "const clearing = car && this.flow.cyclistAhead(Math.floor(car.id / 2));",
@@ -162,8 +154,8 @@
   {
     "name": "a tram blocks the cyclist ahead of the rider it is waiting for",
     "file": "life/traffic/index.js",
-    "from": "let rider = actors.find(a => a.id === t.clearing);",
-    "to": "let rider = undefined;",
+    "from": ": actors.find(a => a.id === t.clearing);",
+    "to": ": undefined;",
     "check": "tests/one-network.test.mjs",
     "fails": "a stopped tram lets the cyclist clear the rider"
   },

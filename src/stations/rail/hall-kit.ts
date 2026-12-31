@@ -1,8 +1,9 @@
-import {BufferAttribute,Color,Mesh,MeshBasicMaterial,type Group,type Material,type Texture} from 'three'
+import {BufferAttribute,Color,Mesh,MeshBasicMaterial,type BufferGeometry,type Group,type Material,type Texture} from 'three'
 import {hallLocal,hallWorld,type Area} from '../../town/landmarks/asema/hall-plan.js'
 import {Batch,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {drawnPicture} from '../../render/drawn.js'
 import {initialLevel} from '../../render/levels.js'
+import {LAMPLIGHT} from '../../render/room-light.js'
 import type {Steps} from '../../core/works.js'
 import {stationPrint} from './slabs.js'
 import type {StationBatch} from './station-batch.js'
@@ -44,7 +45,8 @@ export class Skin extends Printed {
   panel(origin:Point,s:Point,t:Point,wide:number,tall:number,ink:Ink,{foot,head,ends}:Edges={},shift:readonly [number,number]=[0,0]){
     const a=this.cuts(wide,!!ends,!!ends),b=this.cuts(tall,!!foot,!!head)
     tint.set(ink as number)
-    const dark=(x:number,y:number)=>(foot&&y<.01?.62:1)*(head&&tall-y<.01?.7:1)*(ends&&(x<.01||wide-x<.01)?.74:1)
+    // Traced light finds the shade of a corner by itself.
+    const dark=(x:number,y:number)=>initialLevel.passes===3?1:(foot&&y<.01?.62:1)*(head&&tall-y<.01?.7:1)*(ends&&(x<.01||wide-x<.01)?.74:1)
     const p=(x:number,y:number):Point=>[0,1,2].map(k=>origin[k]+s[k]*x+t[k]*y) as Point
     for(let i=1;i<a.length;i++)for(let j=1;j<b.length;j++){
       const corners=[[a[i-1],b[j-1]],[a[i],b[j-1]],[a[i],b[j]],[a[i-1],b[j]]] as const,k=this.p.length/3
@@ -89,7 +91,7 @@ export function shopsByDay(root:Group,first:number){
   return (night:number)=>{for(const {color} of rooms)color.setScalar(1-.38*(1-night))}
 }
 /** A lamp for `lightUp`: its place, its strength, and the room that it lights. */
-export interface RoomLamp {u:number;v:number;h:number;power:number;room:Area;ink?:readonly [number,number,number]}
+export interface RoomLamp {u:number;v:number;h:number;power:number;room:Area;ink?:readonly [number,number,number];/** It stands for the light of a window, where nobody hung a lamp. */window?:true}
 const WARM=[1,.9,.74] as const
 /** Paint right beside a lamp keeps its colour: above `KNEE` more light counts for less and less. */
 const KNEE=.72,REST=.42,eased=(light:number)=>light<KNEE?light:KNEE+REST*(1-Math.exp((KNEE-light)/REST))
@@ -100,6 +102,8 @@ const SPILL=.4
  * `one` are closed shapes, whose sides away from a lamp stay dark.
  */
 export function* lightUp({p,c,i}:Batch,lamps:readonly RoomLamp[],ambient:number,one=false):Steps{
+  // Traced light needs the plain paint. There `lampsOn` keeps the light beside it.
+  if(initialLevel.passes===3)return
   const places=lamps.map(l=>({...l,...hallWorld(l.u,l.v),ink:l.ink??WARM}))
   // Every quad owns its four corners.
   for(let q=0;q<i.length;q+=6){
@@ -122,6 +126,25 @@ export function* lightUp({p,c,i}:Batch,lamps:readonly RoomLamp[],ambient:number,
       c[k]*=eased(r);c[k+1]*=eased(g);c[k+2]*=eased(w)
     }
   }
+}
+
+/** The same light beside the colour of a finished shape, for a level that paints with traced light once it is known. */
+export function* lampsOn(geometry:BufferGeometry|undefined,lamps:readonly RoomLamp[],ambient:number,one=false):Steps{
+  if(!geometry||initialLevel.passes<3)return
+  const {position,normal}=geometry.attributes,out=new Float32Array(position.count*3),places=lamps.map(l=>({...l,...hallWorld(l.u,l.v),ink:l.ink??WARM}))
+  for(let k=0;k<position.count;k++){
+    if(k%2400===2399)yield
+    const x=position.getX(k),y=position.getY(k),z=position.getZ(k),nx=normal.getX(k),ny=normal.getY(k),nz=normal.getZ(k),{u,v}=hallLocal(x,z),sum=[ambient,ambient,ambient]
+    for(const l of places){
+      const {room}=l
+      if(u<room.u0-SPILL||u>room.u1+SPILL||v<room.v0-SPILL||v>room.v1+SPILL)continue
+      const dx=l.x-x,dy=l.h-y,dz=l.z-z,far=dx*dx+dy*dy+dz*dz,cos=(dx*nx+dy*ny+dz*nz)/Math.sqrt(far+.01)
+      const f=l.power*(one?Math.max(cos,-.25*cos)*.85+.15:Math.abs(cos)*.8+.2)/(far+2.2)
+      l.ink.forEach((share,i)=>{sum[i]+=f*share})
+    }
+    out.set(sum.map(eased),k*3)
+  }
+  geometry.setAttribute(LAMPLIGHT,new BufferAttribute(out,3))
 }
 
 /** Drawing in metres round a thing: `x` to the right of somebody who stands behind it, `y` up, and `z` to its front. */
