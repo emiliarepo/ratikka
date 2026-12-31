@@ -7,6 +7,10 @@ const {LAMP,ROOM,ROOMS,lightRooms,litRoots,roaming,roomLights,roomRows}=await im
 const {centralRooms,wingRooms,diningLit}=await import('../web/stations/rail/hall-rooms.js')
 const {hallWorld,rooms}=await import('../web/town/landmarks/asema/hall-plan.js')
 const {wing}=await import('../web/town/landmarks/asema/wing-plan.js')
+const {tunnelRooms}=await import('../web/stations/rail/tunnel-rooms.js')
+const {rooms:ways,inCity,walls}=await import('../web/stations/rail/central-tunnel-plan.js')
+const {lamps:tubes}=await import('../web/stations/rail/central-tunnel-light.js')
+const {Faces}=await import('../web/stations/rail/central-tunnel-shell.js')
 const {piecesOf}=await import('../web/render/optics/shapes.js')
 
 const lit=()=>{
@@ -87,4 +91,40 @@ test('people with one kind of light share one shader',()=>{
   const guess=()=>{}
   assert.equal(roaming(guess),roaming(guess))
   assert.notEqual(roaming(guess),roaming(undefined))
+})
+
+test('every wall and every burning lamp of the tunnels lies in a lit room, and each lamp counts once',()=>{
+  const all=tunnelRooms(),holds=(u:number,v:number,h:number)=>{
+    const [x,,z]=inCity(u,v,0)
+    return all.some(r=>{
+      const dx=x-r.x,dz=z-r.z
+      return Math.abs(dx*r.cos-dz*r.sin)<r.u+.3&&Math.abs(dx*r.sin+dz*r.cos)<r.v+.3&&h>r.low-.3&&h<r.high+.3
+    })
+  }
+  assert.ok(all.length<=ROOMS)
+  for(const way of ways){
+    if(way.ceiling(way.outline[0][0])>9)continue
+    for(const {a,b} of walls(way))for(const t of [0,.25,.5,.75,1]){
+      const u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t
+      assert.ok(holds(u,v,way.floor(u))&&holds(u,v,way.ceiling(u)),`${way.id} ${u} ${v}`)
+    }
+  }
+  const spots=all.flatMap(r=>r.sources.map(({at})=>at.join(' ')))
+  assert.equal(new Set(spots).size,spots.length)
+  for(const {u,v,h,power} of tubes)if(power>0)assert.ok(spots.includes(inCity(u,v,h-.03).join(' ')),`${u} ${v}`)
+  // Lamps in the ceiling shine down.
+  for(const {sources} of all)for(const {a,b} of sources)if(a&&b&&!b[1])assert.ok(a[2]*b[0]-a[0]*b[2]<0)
+})
+
+test('a face of the tunnel looks the way it was told, whichever way its corners run',()=>{
+  const root=new Group()
+  for(const corners of [[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],[[0,0,1],[1,0,1],[1,0,0],[0,0,0]]] as const){
+    const faces=new Faces()
+    faces.face(corners,[0,1,0],()=>[0,0],[1,1,1],[1,0])
+    faces.add(root,new MeshLambertMaterial(),'wall')
+  }
+  for(const {geometry} of root.children as Mesh[]){
+    const {position,normal}=geometry.attributes,[a,b,c]=[0,1,2].map(i=>new Vector3().fromBufferAttribute(position,geometry.index!.getX(i)))
+    assert.ok(b.sub(a).cross(c.sub(a)).dot(new Vector3().fromBufferAttribute(normal,0))>0)
+  }
 })

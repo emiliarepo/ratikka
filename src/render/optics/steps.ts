@@ -263,7 +263,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const LINES=2,LOOKS=8,PARTS=32,ROOM=1.2
   const surround=(reach:number)=>Fn(()=>{
     const small=picture('small'),marks=picture('marks'),uv=kept(place).toVar(),z=rangeAt(uv).toVar(),out=vec4(0,0,0,1).toVar()
-    If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
+    // Hands and the desk of a cab are nearer than that. In a hall one may lean against a wall.
+    If(z.lessThanEqual(170).and(z.greaterThanEqual(cells?select(roomShare.greaterThan(0),.2,.6):.6)),()=>{
       const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar(),v=normalize(p.negate()).toVar()
       // While a model takes over from the paint of a wall, the points of both lie side by side at two depths, and each would be a pit to the other.
       const comes=(q:V2)=>swapping(pick(marks,q,space.size).a),own=comes(uv).toVar()

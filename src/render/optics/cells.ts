@@ -21,6 +21,8 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 /** Places in the list of cells, and how many of them a cell may try. */
+/** Metres to the nearest thing that has cells. In a hall one may lean against a wall. */
+const BESIDE=.2
 /** Sizes of the cells in the air of a room that somebody asks for their light, from the finest on. */
 const AIRS=3
 const PLACES=1<<19,TRIES=6
@@ -152,7 +154,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       at.assign(-1)
       const eye=space.ray(uv).mul(away).toVar()
       // The tram takes its own cells along, so they would never last.
-      If(away.greaterThan(.6).and(away.lessThan(600)).and(inOwnCar(eye,away,cinema).not()),()=>{
+      If(away.greaterThan(BESIDE).and(away.lessThan(600)).and(inOwnCar(eye,away,cinema).not()),()=>{
         n.assign(u.world.mul(vec4(space.normalAt(eye,uv),0)).xyz.normalize())
         p.assign(u.world.mul(vec4(eye,1)).xyz)
         const lod=max(0,log2(length(eye).div(NEAR))).toVar(),level=floor(lod).add(step(chance(),fract(lod))).toVar()
