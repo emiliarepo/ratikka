@@ -4,7 +4,7 @@ import {Fn,If,abs,attribute,atan,cameraViewMatrix,faceDirection,float,floor,frac
   positionGeometry,positionLocal,property,sin,smoothstep,step,vec2,vec3,vec4,varyingProperty,fwidth} from 'three/tsl'
 import {GlossMaterial,SheenMaterial} from '../../render/gpu/lit.js'
 import {grain,grain3,speckAt} from '../../render/gpu/grain.js'
-import {steady} from '../../render/gpu/nodes.js'
+import {steady,within} from '../../render/gpu/nodes.js'
 import {streetLight} from '../../render/lamplight.js'
 import {bodyPaint,both,stainedGlass} from '../../render/rainlight/lacquer.js'
 import {tones} from '../../render/rainlight/shaders.js'
@@ -52,8 +52,8 @@ function runs(p:V3,along:F,flat:F,pixel:F){
 
 /** Clear coat over flakes, with all that a road leaves on it. The points know their material, so that a car is one draw. */
 function enamelled(use:Use){
-  const coat=varyingProperty('vec4','sculptCoat'),finish=varyingProperty('vec4','sculptFinish'),kinds=varyingProperty('vec4','sculptKind')
-  const spot=varyingProperty('vec4','sculptSpot'),way=varyingProperty('vec3','sculptWay'),marks=varyingProperty('vec3','sculptMarks'),shine=varyingProperty('vec3','sculptShine')
+  const coat=within('vec4','sculptCoat'),finish=within('vec4','sculptFinish'),kinds=within('vec4','sculptKind')
+  const spot=varyingProperty('vec4','sculptSpot'),way=varyingProperty('vec3','sculptWay'),marks=varyingProperty('vec3','sculptMarks'),shine=within('vec3','sculptShine')
   const film=property('float','sculptFilm'),pixel=length(fwidth(spot.xyz)).toVar('sculptPixel')
   const enamel=kinds.x,bowl=kinds.y,cloth=kinds.z,plate=kinds.w,flake=max(coat.w,0),tyre=step(coat.w,-.5)
   const paint=new SheenMaterial(both(streetLight(),bodyPaint({pane:float(0),occupant:cloth,enamel,lamp:bowl,metal:step(.3,finish.y),flake,film,wet:carRain,open:finish.z})))
@@ -152,7 +152,7 @@ function wiped(x:F,up:F){
 
 /** The windows and the covers of the lamps. Nobody keeps the windows of a parked car clean, and in winter they are white with frost. */
 function glazed(parked:boolean){
-  const stain=varyingProperty('vec4','paneStain'),spot=varyingProperty('vec4','paneSpot'),marks=varyingProperty('vec3','paneMarks'),kinds=varyingProperty('vec4','paneKind')
+  const stain=within('vec4','paneStain'),spot=varyingProperty('vec4','paneSpot'),marks=varyingProperty('vec3','paneMarks'),kinds=within('vec4','paneKind')
   const film=property('float','paneFilm'),through=property('float','paneThrough'),sky=property('float','paneSky'),pixel=length(fwidth(spot.xyz)).toVar('panePixel')
   const glass=new GlossMaterial(both(streetLight(),stainedGlass({through,film,sky})))
   Object.assign(glass,{transparent:true,depthWrite:false,shininess:2600})

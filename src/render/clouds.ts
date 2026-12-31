@@ -186,8 +186,11 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     // Sideways too, or the outline of a ball stays a circle.
     const at=planned.sample(vec3(p.xz.add(vec2(rag.b,rag.a).sub(.5).mul(600)).div(REGION),.5)).level(float(0)).toVar()
     const size=min(at.y.mul(1000),700).toVar(),free=smoothstep(-30,260,p.y).mul(.7).add(.3)
-    const inside=round(p,at).add(big.r.sub(.42).mul(1.35).add(rag.b.sub(.52).mul(mix(1,2.2,fall))).mul(size).mul(free)).toVar(),torn=mix(lift(p.y.div(420)),0,fall).toVar()
+    const inside=round(p,at).add(big.r.sub(.42).mul(1.35).add(rag.b.sub(.52).mul(mix(1,2.2,fall))).mul(size).mul(free)).toVar(),torn=mix(lift(p.y.div(420)),0,fall).toVar(),thin=float(1).toVar()
     if(fine){
+      // What the small grain adds outside the body of a cloud has nothing to hang on. Left as dense as the rest it stood in the blue
+      // as crumbs, so it grows thin and the edge frays.
+      thin.assign(mix(1,smoothstep(-90,240,inside).pow2(),fine.mul(torn)))
       const small=shape(p.sub(rise.mul(1.5)),500).g,tiny=shape(p.sub(rise.mul(2)),170).g
       // Lumps stand out on top. Below, the same grain hangs in shreds.
       const grain=small.sub(.42).mul(430).add(tiny.sub(.42).mul(110)).toVar()
@@ -195,7 +198,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     }
     // The rim is thin, so blue shows through it.
     const body=lift(inside.div(mix(130,300,fall))).toVar()
-    return vec2(pow(body,1.6).mul(smoothstep(0,120,p.y.add(big.b.sub(.5).mul(130)))).mul(mix(1,.4,fall)),inside)
+    return vec2(pow(body,1.6).mul(thin).mul(smoothstep(0,120,p.y.add(big.b.sub(.5).mul(130)))).mul(mix(1,.4,fall)),inside)
   }
 
   const phase=(c:F,g:number)=>float(1-g*g).div(pow(float(1+g*g).sub(c.mul(2*g)),1.5))
