@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,MAPPED,MOST,RAISED,linePicture,packLines,rowHeights,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,MAPPED,MOST,NOTHING,RAISED,linePicture,packLines,rowHeights,trace,withLines} from '../web/town/ground/edges/lines.js'
 import {cornered,kerbRuns} from '../web/town/ground/edges/runs.js'
 
 const ROAD=7,SLABS=6,ASPHALT=23,N=194
@@ -184,4 +184,13 @@ test('a row climbs steadily and stays low between two low places that are close'
   }
   assert.ok(kindsAt(6).every(kind=>kind===LOWERED))
   assert.ok(kindsAt(16).every(kind=>kind===RAISED))
+})
+
+test('low stones stay low where the row ends, and rise only towards a kerb of the map',()=>{
+  const z=new Float64Array(9),x=Float64Array.from(z,(_,i)=>i*.5),line={x,z,closed:false},low=(high:Float32Array,i:number)=>Math.abs(high[i]-LOW)<1e-6
+  for(const end of [NOTHING,MAPPED])for(const turned of [false,true]){
+    const kinds=Uint8Array.from(x,(_,i)=>(turned?i>5:i<3)?end:LOWERED),high=rowHeights(line,kinds,new Float32Array(9).fill(MOST)),beside=turned?5:3,far=turned?0:8
+    assert.equal(low(high,beside),end===NOTHING)
+    assert.ok(low(high,far))
+  }
 })

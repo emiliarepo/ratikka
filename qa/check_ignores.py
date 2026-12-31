@@ -31,7 +31,7 @@ def compiler_outputs(stage):
             if not line.startswith("TSFILE: "):
                 raise ValueError(f"Unexpected compiler output: {line}")
             file = Path(line.removeprefix("TSFILE: "))
-            relative = output_path(str(file.relative_to(folder)))
+            relative = output_path(file.relative_to(folder).as_posix())
             if not file.is_file():
                 raise ValueError(f"Missing staged output: {file}")
             yield base / relative
@@ -96,7 +96,7 @@ def main():
     )}
     visible -= outputs
     protected = {git_path(p) for p in protected}
-    paths = "".join(f"{p}\0" for p in sorted(protected | visible))
+    paths = "".join(f"{p.as_posix()}\0" for p in sorted(protected | visible))
     result = subprocess.run(["git", "check-ignore", "--no-index", "--stdin", "-z"],
                             input=paths, text=True, stdout=subprocess.PIPE)
     if result.returncode != 1:

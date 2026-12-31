@@ -341,7 +341,7 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
         // Trams brush what stands higher than their floor allows, cars cross it, and salt drips on it. So it is as low and dirty as what
         // lies between the wheels of cars, here more and there less, and thick only in the middle between two tracks.
         const X=(u+.5)/SCALE+x-RADIUS,Z=(v+.5)/SCALE+z-RADIUS
-        const rubbed=cleared?fade((SWEPT-side)/.7)*(.1+.24*smooth((drift(X/2.3,Z/2.3)*.6+drift(X/9+31,Z/9)*.4-.3)*2.5)):0
+        const rubbed=cleared?fade((SWEPT-side)/.7)*(.08+.19*smooth((drift(X/2.3,Z/2.3)*.6+drift(X/9+31,Z/9)*.4-.3)*2.5)):0
         data[offset-1]=Math.max(data[offset-1],8,Math.round(230*pressure),Math.round(255*rubbed))
         continue
       }
