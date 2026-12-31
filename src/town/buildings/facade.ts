@@ -1797,7 +1797,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const spec=pow(max(dot(n,h),0),42).mul(sunBright).mul(max(dot(n,sunDir),0))
       const metal=one.sub(cover.mul(.92)).mul(one.sub(rib.mul(.35).mul(fade))).mul(select(flat,.09,select(tile,.22,1)))
       const sky=initialLevel.compact?fresnel:mix(fresnel,wetSheen(facing,rough,reflect(v.negate(),n)),wet).toVar()
-      glow.addAssign(sunlight.mul(spec.mul(.89)).add(mix(skyMid,skyTop,.35).mul(sky).mul(one.sub(night).mul(.49).add(.20))).mul(metal))
+      // The sheet has the sky of `sky-light.ts` in it already. With this one too, a wet roof was whiter than the sky, like snow in October. Dry zinc keeps a
+      // part of it, because metal mirrors more than the stone that the lamp model takes it for.
+      const own=initialLevel.compact?1:wet.oneMinus().mul(.5)
+      glow.addAssign(sunlight.mul(spec.mul(.89)).add(mix(skyMid,skyTop,.35).mul(sky).mul(one.sub(night).mul(.49).add(.20)).mul(own)).mul(metal))
       // What the water mirrors never comes to the sheet below it. Added on top of a dry roof, it made a wet one the palest thing in the street.
       if(!initialLevel.compact)paint.mulAssign(one.sub(sky.mul(metal).mul(wet)))
     })
