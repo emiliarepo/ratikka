@@ -122,6 +122,8 @@ export function* x34Steps({
     const leaves = part.children.filter(o => o.name === 'Door');
     if (leaves.length) settle.push(joinShut(part, leaves));
     part.userData.eaves = [1.2, 2.692];
+    // The middle car stands on two bogies, the others on one.
+    Object.assign(part.userData, i === 1 ? { axle: 0, apart: spec.bogies[2] } : { axle: spec.bogies[i ? 3 : 0] - centres[i], apart: 0 });
     sections.push({ length, group: part });
   }
   yield;

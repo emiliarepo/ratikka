@@ -6,7 +6,7 @@ import type {Put} from './index.js'
 import type {Spot} from './survey.js'
 
 /** A tram as the ears take it: where it is on its route and what its driver does. */
-export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** Sand that falls and wheels that slip, from 0 to 1. */sand?:number;slip?:number;far:number}
+export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** Sand that falls and wheels that slip, from 0 to 1. */sand?:number;slip?:number;/** A blow of its doors in this picture. */rattle?:number;far:number}
 /** One of the few trams that have a sound of their own. */
 class Machine{
   uid=''
@@ -32,11 +32,19 @@ class Machine{
   }
 }
 /** How far the rails carry a tram, in metres, how near to them one has to stand, and how far apart the places are at which they are looked for. */
-const CARRIES=135,BESIDE=15,APART=6
+const CARRIES=210,BESIDE=15,APART=6
 /** Metres of rail in which its singing falls to a third. */
-const FADES=40
+const FADES=49
+/** Metres from which a tram is heard at all, and over which it comes in, so that none begins in a step. */
+export const COMES=240
+const SOFTLY=60
 /** Metres within which a tram is heard with everything on it. */
 const NEAR=32,MOST=3
+/** What holds the rails, in decibels of the wheels and of the ground: a lawn swallows them, stones and a slab throw them back. */
+const beds:Partial<Record<string,readonly [rough:number,ground:number]>>={meadow:[-3.5,-1.5],garden:[-3.5,-1.5],shrub:[-3,-1.5],ballast:[-1,-2.5],gravel:[-1,-2],
+  setts:[2.5,1],roadsetts:[2.5,1],granite:[1.5,1.5],concrete:[1,2],'concrete roadway':[1,2]}
+/** Metres until the ground is looked at again. */
+const STRETCH=7
 /** The number of the singing rails among the things. */
 const RAILS=4.9e8
 
@@ -48,9 +56,11 @@ export function awayFrom(eye:{x:number;y:number;z:number},view:SoundFrame['view'
 }
 
 /** The trams around the ears, each as its front, middle and end and the roof with its fans. */
-export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
+export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put,under:(x:number,y:number,z:number)=>string=()=>''){
   const machines=Array.from({length:MOST},()=>new Machine()),pose={} as Pose
   let runs=0
+  /** The ground under the ears' own tram, asked again after a few metres. */
+  const floor={s:NaN,rough:0,ground:0}
   const rail={uid:'',s:0,seen:0,far:Infinity,x:Infinity,z:Infinity}
   /** The place on the way of this tram that is nearest to the ears. It stays where it is until they walk on. */
   function besides({uid,route,s}:Heard,eye:Spot){
@@ -99,6 +109,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         if(other&&part===1)continue
         const at=part===3?0:partAt(stock,part),p=route.pose(s+facing*at,0,pose)
         const sound:Placed=put('tram',m.run*8+part,p.x,p.y+(part===3?3.3:.4),p.z,!inside)
+        if(!inside)sound.gain*=clamp((COMES-tram.far)/SOFTLY,0,1)
         sound.type=stock
         sound.machine=index
         sound.part=part
@@ -114,8 +125,18 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         sound.setts=route.bridgeAt(s+facing*at)?1:0
         sound.knocks=part<3?knocks[part]:undefined
         if(inside){
-          const {gain,cut}=floorOf(view,part)
+          if(part<3){
+            const at=s+facing*partAt(stock,part),laid=bed?.(route.key).laid?.(at)
+            if(!part&&!(Math.abs(at-floor.s)<STRETCH)){
+              const [rough,ground]=beds[under(p.x,p.y,p.z)]??[0,0]
+              Object.assign(floor,{s:at,rough,ground})
+            }
+            sound.rough=(laid?.rough??0)+floor.rough
+            sound.ground=(laid?.ground??0)+floor.ground+(sound.setts?3:0)
+          }
+          const {gain,cut}=floorOf(view,part,stock)
           sound.indoor=true
+          if(part===3)sound.rattle=tram.rattle
           sound.gain=gain
           sound.cut=cut
           // The floor carries the wheels at the other end better than the air does.

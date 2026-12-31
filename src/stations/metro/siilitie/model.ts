@@ -1,5 +1,6 @@
 import {complete} from '../../../core/works.js'
 import {platformLightSteps} from '../../parts/platforms/illumination.js'
+import {initialLevel} from '../../../render/levels.js'
 import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
@@ -17,6 +18,7 @@ import {SIILITIE,islandLength,siiliBearing,siiliEdges,siiliMainBank,siiliStudyLe
 
 const iron=0x323d42,painted=0x455158,steel=0x909a9b,trim=0xb1b5b3,black=0x232e30
 const stone=0x8c8981,carbon=0x454947,white=0xffefcf,red=0xe9432c
+const ultra=initialLevel.passes===3
 const west=-islandLength,coverWest=-121.5,coverEast=30.25
 type Tier='light'|'high'
 
@@ -43,8 +45,10 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
   const rock=new Batch(siiliWorld,maps.rock)
   const {face:label,finishing:finishLabels}=siiliSigns()
   const box=hard.box.bind(hard)
-  const skylights=[[-113,1.66,.14],[-94,1.48,-1.34],[-77.6,1.78,.16],[-59,1.36,1.3],
-    [-50.1,1.48,-1.37],[-32,1.73,.16],[-19.2,1.48,1.25]] as const
+  // Siilitie has a dark reddish ceiling with large round openings. Phones keep the lighter one.
+  const wide=ultra?1.32:1,tan=ultra?0xc6bdb9:0xffffff
+  const skylights=([[-113,1.66,.14],[-94,1.48,-1.34],[-77.6,1.78,.16],[-59,1.36,1.3],
+    [-50.1,1.48,-1.37],[-32,1.73,.16],[-19.2,1.48,1.25]] as const).map(([x,r,z])=>[x,r*wide,z] as const)
   const benches=[-101,-80,-57,-36,-12],lightPanelX=-59.6
   const bell=(d:number)=>Math.exp(-d*d)
   function daylight(x:number,z:number){
@@ -216,7 +220,7 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
   const rockSide=-8.55,screenSide=8.91
   const covering=screenSide-rockSide
   const lid=(a:number,b:number,l:number,r:number)=>{
-    ceiling(a,b,top,l,r)
+    ceiling(a,b,top,l,r,tan)
     const y=top+1.1
     hard.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],0x697077)
   }
@@ -232,7 +236,7 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
       const hole=(v:number,y:number,d:number=r):Point=>[x+d*Math.cos(v),y,zc+d*Math.sin(v)]
       const square=(v:number):Point=>hole(v,top,inset/Math.max(Math.abs(Math.cos(v)),Math.abs(Math.sin(v))))
       const ring:Point[]=[square(t),square(u),hole(u,top),hole(t,top)]
-      wood.quad(ring[0],ring[1],ring[2],ring[3],0xffffff,ring.map(([a,,b])=>soffitLight(a,b)))
+      wood.quad(ring[0],ring[1],ring[2],ring[3],tan,ring.map(([a,,b])=>soffitLight(a,b)))
       const up=([x,,z]:Point):Point=>[x,top+1.1,z]
       hard.quad(up(square(t)),up(square(u)),hole(u,top+1.1),hole(t,top+1.1),0x697077)
       const rim=top-.025,cap=top+1.34

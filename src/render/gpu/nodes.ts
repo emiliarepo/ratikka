@@ -1,7 +1,7 @@
 import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,Matrix4,SRGBColorSpace,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
 import type {Node,NodeBuilder,UniformNode} from 'three/webgpu'
 import {standsForDrawing} from './marks.js'
-import {dFdx,dFdy,dot,renderGroup,texture,uniform,varyingProperty} from 'three/tsl'
+import {dFdx,dFdy,dot,reference,renderGroup,texture,uniform,varyingProperty} from 'three/tsl'
 
 // A uniform of the whole picture. It is an ordinary `{value}` for the code that
 // sets it, and a node for the shaders that read it. Three uploads the group once
@@ -16,6 +16,9 @@ export const triple=(x=0,y=0,z=0)=>uniform(new Vector3(x,y,z),'vec3').setGroup(r
 export const four=(x=0,y=0,z=0,w=0)=>uniform(new Vector4(x,y,z,w),'vec4').setGroup(renderGroup)
 export const matrix=(value=new Matrix4())=>uniform(value,'mat4').setGroup(renderGroup)
 export const flag=(value=false)=>uniform(value,'bool').setGroup(renderGroup)
+/** A number that some object of the scene holds, such as the sun's shadow. Without the group each shape has a copy of its own, and one that
+ * stands still never looks at it again: what was first drawn by night then stood in full sun behind the houses. */
+export const heldBy=<T extends 'float'|'vec2'|'vec3'>(holder:object,name:string,type:T)=>reference(name,type,holder).setGroup(renderGroup) as unknown as Node<T>
 
 type Handed={needsInterpolation:boolean}
 interface Building {getVaryingFromNode(node:unknown,name:string,type:string,way:string,where:string):Handed;getPropertyName(own:Handed):string}

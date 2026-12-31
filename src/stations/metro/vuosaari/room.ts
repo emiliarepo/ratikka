@@ -4,8 +4,13 @@ import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {drawApproach,drawCanopy} from '../../parts/access/approach.js'
 import {cladWall,floorJoints,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../../parts/platforms/hall-finish.js'
+import {signPanels} from '../../parts/platforms/finishes.js'
+import {hallStrip} from '../../parts/platforms/wayfinding.js'
+import {bandRed,bandWhite,metroRed,signPaper} from '../../parts/platforms/symbols.js'
 import {initialLevel} from '../../../render/levels.js'
 import {column,layPaving,pavings,slatBench} from '../../parts/platforms/slabs.js'
+import {letSunIn,rastilaRoof,roofBay,vuosaariRoof} from './glass-roof.js'
+import {colouredWindows,rockFace} from './beside.js'
 import type {Layout} from './layout.js'
 
 const ultra=initialLevel.passes===3
@@ -31,13 +36,28 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
   const frame=terminal?white:buried?steel:0x46525f
   const cars:(()=>void)[]=[]
   group.name=station.fi
+  const roof=ultra&&!buried?(terminal?vuosaariRoof:rastilaRoof)(span,half(length/2)):undefined,open:[number,number]=[Infinity,-Infinity]
+  // The coloured windows of Puotila are on one side, clear of both stairs.
+  const windows=ultra&&buried?[span*8,span*Math.round(length/span-8)] as const:undefined
+  if(roof&&!terminal)rockFace(solid,ends[0].toe,ends[1].toe,-1.75,5.2,10.15,-1)
+  /** The red ring around a white column. */
+  const ring=(x:number,z:number)=>{
+    const at=(i:number,y:number):Point=>[x+Math.cos(i*Math.PI/8)*.197,y,z+Math.sin(i*Math.PI/8)*.197]
+    for(let i=0;i<16;i++)solid.quad(at(i,1.72),at(i+1,1.72),at(i+1,1.88),at(i,1.88),0xa03a2a,[.75,.75,.85,.85])
+  }
+  // One band of red over white along both walls, with the name in it. All of it is one material, so that the reds cannot differ.
+  const band=signPanels<boolean>((c,named,h)=>{
+    if(named)return hallStrip(c,0,h,station.fi,station.sv)
+    c.fillStyle=metroRed;c.fillRect(0,0,1024,h/2)
+    c.fillStyle=signPaper;c.fillRect(0,h/2,1024,h/2)
+  })
   const labels=new Map<string,CanvasTexture>()
   function sign(text:string,at:Point,width:number,across:boolean,red=false){
     const key=(red?'red ':'')+text
     let map=labels.get(key)
     if(!map){
       map=batchArtwork(1024,112,ctx=>{
-        ctx.fillStyle=red?'#c9252b':'#17488a';ctx.fillRect(0,0,1024,112)
+        ctx.fillStyle=red?metroRed:'#17488a';ctx.fillRect(0,0,1024,112)
         ctx.fillStyle=red?'#ffffff':'#cc302b';ctx.fillRect(0,red?98:0,1024,16)
         ctx.fillStyle='white';ctx.font='bold 64px sans-serif';ctx.textAlign='center'
         ctx.fillText(text,512,red?76:87,986)
@@ -76,35 +96,52 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
       solid.quad([a,3.975,z-.17],[b,3.975,z-.17],[b,3.975,z+.17],[a,3.975,z+.17],0xfff9df,[2,2,2,2])
       box(x,4.11,z,span,.26,.56,frame)
       if(buried){
-        box(x,-1.65,side*10,span,6.25,.18,ultra?0xb3aea3:0x90959c)
-        if(side===1&&j>10&&j<24){
+        if(!windows||side<0||b<=windows[0]+.01||a>=windows[1]-.01)box(x,-1.65,side*10,span,6.25,.18,ultra?0xb3aea3:0x90959c)
+        if(!ultra&&side===1&&j>10&&j<24){
           const panes=[0xdfb12c,0x5ca2c8,0xc6524e,0x436480]
           for(let k=0;k<4;k++)box(a+(k+.5)*span/4,1.3,9.79,span/4-.06,1.45,.07,panes[(j+k)%4])
         }
-        if(ultra){
+        if(windows&&side>0&&b>windows[0]+.01&&a<windows[1]-.01)void 0
+        else if(ultra){
           for(let k=0;k<3;k++)solid.quad([a+k*span/3+.02,.35,side*9.84],[a+(k+1)*span/3-.02,.35,side*9.84],[a+(k+1)*span/3-.02,1.95,side*9.84],[a+k*span/3+.02,1.95,side*9.84],white,[1.25,1.25,1.45,1.45])
-          solid.quad([a,1.98,side*9.82],[b,1.98,side*9.82],[b,2.12,side*9.82],[a,2.12,side*9.82],white,[1.5,1.5,1.5,1.5])
-          solid.quad([a,2.12,side*9.82],[b,2.12,side*9.82],[b,2.42,side*9.8],[a,2.42,side*9.8],red,[1.3,1.3,1.3,1.3])
         }else box(x,1.2,side*9.88,span,1.65,.1,j%7===0?0x9fabc0:white)
       }else{
-        box(x,-1.8,side*10,span,1.9,.26,0x707579)
-        box(a,0,side*10,.19,5.6,.19,frame)
-        for(const y of [.14,1.4,3.8,5.38])box(x,y,side*10,span,.1,.13,frame)
-        if(!terminal&&side<0){
+        // Rastila has bare rock on this side.
+        const rocky=ultra&&!terminal&&side<0,rim=ultra&&!terminal?0x35507e:frame
+        box(x,-1.8,side*10,span,1.9,.26,ultra?rocky?0x4b4846:0xb9b7b0:0x707579)
+        if(!rocky){
+          box(a,0,side*10,.19,5.6,.19,rim)
+          for(const y of [.14,1.4,3.8,5.38])box(x,y,side*10,span,.1,.13,rim)
+        }
+        if(!terminal&&side<0&&!ultra){
           box(x,-1.72,side*12,span,4.4,1.5,j%3===0?0x656467:0x777474)
           box(x,2.65,side*12,span,.18,1.74,0xaaaaa4)
         }
-        glass.box(x,0,side*10,span,5.6,.06,0xadd7e2)
-        box(x,2.4,side*9.91,span,.16,.08,red)
+        if(ultra&&!terminal&&!rocky){
+          // The cutting ends at a wall of pale concrete.
+          solid.quad([a,-1.8,side*10.6],[b,-1.8,side*10.6],[b,2.5,side*10.75],[a,2.5,side*10.75],0xb4b1a8,[.62,.62,.95,.95])
+          box(a,-1.8,side*10.6,.03,4.3,.16,0x7b7a75)
+          box(x,2.44,side*10.8,span,.14,.36,0xc3c0b8)
+        }
+        if(!rocky)glass.box(x,0,side*10,span,5.6,.06,0xadd7e2)
+        box(x,2.02,side*9.91,span,.35,.08,bandWhite,true)
+        box(x,2.37,side*9.91,span,.35,.08,bandRed,true)
       }
       if(ultra){
         box(x,-1.02,side*(half(x)+3.1),span,.09,.2,0xc4962a)
         box(x,-1.3,side*(half(x)+3.14),.08,.3,.08,0x4a4c4e)
       }
-      if(j%6===2)sign(station.fi+'  '+station.sv,[x,2.44,side*9.78],5.8,false,true)
+      // The coloured windows interrupt it.
+      if(!(windows&&side>0&&b>windows[0]+.01&&a<windows[1]-.01)){
+        const v=side*(buried?9.8:9.86)
+        band.face([x+side*span/2,2.02,v],[x-side*span/2,2.02,v],.7,j%6===2)
+      }
     }
     const aboveFlight=ends.some(e=>(x-e.toe)*e.sign>-4)
-    if(!aboveFlight&&!buried){
+    if(!aboveFlight&&roof){
+      open[0]=Math.min(open[0],a);open[1]=Math.max(open[1],b)
+      roofBay(solid,glass,roof,a,b,terminal)
+    }else if(!aboveFlight&&!buried){
       const ridge=terminal?7.2:5.9
       for(const s of [-1,1]){
         glass.quad([a,ridge,0],[b,ridge,0],[b,5.5,s*10],[a,5.5,s*10],0xb8deef)
@@ -135,14 +172,17 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
     for(const side of [-1,1])
       solid.quad([l,4.4,side*4.1],[r,4.4,side*4.1],[r,4.4,side*9.9],[l,4.4,side*9.9],0xbab7b0,[1,1,1,1])
   }
-  for(const {x,seat} of furniture){
+  for(const {x,z=0,seat} of furniture){
     yield
     if(ultra){
       if(seat)slatBench(solid,x)
       else if(buried)column(solid,x,0,.3,4.42,0xbdb9b0,1.95)
       else{
-        column(solid,x,0,.17,5.5,terminal?white:0x3d434b,terminal?.12:0)
-        if(terminal)column(solid,x,0,.176,1.72,0xa8432f,1.6)
+        column(solid,x,z,terminal?.19:.17,terminal?3.7:5.2,terminal?white:0x3d434b,terminal?.14:0)
+        if(terminal){
+          ring(x,z)
+          column(solid,x,z,.09,4.3,white)
+        }
       }
     }else if(seat){
       box(x,.43,0,2.5,.13,.8,0xab8764)
@@ -372,10 +412,13 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
   }
   drawApproach(approach,solid,glass,z=>Math.abs(z)<11)
   for(const c of approach.canopies)drawCanopy(solid,c)
+  if(windows)free.push(yield* colouredWindows(group,world,solid,...windows,9.9,1))
   if(ultra)free.push(yield* layPaving(group,world,[0,length],half,buried?pavings.puotila:terminal?pavings.vuosaari:pavings.rastila))
-  free.push(yield* solid.finishing(group),yield* glass.finishing(group,.29))
+  free.push(yield* band.finishing(group,world),yield* solid.finishing(group),yield* glass.finishing(group,.29))
+  const sunny=roof&&letSunIn(group,roof,world,open)
   const lamplight=yield* platformLightSteps(group,{world,length},undefined,buried?'covered':'open')
   if(lamplight)free.push(lamplight)
+  sunny?.()
   return {group,update(){for(const draw of cars)draw()},dispose(){
     for(const release of free)release()
     for(const map of labels.values())map.dispose()
