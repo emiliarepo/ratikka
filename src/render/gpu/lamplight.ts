@@ -32,9 +32,9 @@ export const BODIES=24
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const STREAK=.36,OPEN=.8
 /** The same on Ultra, and how many times as strong a dipped beam is there as a lamp that shines all around. In photographs headlights draw the brightest lines of all. */
-const LINES=.9,DIPPED=5
+const LINES=.5,DIPPED=.5
 /** The brightest that a streak gets where the ground also mirrors the lamp itself. */
-const CALM=.7
+const CALM=1.2
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
 const BRIGHT=.3,PAPER=1.2
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
@@ -221,7 +221,9 @@ export class Lamplight {
       data[so]=wide;data[so+1]=tall;data[so+2]=face;data[so+3]=parts+16*(this.standing-from+8*from)
       // A shop far away is a stronger lamp than the window of a tram, but the tram lights the ground beside it far more.
       data[o+3]=Math.round((reach+wide)*16)+mirrored*.9
-      return this.enter(id,x,z,reach+wide,power*face*NEARBY,ahead,mirrored,NEARBY)
+      // The mirrored picture shows windows by itself. Here a lit tram or shop took all eight places of a direction, and the headlights and street
+      // lamps behind it lost their lines.
+      return this.enter(id,x,z,reach+wide,power*face*NEARBY,ahead,0,NEARBY)
     }
     this.enter(id,x,z,reach,street?power*2:power,ahead,mirrored)
   }
@@ -370,6 +372,12 @@ export class Lamplight {
     const lit=this.lit.and(square.x.greaterThanEqual(0)).and(square.y.greaterThanEqual(0)).and(max(square.x,square.y).lessThan(ACROSS))
     If(also?lit.and(also):lit,()=>run(int(square.y.mul(ACROSS).add(square.x)).mul(MOST/PACK).toVar()))
   }
+  /** Whether a place is under the roof of the car around the eye. */
+  private inside(p:V3){
+    const off=p.xz.sub(this.car.xz).toVar(),{way}=this
+    return way.z.greaterThan(0).and(abs(off.x.mul(way.y).sub(off.y.mul(way.x))).lessThan(1.5)).and(abs(dot(off,way.xy)).lessThan(way.z))
+      .and(p.y.greaterThan(this.car.y.add(.25))).and(p.y.lessThan(this.car.y.add(3.9)))
+  }
   /** Look up the lamps that may reach a place in the world. */
   around(p:V3,use:(place:V4,light:V4)=>void){this.where(p,first=>this.each(first,MOST,(place,light)=>use(place,light())))}
   /** Add the light of all lamps in reach to what the material has so far. */
@@ -378,9 +386,7 @@ export class Lamplight {
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
     const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean;lampEdge?:F}},seesThrough=!!lightingModel?.seesThrough
     Fn(()=>{
-      const off=p.xz.sub(this.car.xz).toVar(),{way}=this
-      const inside=way.z.greaterThan(0).and(abs(off.x.mul(way.y).sub(off.y.mul(way.x))).lessThan(1.5)).and(abs(dot(off,way.xy)).lessThan(way.z))
-        .and(p.y.greaterThan(this.car.y.add(.25))).and(p.y.lessThan(this.car.y.add(3.9)))
+      const inside=this.inside(p)
       this.where(p,first=>{
         const before=sum.toVar()
         // A lamp has a luminous face, not a single point. Widen its reflection
@@ -476,7 +482,7 @@ export class Lamplight {
         // Snow and white paint keep their shape right under a lamp.
         const more=sum.sub(before).toVar()
         sum.assign(before.add(lampPool(more,true)))
-        this.streaks(dot(normalView,up))
+        if(initialLevel.passes<3)this.streaks(dot(normalView,up))
       },inside.not())
       const away=distance(p.xz,this.eye.xz).toVar()
       this.far.shine(p,normalWorld,away,smoothstep(...GONE,away),light=>{
@@ -485,19 +491,29 @@ export class Lamplight {
       })
     },'void' as never)()
   }
-  private streaks(level:F){
-    const flat=smoothstep(.9,.985,level).mul(this.wet).toVar()
-    If(flat.greaterThan(.01).and(distance(this.eye,cameraPosition).lessThan(.01)),()=>{
-      const lamps=(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>{
-        const way=int(floor(atan(ahead.x,ahead.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
-        this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,light)=>use(place,light()))
-      }
-      if(initialLevel.passes<3)this.gleam.addAssign(streaksOn(positionWorld,flat,lamps))
-      else{
-        const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
-        this.gleam.addAssign(streaksOn(positionWorld,flat,lamps,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))),most:CALM,behind:this.passes()}))
-      }
-    })
+  /** The lamps that lie `ahead` of the eye. */
+  private readonly ahead=(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>{
+    const way=int(floor(atan(ahead.x,ahead.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
+    this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,light)=>use(place,light()))
+  }
+  private onWet(level:F,wet:F,run:(flat:F)=>void){
+    const flat=smoothstep(.9,.985,level).mul(wet).toVar()
+    If(flat.greaterThan(.01).and(distance(this.eye,cameraPosition).lessThan(.01)),()=>run(flat))
+  }
+  private streaks(level:F){this.onWet(level,this.wet,flat=>{this.gleam.addAssign(streaksOn(positionWorld,flat,this.ahead))})}
+  /** The lines of the lamps in wet ground on Ultra, as a value that the light of the material asks for. Three leaves out of a shader what nobody has
+   * read yet, and the light of a material reads `gleam` only later. So for a day the loop over the lamps was empty, and no lamp drew a line. */
+  lines(){
+    return Fn(()=>{
+      const sum=vec3(0).toVar(),up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+      If(this.lit.and(this.inside(positionWorld).not()),()=>{
+        this.onWet(dot(normalView,up),underLamps.wet,flat=>{
+          const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
+          sum.assign(streaksOn(positionWorld,flat,this.ahead,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))).mul(.35),most:CALM,behind:this.passes()}))
+        })
+      })
+      return sum
+    })()
   }
   /** How much light comes to the eye by way of still water here, past the trams and cars that stand in between, and the metres to the first of
    * them. A lamp at its nose shines before it. */
@@ -558,7 +574,8 @@ class LampsNode extends LightsNode {
   }
   override setup(builder:NodeBuilder){
     const out=super.setup(builder) as Node<'vec3'>
-    return (builder.context as {lightingModel?:unknown}).lightingModel?out.add(this.lamps.gleam):out
+    if(!(builder.context as {lightingModel?:unknown}).lightingModel)return out
+    return out.add(initialLevel.passes===3?this.lamps.lines():this.lamps.gleam)
   }
 }
 /** Three's lights and all the lamps. */

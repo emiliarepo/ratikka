@@ -5,6 +5,7 @@ import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {FULL,beamSide,cabGlow,darkCar,overhead,passBy,passing,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
 import {cabBeams,eachLamp,eachShop,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
@@ -313,4 +314,22 @@ test('a dense square evicts the earliest weakest lamp on ties and keeps exact be
   assert.equal(lamps.end(),true)
   assert.deepEqual(listed(lamps,square(4,4)),[])
   assert.deepEqual(listed(lamps,square(40,40)),[0])
+})
+
+test('lit windows leave the headlight and the street lamp behind them their lines in the wet road',t=>{
+  const before=levels.indexOf(initialLevel)
+  startGraphics(levels.findIndex(({passes})=>passes===3))
+  t.after(()=>startGraphics(before))
+  const lamps=new Lamplight()
+  lamps.wet.value=1
+  lamps.begin({x:0,y:1.5,z:0})
+  for(let i=0;i<12;i++)lamps.add(.4*(i%3-1),2,5+i*.4,8,20,1,.8,.6,1,Math.PI+WINDOW,[2,1,1,1])
+  lamps.add(.5,1.05,12,45,20,1,.96,.84,1,Math.PI)
+  lamps.add(0,8,30,30,60,1,1,1,1)
+  lamps.end()
+  // The lists of the 256 directions fill the row before the first lamp, eight numbers to a point.
+  const {data}=lamps.picture.image as {data:Float32Array},first=data.findIndex((v,i)=>i%4===0&&Math.abs(v-.4*-1)<1e-6&&data[i+1]===2)/4
+  const way=Math.floor((Math.atan2(.5,12)/(2*Math.PI)+1)*256)%256,from=(first-256+way)*4
+  const seen=[0,1,2,3].flatMap(i=>[data[from+i]%1024,Math.floor(data[from+i]/1024)])
+  assert.ok(seen.includes(12)&&seen.includes(13),seen.join())
 })
