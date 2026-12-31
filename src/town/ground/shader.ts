@@ -928,15 +928,19 @@ export function createGround(u:GroundUniforms){
         const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
         const spill=smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85).toVar()
         If(spill.greaterThan(.01),()=>{
-          // Its rim breaks along its lumps, and is no veil.
-          if(uneven)If(reach.lessThan(44),()=>{
-            const share=smoothstep(.1,.4,spill).toVar(),torn=smoothstep(.3,.42,spill.add(heaped(share).mul(7)))
-            spill.assign(mix(torn,spill,smoothstep(30,44,reach)))
-          })
           // The square of earth round a street tree is too small to spill over.
           // A verge also has a bed further along its edge.
-          const along=[[3,9],[-3,9],[3,-9],[-3,-9]].map(([x,y])=>bedAt(g5.add(ivec2(x,y))).add(bedAt(g5.add(ivec2(y,x))))).reduce((a,b)=>a.add(b))
-          spill.mulAssign(min(1,along))
+          const along=(from:Node<'ivec2'>)=>min(1,[[3,9],[-3,9],[3,-9],[-3,-9]].map(([x,y])=>bedAt(from.add(ivec2(x,y))).add(bedAt(from.add(ivec2(y,x))))).reduce((a,b)=>a.add(b)))
+          if(uneven){
+            // One answer for each square of the map would end the snow in steps. Ask at all four corners before its rim breaks.
+            const at=(x:number,y:number)=>along(g5.add(ivec2(x,y)))
+            spill.mulAssign(mix(mix(at(0,0),at(1,0),h.x),mix(at(0,1),at(1,1),h.x),h.y))
+            // Its rim breaks along its lumps, and is no veil.
+            If(reach.lessThan(44),()=>{
+              const share=smoothstep(.1,.4,spill).toVar(),torn=smoothstep(.3,.42,spill.add(heaped(share).mul(7)))
+              spill.assign(mix(torn,spill,smoothstep(30,44,reach)))
+            })
+          }else spill.mulAssign(along(g5))
         })
         albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.2).add(.86)),spill))
         lies.assign(max(lies,spill.mul(u.snow)))
