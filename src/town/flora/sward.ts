@@ -31,6 +31,9 @@ export const LEAF=0,LONG=1,SEED=2
 const TRIM=.34,HANG=.34
 /** The rise of a metre above which nobody mows. */
 const STEEP=.42
+/** The snow of a winter lies as high as this. A leaf bends down into it, and only stalks and long blades taller than that stand out. */
+const BURIED=.22
+export const outOfSnow=(sort:number,tall:number)=>sort!==LEAF&&tall>BURIED
 
 // Height in metres and share of all tufts for each kind of ground.
 const growth:Record<number,readonly [height:number,share:number]>={0:[.15,.85],1:[.062,1],2:[.24,.42],3:[.10,.95]}
@@ -74,7 +77,7 @@ export const WALKS=[6,9,10,11,23,24] as const,LEVEL=.92
 export const SHEER=2.8
 export const hidden=(drawn:number,lit:number)=>drawn>lit*1.5+.4&&drawn<SHEER
 const BESIDE=[[.38,0],[-.38,0],[0,.38],[0,-.38]] as const
-const walks:ReadonlySet<number>=new Set(WALKS)
+const walks=Uint8Array.from({length:256},(_,id)=>Number((WALKS as readonly number[]).includes(id)))
 
 /** How much more light of the sky a lawn in the shade gives back than its colour says, and what its blades mirror of that sky. */
 const OPEN=1.8,WAX=.015
@@ -111,7 +114,7 @@ export function within(poly:readonly (readonly [number,number][])[],x:number,z:n
   return odd
 }
 
-const BALLAST=15,LAWN=.078
+const BALLAST=15,HEDGE=3,LAWN=.078
 /** From 0, a mown lawn, to 1, where nobody has mown since June: banks, the sides of a railway, rough ground and some verges. */
 export function wildness(tile:Pick<Tile,'h'|'ground'|'dim'|'factor'|'x'|'z'>&{buildings?:unknown},id:number,x:number,z:number,rise:number){
   const steep=Math.max(0,Math.min(1,(rise-STEEP*.6)/(STEEP*.6)))
@@ -132,9 +135,14 @@ type Rails=(x:number,z:number)=>readonly number[]
 export interface Sward {n:number;root:Float32Array<ArrayBuffer>;kind:Float32Array<ArrayBuffer>;way:Float32Array<ArrayBuffer>}
 
 /** Metres from the points of a cell to where no grass grows, and to the nearest wall, trunk or post. Below zero is inside. */
-function* bounds(tile:Tile,x0:number,z0:number,ground:(x:number,z:number)=>number):Work<{edge:Float32Array;foot:Float32Array}>{
+function* bounds(tile:Tile,x0:number,z0:number,ground:(x:number,z:number)=>number):Work<{edge:Float32Array;foot:Float32Array;/** Whether a hedge stands in or right beside the cell. */hedges:boolean}>{
   const edge=new Float32Array(WIDE*WIDE),foot=new Float32Array(WIDE*WIDE).fill(1),far=(RIM-1)*STEP
-  for(let n=0;n<edge.length;n++)edge[n]=growth[ground(x0+(n%WIDE-RIM)*STEP,z0+(Math.floor(n/WIDE)-RIM)*STEP)]?far:0
+  let hedges=false
+  for(let n=0;n<edge.length;n++){
+    const id=ground(x0+(n%WIDE-RIM)*STEP,z0+(Math.floor(n/WIDE)-RIM)*STEP)
+    edge[n]=growth[id]?far:0
+    if(id===HEDGE)hedges=true
+  }
   yield
   const near=(n:number,m:number,by:number)=>{if(edge[m]+by<edge[n])edge[n]=edge[m]+by}
   for(let n=WIDE+1;n<edge.length;n++){near(n,n-1,STEP);near(n,n-WIDE,STEP);near(n,n-WIDE-1,STEP*1.414);near(n,n-WIDE+1,STEP*1.414)}
@@ -169,11 +177,11 @@ function* bounds(tile:Tile,x0:number,z0:number,ground:(x:number,z:number)=>numbe
   for(const [x,,z,h,kind] of tile.plants)if(h>3&&kind!=='bush')post(x,z,.1+h*.02)
   for(const [kind,x,,z,,size] of tile.props)post(x,z,kind==='trod'?size*.8:.08)
   for(const [x,z,r] of slabsOf(tile))post(x,z,r*.9)
-  return {edge,foot}
+  return {edge,foot,hedges}
 }
 
-/** Places the tufts of one cell. `gravel` is how far from the middle of a track no grass grows. */
-export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:readonly number[],rails:Rails|undefined,gravel:number):Work<Sward>{
+/** Places the tufts of one cell. `gravel` is how far from the middle of a track no grass grows. In `winter` only those that stand out of the snow. */
+export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:readonly number[],rails:Rails|undefined,gravel:number,winter=false):Work<Sward>{
   const x0=i*CELL,z0=k*CELL,total=CELL*CELL*TUFTS,room=2*total,root=new Float32Array(room*4),kind=new Float32Array(room*4),way=new Float32Array(room*4)
   // The slope at every metre, as the ground is drawn, and as far around the cell as feet and edges are asked for.
   const rim=4,wide=CELL+2*rim+2,east=new Float32Array(wide*wide),south=new Float32Array(wide*wide)
@@ -201,11 +209,30 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
   /** What the ground is painted as. */
   const ground=(x:number,z:number)=>{
     const id=surfaceId(tile,x,z)
-    return walks.has(id)&&1/Math.hypot(1,...slopes(x,z))<LEVEL?0:id
+    if(!walks[id])return id
+    const [e,s]=slopes(x,z)
+    return 1/Math.hypot(1,e,s)<LEVEL?0:id
   }
-  const {edge,foot}=yield* bounds(tile,x0,z0,ground)
+  const {edge,foot,hedges}=yield* bounds(tile,x0,z0,ground)
   const side=CELL/.5+3,worn=Float32Array.from({length:side*side},(_,n)=>trodden(ground,x0+(n%side-1)*.5,z0+(Math.floor(n/side)-1)*.5))
   yield
+  const add=(at:readonly number[],like:readonly number[],lies:readonly number[])=>{
+    if(winter&&!outOfSnow(like[2],like[0]))return
+    root.set(at,n*4);kind.set(like,n*4);way.set(lies,n*4)
+    n++
+  }
+  /** What a tuft is and how high it stands, beside a track that keeps it `low` and where feet have worn a `share` of it. */
+  const grow=(id:number,px:number,pz:number,rise:number,wild:number,wall:number,pick:number,lot:number,low:boolean,share:number)=>{
+    const clump=patch(px+31,pz-17,5.3)*.6+patch(px,pz,1.9)*.4
+    const hedge=hedges&&id!==HEDGE&&!low&&BESIDE.some(([a,b])=>surfaceId(tile,px+a,pz+b)===HEDGE),trim=low?0:Math.max(hedge?.75:0,1-wall/TRIM)
+    let sort=LEAF,tall=(id===0&&mown(tile,px,pz)?LAWN:growth[id][0])*(.8+.5*clump)*(1+2.2*wild*(.4+.8*clump))
+    if(trim>lot*.8){sort=pick<.13?SEED:LONG;tall=.14+.26*pick+.1*trim+.12*wild}
+    else if(!low&&share<=0&&id!==2&&lot<.03+.12*wild&&clump>.4){sort=SEED;tall=(.16+.16*pick)*(1+1.9*wild)}
+    else if(!low&&share<=0&&clump>.7-.24*wild&&lot<.5+.3*wild){sort=LONG;tall=(.10+.10*pick)*(1+2*wild*(.3+clump))}
+    // Nobody has cut a bank since June.
+    if(!low)tall*=1+.55*Math.max(0,Math.min(1,(rise-.3)/.35))
+    return {sort,tall,trim}
+  }
   let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0
   const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
   for(let j=0;j<total;j++){
@@ -213,19 +240,30 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     const px=x0+random()*CELL,pz=z0+random()*CELL,chance=random(),pick=random(),lot=random()
     const id=ground(px,pz),type=growth[id]
     if(id===9&&lot<.5&&patch(px,pz,3.3)>.4&&BESIDE.some(([a,b])=>surfaceId(tile,px+a,pz+b)<2)){
+      if(winter)continue
       // Grass creeps in from the sides of a gravel path.
       const at=localSurface(tile,px,pz)
       if(at.blocked||gone(px,pz)||paved(px,pz)||rails?.(px,pz).length)continue
-      root.set([px,at.y,pz,pick],n*4)
-      kind.set([.035+.06*pick,1,pick<.2?LONG:LEAF,0],n*4)
-      n++
+      add([px,at.y,pz,pick],[.035+.06*pick,1,pick<.2?LONG:LEAF,0],[0,0,0,0])
       continue
     }
     if(!type||chance>type[1])continue
     const u=(px-x0)/STEP+RIM,v=(pz-z0)/STEP+RIM,off=blend(edge,WIDE,u,v),wall=blend(foot,WIDE,u,v)
     if(off<.07||wall<.02)continue
     // Where the edge is worn, earth lies bare for up to a hand and a half.
-    if(off<WORN*(patch(px,pz,BALD)-SOUND)&&lot<.9)continue
+    if(off<WORN*(1-SOUND)&&lot<.9&&off<WORN*(patch(px,pz,BALD)-SOUND))continue
+    const [e,s]=slopes(px,pz),se=Math.max(-2,Math.min(2,e)),ss=Math.max(-2,Math.min(2,s)),rise=Math.sqrt(se*se+ss*ss)
+    let wild=NaN
+    // On level ground nothing below makes a tuft taller or more of a stalk. Most of a winter's lawn ends here, before the slow questions.
+    if(winter&&rise<=.35){
+      // Away from walls and hedges the lot alone says that most stay a leaf, and on a mown lawn long blades are never tall enough.
+      const plain=wall>=TRIM&&!(hedges&&lot<.75/.8)
+      if(plain&&lot>=.8)continue
+      wild=wildness(tile,id,px,pz,rise)
+      if(plain&&lot>=(wild?.5+.3*wild:.03))continue
+      const {sort,tall}=grow(id,px,pz,rise,wild,wall,pick,lot,false,0)
+      if(!outOfSnow(sort,tall))continue
+    }
     const at=localSurface(tile,px,pz)
     if(!tile.walls&&at.blocked)continue
     // On rock a little earth lies in the cracks.
@@ -240,7 +278,6 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
       if(apart<1.7)low=true
     }
     if(rail||gone(px,pz)||paved(px,pz))continue
-    const [se,ss]=slopes(px,pz).map(v=>Math.max(-2,Math.min(2,v))),rise=Math.hypot(se,ss)
     // Nobody cuts a corner over a bank.
     const share=id===3||rise>STEEP?0:(worn[(Math.round((pz-z0)*2)+1)*side+Math.round((px-x0)*2)+1]-.47)/.2
     // Grass creeps back over trodden earth from the sides, low and in small tufts.
@@ -257,14 +294,10 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     }
     if(lot<top*.28)continue
     // Some verges were mown last week and some a month ago. On a bank nobody mows.
-    const wild=low?0:wildness(tile,id,px,pz,rise),clump=patch(px+31,pz-17,5.3)*.6+patch(px,pz,1.9)*.4
-    const hedge=id!==3&&!low&&BESIDE.some(([a,b])=>surfaceId(tile,px+a,pz+b)===3),trim=low?0:Math.max(hedge?.75:0,1-wall/TRIM)
-    let sort=LEAF,tall=(id===0&&mown(tile,px,pz)?LAWN:type[0])*(.8+.5*clump)*(1+2.2*wild*(.4+.8*clump))
-    if(trim>lot*.8){sort=pick<.13?SEED:LONG;tall=.14+.26*pick+.1*trim+.12*wild}
-    else if(!low&&share<=0&&id!==2&&lot<.03+.12*wild&&clump>.4){sort=SEED;tall=(.16+.16*pick)*(1+1.9*wild)}
-    else if(!low&&share<=0&&clump>.7-.24*wild&&lot<.5+.3*wild){sort=LONG;tall=(.10+.10*pick)*(1+2*wild*(.3+clump))}
-    // Nobody has cut a bank since June.
-    if(!low)tall*=1+.55*Math.max(0,Math.min(1,(rise-.3)/.35))
+    if(low)wild=0
+    else if(isNaN(wild))wild=wildness(tile,id,px,pz,rise)
+    const grown=grow(id,px,pz,rise,wild,wall,pick,lot,low,share),{trim}=grown
+    let {sort,tall}=grown
     if(top>.2&&pick<top*.3){sort=SEED;tall=.3+.25*lot}
     tall*=1-.3*top
     if(creeps){sort=LEAF;tall=.02+.045*pick}
@@ -283,18 +316,12 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
       const [a,b]=slope(foot),long=Math.hypot(a,b)||1
       le+=a/long*trim*.5;ls+=b/long*trim*.5
     }
-    root.set([px,at.y,pz,pick],n*4)
-    kind.set([tall,id,sort,Math.max(trim,off<.5?(.5-off)*1.2:0)],n*4)
-    way.set([se,ss,le,ls],n*4)
-    n++
+    add([px,at.y,pz,pick],[tall,id,sort,Math.max(trim,off<.5?(.5-off)*1.2:0)],[se,ss,le,ls])
     // The map measures a slope from above, where a steep one is short. It has as many tufts to the metre as a lawn.
     if(rise>.35)for(let more=(Math.hypot(1,rise)-1)*1.25;more>0&&n+total-j<room;more--){
       if(random()>more)break
       const x=px+.16*(random()-.5),z=pz+.16*(random()-.5)
-      root.set([x,at.y+(x-px)*se+(z-pz)*ss,z,random()],n*4)
-      kind.set([tall*(.7+.5*lot),id,sort===SEED?LONG:sort,0],n*4)
-      way.set([se,ss,le,ls],n*4)
-      n++
+      add([x,at.y+(x-px)*se+(z-pz)*ss,z,random()],[tall*(.7+.5*lot),id,sort===SEED?LONG:sort,0],[se,ss,le,ls])
     }
   }
   return {n,root,kind,way}
@@ -339,7 +366,7 @@ export function swardPosition({t,autumn,rain,snow,late,night}:Around,read:(p:V2)
     const last=select(strand.lessThan(.5),1e4,select(strand.lessThan(2.5),26,13)),spare=one.sub(smoothstep(last.mul(.62),last,away.add(pick.mul(2))))
     const stalks=mix(1,select(strand.lessThan(SIMPLE-.5),smoothstep(8,11,away),step(.35,lot(5.3))),seed)
     // The snow lies higher than a mown lawn and its clumps. Only what grew tall stands out of it.
-    const winter=mix(1,seed.add(long.mul(step(.6,lot(8.7)))).mul(smoothstep(.22,.38,kind.x)),snow)
+    const winter=mix(1,seed.add(long.mul(step(.6,lot(8.7)))).mul(smoothstep(BURIED,.38,kind.x)),snow)
     const kept=one.sub(smoothstep(reach.mul(.42),reach.mul(.93),away.add(pick.mul(reach).mul(.19)))).mul(spare).mul(stalks).mul(winter).toVar()
     const {tone,lush,patina}=turfTone(p,kind.y,late,grain)
     // Leaves gather in drifts, most of them at edges, walls and trunks. In summer some of last year's are left there. Close by

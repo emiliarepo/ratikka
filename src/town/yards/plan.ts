@@ -249,6 +249,16 @@ function kerbside(tile:YardTile,s:Survey,houses:readonly House[],add:Add){
     if(rand()<full)add('parked_car',plot.x,plot.z,Math.atan2(plot.tz,plot.tx)+(rand()<.12?Math.PI:0))
   }
 }
+/** At the end of a row the paving may be the footway alongside the drive.
+ * Look one more car length ahead, and 40 cm past the side of the bay. */
+export function besideDrive({x,z,tx,tz,long,wide}:Plot,ground:(x:number,z:number)=>number){
+  const at=(u:number,v:number)=>ground(x+tx*u-tz*v,z+tz*u+tx*v)
+  if(at(0,0)!==6)return false
+  if(![-1,1].some(side=>[-1,0,1].every(u=>at(u,side*(wide+.4))===ASPHALT)))return false
+  for(let d=.5;d<=3*long;d+=.5)if(!WALK.has(at(d,0)))return false
+  return true
+}
+
 /** Rows of bays along a driveway, and over asphalt that belongs to no street. */
 function carParks(tile:YardTile,s:Survey,houses:readonly House[],out:Prop[],add:Add){
   /** A row of bays side by side. Only those that hold together become a car park. */
@@ -256,14 +266,21 @@ function carParks(tile:YardTile,s:Survey,houses:readonly House[],out:Prop[],add:
     for(let i=0;i<bays.length;){
       let j=i
       while(j<bays.length&&bays[j])j++
-      if(j-i>=least)for(let k=i;k<j;k++){
+      if(j-i<least){i=j+1;continue}
+      const path=(b:Plot)=>besideDrive(b,(x,z)=>s.inside(x,z,0)?s.ground(x,z):255)
+      const first=path(bays[i]!)?i+1:i,last=path(bays[j-1]!)?j-2:j-1
+      for(let k=i;k<j;k++){
         const b=bays[k]!
+        // Keep the footway clear of later yard furniture too.
         s.stamp(b,.05)
+        // Draw the same cars even when one has to be left out.
+        const car=rand()<full?{x:b.x+b.tx*(rand()-.5)*.3,z:b.z+b.tz*(rand()-.5)*.3,turn:rand()<.4?Math.PI:0}:null
+        if(k<first||k>last)continue
         const yaw=Math.atan2(b.tz,b.tx)
-        add('bay',b.x,b.z,yaw,k===j-1?2:1)
+        add('bay',b.x,b.z,yaw,k===last?2:1)
         // Between two cars stands a post with a socket for the heater of the engine.
-        if(heated&&(k-i)%2===0&&k+1<j)add('post',b.x+b.tx*2.75-b.tz*1.27,b.z+b.tz*2.75+b.tx*1.27,yaw)
-        if(rand()<full)add('parked_car',b.x+b.tx*(rand()-.5)*.3,b.z+b.tz*(rand()-.5)*.3,yaw+(rand()<.4?Math.PI:0))
+        if(heated&&(k-i)%2===0&&k<last)add('post',b.x+b.tx*2.75-b.tz*1.27,b.z+b.tz*2.75+b.tx*1.27,yaw)
+        if(car)add('parked_car',car.x,car.z,yaw+car.turn)
       }
       i=Math.max(j,i+1)
     }
