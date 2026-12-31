@@ -27,6 +27,9 @@ export interface Timber {
 }
 /** A corner of a leaf says in one number which of eight greens the leaf has, how far along it lies, and how far to a side. */
 export const LEAF={first:21846,tones:8,along:33,across:41,from:-.15,long:1.25} as const
+const CORNERS=8
+/** How many of the lowest branches have died, as a share. */
+const DEAD=.13
 const leafCode=(tone:number,u:number,v:number)=>LEAF.first+(Math.min(LEAF.tones-1,Math.floor(tone*LEAF.tones))*LEAF.along+Math.round((u-LEAF.from)/LEAF.long*(LEAF.along-1)))*LEAF.across+Math.round((v+1)/2*(LEAF.across-1))
 /** The green of a leaf, from 0 to 1. */
 export const toneOf=(code:number)=>Math.floor((code-LEAF.first)/(LEAF.along*LEAF.across))/(LEAF.tones-1)
@@ -52,6 +55,9 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   const index:number[][]=RINGS.map(()=>[]),fine:number[][]=RINGS.map(()=>[])
   const r=random(seed),axis=new Point(),right=new Point(),side=new Point(),n=new Point()
   let light:ReturnType<typeof shadeIn>|undefined
+  /** The first corner of the leaves, and how open each of them lies. */
+  let leaves=Infinity
+  const opens:number[]=[]
   const least=RINGS.map(d=>d*PIXEL*(LINE[0]+LINE[1]*d)/TALL)
   const short=(v:number)=>Math.round(Math.max(-1,Math.min(1,v))*32767)
   const larger=<A extends Int8Array|Int16Array>(old:A,all:A)=>{all.set(old);return all}
@@ -69,6 +75,12 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   }
   const quad=(to:number[],a:number,b:number,c:number,d:number)=>{to.push(a,b,c,c,b,d)}
   const ranks=new Map<Stem,number>()
+  // Low in a crown some branches have died. They have no leaves, and their twigs show in summer too.
+  const died=new Set<Stem>(),fate=random(seed+977)
+  if(coat&&'size' in coat)for(const stem of stems){
+    const {parent,order,points}=stem
+    if(parent&&died.has(parent)||order===2&&fate()<DEAD*Math.max(0,1.35-points[points.length-1].y*1.6))died.add(stem)
+  }
   for(const stem of stems){
     // A flat twig goes before the one that it grows from, or its end would hang in the air.
     const {parent,node}=stem,held=parent&&parent.radii[node]<=FLAT?ranks.get(parent)??0:0
@@ -113,7 +125,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
     }
     // Further away a twig needs fewer bends, and the thin ones are not all there.
     const pieces=last-round
-    for(const [ring,to] of (order>3?fine:index).entries()){
+    for(const [ring,to] of (order>3&&!died.has(stem)?fine:index).entries()){
       if(radii[round]<rank*.8*least[ring])continue
       const parts=ring?Math.max(1,Math.ceil(pieces/(ring===1?2:order>2?6:ring*2-1))):pieces
       for(let k=0;k<parts;k++){
@@ -125,7 +137,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   // Twigs go first and leaves last. So winter draws all but the leaves, and summer all but the twigs that leaves hide.
   const twigs=index.map((list,ring)=>{index[ring]=[...fine[ring],...list];return fine[ring].length})
   const wood=index.map(list=>list.length)
-  if(coat&&'size' in coat)leaf(stems,coat)
+  if(coat&&'size' in coat)leaf(died.size?stems.filter(stem=>!died.has(stem)):stems,coat)
   else if(coat)clothe(stems,coat)
   const shade=new Int8Array(count*4),here=new Point()
   if(light){
@@ -134,7 +146,9 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
     for(let i=0;i<count*4;i+=4){
       if(position[i]!==x||position[i+1]!==y||position[i+2]!==z){
         x=position[i];y=position[i+1];z=position[i+2]
-        own=light(here.set(x/32767,y/32767,z/32767)).map(v=>Math.round(Math.max(-1,Math.min(1,v/2))*127))
+        // Even deep in a crown the outer leaves of a tuft catch some light.
+        const open=opens[(i/4-leaves)/CORNERS|0]??1,more=i/4<leaves?0:.12*(open-.7)
+        own=light(here.set(x/32767,y/32767,z/32767)).map((v,k)=>Math.round(Math.max(-1,Math.min(1,(v*open+(k===3?Math.max(more,-v*open):0))/2))*127))
       }
       shade.set(own,i)
     }
@@ -175,7 +189,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   /** Leaves along the last twigs, each a box around its outline with a fold along the middle. The outline is cut out as it is drawn.
    * Further away each is a kite. */
   function leaf(stems:readonly Stem[],{size,wide,apart,hang,masses}:Leaves){
-    interface Leaf {root:Point;dir:Point;face:Point;long:number;rank:number;tone:number}
+    interface Leaf {root:Point;dir:Point;face:Point;long:number;rank:number;tone:number;open:number}
     const all:Leaf[]=[]
     // Most leaves lie on the masses, like tiles on a roof. Those along the twigs between them are few, so that each mass has shade below it.
     const lumps=massesOf(stems,masses,reach,r),share=lumps.reduce((sum,m)=>sum+m.size**2,0)
@@ -204,23 +218,25 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
         const out=.55/Math.max(.03,Math.hypot(root.x,root.z))
         face.set(root.x*out+(r()-.5)*1.5,1,root.z*out+(r()-.5)*1.5).addScaledVector(dir,-face.dot(dir)).normalize()
         root.addScaledVector(dir,long*.3)
-        all.push({root,dir,face,long,rank,tone})
+        all.push({root,dir,face,long,rank,tone,open:1})
       }
     }
     for(const lump of lumps)for(let k=Math.round(masses.leaves*lump.size**2/share);k>0;k--){
-      const {place:root,face}=onMass(lump,masses,r),far=Math.hypot(root.x,root.z),long=size*(.7+.6*r()),most=reach(root.y,root.x,root.z)*.985-long*.4
+      const {place:root,face,open}=onMass(lump,masses,r),far=Math.hypot(root.x,root.z),long=size*(.7+.6*r()),most=reach(root.y,root.x,root.z)*.985-long*.4
       if(root.y>.985||far>most)continue
       face.x+=(r()-.5)*.9;face.y+=(r()-.5)*.7;face.z+=(r()-.5)*.9
       face.normalize()
       // The tip points down the slope and away from the trunk.
       const dir=new Point(face.x+(r()-.5)*.8,-.35-hang*(.4+r()),face.z+(r()-.5)*.8)
       dir.addScaledVector(face,-dir.dot(face)).normalize()
-      all.push({root,dir,face,long,rank:r(),tone:r()})
+      all.push({root,dir,face,long,rank:r(),tone:r(),open})
     }
     const area=size*size*wide*.62
-    light=shadeIn(all.map(({root})=>({root,area})))
+    light=shadeIn(all.map(({root})=>({root,area})),masses.thick)
+    leaves=count
     const across=new Point()
-    for(const {root,dir,face,long,rank,tone} of all){
+    for(const {root,dir,face,long,rank,tone,open} of all){
+      opens.push(open)
       const sky=skyOf(light(root))
       across.crossVectors(dir,face).normalize()
       const corner=(u:number,v:number,fold=.24)=>{
