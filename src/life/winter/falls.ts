@@ -5,13 +5,18 @@ import {awnings} from './awnings.js'
 import {shoeOf} from '../../vehicles/shoe.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
 import type {Puffs} from './puffs.js'
+import type {createPowder} from '../answers/powder.js'
+
+type Powder=ReturnType<typeof createPowder>
 
 export interface Standing {tile:Tile}
 export interface Tram {uid:string|number;train:{group:T.Object3D};speed:number}
 type Spot={x:number;y:number;z:number}
 type Edge=Spot&{away:{x:number;z:number};wide:number}
 interface Parts {
-  puffs:Puffs
+  puffs:Pick<Puffs,'add'>
+  /** Fine snow in the air, in the light of the street. */
+  powder:Powder['veil']
   /** The snow on the edges of the roofs nearby. */
   eaves:T.Object3D
   /** The shops of the city, as `fronts.json` lists them. */
@@ -25,7 +30,7 @@ const REACH=48,PAUSE=[24,70] as const
 const GUST=.42,SHAKE=26
 
 /** Snow that does not stay: a veil out of a crown in a gust, lumps off the edge of a roof and powder from a wire below which a tram passes. */
-export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=Math.random){
+export function createFalls({puffs,powder,eaves,fronts,ground}:Parts,random:()=>number=Math.random){
   let due:number=PAUSE[0],shook=-Infinity
   const at=new T.Vector3()
   const near=(eye:Spot,x:number,z:number,most=REACH)=>(x-eye.x)**2+(z-eye.z)**2<most*most
@@ -34,7 +39,7 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
     const {x:east,y:south}=wind.way.value,hard=1+2.2*blowAt(x,z)
     for(let i=0;i<much;i++){
       const a=random()*Math.PI*2,r=Math.sqrt(random())*wide*1.5
-      puffs.add('powder',clock+random()*1.3,x+Math.cos(a)*r,y+(.3-1.3*random())*high,z+Math.sin(a)*r,east*hard+(random()-.5)*.5,-.55-random()*.5,south*hard+(random()-.5)*.5,2.6+random()*2,.7,2+random()*1.8,.22+random()*.16)
+      powder(clock+random()*1.3,x+Math.cos(a)*r,y+(.3-1.3*random())*high,z+Math.sin(a)*r,(east*hard+(random()-.5)*.5)*1.6,-1-random(),(south*hard+(random()-.5)*.5)*1.6,2.6+random()*2,.7,2+random()*1.8,.08+random()*.12)
     }
   }
   /** A lump breaks into a few pieces as it falls, with powder behind it. */
@@ -43,12 +48,12 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
     for(let i=0;i<16;i++){
       const along=(random()-.5)*wide,late=random()*.35
       puffs.add('lump',clock+late,x-away.z*along,y,z+away.x*along,away.x*(.3+random()*.5),0,away.z*(.3+random()*.5),life,.12+.3*random()**2,.09,1)
-      puffs.add('powder',clock+late+life*random(),x-away.z*along,y-drop*random(),z+away.x*along,away.x*.4,-.7,away.z*.4,1.2+random(),.3,1.3,.26)
+      powder(clock+late+life*random(),x-away.z*along,y-drop*random(),z+away.x*along,away.x*.4,-.7,away.z*.4,1.2+random(),.3,1.3,.17)
     }
     // It bursts on the pavement.
     for(let i=0;i<14;i++){
       const a=random()*Math.PI*2
-      puffs.add('powder',clock+life+random()*.3,x+(random()-.5)*wide,floor+.1,z+(random()-.5)*wide,Math.cos(a)*1.3,.5*random(),Math.sin(a)*1.3,.9+random()*.8,.35,1.6,.36)
+      powder(clock+life+random()*.3,x+(random()-.5)*wide,floor+.1,z+(random()-.5)*wide,Math.cos(a)*1.3,.5*random(),Math.sin(a)*1.3,.9+random()*.8,.35,1.6,.22)
     }
   }
   function crown(eye:Spot,tiles:readonly Tile[]){
@@ -88,7 +93,7 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
         const p=shoeOf(train,at)
         if(!near(eye,p.x,p.z)||random()>seconds*.5)continue
         shook=clock
-        for(let i=0;i<20;i++)puffs.add('powder',clock+random()*.5,p.x+(random()-.5)*2.4,p.y+.1,p.z+(random()-.5)*2.4,(random()-.5)*.4,-.8,(random()-.5)*.4,1.5+random(),.05,.4,.32*load+.08)
+        for(let i=0;i<20;i++)powder(clock+random()*.5,p.x+(random()-.5)*2.4,p.y+.1,p.z+(random()-.5)*2.4,(random()-.5)*.4,-.8,(random()-.5)*.4,1.5+random(),.05,.4,.32*load+.08)
         break
       }
       due-=seconds*load
