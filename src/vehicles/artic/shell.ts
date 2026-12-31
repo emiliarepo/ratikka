@@ -28,7 +28,8 @@ function coats(body: Body, livery: Livery): Coats {
     belt: { finish: 'paint', color: belt, deep: 1.5 },
     black: { finish: 'paint', color: 0x101923, surface: BLACK, deep: 1.5 },
     // The same black where hands, bags and shoes have scratched it.
-    [MARKS]: { finish: 'paint', color: 0x101923, worn: 0xa9b0b3, surface: BLACK },
+    // Brighter than this and the paint would take a scratch for lacquer, which shines.
+    [MARKS]: { finish: 'paint', color: 0x101923, worn: 0x747b7e, surface: BLACK },
     glass: { finish: 'glass', color: 0x1b3746 },
     screen: { finish: 'glass', color: 0x304656 },
     // Rubber turns grey in the sun and stays black deep in a joint.

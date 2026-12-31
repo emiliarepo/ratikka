@@ -33,7 +33,7 @@ export function marksOn(places: readonly Rubbed[], seed: number): Mark[] {
     const at = inside(z[0] + (z[1] - z[0]) * luck(), z), high = inside(y[0] + (y[1] - y[0]) * luck(), y);
     return {
       from: [inside(at - dz, z), inside(high - dy, y)], to: [inside(at + dz, z), inside(high + dy, y)],
-      half: wide, strong: strong * (0.35 + 0.65 * luck()),
+      half: wide, strong: strong * (0.55 + 0.45 * luck()),
     };
   })).filter(({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1]) > 0.004);
 }
