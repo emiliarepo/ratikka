@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "strict": true, "target": "ES2023", "module": "ESNext", "moduleDetection": "legacy", "removeComments": true,
-    "lib": ["ES2023", "DOM"], "types": [],
+    "lib": ["ES2023", "ES2025.Float16", "DOM"], "types": [],
     "rootDir": ".", "outDir": ".local/browser-tools", "noEmitOnError": true, "newLine": "lf"
   },
   "include": ["media/film/**/*.ts", "qa/page/**/*.ts"],

@@ -21,7 +21,7 @@ ARCHIVE = {'release.json', 'city.json', 'metro.rc', 'metro-world.rc'} | {
 EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
 # Files that only newer cities have. Name a new one here and nowhere else.
 # Cities before the minimap have no file for it, and the client then reads the large map.
-OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc', short_paths.NAME}
+OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc', 'houses.rc', short_paths.NAME}
 SQUARE = v2.re.compile(r'(map|land|skyline)--?\d+--?\d+\.rc')
 CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
