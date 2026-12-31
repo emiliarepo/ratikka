@@ -224,7 +224,10 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   material.colorNode=Fn(()=>{
     const p=place.xz,here=deepAt(p).toVar(),fine=grain(p,.03).x,broad=grain(p,1.1).y
     // It ends in crumbs, and not in a line.
-    Discard(here.x.lessThan(grain(p,.045).x.mul(.02).add(grain(p,.4).y.mul(.018)).add(.004)))
+    const ends=grain(p,.045).x.mul(.014).add(grain(p,.4).y.mul(.01)).add(.002).toVar()
+    Discard(here.x.lessThan(ends))
+    // The street shines through where it is thin, wet and grey, so its end is no edge.
+    const thin=smoothstep(.026,0,here.x.sub(ends)).toVar()
     const tone=vec3(...SNOW).mul(fine.mul(.05).add(broad.mul(.05)).add(.93)).toVar()
     // Little of the sky reaches the bottom of a track, and what does is blue.
     const by=(o:number)=>deepAt(p.add(vec2(o,0))).x.add(deepAt(p.sub(vec2(o,0))).x).add(deepAt(p.add(vec2(0,o))).x).add(deepAt(p.sub(vec2(0,o))).x).div(4).sub(here.x).max(0)
@@ -238,7 +241,8 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     const snakes=smoothstep(.56,.8,grain(q,.62).x.mul(.6).add(grain(q,2.3).y.mul(.4))).mul(blizzard.hard).mul(blizzard.gust.mul(.5).add(.3)).toVar()
     tone.assign(mix(tone,brown,smoothstep(.3,.95,here.y).mul(.78)))
     tone.assign(mix(tone,vec3(...SNOW),snakes.mul(.75)))
-    return mix(tone,tone.mul(vec3(.74,.75,.77)),here.y.mul(.3)).mul(mix(vec3(1),vec3(.42,.47,.56),sunk))
+    tone.assign(mix(tone,tone.mul(vec3(.74,.75,.77)),here.y.mul(.3)).mul(mix(vec3(1),vec3(.42,.47,.56),sunk)))
+    return mix(tone,vec3(.075,.08,.087),thin.mul(thin.mul(-.25).add(1.2)).min(.95))
   })()
   Object.assign(material,{name:'Snow of the storm',roughness:.93,metalness:0})
 
