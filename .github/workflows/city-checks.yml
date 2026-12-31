@@ -317,11 +317,18 @@ jobs:
           LINES: ${{ matrix.lines }}
         run: |
           read -ra lines <<< "$LINES"
-          for time in 08:00 12:00 16:30; do
+          for time in 08:00 16:30 07:30 17:15 12:00; do
             echo "At $time"
-            node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" || failed=1
+            node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" | tee -a waits.log | sed '/^  EDGE /d;/^  RIDER /d' || failed=1
           done
           [ -z "$failed" ]
+      - uses: actions/upload-artifact@v4
+        if: "inputs.suite == 'traffic' && !cancelled() && steps.city.outcome == 'success'"
+        with:
+          name: waits-mixed-${{ strategy.job-index }}
+          path: waits.log
+          retention-days: 3
+          if-no-files-found: error
       - name: Look for vehicles that appear or vanish in view
         if: "inputs.suite == 'traffic' && !cancelled() && steps.city.outcome == 'success'"
         shell: bash
