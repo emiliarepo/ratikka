@@ -1,5 +1,5 @@
 import type { Node } from 'three/webgpu';
-import { abs, cameraPosition, cameraWorldMatrix, clamp, cross, dot, float, floor, fract, max, mix, normalize, positionWorld, pow, reflect, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, cameraPosition, cameraWorldMatrix, clamp, cross, dot, float, floor, fract, max, min, mix, normalize, positionWorld, pow, reflect, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Object3D } from 'three';
 import { grain } from '../../render/gpu/grain.js';
 import { around } from '../../render/rainlight/around.js';
@@ -74,7 +74,9 @@ export function lines(ray: V3, height: F, along: F) {
   const down = step(ray.y, 0).toVar(), there = positionWorld.add(ray.mul(height.max(0.05).div(ray.y.negate().max(0.03))).mul(down)).toVar();
   const way = normalize(vec3(ray.x, abs(ray.y).max(0.012), ray.z)).toVar();
   const torn = mix(1, smoothstep(0.25, 0.7, grain(vec2(along.mul(37), height.mul(1.3)))).mul(0.85).add(0.45), carRain);
-  return streakAt(around, there, way, mix(0.07, 0.2, down)).min(16).mul(mix(0.4, carRain.mul(0.8), down)).mul(torn);
+  // A street lamp outshines a shop window by far more than a picture can hold. Its light is nearly white. A sign or a signal keeps its colour.
+  const light = streakAt(around, there, way, mix(0.07, 0.2, down)).min(16).toVar(), white = min(light.x, min(light.y, light.z));
+  return light.mul(smoothstep(0.8, 5, white).mul(2.2).add(1)).mul(mix(0.4, carRain.mul(0.95), down)).mul(torn);
 }
 /** What wet lacquer keeps of its own colour at night. The lamps stand above it, so the low panels get less and less of their light. */
 export const wetNight = (y: F, dark: F) => mix(1, smoothstep(0.25, 1.25, y).mul(0.34).add(0.42), dark.mul(carRain.mul(0.6).add(0.4)));
