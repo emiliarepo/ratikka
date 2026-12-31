@@ -127,7 +127,7 @@ def compare(images):
 def scan(city, rows, out):
     # The browser scripts use sibling imports and load Playwright only for live runs.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from browser import ROOT, chromium, serve, hardware
+    from browser import ROOT, chromium, link, serve, hardware
     from depth_ties import PROBE
     from graphics import kit
     from stage import INIT
@@ -137,8 +137,8 @@ def scan(city, rows, out):
         root = Path(folder)
         for entry in (ROOT/'web').iterdir():
             if entry.name != 'city':
-                (root/entry.name).symlink_to(entry)
-        (root/'city').symlink_to(city)
+                link(root/entry.name, entry)
+        link(root/'city', city)
         with serve(root) as url:
             errors = []
             for i, row in enumerate(rows):

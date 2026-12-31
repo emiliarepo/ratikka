@@ -240,9 +240,11 @@ def test_cut_reader_preserves_source_and_distant_geometry():
       for(const stream of [false,true]){
         const h=makeHorizon({skyline:{'0_0':[row]}},{u:{}},{},stream)
         h.update(0,0,new Map(),1500)
-        const pos=h.root.children[0].geometry.attributes.position
-        assert.equal(pos.count,9)
-        assert.equal(pos.getX(4),Math.fround(96+399.25*.01))
+        // Equal corners may be shared, so read the triangles through the index.
+        const {index,attributes:{position}}=h.root.children[0].geometry
+        const corner=i=>index?index.getX(i):i
+        assert.equal(index?index.count:position.count,9)
+        assert.equal(position.getX(corner(4)),Math.fround(96+399.25*.01))
       }
     """],check=True,cwd=Path(__file__).resolve().parents[1])
 

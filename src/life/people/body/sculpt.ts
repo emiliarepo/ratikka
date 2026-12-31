@@ -1032,6 +1032,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const inset=(lightClothes?.013:padded?.007:.024)*chest
       point[0]-=inset*Math.sin(a)
       point[2]+=inset*Math.cos(a)
+      // The webbing turns over the shoulder sooner on a thin shirt.
+      // Pull its front bend down and back to the shoulder seam.
+      if(lightClothes){
+        const bend=ease((y-.39)/.054)*ease((1.6-Math.abs(a))/.67)
+        point[1]-=.013*bend+.005*ease((y-.425)/.053)
+        point[2]+=.014*bend
+      }
     }
     // A child's shoulder is narrower than the adult outerwear cut.
     // Bring the webbing in over the chest, clear of the collar.

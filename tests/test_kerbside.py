@@ -30,9 +30,9 @@ def point(ident, material, x, z):
     return [ident, material, ORIGIN[0]+x, ORIGIN[1]-z]
 
 
-def city(root, *, bays=(), points=(), utilities=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None, cycle=False):
+def city(root, *, bays=(), points=(), utilities=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None, cycle=False, road_end=106):
     ground = np.full((T+2, T+2), 6, 'u1')
-    ground[95:107] = 7                    # Carriageway from z=94 to z=106.
+    ground[95:road_end+1] = 7
     if cycle:
         ground[106:108] = kerbside.ASPHALT_CYCLE  # Starts at z=105.
     pack(root/'tiles/0_0.rc', dict(
@@ -368,3 +368,21 @@ def test_a_row_returns_only_at_the_two_outer_ends_and_tapers_without_a_verge(tmp
     runs = [np.cumsum(np.reshape(run, (-1, 3)), axis=0) for run in tile['kerbRuns']]
     assert len(runs) == 5
     assert sorted(min(r[:, 2]) for r in runs) == [1, 1, 11, 11, 11]
+
+
+def test_adjoining_register_rows_share_one_edge_and_leave_a_real_gap_open(tmp_path):
+    for gap, expected in ((.5, 2), (3., 4)):
+        rows = [strip(18, 30, 106, 28), strip(19, 58+gap, 106, 28)]
+        (tmp_path/'parking.json').write_text(json.dumps(rows))
+        _, cars = city(tmp_path, ways=(ROAD_LINE,))
+        tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+        runs = [np.cumsum(np.reshape(run, (-1, 3)), axis=0) for run in tile['kerbRuns']]
+        assert len(cars) == 10
+        assert sum(np.ptp(r[:, 0]) == 0 for r in runs) == expected
+
+
+def test_parking_inside_the_road_does_not_raise_a_kerb_across_asphalt(tmp_path):
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 106, 28)]))
+    _, cars = city(tmp_path, ways=(ROAD_LINE,), road_end=112)
+    tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+    assert cars and 'kerbRuns' not in tile

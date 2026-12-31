@@ -83,8 +83,8 @@ test('It is rare, needs a warm afternoon, and comes with the real weather only w
   let state=5
   const lots=new StormLots(()=>(state=state*16807%2147483647)/2147483647),when={hour:18,season:'summer',weather:'clouds',live:false,sun:evening}
   let had=0,bows=0
-  for(let ride=0;ride<3000;ride++){lots.reset();if(lots.at(2000,when)!==undefined){had++;if(lots.bow)bows++}}
-  assert.ok(bows>had*.25&&bows<had*.55,String(bows))
+  for(let ride=0;ride<3000;ride++){lots.reset();if(lots.at(2000,when)!==undefined){had++;const {seed}=lots;assert.equal(lots.seed,seed);if(new StormPlan({x:0,z:0},evening,seed).bow)bows++}}
+  assert.ok(bows>had*.23&&bows<had*.44,String(bows))
   assert.ok(had>130&&had<310,String(had))
   assert.ok(StormLots.warm(when))
   const real={...when,weather:'rain',live:true,thunder:true}
@@ -101,4 +101,11 @@ test('The lamps of a district dip once and come back, and the rest of the town k
     return least<.5
   })
   assert.ok(dipped.length>4&&dipped.length<32,String(dipped.length))
+})
+test('The same storm always has the same answer about its rainbow, and the one of checks and films has one',()=>{
+  const answers=Array.from({length:300},(_,i)=>new StormPlan({x:0,z:0},evening,i+1).bow)
+  assert.deepEqual(Array.from({length:300},(_,i)=>new StormPlan({x:900,z:-400},flat(250,20),i+1).bow),answers)
+  const lots=new StormLots(()=>0)
+  lots.fixed=385
+  assert.ok(new StormPlan({x:0,z:0},evening,lots.seed).bow)
 })

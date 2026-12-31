@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,float,materialEmissive,normalWorldGeometry,output,normalGeometry,positionGeometry,positionWorld,select,smoothstep,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
+import {packPiece} from '../../../render/packed.js'
 import {withSwap} from '../../../render/gpu/marks.js'
 import {shareShaders} from '../../../render/gpu/forget.js'
 import {LitMaterial,SheenMaterial} from '../../../render/gpu/lit.js'
@@ -472,7 +473,9 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     }
     const group=new T.Group()
     group.name='Katutasot '+tile.key
-    const meshes=[a.mesh(solid),b.mesh(print,true)].filter(m=>m!==null)
+    const fronts=a.mesh(solid)
+    if(fronts&&initialLevel.compact)packPiece(fronts)
+    const meshes=[fronts,b.mesh(print,true)].filter(m=>m!==null)
     const materials=pages.map((page,i)=>{
       const map=labels.draw(i),sign=material(map,false)
       shareShaders(sign,print)

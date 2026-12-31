@@ -46,6 +46,8 @@ export type FloraUniforms=ReturnType<typeof floraUniforms>
 export type Fade='out'|'in'|'shrub'
 
 const grey=(c:V3)=>dot(c,vec3(.3,.59,.11))
+/** Whether a picture shows a shrub, which stands in the open light like a hedge. */
+const shrub=(cell:F)=>step(3.5,cell).mul(step(cell,4.5))
 const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 
 /** How bright the leaves are painted here, before their tint. */
@@ -74,6 +76,8 @@ export interface Blade {
   far:F
   /** 1 on a vein, which lets hardly any light through. */
   vein:F
+  /** On a hedge, a shrub or a weed. It stands in the open light, and has no crown around it whose shade would have to be made up for. */
+  low?:boolean
 }
 /** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
 const THROUGH=vec3(1.85,1.65,.75)
@@ -115,7 +119,7 @@ export class LeafLight extends PhysicalLightingModel {
       ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))
     }
     // Under a street lamp a crown in autumn is lit through from leaf to leaf, and glows as one. A leaf that no lamp reaches has the light of the others.
-    const glows=initialLevel.passes===3&&this.sun!==toLight?leaf.mul(needles.oneMinus()).mul(u.autumn).toVar():undefined
+    const glows=initialLevel.passes===3&&this.sun!==toLight&&!this.blade?.low?leaf.mul(shrub(cell).oneMinus()).mul(needles.oneMinus()).mul(u.autumn).toVar():undefined
     if(glows)lit.assign(mix(lit,lit.max(.6).mul(9),glows))
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
@@ -167,7 +171,7 @@ export class LeafLight extends PhysicalLightingModel {
     const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
     // Where the crown itself is traced, a leaf shows what falls on its back too. It lets through about as much as it throws back, and greener.
-    if(u.sky&&initialLevel.passes===3)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(wood.oneMinus()).mul(max(step(2,cell).mul(step(cell,3)),u.broadleaf)).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
+    if(u.sky&&initialLevel.passes===3&&!this.blade?.low)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(shrub(cell).oneMinus()).mul(wood.oneMinus()).mul(max(step(2,cell).mul(step(cell,3)),u.broadleaf)).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
     if(this.projected&&u.sky&&!initialLevel.compact){
       // Distant stands lose contrast behind the first wooded headland.
       // The denser air at the foot of the trees leaves the crown in sun.
@@ -181,7 +185,7 @@ export class LeafLight extends PhysicalLightingModel {
     }
     // The shade of a crown is light that has passed other leaves. It is green, and not the blue of the sky.
     const evergreen=step(2,cell).mul(step(cell,3)),leafy=step(cell,4).mul(u.broadleaf).mul(evergreen.oneMinus()).mul(wood.oneMinus())
-    const through=vec3(1.2,1.26,.84).toVar()
+    const through=(this.blade?.low?vec3(1.1,1.26,.88):vec3(1.2,1.26,.84)).toVar()
     if(this.fine)through.addAssign(vec3(1.4,1.2,.5).mul(saturate(dot(this.sun,positionViewDirection).negate()).pow(2)).mul(smoothstep(.04,.2,spray)))
     sky.mulAssign(mix(vec3(1),through,leafy).mul(mix(vec3(1),needleShade(needled,open,u.depth),evergreen)))
     // A flat picture has no leaves behind that catch the sun, so its shaded side needs their light.

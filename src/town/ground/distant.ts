@@ -358,7 +358,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         // Only a phone looks for what stands behind the houses.
         heights=lowSkyline(pos,g.attributes.normal.array,pos.length/3,row.x-SIZE/2,row.z-SIZE/2)
         yield
-        packSurface(g)
+        packSurface(g,0)
         yield
         indexPacked(g)
       }
