@@ -1,6 +1,6 @@
 import {CanvasTexture,NormalBlending,type Material,type Texture} from 'three'
 import {Node,NodeMaterial,type NodeBuilder} from 'three/webgpu'
-import {Fn,If,diffuseColor,emissive,float,metalness,mix,normalWorld,output,positionView,renderGroup,roughness,select,shininess,smoothstep,sqrt,step,uniform,vec3,vec4} from 'three/tsl'
+import {Fn,If,diffuseColor,emissive,float,metalness,mix,abs,normalWorld,output,positionView,renderGroup,roughness,select,shininess,smoothstep,sqrt,step,uniform,property,vec3,vec4} from 'three/tsl'
 import {bareReach,grows,initialLevel} from '../levels.js'
 
 type F=Node<'float'>
@@ -64,6 +64,34 @@ class Marked extends Node<'vec4'> {
 /** What a picture of the surfaces holds in place of their light, as `userData.surface` of its texture: the colour of the paint, the way it faces with its finish,
  * or what it sends out by itself. The shaders are the same, so nothing has to be built when somebody asks. */
 export const COLOUR=1,SHAPE=2,GLOW=3
+/** Or the ray along which it mirrors the street, see `rainlight/walked.ts`. */
+export const WAY=4
+export const askedWays=outputMode.lessThan(-13.5)
+/** The ray of this point, and zero for what mirrors nothing. */
+export const mirrorWay=property('vec3','mirrorWay')
+const mirrors=new Set<string>()
+const keys=new WeakMap<Material,{version:number;key:string}>()
+/** Materials with one shader share a name here, as Three builds that only once. */
+const nameOf=(material:Material)=>{
+  const known=keys.get(material)
+  if(known?.version===material.version)return known.key
+  const key='isNodeMaterial' in material?material.type+material.customProgramCacheKey():material.uuid
+  keys.set(material,{version:material.version,key})
+  return key
+}
+/** Does one of these mirror the street? That is known once its shader is written. */
+export const mirrorsStreet=(material:Material|readonly Material[]):boolean=>Array.isArray(material)?material.some(mirrorsStreet):mirrors.has(nameOf(material as Material))
+/** The ray of a mirror. It tells whose shader has one. */
+export class Mirroring extends Node<'vec3'> {
+  constructor(readonly way:Node<'vec3'>){super('vec3')}
+  override generate(builder:NodeBuilder){
+    const {material,object}=builder as unknown as {material:Material;object?:{material?:Material|Material[]}}
+    for(const one of [material,object?.material].flat())if(one)mirrors.add(nameOf(one))
+    return this.way.build(builder,'vec3') as string
+  }
+}
+/** A point in a picture of such rays. What is clear and mirrors nothing leaves those behind it. */
+const wayHere=(see:boolean)=>vec4(mirrorWay,see?step(.5,abs(mirrorWay.z)):1)
 /** In such a picture panes and paint leave out what they mirror. Whoever asks for the surfaces follows the light by itself. */
 export const mirroring=select(outputMode.lessThan(-10.5),0,1)
 /** Added to the finish of leaves, through which light passes, and the steps in which metal is told. */
@@ -77,10 +105,10 @@ const KEEPS=.3
 const sheet=(n:Node<'vec3'>)=>vec4(n.xy,positionView.length().add(SHEET).mul(mix(-1,1,step(0,n.z))),1)
 /** A sheet of glass before a room, for its `outputNode`. Who asks for shapes gets the one of the glass, whole, and its light goes over what is behind. */
 export const sheetOver=(own:Node<'vec4'>,n:Node<'vec3'>)=>
-  select(outputMode.lessThan(-11.5).and(outputMode.greaterThan(-12.5)),sheet(n),own) as unknown as Node<'vec4'>
+  select(askedWays,wayHere(true),select(outputMode.lessThan(-11.5).and(outputMode.greaterThan(-12.5)),sheet(n),own)) as unknown as Node<'vec4'>
 /** Something thin behind a sheet of glass, for its `outputNode`, already dimmed by its alpha. The glass keeps the shape, and this has the colour `paint`. */
 export const behindGlass=(own:Node<'vec4'>,paint:Node<'vec3'>)=>
-  select(outputMode.greaterThan(-10.5),own,select(outputMode.greaterThan(-11.5),vec4(paint.mul(own.a),own.a),select(outputMode.greaterThan(-12.5),vec4(0),vec4(0,0,0,own.a)))) as unknown as Node<'vec4'>
+  select(outputMode.greaterThan(-10.5),own,select(outputMode.greaterThan(-11.5),vec4(paint.mul(own.a),own.a),select(outputMode.greaterThan(-12.5),vec4(0),select(askedWays,vec4(0),vec4(0,0,0,own.a))))) as unknown as Node<'vec4'>
 /** Clear glass, as vehicles and shelters have it. */
 const clear=(m:Finish)=>m.transparent&&(m.isMeshStandardNodeMaterial?!m.roughnessNode&&(m.roughness??1)<=.2:!!m.isMeshPhongNodeMaterial&&(m.shininess??0)>1000)
 const surfaces=()=>initialLevel.passes>=2
@@ -94,7 +122,7 @@ function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
   const see=material.transparent||material.alphaTest>0||material.alphaToCoverage
   return Fn(()=>{
     const out=lit.toVar()
-    If(outputMode.lessThan(-10.5),()=>{
+    const surface=()=>{
       const alpha=solid?diffuseColor.a:drawn.a
       if(!solid){
         out.assign(select(outputMode.lessThan(-12.5),drawn,vec4(0,0,0,see?0:1)))
@@ -109,7 +137,9 @@ function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
       const finish=(material.glazed?mix(rough,GLASS,step(.5,material.glazed)):rough).clamp(GLASS,1).add(metal.clamp(0,1).mul(7).round().mul(METAL)).add(material.translucent?material.translucent.round().mul(LEAFY):0)
       const shape=vec3(normalWorld.xy,finish.mul(mix(-1,1,step(0,normalWorld.z))))
       out.assign(vec4(select(outputMode.lessThan(-12.5),material.emissiveNode||'emissive' in material?emissive:vec3(0),select(outputMode.lessThan(-11.5),shape,diffuseColor.rgb)),alpha))
-    })
+    }
+    if(initialLevel.passes===3)If(askedWays,()=>{out.assign(wayHere(material.transparent))}).ElseIf(outputMode.lessThan(-10.5),surface)
+    else If(outputMode.lessThan(-10.5),surface)
     return out
   })()
 }
