@@ -51,8 +51,14 @@ test('strong sunlit colours stay off the edge of the screen, and others and the 
   const [wine,orange]=[[.41,.006,.012],[.8,.06,.005]].map(([r,g,b])=>screen([r!*1.1,g!*.66,b!*.4],filmOf(1.55,.27,0,0,1)))
   assert.ok(Math.abs(wine![1]!-wine![2]!)<14&&wine![1]!<60,`${wine}`)
   assert.ok(orange![1]!-orange![2]!>25,`${orange}`)
-  const soft=filmOf(1.55,.27,0,0,1)
-  for(const sign of [[.6,.12,.03],[.05,.3,.12],[.05,.3,.6]])valueOf(develop(exposedBeforeFilm(vec3(...sign as [number,number,number]),soft),soft)).forEach((v,i)=>assert.ok(Math.abs(v-sign[i])<.02,`${sign}`))
+  // The violet of a commuter train in the sun and in the shade, as the film left it before, and colours that must not follow it.
+  const soft=filmOf(1.55,.27,0,0,1),light=(seen:number[])=>valueOf(exposedBeforeFilm(vec3(...seen.map(v=>((v/255+.055)/1.055)**2.4) as [number,number,number]),plain))
+  const [sunny,shaded]=[[182,57,151],[150,55,145]].map(seen=>screen(light(seen),soft))
+  assert.ok(sunny![0]!>150&&sunny![0]!<172&&sunny![1]!/sunny![0]!>.42&&sunny![1]!/sunny![0]!<.56&&sunny![2]!/sunny![0]!>.82,`${sunny}`)
+  assert.ok(Math.abs(shaded![0]!-150)<14&&Math.abs(shaded![1]!-55)<14,`${shaded}`)
+  for(const still of [[150,120,90],[110,163,220],[222,178,150],[120,120,120]])screen(light(still),soft).forEach((v,i)=>assert.ok(Math.abs(v-still[i]!)<2,`${still}`))
+  for(let k=.1,last=0;k<6;k*=1.1){const [red]=screen(light([182,57,151]).map(v=>v*k),soft);assert.ok(red!>=last-.01,`${k}`);last=red!}
+  for(const sign of [[.6,.12,.03],[.05,.3,.12],[.05,.3,.6],[.3,.07,.25]])valueOf(develop(exposedBeforeFilm(vec3(...sign as [number,number,number]),soft),soft)).forEach((v,i)=>assert.ok(Math.abs(v-sign[i])<.02,`${sign}`))
 })
 
 test('dark rail and paving remain distinct below middle grey',()=>{
