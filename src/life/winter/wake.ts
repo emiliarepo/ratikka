@@ -185,7 +185,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     const lies=Math.min(1,wet*wet*(.2+.8*pours)+puddle(w.x,w.z,wet)*.3),pace=Math.min(1,speed/17),water=lies*pace,cloud=lies*pace*pace
     for(let n=times((tram?60:96)*fast+8);n>0;n--){
       const side=rand()<.5?-1:1,axle=tram?half*(rand()*1.8-.9):rand()<.4?half*.6:-half*.62
-      hang('fan',when(),axle-.2,side*(wide+.12*rand()),.08+.14*rand(),.62-.28*rand(),side*(.9*rand()-.25)*(.6+fast),(.2+1.05*rand())*(.35+pace),.3+.35*rand()+.25*fast,.16+.1*fast,(.55+.45*rand()+.9*pace*pace)*grow,(.18+.18*rand())*water)
+      hang('fan',when(),axle-.2,side*(wide+.12*rand()),.08+.14*rand(),.62-.28*rand(),side*(.9*rand()-.25)*(.6+fast),(.2+1.05*rand())*(.35+pace),.3+.35*rand()+.25*fast,.16+.1*fast,(.55+.45*rand()+.9*pace*pace)*grow,(.18+.18*rand())*(tram?1.7:1)*water)
     }
     if(!last)return
     const broad=tall?1.25:.85,high=tall?1.7:.7
@@ -215,7 +215,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
         const tail=rand()<.5*gale
         put('mist',when(),tail?-half-1.5*rand():axle(),either()*wide*(tail?rand():1+.3*gale),.12+.1*rand(),.55-.3*gale+.2*rand(),(rand()-.5)*(1.5+gale),.3+(.8+.7*gale)*rand()*power,.55+.5*rand()+.5*gale,.2+.2*gale,.8+.9*power+.8*gale,(.12+.12*power+.16*gale)*wet)
       }
-      if(near)for(let n=times((spray?.live?130:75)*power*wet);n>0;n--){
+      if(near)for(let n=times((spray?.live?tram?240:130:75)*power*wet);n>0;n--){
         const side=either()
         put('bead',when(),axle(),side*wide,.04,.25+.35*rand(),side*(.1+1.1*rand()),.5+1.9*rand()*rand()*(.4+power),.5,.004+.006*rand()*rand(),.005,.75)
       }

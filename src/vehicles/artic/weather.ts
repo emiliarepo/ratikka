@@ -58,17 +58,28 @@ export function streaked(paint: V3, p: V3, along: F, flat: F, own: F) {
   return { share, paint: mix(paint, film().mul(mix(light.mul(1.35).add(0.02), light.div(own.max(0.1)), muddy)).mul(carRain.mul(-0.4).add(1)), share) };
 }
 
+/** Round clods in loose rows of `size` metres, none in line with the next. `share` of the places have one, and `rough` dents their edges. */
+const clodsAt = (at: Node<'vec2'>, size: number, share: F, rough: F) => {
+  const cells = at.div(size).toVar(), cell = floor(cells).toVar(), luck = speckAt(vec3(cell, size * 900)).toVar(), other = speckAt(vec3(cell.yx, size * 500)).toVar();
+  const middle = vec2(fract(luck.mul(37)), fract(other.mul(29))).mul(0.3).add(0.35), wide = fract(other.mul(13)).mul(0.17).add(0.15);
+  return smoothstep(0.7, 1, length(fract(cells).sub(middle)).div(wide).add(rough.sub(0.5).mul(0.7))).oneMinus().mul(step(luck, share));
+};
+
 /** What a winter street leaves on a tram: snow on each ledge down there, a crust on the guard before the wheels, and grey slush behind them, where the rest
  * of the skirt stays nearly clean. As how much of a place it covers and its colour. `normal` is how the place faces. */
 export function crusted(p: V3, along: F, flat: F, normal: V3) {
-  const broad = grain(vec2(along.mul(1.9), 5.3)).toVar(), lump = grain(vec2(along.mul(23), p.y.mul(27))).toVar(), fine = grain(vec2(along.mul(83), p.y.mul(89))).toVar();
+  const broad = grain(vec2(along.mul(1.9), 5.3)).toVar(), at = vec2(along.mul(0.8).add(p.y.mul(0.6)), p.y.mul(0.8).sub(along.mul(0.6))).toVar();
+  // The squares of the noise stand askew, bent and in two sizes, or its edges would look like large pixels.
+  const lump = grain(at.add(grain(at.mul(31)).mul(0.03)).mul(24)).toVar(), fine = grain(at.add(grain(at.yx.mul(57)).mul(0.012)).mul(97)).mul(0.65).add(grain(vec2(along, p.y).mul(211)).mul(0.35)).toVar();
   const ends = smoothstep(0.6, 0.85, abs(normal.z)).toVar(), near = smoothstep(0.1, 0.95, abs(abs(p.z.sub(axle)).sub(1.35))).oneMinus().mul(ends.oneMinus()).toVar();
   // Its upper edge is torn, and loose clods stick to the paint above it.
   const top = broad.mul(0.12).add(near.mul(0.32)).add(lump.sub(0.5).mul(0.2)).add(fine.sub(0.5).mul(0.08)).add(0.17).toVar();
   const crust = smoothstep(0.04, -0.04, p.y.sub(top)).mul(smoothstep(0.2, 0.46, lump.add(near.mul(0.2)).add(ends.mul(0.4)).add(fine.mul(0.2))));
-  const clods = smoothstep(0.8, 0.9, lump.add(fine.sub(0.5).mul(0.3))).mul(smoothstep(top, top.add(0.3), p.y).oneMinus());
+  const high = smoothstep(top, top.add(0.3), p.y).oneMinus().toVar(), stuck = (size: number, share: F) => clodsAt(at, size, share, fine);
+  const clods = max(stuck(0.041, high.mul(0.16)), stuck(0.019, high.mul(0.2)));
   // The snow that the nose of an old tram pushes up sticks to it over the bumper.
-  const splash = smoothstep(0.62, 0.74, fine.mul(0.6).add(lump.mul(0.4)).add(smoothstep(0, 0.42, length(vec2(p.x.mul(0.8), p.y.sub(0.84)))).oneMinus().mul(0.4)).sub(0.12)).mul(ends).mul(step(0.76, p.y));
+  const pushed = smoothstep(0, 0.42, length(vec2(p.x.mul(0.8), p.y.sub(0.84)))).oneMinus().mul(ends).mul(step(0.76, p.y)).toVar();
+  const splash = max(stuck(0.037, pushed.mul(0.75)), max(stuck(0.021, pushed.mul(0.8)), stuck(0.011, pushed.mul(0.7))));
   const ledge = smoothstep(0.35, 0.7, normal.y).mul(smoothstep(0.12, 0.3, grain(p.xz.mul(vec2(9, 7))).add(fine.mul(0.25)))).toVar();
   const cover = max(max(crust, clods.mul(0.8)).mul(flat), max(splash, ledge)).mul(roofSnow).clamp(0, 0.96);
   // Thrown slush is brown behind a wheel and grey elsewhere. On a ledge and before the nose the snow stays nearly white.
@@ -102,7 +113,7 @@ export function beaded(paint: V3, sky: V3, p: V3, along: F, flat: F) {
 
 /** The row of drops that hang from the edge of a roof at the height `edge`. Each swells until it falls, and the wind of a ride shakes them off early. */
 export function hanging(paint: V3, sky: V3, p: V3, along: F, edge: F, flat: F, ride: F) {
-  const close = smoothstep(0.0012, 0.0034, pixel).oneMinus().mul(carRain).mul(flat).toVar();
+  const close = smoothstep(0.0036, 0.0085, pixel).oneMinus().mul(carRain).mul(flat).toVar();
   const cell = along.div(0.027).toVar(), column = floor(cell).toVar(), luck = speckAt(vec3(column, 3, 11)).toVar(), other = speckAt(vec3(column, 7, 5)).toVar();
   const ripe = fract(rainClock.mul(luck.mul(0.16).add(0.07)).add(other)).toVar(), size = ripe.sqrt().mul(0.0062).add(0.0022).mul(abs(ride).mul(-0.55).add(1)).toVar();
   // It is round below and drawn out to the edge above.
