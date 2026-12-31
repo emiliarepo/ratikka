@@ -6,7 +6,7 @@ import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {skyIn,tones,windowSun} from '../../render/rainlight/shaders.js'
-import {rime} from '../../render/frost.js'
+import {icing} from '../../render/frost.js'
 import {frosts} from '../../render/rime.js'
 import {SHEET,flowers} from './flowers.js'
 import {breathedOn,tagged,tremor} from './lived.js'
@@ -181,10 +181,10 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     const spread=ahead.pow(14).mul(.62).add(ahead.pow(4).mul(.17))
     glow.addAssign(vec3(1,.84,.6).mul(smear).mul(spread).mul(sun))
   })
-  if(frosts())If(rime.mul(one.sub(driving)).greaterThan(.01).and(ultra?place.y.greaterThan(sill):above.greaterThan(0)).and(place.y.lessThan(lintel)),()=>{
+  if(frosts())If(icing.mul(one.sub(driving)).greaterThan(.01).and(ultra?place.y.greaterThan(sill):above.greaterThan(0)).and(place.y.lessThan(lintel)),()=>{
     // It starts in the corners and along the frame. The heater below keeps the middle clear, and some panes have been cold for longer than others.
     const post=abs(fract(place.z.div(1.5)).sub(.5)).mul(1.5),pane=speck(vec2(floor(place.z.div(1.5).add(.5)),sign(place.x).mul(5).add(9))).toVar()
-    const cold=exp(post.div(-.13)).add(exp(above.div(-.11)).mul(.95)).add(exp(lintel.sub(place.y).div(-.06)).mul(.6)).mul(pane.mul(.5).add(.6)).mul(rime).min(1.15).toVar()
+    const cold=exp(post.div(-.13)).add(exp(above.div(-.11)).mul(.95)).add(exp(lintel.sub(place.y).div(-.06)).mul(.6)).mul(pane.mul(.5).add(.6)).mul(icing).min(1.15).toVar()
     const ice=texture(flowers(),vec2(place.z,above).div(SHEET).add(vec2(pane.mul(7),pane.mul(13)))).toVar(),grown=smoothstep(one.sub(cold),one.sub(cold).add(.1),ice.y).toVar()
     const needle=smoothstep(.12,.6,ice.x).mul(grown).toVar()
     // By day it is white against the sky. A low sun behind it sets every barb alight, and after dark it holds the light of the saloon.

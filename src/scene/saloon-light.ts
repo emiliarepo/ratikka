@@ -12,6 +12,8 @@ interface Car {stock:Stock;halfWidth:number;sections:readonly {group:T.Object3D;
 /** How brightly an open door shines, which shows the ceiling lamps, and the share of that through tinted glass. More than this share, and the bars of
  * a railing beside the tram turn white and flash past whoever sits at the window. */
 const FACE=38,GLASS=.05
+/** The share through the tinted glass of a whole row of windows. New snow throws nearly all of it back, and with more of it the field beside a tram is one white floor. */
+const ROW=.02
 /** Metres that this light reaches from an open door and from the rest, and the watts that a lamp needs to be as bright from afar as a square metre of such a window. */
 const REACH=9,NEAR=5,WATT=1/(2.8*Math.PI)
 /** Metres of a window, of the cab at each end, which is dark, and of the wall between the last window and a door or a joint. */
@@ -34,7 +36,7 @@ export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:Doo
         if(before>0&&before<4&&aside<1.5&&Math.abs(one[1]-y)<3)near.push([Math.hypot(before,Math.max(0,aside)),one])
       }
       near.sort(([a],[b])=>a-b)
-      list.push([x,y,z,NEAR+(REACH-NEAR)*(glow-GLASS)/(1-GLASS),beam*FACE*glow*area,1,.86,.66,Math.atan2(u,v)+WINDOW+MOVING,[wide/2,(high-low)/2,1/area,parts,near.slice(0,SHADES).map(([,one])=>one)]])
+      list.push([x,y,z,NEAR+(REACH-NEAR)*Math.max(0,glow-GLASS)/(1-GLASS),beam*FACE*glow*area,1,.86,.66,Math.atan2(u,v)+WINDOW+MOVING,[wide/2,(high-low)/2,1/area,parts,near.slice(0,SHADES).map(([,one])=>one)]])
     }
     for(const side of [-1,1]){
       // The glass of a shut door is one more window in the row, which saves most of the price. An open one reaches down to the floor.
@@ -42,7 +44,7 @@ export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:Doo
       let from=(i===0?CAB:WALL)-length/2
       for(const {z,half} of [...own,{z:length/2-(i===sections.length-1?CAB:WALL)+WALL,half:0}]){
         const to=z-half-WALL
-        if(to-from>.9)pane(side,from,to,sill+.8,sill+2,GLASS,clamp(Math.round((to-from)/PITCH),1,15))
+        if(to-from>.9)pane(side,from,to,sill+.8,sill+2,ROW,clamp(Math.round((to-from)/PITCH),1,15))
         from=Math.max(from,z+half+WALL)
       }
       for(const {z,half,step} of own)pane(side,z-half,z+half,step+.8*(1-share),sill+2-.15*share,GLASS+(1-GLASS)*share,1)
