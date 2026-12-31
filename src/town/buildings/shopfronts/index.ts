@@ -381,11 +381,12 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
         stripe(a,b,[AWNING.out,y+AWNING.high],[Math.max(.03,cloth),y+2.74],.22,col)
       }
-      panel(x,y+2.48,1.215,w,.06,iron)
-      solid.quad(pt(left,y+2.262,1.22),pt(left+w,y+2.262,1.22),pt(left+w,y+2.298,1.22),pt(left,y+2.298,1.22),bronze,undefined,undefined,undefined,[0,1],[0,.86])
+      panel(x,y+AWNING.high-.01,1.215,w,.06,iron)
+      const hem=y+AWNING.high-.228
+      solid.quad(pt(left,hem,1.22),pt(left+w,hem,1.22),pt(left+w,hem+.036,1.22),pt(left,hem+.036,1.22),bronze,undefined,undefined,undefined,[0,1],[0,.86])
       if(detailed)for(const side of [-1,1]){
         const end=x+side*(w*.5-.09)
-        solid.quad(pt(end,y+2.12,.2),pt(end,y+2.16,.2),pt(end,y+2.49,1.22),pt(end,y+2.45,1.22),iron)
+        solid.quad(pt(end,y+2.12,.2),pt(end,y+2.16,.2),pt(end,y+AWNING.high,1.22),pt(end,y+AWNING.high-.04,1.22),iron)
       }
     }
     solid.with()

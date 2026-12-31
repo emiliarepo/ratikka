@@ -100,7 +100,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
     put(ware,u,floor,[1,1],{trim:goods,...size})
     if(low){
       const other=(seed+i*3+2)%cloths.length
-      if(span>1.8)put('bust',u-.62,floor,[1,1],{trim:cloths[other===dye?(other+1)%cloths.length:other],wide:.94,deep:deep*.8})
+      if(span>1.8)put('bust',u-Math.min(.8,span/2-.28),floor,[1,1],{trim:cloths[other===dye?(other+1)%cloths.length:other],wide:.94,deep:deep*.8})
       put('block',u+.56,floor,[1,1],{trim:cloths[(seed+i+4)%cloths.length],...size})
     }
     if(ware==='table')put('pendant',u+.1,HEAD,[1,1])
