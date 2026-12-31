@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {If,float,mix,select,smoothstep} from 'three/tsl'
+import {Fn,If,float,mix,positionWorld,select,smoothstep,varying,vec3} from 'three/tsl'
 import {among} from '../../render/gpu/nodes.js'
 import {houseAt,now,plotAt,running} from './cut.js'
 
@@ -18,9 +18,16 @@ export function wildAt(height:F,slope:F,broad:F,fine:F):F{
   const rocky=smoothstep(.12,STEEP,slope).add(smoothstep(SHORE*1.8,SHORE*.5,height)).add(smoothstep(.56,.7,broad)).add(fine.sub(.5).mul(.7))
   return select(rocky.greaterThan(.62),ROCK,select(broad.add(fine.sub(.5).mul(.25)).greaterThan(.44),WOOD,MEADOW)) as unknown as F
 }
+/** Whether a corner of the ground lies on the plot of a house, how far the wood is back there, and how much of the house stands. The ground has a corner
+ * on every metre, and its picture has no texture left to look this up for each pixel. */
+const plotBelow=()=>varying(Fn(()=>{
+  const {slot,index}=plotAt(positionWorld.xz),on=index.greaterThan(0).and(index.lessThan(253.5)),h=houseAt(slot,index)
+  return select(running.greaterThan(0).and(on),vec3(1,h.z,h.w),vec3(0)) as unknown as Node<'vec3'>
+})())
 interface Place {id:F;second:F;blend:F;p:V2;height:F;slope:F;grown:(p:V2,scale:number,shift?:number)=>F}
 /** Turns the ground of today into that of the year. Each place changes at a moment of its own, so that a street changes in patches. */
 export function agedGround({id,second,blend,p,height,slope,grown}:Place){
+  const plot=plotBelow()
   If(running.greaterThan(0),()=>{
     const broad=grown(p,.021,5).mul(.65).add(grown(p,.09,3).mul(.35)).toVar(),fine=grown(p,.9).mul(.6).add(grown(p,4.1).mul(.4)).toVar()
     const lot=smoothstep(.22,.78,broad.mul(.6).add(fine.mul(.4))).toVar(),wild=wildAt(height,slope,broad,fine).toVar()
@@ -33,12 +40,11 @@ export function agedGround({id,second,blend,p,height,slope,grown}:Place){
     }
     change(id as never)
     change(second as never)
-    const {slot,index}=plotAt(p)
-    If(index.greaterThan(0),()=>{
-      const h=houseAt(slot,index).toVar()
+    If(plot.x.greaterThan(.5),()=>{
+      const h=plot.div(plot.x).toVar()
       // The plot of a house: soil first, and then what grows from it.
-      If(h.w.lessThan(1),()=>{
-        id.assign(select(h.z.greaterThan(fine.mul(.6).add(.1)),wild,select(fine.greaterThan(.52),GRAVEL,SOIL)))
+      If(h.z.lessThan(.999),()=>{
+        id.assign(select(h.y.greaterThan(fine.mul(.6).add(.1)),wild,select(fine.greaterThan(.52),GRAVEL,SOIL)))
         second.assign(id)
         blend.assign(float(0))
       })

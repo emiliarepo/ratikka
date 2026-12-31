@@ -1,3 +1,4 @@
+import {standing} from '../years/cut.js'
 import {ConstantAlphaFactor,CustomBlending,DataArrayTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,OneFactor,PlaneGeometry,RGBAFormat,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
@@ -69,7 +70,7 @@ export class PortraitMaterial extends SheenMaterial {
     const from=property('vec3','farFrom'),naked=varyingProperty('float','farNaked'),covered=property('float','farCovered'),mean=property('float','farMean'),green=property('float','farGreen')
     this._from=from;this._mean=mean;this._green=green
     this.positionNode=Fn(()=>{
-      const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,own=referenceAttribute('instanceColor','vec3') as unknown as V3
+      const matrix=standing,own=referenceAttribute('instanceColor','vec3') as unknown as V3
       const origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),p=positionGeometry
       instanceColor.assign(vec3(1))
       const {sway}=gale(u,origin,phase,tall,p.y),eye=cameraPosition.xz.sub(origin.xz).toVar(),to=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()

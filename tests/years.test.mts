@@ -84,6 +84,6 @@ test('walls keep the number of their house and the height of their storeys apart
 test('trees grow where they would, and none in the sea',()=>{
   assert.equal(treeAt(.2,0,.5,.1),undefined)
   assert.equal(treeAt(20,.4,.9,.1),'pine')
-  const kinds=new Set(Array.from({length:50},(_,i)=>treeAt(8,.02,.7,i/50)))
+  const kinds=new Set<string|undefined>(Array.from({length:50},(_,i)=>treeAt(8,.02,.7,i/50)))
   for(const kind of ['pine','spruce','birch'])assert.ok(kinds.has(kind))
 })

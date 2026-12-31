@@ -1,3 +1,4 @@
+import {standing} from '../years/cut.js'
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
 import {PhysicalLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder,type TextureNode} from 'three/webgpu'
 import {Fn,If,atan,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
@@ -295,7 +296,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
   const cut=level?.2:.38,covered=property('float','floraCovered')
   const street=initialLevel.compact&&level===2&&!fade
   const place=Fn(()=>{
-    const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
+    const matrix=standing
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
     const phase=dot(origin.xz,vec2(.43,.29)).toVar()
     const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),{blows,sway}=gale(u,origin,phase,tall,position.y)

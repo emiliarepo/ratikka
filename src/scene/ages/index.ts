@@ -135,7 +135,7 @@ export class AgesFilm extends Bird {
   private follow(){
     const {stage}=this.player,{x,z}=stage.camera.position,{city}=stage
     const fresh=this.plots.hold(city.ground.tiles,x,z)
-    if(this.fate.mark([city.layers.buildings,city.layers.landmarks],[city.layers.objects,city.layers.bridges,stage.track.wireLayer,stage.track.stops])||fresh)stage.display.rebind()
+    if(this.fate.mark([city.layers.buildings,city.layers.landmarks],[city.layers.objects,city.layers.bridges,city.layers.trees,stage.track.wireLayer,stage.track.stops])||fresh)stage.display.rebind()
     // Behind the closed picture there is time for more than one tile.
     const until=performance.now()+(this.t<0?14:3)
     do this.sowing=this.wild.step(city.ground.tiles,x,z)
@@ -194,6 +194,18 @@ export class AgesFilm extends Bird {
     this.sound?.frame({rain:0,snow:0,wind:.25+1.1*wild,birds:.15+.85*wild,trams:[{near:this.inside?.62:.4,fast:this.pace/9,pan:0}],
       volume:settings.muted?0:settings.volume*(settings.effects??1)*smooth(t/FADE)*(1-smooth((this.t-FILM)/FADE))})
   }
+  /** The year as it stands on the page, for the film that the player keeps. */
+  paint(pen:CanvasRenderingContext2D,width:number,height:number){
+    const size=Math.max(22,Math.min(width,height)*.034)
+    pen.save()
+    pen.font=`600 ${size}px Finlandica,sans-serif`
+    pen.textAlign='right'
+    pen.fillStyle='#fcf9eb'
+    pen.shadowColor='rgb(0 0 0/.5)'
+    pen.shadowBlur=size*.4
+    pen.fillText(String(Math.round(this.year)),width-size*1.2,height-size*1.2)
+    pen.restore()
+  }
   private expose(){
     const {stage}=this.player
     if(!this.whole&&this.t>=-1e-3&&!this.sowing&&!stage.display.missed&&!stage.hold.busy&&!stage.city.changingStreets){
@@ -201,7 +213,7 @@ export class AgesFilm extends Bird {
       this.t=-SETTLED
     }
     if(this.t<0||this.hand)return
-    if(this.t<FILM)this.reel?.take()
+    if(this.t<FILM)this.reel?.take(this,1)
     else void this.reel?.end()
   }
   override action(a:string):void|Promise<void>{

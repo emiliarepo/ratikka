@@ -11,6 +11,8 @@ const KINDS:readonly (readonly [RegExp,number])[]=[
   [/shelter|katos|platform|laituri|kiosk/i,1948],
   [/lamp|valaisin|lantern/i,1908],
   [/wire|overhead|contact|pole|span|pylv/i,1900],
+  // The tram keeps its rails, and so the bridges that carry them.
+  [/Line \S+ bridges/,-1],
   [/statue|patsas|bench|penkki|fence|aita|wall|muuri|step|stair|porra/i,1890]
 ]
 /** The kind of what has no name that says it. */
@@ -34,7 +36,7 @@ export function fates(){
       const before=known.size
       const take=(roots:readonly (Object3D|undefined)[],kind:(o:Object3D)=>number)=>{
         for(const root of roots)root?.traverse(o=>{
-          if(!(o as Mesh).isMesh||known.has(o)||o.userData.fate!==undefined)return
+          if(!(o as Mesh).isMesh||known.has(o)||o.userData.fate!==undefined||[(o as Mesh).material].flat().some(m=>(m as {grows?:boolean}).grows))return
           known.add(o)
           o.userData.fate=kind(o)
         })

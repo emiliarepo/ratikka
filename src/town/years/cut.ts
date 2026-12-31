@@ -55,6 +55,8 @@ export const fallen=property('float','fallen') as unknown as F
 /** For the walls: the height at which this house ends now, and 1 while it is a building site. */
 export const site=varyingProperty('vec2','buildingSite') as unknown as V2
 
+/** Where a plant stands. Every mention of its own would bind four more of the sixteen lists that a corner can have, so all plants share this one. */
+export const standing=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
 /** Below this lies what is gone. */
 export const GONE=-80
 /** Years over which all things of a kind go, and metres that they sink by until they are out of sight. */
@@ -73,7 +75,7 @@ if(films)NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder
   const local=positionLocal.toVar()
   if(grows(this)||grows(object.material)){
     if(object.isInstancedMesh)If(running.greaterThan(0),()=>{
-      const root=(referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>).mul(vec4(0,0,0,1)).xyz.toVar(),{slot,index}=plotAt(root.xz)
+      const root=standing.mul(vec4(0,0,0,1)).xyz.toVar(),{slot,index}=plotAt(root.xz)
       If(index.greaterThan(0),()=>{positionLocal.assign(mix(root,local,houseAt(slot,index).z) as unknown as V3)})
     })
     return place
@@ -81,17 +83,17 @@ if(films)NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder
   const owned=geometry.hasAttribute('plot')
   if(owned){fallen.assign(0);site.assign(vec2(0))}
   If(owned?running.greaterThan(0):running.greaterThan(0).and(own.y.greaterThanEqual(0)),()=>{
-    const world=modelWorldMatrix.mul(vec4(local,1)).xyz.toVar(),at=owned?plotOf():plotAt(world.xz),{slot,index}=at,down=float(0).toVar()
+    const world=(modelWorldMatrix as unknown as Node<'mat4'>).mul(vec4(local,1)).xyz.toVar(),at=owned?plotOf():plotAt(world.xz),{slot,index}=at,down=float(0).toVar()
     If(own.y.greaterThan(0),()=>{down.assign(smoothstep(own.y.sub(SPREAD),own.y,now).oneMinus().mul(DEEP))})
     If(index.greaterThan(0),()=>{
       const house=houseAt(slot,index).toVar()
       down.assign(max(down,world.y.sub(house.x)))
       if('rate' in at){
-        fallen.assign(down.mul(at.rate))
-        site.assign(vec2(house.x,select(house.w.greaterThan(0).and(house.w.lessThan(1)),1,0)))
+        fallen.assign(down.mul(at.rate as F))
+        site.assign(vec2(house.x,select(house.w.greaterThan(0).and(house.w.lessThan(1)),float(1),float(0)) as unknown as F))
       }
     })
-    positionLocal.subAssign(modelWorldMatrixInverse.mul(vec4(vec3(0,down,0),0)).xyz)
+    positionLocal.subAssign((modelWorldMatrixInverse as unknown as Node<'mat4'>).mul(vec4(vec3(0,down,0),0)).xyz)
   })
   return place
 }
