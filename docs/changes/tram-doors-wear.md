@@ -1,0 +1,1 @@
+On Ultra, trams show their years. The rubber around doors and windows has turned grey, bags and shoes have scratched the doors, and the grilles at the edge of the roof are deep and dark between their slats.

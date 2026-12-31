@@ -7,11 +7,16 @@ import { centres, floorHeight, x34Spec as spec } from './spec.js';
 import { jointHalf } from './interior.js';
 import { letIn, type Opening } from '../saloon/sunlight.js';
 import { follows } from '../saloon/daylit.js';
+import { modelled } from '../../render/models.js';
+import { drawMarks, marksOn } from '../marks.js';
 
 /** Whether the daylight is followed through the room, which needs all that a rider sees to have a finish of the saloon. */
 const lit = follows(), lining = lit ? 5 : 0;
 type Door = (typeof spec.doors)[number];
 export type Move = (open: number) => void;
+
+/** Soft rubber turns grey over the years. */
+const rubber = () => modelled() ? 0x4b5254 : seal;
 
 function door(parent: T.Group, materials: Materials, low: boolean, d: Door, moves: Move[]) {
   const width = d.single ? d.width : d.width / 2;
@@ -26,9 +31,10 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
         b.box(color, x, y + (s * (height - depth)) / 2, z, 0.046, depth, length - 2 * depth);
       }
     };
-    frame(seal, 1.164, 1.48, width - 0.003, 2.25, 0.025);
+    const aged = low ? seal : rubber();
+    frame(aged, 1.164, 1.48, width - 0.003, 2.25, 0.025);
     // The overlap on the trailing leaf closes the seam between the moving frames.
-    if (!d.single && dir > 0) b.box(seal, 1.158, 1.48, d.z, 0.024, 2.243, 0.017);
+    if (!d.single && dir > 0) b.box(aged, 1.158, 1.48, d.z, 0.024, 2.243, 0.017);
     frame(yellow, 1.17, 1.48, width - 0.053, 2.2, 0.071);
     if (lit && !low) {
       // Riders see dark grey where the street sees yellow.
@@ -36,7 +42,7 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
       frame(0x43494c, 1.1685, 1.48, width - 0.053, 2.2, 0.0725);
       b.surface(0);
     }
-    frame(seal, 1.16, 1.48, width - 0.195, 2.058, 0.064);
+    frame(aged, 1.16, 1.48, width - 0.195, 2.058, 0.064);
     const u = (width - 0.323) / 2;
     b.strip(
       0x243945,
@@ -55,6 +61,15 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
     b.box(seal, 1.153, 1.108, z, 0.042, 0.085, width - 0.26);
     const button = z - dir * (width / 2 - 0.133);
     doorButton(b, 1, 1.182, 1.108, button, low);
+    if (!low && modelled()) {
+      // Rings and bags have cut the yellow frame down to its dark primer, most of all where the leaf opens.
+      const edge = width / 2 - 0.0275, stile = (way: number): [number, number] => way > 0 ? [z + edge - 0.068, z + edge - 0.003] : [z - edge + 0.003, z - edge + 0.068];
+      drawMarks(b, marksOn([
+        { z: stile(-dir), y: [0.75, 1.7], count: 5, long: 0.5, half: 0.022, strong: 0.25, up: true, lean: 0.02 },
+        { z: stile(-dir), y: [0.62, 1.8], count: 22, long: 0.18, half: 0.0038, strong: 0.95, up: true, lean: 0.2 },
+        { z: stile(dir), y: [0.55, 1.5], count: 9, long: 0.15, half: 0.0036, strong: 0.8, up: true, lean: 0.2 },
+      ], Math.round((z + 20) * 100)), 1.1942, yellow, 0.3, [0.38, 2.58]);
+    }
     b.finish();
     parent.add(leaf);
     moves.push((open) => {
@@ -112,6 +127,23 @@ function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: bo
   }
 }
 
+/** An air intake in the edge of the roof: a frame, a black hollow behind it, and slats that slope down and out in front of that. */
+function vent(b: Batch, s: number, z: number) {
+  const long = 0.281, foot = 3.034, top = 3.268, skin = 1.1975, face = 1.2175;
+  const line = (x: number, y: number): T.Vector3Tuple[] => [[s * x, y, z + s * long], [s * x, y, z - s * long]];
+  b.strip(0x05080a, line(skin, foot), line(skin, top));
+  for (let k = 0; k < 6; k++) {
+    const y = foot + 0.012 + k * 0.037;
+    b.strip(0x12181c, line(skin, y + 0.012), line(face - 0.003, y - 0.006));
+    b.strip(0x8d989c, line(face - 0.003, y - 0.006), line(face - 0.003, y));
+    b.strip(0x5d686d, line(face - 0.003, y), line(skin, y + 0.018));
+  }
+  for (const t of [-1, 1]) {
+    b.box(0x4c565b, s * (skin + face) / 2, (foot + top) / 2, z + t * (long + 0.006), face - skin, top - foot + 0.024, 0.012);
+    b.box(0x4c565b, s * (skin + face) / 2, t > 0 ? top + 0.006 : foot - 0.006, z, face - skin, 0.012, 2 * long);
+  }
+}
+
 export function body(b: Batch, i: number, parent: T.Group, materials: Materials, low: boolean, moves: Move[]) {
   const half = spec.lengths[i] / 2 - jointHalf;
   const start = i === 0 ? seam : -half,
@@ -135,6 +167,13 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
         b.box(seal, 1.144, 2.648, d.z, 0.112, 0.088, d.width);
         threshold(b, 1, 1.202, 0.358, d.z, d.width, 0.956);
         b.box(0xffcf49, 1.045, 0.365, d.z, 0.129, 0.009, d.width - 0.012);
+        if (!low && modelled()) for (const t of [-1, 1]) {
+          // Who waits beside a door leans, and bags swing against the side.
+          const from = d.z + (t * d.width) / 2, near: [number, number] = t > 0 ? [from + 0.01, from + 0.26] : [from - 0.26, from - 0.01];
+          if (near[0] > start && near[1] < stop) drawMarks(b, marksOn([
+            { z: near, y: [0.45, 1.08], count: 20, long: 0.18, half: 0.004, strong: 0.9, lean: 0.25 },
+          ], Math.round((from + 20) * 100)), 1.2012, green, 2.4, [0.19, 1.103]);
+        }
         edge = d.z + d.width / 2;
       }
     if (stop - edge > 0.12) windowBay(b, i, s, edge, stop, low, lights);
@@ -152,6 +191,10 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
     for (let k = 0; k < 4; k++) {
       const u = mid + ((k - 1.5) * len) / 4;
       b.box(0x626e74, s * 1.2, 3.151, u, 0.009, 0.265, 0.022);
+      if (!low && modelled()) {
+        vent(b, s, u + 0.41);
+        continue;
+      }
       for (let j = -2; j <= 2; j += low ? 2 : 1)
         b.box(0x232e36, s * 1.204, 3.151 + j * 0.044, u + 0.41, 0.014, 0.026, 0.562);
     }
