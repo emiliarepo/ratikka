@@ -11,6 +11,8 @@ type Spot=readonly [x:number,y:number,z:number,...rest:number[]]
 export const THICK=.125,LONG=6
 /** A row has so many at least, no farther apart than this. */
 const ROW=5,APART=.6
+/** The numbers of a corner are sixteen bits long. With eight a tube that has given up its width would still be a millimetre wide, and leave dots. */
+const WHOLE=32767
 const GOLDEN=.6180339887
 
 export const holdsThin=()=>initialLevel.passes>=2&&!initialLevel.compact
@@ -52,19 +54,19 @@ export class Slim {
     const d=[at[0]-middle[0],at[1]-middle[1],at[2]-middle[2]],s=d[0]*way[0]+d[1]*way[1]+d[2]*way[2],apart=Math.hypot(...d.map((v,i)=>v-way[i]*s))
     return apart>2.5*radius&&apart<APART
   }
-  /** Eight small numbers for each corner, or nothing where nothing is thin: to the corner from the middle, the place in the row, and the way it runs. */
+  /** Eight numbers for each corner, or nothing where nothing is thin: to the corner from the middle, the place in the row, and the way it runs. */
   corners(count:number){
     if(!this.members.length)return
-    const out=new Int8Array(count*8),nth=this.rows.map(()=>0)
+    const out=new Int16Array(count*8),nth=this.rows.map(()=>0)
     let k=0
     for(const {from,to,way,row,given} of this.members){
       const many=row>=0&&this.rows[row]>=ROW,rank=given?-1:many?.04+.96*((++nth[row]*GOLDEN)%1):0
       for(let i=from;i<to;i++){
         for(let j=0;j<3;j++){
-          out[i*8+j]=Math.round(this.offsets[k++]/THICK*127)
-          out[i*8+4+j]=Math.round(way[j]*127)
+          out[i*8+j]=Math.round(this.offsets[k++]/THICK*WHOLE)
+          out[i*8+4+j]=Math.round(way[j]*WHOLE)
         }
-        out[i*8+3]=Math.round(rank*127)
+        out[i*8+3]=Math.round(rank*WHOLE)
       }
     }
     return out
@@ -73,9 +75,9 @@ export class Slim {
 }
 
 /** Gives a shape what `corners` made. */
-export function slimmed<G extends BufferGeometry>(geometry:G,corners?:Int8Array){
+export function slimmed<G extends BufferGeometry>(geometry:G,corners?:Int16Array){
   if(!corners)return geometry
-  const count=corners.length/8,thin=new Int8Array(count*4),run=new Int8Array(count*4)
+  const count=corners.length/8,thin=new Int16Array(count*4),run=new Int16Array(count*4)
   for(let i=0;i<count;i++){
     thin.set(corners.subarray(i*8,i*8+4),i*4)
     run.set(corners.subarray(i*8+4,i*8+8),i*4)
@@ -91,6 +93,6 @@ export function slimBlock<G extends BufferGeometry>(block:G,lots=0){
   const {position:{array,count}}=block.attributes,slim=new Slim()
   slim.note(array,0,count,[0,-LONG,0],[0,LONG,0])
   const corners=slim.corners(count)
-  if(corners)for(let i=0;i<count;i++)corners[i*8+3]=-Math.round(lots/THICK*127)
+  if(corners)for(let i=0;i<count;i++)corners[i*8+3]=-Math.round(lots/THICK*WHOLE)
   return slimmed(block,corners)
 }

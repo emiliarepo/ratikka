@@ -4,7 +4,7 @@ import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cro
 import {rime} from '../../../render/frost.js'
 import {THIN} from '../../../render/gpu/marks.js'
 import {NEEDLES,frosts} from '../../../render/rime.js'
-import {LitMaterial} from '../../../render/gpu/lit.js'
+import {LitMaterial,type Light} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {packPiece} from '../../../render/packed.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
@@ -230,10 +230,12 @@ const THICK=initialLevel.compact?1:.4
 const moving=initialLevel.detail===2,PIECE=initialLevel.deep?3:5
 /** The radius of the wire that carries the current. The shoes of the trams scrape it clean, so no frost stays on it. */
 const CONTACT=.016
+/** So much of the light of the sky does a cable keep. The light pass takes the rest from all that has a depth, and a far cable has none. */
+const dimmed=({indirectDiffuse}:Light)=>{indirectDiffuse.mulAssign(initialLevel.passes===3?.42:.7)}
 /** `round` is for thick pale cables against the sky. Many of them lie behind each other, so they leave no depth and no mark, or the light
  * pass would take the bundle for a wall in the shade. */
 function wireMaterial(round=false){
-  const m=new LitMaterial(),wire=attribute<'vec4'>('wire','vec4')
+  const m=new LitMaterial(round?dimmed:undefined),wire=attribute<'vec4'>('wire','vec4')
   const place=moving?positionGeometry.add(lift(positionGeometry)).toVar():positionGeometry,sight=cameraPosition.sub(place)
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
@@ -257,9 +259,9 @@ function wireMaterial(round=false){
   }else if(initialLevel.passes>=2)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
   m.positionNode=place.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
   if(round){
-    // The mean of what shows of a cable looks at the eye and up, but never along it.
-    const way=normalize(wire.xyz),seen=normalize(sight),mean=seen.add(vec3(0,.4,0)).toVar()
-    m.normalNode=normalize(varying(cameraViewMatrix.transformDirection(normalize(mean.sub(way.mul(dot(mean,way)))))))
+    // The mean of what shows of a cable looks at the eye and a little up, but never along it.
+    const way=normalize(wire.xyz),seen=normalize(sight).add(vec3(0,.2,0)).toVar()
+    m.normalNode=normalize(varying(cameraViewMatrix.transformDirection(normalize(seen.sub(way.mul(dot(seen,way)))))))
   }else m.normalNode=positionViewDirection
   if(frosts()){
     m.vertexColors=false

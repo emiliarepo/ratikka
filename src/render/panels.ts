@@ -9,7 +9,7 @@ interface Channels {
   i:number[]
   surface?:number[]
   /** Eight numbers for each corner that say what is thin, from `Slim`. */
-  thin?:Int8Array
+  thin?:Int16Array
   project?:(p:[number,number,number])=>[number,number,number]
 }
 interface StationChannels {
@@ -259,7 +259,7 @@ export function* panelSteps(source:Channels|StationChannels,offsets:number[]|num
   // surviving patch. Never rewrite the source batch (it can be drawn twice).
   const count=p.length/3+extra*4
   const positions=new Float32Array(count*3),colors=new Float32Array(count*3)
-  const ids=surface?new Uint8Array(count):undefined,slim=thin&&new Int8Array(count*8)
+  const ids=surface?new Uint8Array(count):undefined,slim=thin&&new Int16Array(count*8)
   const indices=count>65535?new Uint32Array(i.length+6*delta):new Uint16Array(i.length+6*delta)
   const from:[number,number,number]=[0,0,0]
   function put(n:number,a:number,b:number,c:number){

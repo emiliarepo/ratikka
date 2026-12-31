@@ -96,7 +96,7 @@ test('a cable that is a filtered line from afar gives up its tube there, and no 
   slim.note([...p,...p],0,4,[0,0,0],[9,0,0],true)
   slim.note([...p,...p],4,8,[0,0,0],[9,0,0])
   const corners=slim.corners(8)!
-  for(let i=0;i<8;i++)assert.equal(corners[i*8+3],i<4?-127:0)
+  for(let i=0;i<8;i++)assert.equal(corners[i*8+3],i<4?-32767:0)
 })
 
 test('the spokes of a bicycle roll as far as the rider goes, and nobody on foot has wheels',()=>{
