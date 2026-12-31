@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,StorageInstancedBufferAttribute,type Node} from 'three/webgpu'
-import {Fn,Loop,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
+import {Fn,Loop,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalize,positionGeometry,screenSize,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
 import {random} from '../../core/random.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {sunAt,shadeOf} from '../../render/sun-at.js'
@@ -32,6 +32,8 @@ const REACH=46,LAST=40
 const MOVERS=8
 /** Metres a second from which a leaf counts as flying. Ultra draws those after the picture is put together, or they would fade in it. */
 const FLIES=[.25,.55] as const
+/** Pixels of the picture that one in the air is long at least. */
+const FINEST=2.4
 /** Metres that a leaf lies above the ground. */
 const LIES=.016
 /** The carriageway, tracks and cycle ways, by their numbers in a tile. Wheels and brooms leave few leaves there. */
@@ -98,7 +100,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   const u={time:number(),eye:triple(),/** 1 while flying leaves are drawn apart. */apart:number(),/** The share of them that is down while a year goes by, how many of those are gone again, and whether one does. */down:number(1),under:number(),passing:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=initialLevel.passes===3?stirred?.over:undefined
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
-  const ahead=varyingProperty('float','litterAhead')
+  const ahead=varyingProperty('float','litterAhead'),share=varyingProperty('float','litterShare')
   /** The corners of a leaf in the world. Two drawings share the leaves: those that lie, and those that fly. */
   const leaf=(part:'all'|'lying'|'flying')=>Fn(()=>{
     const first=attribute<'vec4'>('spot','vec4'),now=loose?.place.toVar(),spot=(now?vec4(now.xyz,first.w.add(now.w)):first).toVar(),way=loose?.way.toVar(),own=attribute<'vec4'>('dye','vec4'),form=attribute<'vec4'>('form','vec4'),lot=fract(own.w).toVar(),corner=positionGeometry
@@ -133,9 +135,15 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const c=cos(yaw),s=sin(yaw),along=vec3(c,0,s).toVar(),side=vec3(s.negate().mul(cos(tilt)),sin(tilt),c.mul(cos(tilt))).toVar(),top=cross(side,along).toVar()
     // Dry leaves curl up along both edges and at the tip.
     const curl=form.y.mul(corner.z.mul(corner.z).mul(.3).add(corner.x.max(0).mul(corner.x).mul(.22)))
-    const wide=select(own.w.lessThan(1),.4,select(own.w.lessThan(2),.47,select(own.w.lessThan(3),.52,select(own.w.lessThan(PETAL),.3,select(own.w.lessThan(7),.42,select(own.w.lessThan(8),.2,.36))))))
+    const wide=select(own.w.lessThan(1),.4,select(own.w.lessThan(2),.47,select(own.w.lessThan(3),.52,select(own.w.lessThan(PETAL),.3,select(own.w.lessThan(7),.34,select(own.w.lessThan(8),.2,.36))))))
     // None hangs before the eye like a stone.
     long.mulAssign(smoothstep(.6,1.7,length(p.sub(u.eye))))
+    // Nothing smooths what flies. One that is finer than the picture is drawn as wide as a pixel and as much fainter, or it would be a hard white dot.
+    if(part==='flying'){
+      const pixel=length(p.sub(u.eye)).mul(2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(screenSize.y)),drawn=max(long,pixel.mul(FINEST)).toVar()
+      share.assign(long.div(drawn).pow2())
+      long.assign(drawn.mul(step(.001,long)))
+    }
     p.addAssign(along.mul(corner.x.sub(.45)).add(side.mul(corner.z.mul(wide))).add(top.mul(curl)).mul(long))
     facing.assign(cameraViewMatrix.mul(vec4(normalize(top.add(side.mul(corner.z.mul(form.y).mul(-.55)))),0)).xyz)
     return p
@@ -187,9 +195,11 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       const colour=colours().rgb.toVar(),seen=over.clear(ahead.sub(.03)).toVar()
       seen.lessThan(.02).discard()
       const n=normalize(facing).mul(faceDirection as unknown as F).toVar(),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,sun=cameraViewMatrix.mul(vec4(day.sunDir,0)).xyz,beam=dot(n,sun)
-      // A leaf in the air lets the sun through.
-      const light=mix(shadeOf(day),mix(day.horizon,day.skyMid,.5),sunny).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(sunny).mul(max(beam,0).add(max(beam.negate(),0).mul(.6))).mul(1.5))
-      return vec4(colour.mul(light).mul(1.25),seen)
+      // A leaf in the air lets the sun through, and a petal is lit all through from any side.
+      const petal=step(PETAL-.5,kind).mul(step(kind,PETAL+.5))
+      const light=mix(shadeOf(day),mix(day.horizon,day.skyMid,.5),sunny).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(sunny).mul(max(beam,0).add(max(beam.negate(),0).mul(.6)).max(petal.mul(.45))).mul(1.5))
+      // A pale petal or a page as bright as a dark leaf has to be would glow like a spark. It gets what it had on the ground.
+      return vec4(colour.mul(light).mul(select(kind.lessThan(PETAL-.5),1.25,.7)),seen.mul(share))
     })()
     const mesh=new T.Mesh(g,material)
     Object.assign(mesh,{name:'Flying leaves',frustumCulled:false,matrixAutoUpdate:false,visible:false})
