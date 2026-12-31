@@ -62,8 +62,9 @@ export function cornerCrack(grains:Grains,at:V2,lot:F,pixel:F){
 /** What a part of the trim has gathered: sheet metal and dust on what looks up, threads of soot on its face and black dirt under it.
  * `up` is how much a face looks up. */
 export function gathered(grains:Grains,p:V2,pixel:F,up:F){
-  const cloud=grains(p.mul(vec2(2.1,3.7)).add(29)).toVar(),run=threads(grains,p,pixel)
-  const face=mix(vec3(1),vec3(.56,.54,.51),run.mul(smoothstep(.45,.8,cloud.z)).mul(.28)).mul(cloud.x.sub(.5).mul(.07).add(.98)).toVar()
+  // How much runs down changes along a wall and never on the way down, or a run begins and ends in the middle of a face as a soft spot.
+  const cloud=grains(p.mul(vec2(2.1,3.7)).add(29)).toVar(),run=threads(grains,p,pixel),much=grains(vec2(p.x.mul(2.1),61)).z.toVar()
+  const face=mix(vec3(1),vec3(.56,.54,.51),run.mul(smoothstep(.45,.8,much)).mul(.24)).mul(cloud.x.sub(.5).mul(.07).add(.98)).toVar()
   const under=smoothstep(.2,.8,up.negate()),over=smoothstep(.45,.8,up)
   return mix(mix(face,vec3(.36,.34,.31).mul(cloud.y.mul(.5).add(.75)),under),SHEET.mul(cloud.z.mul(.7).add(.75)).mul(select(cloud.w.greaterThan(.72),1.35,1)),over)
 }
