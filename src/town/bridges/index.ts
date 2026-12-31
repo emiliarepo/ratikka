@@ -46,7 +46,7 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   const materials={
     plain, fine:rail, stay:thin, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
-    fins:initialLevel.passes>=2&&!initialLevel.compact?barred(material({alphaToCoverage:true,roughness:.49})):material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
+    fins:initialLevel.passes>=2&&!initialLevel.compact?barred(material({alphaToCoverage:true,roughness:.49}),texture('fins')):material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower,
     pier:material({emissive:0xffe6c1,emissiveIntensity:0}),
     beacon:material({emissive:0xff1404}),

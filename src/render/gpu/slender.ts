@@ -6,8 +6,8 @@ import {THICK} from '../slim.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** Half the least width, in points. Two of the four samples then meet every line, wherever it lies. */
-export const HALF=.25
+/** Half the least width, in points of the city as it is drawn, which on Ultra are larger than those of the screen. */
+export const HALF=.4
 /** What stands alone gets wider by this much at most. */
 const MOST=2
 const size=new Vector2()

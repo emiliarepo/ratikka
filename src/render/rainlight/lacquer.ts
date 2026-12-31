@@ -1,5 +1,5 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,select,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
+import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,luminance,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,select,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
 import {openSky,seen,type Shape} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {Surroundings} from '../gpu/surroundings.js'
@@ -86,6 +86,8 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Fi
   const wetNight=underLamps.wet.mul(wet).toVar()
   // Polish has one mirror. The blurred one of three would lie over it like a mist, and make tyres as pale as their rims.
   sum.subAssign(indirectSpecular.mul(metal.oneMinus()))
+  // Cast aluminium in a wheel arch mirrors slush, tyres and walls, and hardly any of the open sky. With that alone it was lilac beside grey snow.
+  sum.subAssign(indirectSpecular.sub(vec3(luminance(indirectSpecular).mul(.8))).mul(metal).mul(.85))
   // Flakes lie flat in the paint, so it is bright where one looks straight at it and dark along the side.
   sum.mulAssign(mix(float(1),facing.mul(facing).mul(.8).add(.52),flake.mul(clean)))
   // A lamp is a bowl behind glass. It is bright from the front and dark from the side.

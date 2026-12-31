@@ -56,7 +56,7 @@ test('the four samples of a point cannot miss a line of the least width',()=>{
   const spots=[[-.125,-.375],[.375,-.125],[-.375,.125],[.125,.375]]
   const hits=(width:number,at:number)=>{let n=0;for(let i=-2;i<3;i++)for(const [x] of spots)if(Math.abs(i+x-at)<width/2)n++;return n}
   const counts=(width:number)=>new Set(Array.from({length:97},(_,i)=>hits(width,i/97+.001)))
-  assert.deepEqual([...counts(2*HALF)],[2])
+  assert.ok(Math.min(...counts(2*HALF))>=2)
   assert.ok(counts(.2).has(0))
   const eye=new PerspectiveCamera(60,1.6,.1,100)
   // A line at 50 m that is so wide covers as much of a picture of 1080 rows.
