@@ -136,7 +136,7 @@ function surface(at:V3,facing:V3,limb=false){
     else clear.assign(vec2(smoothstep(.026,.044,pastArm(p,sun)),smoothstep(.02,.055,pastArm(p,lamp))).oneMinus().mul(arm).oneMinus())
     direct.mulAssign(clear.x)
     // Old keys and tape are dull. With the gloss of new ones the low sun would wash out their names.
-    const shine=vec3(0).toVar(),hard=isKind(SMOOTH).or(isKind(LAMP)).select(aged.mul(.29).add(.17),isKind(STEEL).select(.2,isKind(GLASS).select(.05,isKind(ENAMEL).select(.15,isKind(SKIN).select(.36,isKind(CLOTH).select(.8,.42))))))
+    const shine=vec3(0).toVar(),hard=isKind(SMOOTH).or(isKind(LAMP)).select(aged.mul(.5).add(.17),isKind(STEEL).select(.2,isKind(GLASS).select(.05,isKind(ENAMEL).select(.15,isKind(SKIN).select(.36,isKind(CLOTH).select(.8,.42))))))
       .mul(one.sub(worn.mul(.4))).mul(smudge.mul(.5).add(.75)).toVar(),flat=isKind(STEEL).select(base,vec3(.042)) as unknown as V3
     If(direct.greaterThan(.001),()=>{
       const all=sunLight().mul(direct).mul(streetShade(p)).toVar()
