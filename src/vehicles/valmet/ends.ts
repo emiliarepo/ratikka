@@ -5,6 +5,39 @@ import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
 import { Rounds } from '../../core/rounds.js';
 import { initialLevel } from '../../render/levels.js';
+import { modelled } from '../../render/models.js';
+
+/** The lower body of an end, bent from one sheet: flat in the middle, with round corners that run out below the windows. Its normals belong to
+ * the whole curve, so that one picture of the street runs over it. */
+function nose(b: Batch, t: number, edge: number, width: number, front: number) {
+  const SOFT = 0.17, across = 1.15 - width, along = front - edge, long = Math.hypot(across, along);
+  // From the side wall to the middle: the slanted sheet, the corner, and half of the front.
+  const near: [number, number] = [width + (across / long) * SOFT, front - (along / long) * SOFT];
+  const half = (s: number, soft: number): [number, number] => {
+    if (s < 1) return [1.15 + (near[0] - 1.15) * s, edge + (near[1] - edge) * s];
+    if (s > 2) return [(width - SOFT) * (3 - s), front];
+    const f = s - 1, sharp = f < 0.5 ? [near[0] + (width - near[0]) * 2 * f, near[1] + (front - near[1]) * 2 * f] : [width - SOFT * (2 * f - 1), front];
+    const bow = [(1 - f) ** 2 * near[0] + 2 * f * (1 - f) * width + f * f * (width - SOFT), (1 - f) ** 2 * near[1] + (1 - (1 - f) ** 2) * front];
+    return [sharp[0] + (bow[0] - sharp[0]) * soft, sharp[1] + (bow[1] - sharp[1]) * soft];
+  };
+  const COLUMNS = 49, middle = (COLUMNS - 1) / 2;
+  const at = (i: number, y: number): [number, number] => {
+    const off = (i - middle) / middle, [x, z] = half(3 - 3 * Math.abs(off), 1 - T.MathUtils.smoothstep(y, 1.4, 1.71));
+    return [Math.sign(off) * x, z];
+  };
+  for (const [low, high, rows, color] of [[0.62, 0.76, 2, 0x005339], [0.76, 1.71, 12, green]]) {
+    const up = (j: number) => low + ((high - low) * j) / (rows - 1);
+    b.grid(color, COLUMNS, rows, (i, j) => {
+      const [x, z] = at(i, up(j));
+      return [x, up(j), t * z];
+    }, false, (i, j) => {
+      const y = up(j), [ax, az] = at(Math.max(0, i - 1), y), [cx, cz] = at(Math.min(COLUMNS - 1, i + 1), y), long = Math.hypot(cx - ax, cz - az);
+      // Even the front is a shallow bow, and the sheet leans back a little towards the windows.
+      const x = (az - cz) / long, z = (cx - ax) / long;
+      return [x + (0.12 * (ax + cx)) / 2, 0.05 * (y - 1.1), t * z];
+    });
+  }
+}
 
 export function end(b: Batch, front: boolean, low: boolean) {
   const t = front ? -1 : 1,
@@ -17,9 +50,10 @@ export function end(b: Batch, front: boolean, low: boolean) {
     [width, y, depth(y)],
     [1.15, y, t * edge],
   ];
+  const round = modelled() && !low;
+  if (round) nose(b, t, edge, width, Math.abs(depth(0)));
   for (const [a, c, color] of [
-    [0.62, 0.76, 0x005339],
-    [0.76, 1.71, green],
+    ...round ? [] : [[0.62, 0.76, 0x005339], [0.76, 1.71, green]],
     [1.71, 1.762, yellow],
     [front ? 2.798 : 3.035, 3.201, yellow],
   ]) {

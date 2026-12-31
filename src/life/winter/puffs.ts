@@ -3,13 +3,16 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,max,mix,normalize,positionGeometry,select,sin,
   smoothstep,sqrt,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {among} from '../../render/gpu/nodes.js'
+import {cleared} from '../../render/winter-day.js'
+import {SNOW} from '../../render/materials.js'
 import {particles} from '../../render/particles.js'
 
-/** Breath, falling sand, sand lying on the rail, snow thrown by a plough and sparks. */
-export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'|'steam'
+/** Breath, falling sand, sand lying on the rail, snow thrown by a plough, sparks, and snow that the wind draws out of a crown or that falls off a
+ * roof. Only Ultra has the last two. */
+export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'|'steam'|'powder'|'lump'
 /** Where steam comes from. */
 export type Steam='door'|'skin'|'flue'
-const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark','steam']
+const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark','steam','powder','lump']
 
 /** Everything small that drifts, falls or fades in winter. */
 export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
@@ -21,14 +24,14 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
   material.vertexNode=Fn(()=>{
     const born=attribute<'vec4'>('born','vec4'),motion=attribute<'vec4'>('motion','vec4'),look=attribute<'vec4'>('look','vec4')
     const corner=positionGeometry,age=u.tm.sub(born.w).toVar(),life=motion.w,f=clamp(age.div(max(life,.0001)),0,1).toVar()
-    const lies=look.z.equal(2),falls=among(look.z,1,3,5),place=vec4(2,2,2,1).toVar()
+    const lies=look.z.equal(2),falls=cleared?among(look.z,1,3,5,8):among(look.z,1,3,5),drifts=cleared?look.z.equal(7):undefined,place=vec4(2,2,2,1).toVar()
     own.assign(born.xz.mul(3).add(born.w))
     kind.assign(look.z)
     at.assign(corner.xy.mul(2))
     alpha.assign(look.w.mul(select(lies,one.sub(smoothstep(.7,1,f)),smoothstep(0,.08,f).mul(one.sub(f)).mul(one.sub(f.mul(.4))))))
     If(age.greaterThanEqual(0).and(age.lessThan(life)),()=>{
       // Air stops a puff within half a metre. Sand and snow just fall.
-      const p=born.xyz.add(motion.xyz.mul(select(falls,age,one.sub(exp(age.mul(-2.2))).div(2.2)))).toVar()
+      const p=born.xyz.add(motion.xyz.mul(select(drifts?falls.or(drifts):falls,age,one.sub(exp(age.mul(-2.2))).div(2.2)))).toVar()
       p.y.subAssign(select(falls,age.mul(age).mul(4.9),float(0)))
       const size=mix(look.x,look.y,sqrt(f)).toVar(),view=vec4(0).toVar()
       If(lies,()=>{
@@ -51,11 +54,21 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
   material.fragmentNode=Fn(()=>{
     const r=dot(at,at).toVar(),look=vec4(0).toVar()
     // Torn edges keep a puff from reading as a ball.
-    If(kind.greaterThan(5.5).or(kind.lessThan(.5)).or(kind.greaterThan(2.5).and(kind.lessThan(4.5))),()=>{
+    const steams=cleared?kind.greaterThan(5.5).and(kind.lessThan(6.5)):kind.greaterThan(5.5)
+    If(steams.or(kind.lessThan(.5)).or(kind.greaterThan(2.5).and(kind.lessThan(4.5))),()=>{
       r.addAssign(wisp(at.mul(1.7).add(own)).sub(.35).mul(.9).add(wisp(at.mul(4.3).add(own.yx)).sub(.5).mul(.4)))
     })
+    // Powder is a veil without an edge, and a lump has corners.
+    if(cleared)If(kind.greaterThan(6.5),()=>{
+      const torn=wisp(at.mul(1.4).add(own)).sub(.5).toVar()
+      r.addAssign(torn.mul(select(kind.greaterThan(7.5),.7,1.3)))
+    })
     r.greaterThan(1).discard()
-    If(kind.greaterThan(5.5),()=>{
+    const flies=(rest:()=>void)=>cleared?If(kind.greaterThan(6.5),()=>{
+      const soft=one.sub(max(r,0)),white=vec3(...SNOW).mul(at.y.mul(.12).add(.94)).mul(mix(1,.3,u.night))
+      look.assign(vec4(white,alpha.mul(select(kind.greaterThan(7.5),1,soft.mul(soft)))))
+    }).Else(rest):rest()
+    flies(()=>{If(kind.greaterThan(5.5),()=>{
       const soft=one.sub(max(r,0))
       const door=alpha.mul(.74).add(.26)
       look.assign(vec4(mix(vec3(.94,.94,.96),vec3(1,.91,.76),door),alpha.mul(soft).mul(soft)))
@@ -65,7 +78,7 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
       const sandy=kind.greaterThan(.5).and(kind.lessThan(2.5)).or(kind.greaterThan(3.5)),soft=one.sub(max(r,0)).toVar()
       look.assign(vec4(select(sandy,vec3(.52,.38,.21),vec3(.80,.85,.91)).mul(mix(1,.34,u.night)),
         alpha.mul(select(kind.greaterThan(.5).and(kind.lessThan(1.5)),one,soft.mul(soft)))))
-    })
+    })})
     return look
   })()
   return material

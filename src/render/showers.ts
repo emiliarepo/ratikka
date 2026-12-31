@@ -14,6 +14,7 @@ import {falling} from './wetness.js'
 import {behindAt,storm} from './storm.js'
 import {stormy} from './sky.js'
 import {blowAt,wind as breath} from './wind.js'
+import {wintry} from './winter-day.js'
 
 /** Drops around the eye on Light and Medium, on phones, on High, and on Ultra. */
 const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
@@ -233,7 +234,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     rainPast.amount=ctx.weather==='snow'?0:amount*(1-(ctx.below??0))
     rain.visible=amount>0&&(ctx.below??0)<.98
     // On High the mist of the open air asks for the roofs of stations too.
-    if(eye)cover?.update(eye,rain.visible||rich&&quality>=2,rain.visible&&rich&&quality>=2)
+    if(eye)cover?.update(eye,rain.visible||rich&&quality>=2,(rain.visible||wintry.value>0)&&rich&&quality>=2)
     if(!rain.visible)return
     // The edge of a storm is cut in the shader, and needs all drops.
     const count=!phone&&storm.on.value&&storm.behind.value<WALL+170?1:amount

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test,type TestContext} from 'node:test'
-import {BoxGeometry,Color,DoubleSide,Group,InstancedMesh,Matrix4,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
+import {BoxGeometry,BufferAttribute,Color,DoubleSide,Group,InstancedMesh,Matrix4,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
 import {createRays,createRoom,type Rays} from '../web/render/optics/rays.js'
 import {growLump,type Grown,type Lump} from '../web/render/optics/lumps.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
@@ -152,4 +152,21 @@ test('a landmark with too many triangles keeps its largest ones',()=>{
   const {count,rows,shapes}=growLump(lump,12)
   assert.equal(count,12)
   assert.ok(Math.abs(strike(rows,shapes,new Vector3(20,1,1),new Vector3(-1,0,0)).best-15.5)<1e-4)
+})
+
+test('the crowd at a station does not hide the sky',async t=>{
+  helped(t)
+  const landmarks=new Group(),station=new Group(),stone=new MeshLambertMaterial(),house=new Mesh(new BoxGeometry(12,20,12),stone),crowd=new Mesh(new BoxGeometry(200,1,200),stone)
+  house.position.set(30,10,0)
+  crowd.position.set(0,19,0)
+  // As in life/people/skin.ts: bones and their weights, and the shape comes on the card.
+  crowd.geometry.setAttribute('skin',new BufferAttribute(new Uint16Array(crowd.geometry.attributes.position.count*4),4))
+  station.add(house,crowd)
+  landmarks.add(station)
+  landmarks.updateMatrixWorld(true)
+  const rays=createRays({layers:{landmarks},active:new Map(),palette:[]}),eye=new Vector3(0,2,0)
+  t.after(()=>rays.dispose())
+  await bring(rays,eye)
+  assert.ok(strike(rays.rows,rays.shapes,eye,new Vector3(1,0,0)).best<25)
+  assert.equal(strike(rays.rows,rays.shapes,eye,new Vector3(0,1,0)).best,1e6)
 })

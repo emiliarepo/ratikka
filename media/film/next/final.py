@@ -56,9 +56,13 @@ def blend(args, name, frames, script, before, encode, more=()):
     folder, began = OUT/f'blend/{name}-{args.width}', time.monotonic()
     changed = max(Path(p).stat().st_mtime for p in (HERE/script, HERE/'model.py', *(p for p in before if isinstance(p, Path) and p.is_file())))
     folder.mkdir(parents=True, exist_ok=True)
+    # The scripts leave out what is there already, so what is out of date has to go first.
+    for old in folder.glob('[0-9][0-9][0-9][0-9].jpg'):
+        if old.stat().st_mtime <= changed:
+            old.unlink()
     for first in range(1, frames+1, CHUNK):
         last = min(first+CHUNK-1, frames)
-        if all((p := folder/f'{i:04d}.jpg').exists() and p.stat().st_mtime > changed for i in range(first, last+1)):
+        if all((folder/f'{i:04d}.jpg').exists() for i in range(first, last+1)):
             continue
         if time.monotonic()-began > args.minutes*60 or not film.roomy():
             raise SystemExit(3)

@@ -5,6 +5,7 @@ import * as T from 'three';
 import { batch, threshold, type Batch } from '../artic/geometry.js';
 import type { Opening } from '../saloon/sunlight.js';
 import { follows } from '../saloon/daylit.js';
+import { modelled } from '../../render/models.js';
 
 export type { CarSection };
 export type Materials = TramMaterials & {
@@ -110,7 +111,13 @@ export function doors(
       if (!plug && i === 1) leaf.box(seal, x, (h + sill) / 2, p - t * (w / 2 - 0.016), 0.02, h - sill, 0.032);
       pane(leaf, (u, y) => [x, y, p - u], w, base, h, low, 0.049, 0.062);
       if (!g) continue;
-      if (!plug && i === 0)
+      if (!plug && i === 0 && modelled()) {
+        // The hinge between two leaves: a rubber lip, and on it a narrow rail of brushed metal that forty years have dulled.
+        const at = (-t * w) / 2, middle = (h + sill) / 2, long = h - sill - 0.05;
+        leaf.box(seal, 0.008, middle, at, 0.03, long, 0.036);
+        leaf.box(0x59636a, 0.0245, middle, at, 0.005, long - 0.02, 0.016);
+        leaf.box(0x8d979a, 0.0275, middle, at - 0.0035, 0.003, long - 0.02, 0.004);
+      } else if (!plug && i === 0)
         leaf.rod(steel, [0.016, sill + 0.04, (-t * w) / 2], [0.016, h - 0.03, (-t * w) / 2], 0.013);
       if (plug) leaf.box(seal, 0, 2.28, 0, 0.028, 0.034, w);
       leaf.finish();
@@ -157,7 +164,17 @@ export function wall(
     const sill = deep ? 1.29 : 1.76;
     const base = mid && Math.abs(z) < 1.86 ? 0.27 : Math.abs(z) > 3.92 ? 0.61 : 0.535;
     const x = 1.15 * side;
+    const worn = !low && modelled();
+    if (worn) b.sheet(1 + ((index * 17 + (side > 0 ? 5 : 0) + Math.round((z + 9) * 7)) % 23));
     b.box(green, 1.118 * side, (sill + base) / 2, z, 0.064, sill - base, d);
+    if (worn) {
+      b.sheet(0);
+      // The gap to the next sheet, and the screws that hold this one beside it and along its foot.
+      if (a !== start) b.box(0x04190f, side * 1.1478, (sill + base) / 2, a, 0.006, sill - base - 0.02, 0.0045);
+      const screw = (y: number, p: number) => b.rod(0x0b4a30, [side * 1.1495, y, p], [side * 1.1522, y, p], 0.0055, 'paint', 6);
+      for (const p of [a + 0.03, entry - 0.03]) for (let y = base + 0.16; y < sill - 0.05; y += 0.24) screw(y, p);
+      for (let p = a + 0.27; p < entry - 0.2; p += 0.24) screw(base + 0.085, p);
+    }
     const lift = (p: number) =>
       deep && Math.abs(z) > 1 ? (0.47 * (Math.abs(p) - Math.min(Math.abs(a), Math.abs(entry)))) / d : 0;
     const point: Point = (u, y) => {

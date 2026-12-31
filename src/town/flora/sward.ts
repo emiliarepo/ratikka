@@ -42,23 +42,26 @@ export function patchAt(p:V2,pace:number){
 export const BALD=4.2
 const WORN=.8,SOUND=.52
 export const baldness=(patch:F)=>patch.sub(SOUND).mul(WORN)
-/** Where a bank slid: the pace of its patches, and above which of their values it did. Below a rise of about a half none does. Turf holds on ground that stands nearly upright, but in ever fewer places. */
-export const SCAR=1.7
-export const slidFrom=(rise:number)=>1-.3*Math.max(0,Math.min(1,(rise-.45)/.7))-.1*Math.max(0,Math.min(1,(rise-1.5)/1.3))
-export const slidFromAt=(rise:F)=>float(1).sub(rise.sub(.45).div(.7).clamp(0,1).mul(.3)).sub(rise.sub(1.5).div(1.3).clamp(0,1).mul(.1))
-/** People do not walk around a bank. `wayUp` gives the metres to the middle of the nearest path that they trod: a line along which a slow field is
- * even, so it winds and never ends in the middle of a slope. */
-const TROD=.22,ASIDE=22,GAP=.4
+/** People tread a way up a bank here and there. `wayUp` gives the metres to the middle of the nearest one: a line along which a slow field is
+ * even, so that it winds a little and never ends in the middle of a slope. The lines lie some sixty metres apart, and one that does not
+ * lead up the slope, which falls by `east` and `south`, is none. */
+const TROD=.045,ASIDE=22,GAP=.4
 /** The rise from which a bank has such paths, and half their width. */
 export const CLIMB=.36,TREAD=.2
-export function wayUp(x:number,z:number){
-  const from=x+ASIDE,at=patch(from,z,TROD)
-  return Math.abs(at-.5)/(Math.hypot(patch(from+GAP,z,TROD)-at,patch(from,z+GAP,TROD)-at)/GAP+.004)
+const field=(x:number,z:number)=>patch(x+ASIDE+.5*Math.sin(z*.8),z+.5*Math.sin(x*.7),TROD)
+export function wayUp(x:number,z:number,east:number,south:number){
+  const at=field(x,z),a=(field(x+GAP,z)-at)/GAP,b=(field(x,z+GAP)-at)/GAP,steep=Math.hypot(a,b)+1e-5,up=Math.abs(a*south-b*east)/(steep*Math.hypot(east,south)+1e-5)
+  // Where the field is nearly level a line would turn back on itself.
+  return Math.abs(at-.5)/steep+9*Math.max(0,Math.min(1,(.8-up)/.15))+9*Math.max(0,Math.min(1,(.016-steep)/.004))
 }
-export function wayUpAt(p:V2){
-  const from=p.add(vec2(ASIDE,0)).toVar(),at=patchAt(from,TROD).toVar(),far=(x:number,z:number)=>patchAt(from.add(vec2(x,z)),TROD).sub(at)
-  return at.sub(.5).abs().div(length(vec2(far(GAP,0),far(0,GAP))).div(GAP).add(.004)) as F
+export function wayUpAt(p:V2,slope:V2){
+  const field=(x:number,z:number)=>{const q=p.add(vec2(x,z)).toVar();return patchAt(vec2(q.x.add(ASIDE).add(sin(q.y.mul(.8)).mul(.5)),q.y.add(sin(q.x.mul(.7)).mul(.5))),TROD)}
+  const at=field(0,0).toVar(),way=vec2(field(GAP,0).sub(at),field(0,GAP).sub(at)).div(GAP).toVar(),steep=length(way).add(1e-5).toVar()
+  const up=way.x.mul(slope.y).sub(way.y.mul(slope.x)).abs().div(steep.mul(length(slope)).add(1e-5))
+  return at.sub(.5).abs().div(steep).add(float(.8).sub(up).div(.15).clamp(0,1).mul(9)).add(float(.016).sub(steep).div(.004).clamp(0,1).mul(9)) as F
 }
+/** Water runs off a bank, and its grass is thinner and yellower for it. */
+export const dryness=(tone:V3,rise:F)=>tone.mul(mix(vec3(1),vec3(1.6,1.2,1.1),smoothstep(.35,1.1,rise).mul(.65)))
 /** Paths and pavements. The map draws some of them up a bank, and where the ground stands less upright than `LEVEL` grass grows there too. */
 export const WALKS=[6,9,10,11,23,24] as const,LEVEL=.92
 /** Beside a wall the ground is lit as if it were level, and may still fall away. There the face that is drawn decides. Steeper than `SHEER` it is the wall. */
@@ -235,9 +238,16 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     // Grass creeps back over trodden earth from the sides, low and in small tufts.
     const creeps=share>pick*1.1
     if(creeps&&(share>2.5||lot>.5||patch(px+9,pz+4,3.1)<.5+.09*share))continue
-    if(patch(px,pz,SCAR)>slidFrom(rise)+(lot-.5)*.09)continue
-    const path=rise>CLIMB&&!low?wayUp(px,pz):9
-    if(path<TREAD+.1*(lot-.3))continue
+    const path=rise>CLIMB&&!low?wayUp(px,pz,se,ss):9
+    // Blades grow into a path from both sides, ever fewer of them.
+    if(path<TREAD*(.3+1.7*lot))continue
+    // Where a bank ends above, the ground dries out. There the grass stands thin, and more of it is in seed.
+    let top=0
+    if(rise>CLIMB){
+      const [a,b]=slopes(Math.max(x0-2,Math.min(x0+CELL+2,px+se/rise*1.7)),Math.max(z0-2,Math.min(z0+CELL+2,pz+ss/rise*1.7)))
+      top=Math.max(0,Math.min(1,1.25-1.5*Math.max(0,(a*se+b*ss)/rise)/rise))
+    }
+    if(lot<top*.28)continue
     // Some verges were mown last week and some a month ago. On a bank nobody mows.
     const wild=low?0:wildness(tile,id,px,pz,rise),clump=patch(px+31,pz-17,5.3)*.6+patch(px,pz,1.9)*.4
     const hedge=id!==3&&!low&&BESIDE.some(([a,b])=>surfaceId(tile,px+a,pz+b)===3),trim=low?0:Math.max(hedge?.75:0,1-wall/TRIM)
@@ -247,6 +257,8 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     else if(!low&&share<=0&&clump>.7-.24*wild&&lot<.5+.3*wild){sort=LONG;tall=(.10+.10*pick)*(1+2*wild*(.3+clump))}
     // Nobody has cut a bank since June.
     if(!low)tall*=1+.55*Math.max(0,Math.min(1,(rise-.3)/.35))
+    if(top>.2&&pick<top*.3){sort=SEED;tall=.3+.25*lot}
+    tall*=1-.3*top
     if(creeps){sort=LEAF;tall=.02+.045*pick}
     else if(share>0)tall*=1-.55*share
     if(path<.75)tall*=.3+.7*Math.max(0,(path-TREAD)/(.75-TREAD))
@@ -333,7 +345,7 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
 
     const level=one.sub(calm.mul(.8)).mul(.62)
     normalLocal.assign(normalize(vec3(ahead.x.mul(level).sub(way.x),1,ahead.y.mul(level).sub(way.y))))
-    const near=one.sub(smoothstep(8,24,away)).toVar(),ink=tone.toVar()
+    const near=one.sub(smoothstep(8,24,away)).toVar(),ink=dryness(tone as V3,length(way.xy)).toVar()
     // Every blade has its own green. Between them stand dead ones.
     ink.mulAssign(mix(vec3(1),mix(vec3(.78,.92,.86),vec3(1.26,1.1,.78),lot(17.7)),near))
     ink.assign(mix(ink,vec3(.33,.275,.145),step(late.mul(-.06).add(.96),lot(23.9)).mul(leaf).mul(near).mul(.75)))

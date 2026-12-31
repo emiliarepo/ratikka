@@ -46,7 +46,7 @@ export function characterOf(seed:number){
 }
 
 /** A side wall that reaches the ground, for the walls that stop people. */
-export type Barrier=[id:string,poly:Polygon]
+export type Barrier=[id:string,poly:Polygon,foot:number]
 export interface Tower {
   x:number;z:number;dx:number;dz:number;w:number;depth:number
   /** Height of the ground, or of the lowest slab where a door needs the room, and of the roof. */
@@ -116,7 +116,7 @@ export function balconyTowers(b:Slab,shell:unknown,tile:Tile,fronts:unknown,near
     const thick=.17,crest=top+.16,side=own.left?-1:1,open=own.walls===1?-side:0
     for(const s of [-1,1])if(s!==open)box(s*(w/2-thick/2),(foot+crest)/2,depth/2,thick,crest-foot,depth+.04,white)
     if(t.grounded){
-      const plot=(l:number,r:number):Barrier=>[b.id,[[[l,0],[r,0],[r,depth],[l,depth]].map(([u,d]):[number,number]=>[x+dx*u-dz*d,z+dz*u+dx*d])]]
+      const plot=(l:number,r:number):Barrier=>[b.id,[[[l,0],[r,0],[r,depth],[l,depth]].map(([u,d]):[number,number]=>[x+dx*u-dz*d,z+dz*u+dx*d])],t.ground]
       // Nobody stoops below a first floor that hangs low.
       if(floors[0]-.2-t.ground<2.2)barriers?.push(plot(-w/2,w/2))
       else for(const s of [-1,1])if(s!==open)barriers?.push(plot(s*(w/2-thick/2)-thick/2,s*(w/2-thick/2)+thick/2))

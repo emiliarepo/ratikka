@@ -398,9 +398,13 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // The squares repeat, and from a bridge one sees twenty of them in a row. Patches of a second sea, turned and longer, lie between them.
       const other=smoothstep(.36,.64,noise(p.mul(.0137).add(.37))).mul(smoothstep(35,120,d)).toVar(),same=sqrt(one.sub(other)).toVar(),apart=sqrt(other).toVar()
       for(const [i,w] of [[0,big],[1,middle]] as const){
-        const far=(read(turn(p,.921,.3896).mul(.773).add(19),i,i+3) as unknown as Node<'vec4'>).toVar()
+        const there=turn(p,.921,.3896).mul(.773).add(19),far=(read(there,i,i+3) as unknown as Node<'vec4'>).toVar(),foam=foams[i?'y':'x']
+        foam.assign(mix(foam,(read(there,i,i) as unknown as Node<'vec4'>).a,other))
         w.assign(vec4(w.xy.mul(same).add(turn(far.xy,.921,-.3896).mul(apart)),mix(w.zw,far.zw,other)))
       }
+      // Its foam goes with it. Which of the small crests break is up to the gusts, or their specks would stand in rows when seen from high above.
+      const gust=p.sub(air.way.mul(u.t.mul(2.2))).toVar(),struck=smoothstep(.4,.62,noise(gust.mul(.047).add(7)).mul(.6).add(noise(gust.mul(.111).add(31)).mul(.4))).mul(2)
+      foams.yz.mulAssign(mix(1,struck,smoothstep(40,140,d)))
       // Long slicks lie between the ripples of a light wind.
       const slick=smoothstep(.36,.6,noise(uv.mul(vec2(.031,.0085)).add(vec2(.002,-.01).mul(phase)))).mul(.62).add(.38)
       a.z.mulAssign(mix(slick,1,smoothstep(4,10,breeze(strength))))
@@ -413,6 +417,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar()
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
+      // Measured on real seas, the last air still leans the faces between the lanes this much. The spectrum has no such ripples in so light a wind.
+      rough.addAssign(lull.sub(lane).max(0).mul(bare).mul(stirred.oneMinus()).mul(.006))
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
       rough.addAssign(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02))
       const level=max(length(v.xz),1e-4).toVar(),ahead=v.xz.div(level).toVar(),cot=level.div(max(v.y,.002)).toVar()
@@ -434,7 +440,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // How far ripples blur what the water mirrors. A smooth lane shows every cloud, but the few that stand overhead only faintly.
       const ruffles=smoothstep(.035,.1,sigma).toVar()
       // Seen from above, ruffled water shows the depth and hardly a single cloud. A closed deck has no edges to show.
-      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(max(ruffles,smoothstep(.3,.62,c).mul(.6))).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d).mul(ruffles)))))
+      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(max(ruffles,smoothstep(.24,.5,c).mul(.85))).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d).mul(ruffles)))))
       const sky=above.rgb.add(glow(angle).mul(.22).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
@@ -475,7 +481,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const clouds=u.clouds.value,shade=shadeHere(),sunny=one.sub(shade).toVar()
       // The light in the water comes from a metre or two below, so a shadow has a soft edge there, which the waves bend.
       // Every point of the picture looks in other directions, or four looks would leave four steps.
-      const turned=fract(fract(dot(screenCoordinate.xy,vec2(.06711056,.00583715))).mul(52.982).add(u.t.mul(29.7))).toVar(),round=turned.mul(Math.PI/2),far=sqrt(fract(turned.mul(7.31))).mul(1.5).add(.2)
+      const turned=hash(uint(screenCoordinate.x).add(uint(screenCoordinate.y).mul(uint(4096))).add(uint(u.t.mul(60)).mod(uint(64)).mul(uint(16777259)))).toVar(),round=turned.mul(Math.PI/2),far=sqrt(fract(turned.mul(7.31))).mul(1.5).add(.2)
       const dim=shadeHere([0,1,2,3].map(i=>vec2(cos(round.add(i*Math.PI/2)),sin(round.add(i*Math.PI/2))).mul(far).add(s.mul(5)))),within=one.sub(dim).toVar()
       if(clouds)If(clouds.bare.greaterThan(0),()=>{const open=mix(1,clouds.through(surface.xz),clouds.bare).toVar();sunny.mulAssign(open);within.mulAssign(open)})
       const light=mix(u.shaded,u.open,sunny).toVar(),up=clamp(vUp.div(.3),-1,1).toVar()
@@ -497,7 +503,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // It is made of single faces, which turn away again within a second. Each cell of water holds one that leans by chance as
       // the roughness says. Seen flat a cell is a short dash, so it has to be long enough to fill one point of the picture from top to bottom. Only towards the
       // horizon there are so many to a point that they run together.
-      const merged=smoothstep(9,70,cot).mul(.97).add(.03).toVar(),scale=log2(max(pixel.mul(cot.clamp(1,7)).mul(.7),.02)).toVar(),coarse=floor(scale).toVar()
+      // A high sun shines from below the eye, where the waves are large enough to show its light by themselves.
+      const high=smoothstep(.12,.5,sunDir.y).toVar(),merged=max(smoothstep(9,70,cot).mul(.97).add(.03),high).toVar(),scale=log2(max(pixel.mul(cot.clamp(1,7)).mul(.7),.02)).toVar(),coarse=floor(scale).toVar()
       const face=(level:F)=>{
         const at=floor(p.div(exp2(level))).add(8192).mod(1024).toVar(),id=uint(at.x).add(uint(at.y).mul(uint(1024))).add(uint(level.add(16)).mul(uint(1048576))).mul(uint(3)).toVar()
         const round=hash(id).mul(2*Math.PI).add(u.t.mul(hash(id.add(uint(1))).mul(2.2).add(1))),far=sqrt(log(max(hash(id.add(uint(2))),1e-4)).mul(-2))
@@ -505,14 +512,14 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       }
       const faces=[face(coarse),face(coarse.add(1))] as const,between=fract(scale)
       const path=(to:Node<'vec3'>)=>{
-        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.mul(.6).add(.0004).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
+        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.add(.0006).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
         const lit=(lean:V2)=>{const miss=off.add(lean.mul(reach)).toVar();return exp(miss.mul(miss).div(narrow).mul(-.5).dot(vec2(1)))}
         // A little of the light comes from ripples too small for any of them, as a veil.
-        const veil=mix(.05,1,merged).mul(exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y))))
+        const veil=mix(.05,1,max(merged,high)).mul(exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y))))
         const share=mix(lit(faces[0]),lit(faces[1]),between).div(sqrt(narrow.x.mul(narrow.y))).mul(.9).add(veil.mul(.1)).div(2*Math.PI).div(half.y.pow(4))
         return share.mul(one.sub(clamp(dot(half,v),0,1)).pow(5).mul(.98).add(.02)).div(max(c,.08).mul(4))
       }
-      col.addAssign(beam.mul(path(sunDir).min(mix(12,30,merged)).mul(.62)).mul(sunny).mul(free))
+      col.addAssign(beam.mul(path(sunDir).min(mix(mix(12,30,merged),9,high)).mul(mix(.62,1,high))).mul(sunny).mul(free))
       If(night.greaterThan(.25),()=>{
         col.addAssign(vec3(.64,.83,1).mul(path(u.moon).min(30)).mul(u.moonlight).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
       })

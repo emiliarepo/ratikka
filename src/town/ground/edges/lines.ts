@@ -1,6 +1,6 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {decodeBase64} from './index.js'
-import {joined,rounded,sharp,type Spot} from './corners.js'
+import {TIP,capped,ends,joined,rounded,sharp,type Spot} from './corners.js'
 import {between,cornered,lengthOf,nearestOn,standing,type RunPoint} from './runs.js'
 
 /** Texels in a metre of the picture of lines, and metres to either side of a line within which they know it. */
@@ -17,7 +17,7 @@ export const MOST=.11
 export const BELOW=.06
 /** How high a lowered stone stands, as a share of a full one, and how much of that share a row gains in a metre on its way up. */
 export const LOW=.18
-const RISE=(1-LOW)/1.5
+const RISE=(1-LOW)/1.2
 /** Metres of a raised stretch between two low ones that is too short to come up: beside a kerb of the map that ends low, and elsewhere. */
 const HUMP=8,SHORT=4
 
@@ -36,11 +36,13 @@ export interface LineTile {
   factor:number;ground:Uint8Array;edges?:string|Uint8Array
   /** The corner in metres, and what the tile says of its crossings. */
   x?:number;z?:number;crosswalks?:unknown;props?:readonly unknown[]
+  /** Tracks of the trams, as rows of x, z and the way they run there. */
+  tracks?:Float32Array
   /** The kerbs that the map brings itself. */
   kerbRuns?:unknown
 }
 /** A line in metres from the corner of the tile. The higher class lies to its right as one walks along it. */
-export interface Line {x:Float64Array;z:Float64Array;closed:boolean}
+export interface Line {x:Float64Array;z:Float64Array;closed:boolean;/** The foremost points of islands that end in a half circle. */tips?:readonly Spot[]}
 type Cuts={across:Uint8Array;down:Uint8Array;near:Uint8Array}
 
 function unpack({factor,ground,edges}:LineTile):Cuts {
@@ -207,24 +209,30 @@ export function smooth(line:Line,slack=SLACK):Line {
 export function course(line:Line):Line {
   const own=even(line),n=own.x.length,{closed}=own,spot=(i:number):Spot=>{const k=closed?i%(n-1):i;return [own.x[k],own.z[k]]}
   // Two sides that make no clean corner stay one line, and the others are tried again without it.
-  for(let corners=sharp(own);corners.length;){
+  const caps=new Set(ends(own)),clear=(i:number)=>[...caps].every(cap=>Math.min(Math.abs(i-cap),closed?n-1-Math.abs(i-cap):n)>TIP+3)
+  for(let corners=[...sharp(own).filter(clear),...caps].sort((a,b)=>a-b);corners.length;){
     const stops=closed?[...corners,corners[0]+n-1]:[0,...corners,n-1],last=stops.length-2
     const pieces=stops.slice(1).map((to,k)=>{
       const from=stops[k],points=Array.from({length:to-from+1},(_,i)=>spot(from+i)),m=points.length
       const u=Float64Array.from(points,p=>p[0]),v=Float64Array.from(points,p=>p[1]),weight=Float64Array.from(points,p=>atEdge(...p)?400:1)
-      if(closed||k)weight[0]=weight[1]=LOOSE;else weight[0]=400
-      if(closed||k<last)weight[m-1]=weight[m-2]=LOOSE;else weight[m-1]=400
+      const loose=(corner:number)=>caps.has(closed?corner%(n-1):corner)?TIP:2
+      if(closed||k)weight.fill(LOOSE,0,loose(from));else weight[0]=400
+      if(closed||k<last)weight.fill(LOOSE,Math.max(0,m-loose(to)));else weight[m-1]=400
       const {p,q}=fit(u,v,weight,SLACK)
       return Array.from(p,(x,i):Spot=>[x,q[i]])
     })
-    const cuts=corners.map((corner,k)=>closed?joined(pieces[(k+last)%(last+1)],pieces[k],spot(corner)):joined(pieces[k],pieces[k+1],spot(corner)))
+    const cuts=corners.map((corner,k)=>{
+      const first=pieces[closed?(k+last)%(last+1):k],second=pieces[closed?k:k+1]
+      if(!caps.has(corner))return joined(first,second,spot(corner))
+      return capped(first,second,spot(corner),Array.from({length:13},(_,i)=>spot(corner+i-6+(closed?n-1:0))))
+    })
     if(cuts.every(cut=>cut!==undefined)){
       const points=pieces.flatMap((piece,k)=>{
         const first=closed?cuts[k]:cuts[k-1],next=closed?cuts[(k+1)%cuts.length]:cuts[k]
         return [...first?.round??[],...piece.filter((p,i)=>(!first||i>0&&first.after(p))&&(!next||i<piece.length-1&&next.before(p)))]
       })
       if(closed)points.push(points[0])
-      return {x:Float64Array.from(points,p=>p[0]),z:Float64Array.from(points,p=>p[1]),closed}
+      return {x:Float64Array.from(points,p=>p[0]),z:Float64Array.from(points,p=>p[1]),closed,tips:cuts.flatMap((cut,k)=>caps.has(corners[k])&&cut?[cut.round[cut.round.length>>1]]:[])}
     }
     corners=corners.filter((_,k)=>cuts[k])
   }
@@ -276,9 +284,9 @@ function crossings({x:left=0,z:top=0,crosswalks,props=[]}:LineTile){
   for(const prop of props)if(list(prop)&&prop[0]==='zebra'&&typeof prop[1]==='number'&&typeof prop[3]==='number'&&typeof prop[5]==='number')
     round.push([prop[1]-left,prop[3]-top,prop[5]/2+LEFT_OUT])
   return {
-    lowered:(x:number,z:number)=>bars.some(([a,b,c,d])=>{
+    lowered:(x:number,z:number,reach=DROP)=>bars.some(([a,b,c,d])=>{
       const u=c-a,v=d-b,t=Math.min(1,Math.max(0,((x-a)*u+(z-b)*v)/(u*u+v*v||1)))
-      return Math.hypot(x-a-u*t,z-b-v*t)<DROP
+      return Math.hypot(x-a-u*t,z-b-v*t)<reach
     }),
     beside:(x:number,z:number)=>round.some(([a,b,r])=>Math.hypot(x-a,z-b)<r),
   }
@@ -377,13 +385,99 @@ function withoutHumps({x,z}:Line,kinds:Uint8Array){
     i=end
   }
 }
-/** How high the stones of a row stand at each point, as a share of a full one. A row climbs steadily, and has no step where a kerb of the map goes on. */
+/** How high the stones of a row stand at each point, as a share of a full one. A row climbs steadily, and has no step where a kerb of the map goes on.
+ * Where no stone stands, nothing lifts the low ones beside it. */
 export function rowHeights({x,z}:Line,kinds:Uint8Array,highs?:Float32Array){
   const out=Float32Array.from(kinds,(kind,i)=>kind===LOWERED?LOW:kind===MAPPED&&highs?highs[i]/MOST:1),n=out.length
-  const step=(i:number)=>Math.hypot(x[i]-x[i-1],z[i]-z[i-1])*RISE
-  for(let i=1;i<n;i++)if(kinds[i]!==MAPPED)out[i]=kinds[i]===LOWERED?Math.max(out[i],out[i-1]-step(i)):Math.min(out[i],out[i-1]+step(i))
-  for(let i=n-2;i>=0;i--)if(kinds[i]!==MAPPED)out[i]=kinds[i]===LOWERED?Math.max(out[i],out[i+1]-step(i+1)):Math.min(out[i],out[i+1]+step(i+1))
+  for(const step of [1,-1])for(let i=step>0?1:n-2,lift=0;i>=0&&i<n;i+=step){
+    const from=i-step,rise=Math.hypot(x[i]-x[from],z[i]-z[from])*RISE
+    lift=(kinds[from]===MAPPED?out[from]:lift)-rise
+    if(kinds[i]===LOWERED)out[i]=Math.max(out[i],lift)
+    else{
+      if(kinds[i]!==RAISED)lift=0
+      if(kinds[i]!==MAPPED)out[i]=Math.min(out[i],out[from]+rise)
+    }
+  }
   return out
+}
+
+/** Metres from the bars of a crossing up to which an island is flush, how far from its end that may be, and how much must lie between for it to be raised. */
+const PASSAGE=.4,NOSE=6,ROOM=1.5
+/** The round end of an island lies a little outside the paving of the map in places, so that no stone was found there. Closes those gaps when most of the end has stones. */
+function closeGaps(x:Float64Array,z:Float64Array,kinds:Uint8Array,tip:number){
+  const reach=(step:number)=>{
+    let i=tip,gone=0
+    while(i+step>=0&&i+step<x.length&&gone<3){gone+=Math.hypot(x[i+step]-x[i],z[i+step]-z[i]);i+=step}
+    // From one stone to another.
+    while(i!==tip&&kinds[i]===NOTHING)i-=step
+    return i
+  }
+  const from=reach(-1),to=reach(1)
+  let all=0,stones=0
+  for(let i=from+1;i<=to;i++){const long=Math.hypot(x[i]-x[i-1],z[i]-z[i-1]);all+=long;if(kinds[i])stones+=long}
+  if(from===tip||to===tip||all<2||stones<all*.4)return false
+  for(let i=from+1;i<to;i++)if(kinds[i]===NOTHING)kinds[i]=kinds[i-1]===MAPPED?LOWERED:kinds[i-1]
+  // A tip is so narrow that the road beyond it is near, as beside a flush strip. It has stones where the sides that lead to it have them.
+  const past=(i:number,step:number)=>{for(let gone=0;kinds[i]===LEVEL&&gone<3;i+=step)gone+=Math.hypot(x[i+step]-x[i],z[i+step]-z[i]);return i}
+  const first=past(from,-1),last=past(to,1),stone=(i:number)=>kinds[i]===LOWERED||kinds[i]===RAISED||kinds[i]===MAPPED
+  if(stone(first)&&stone(last))for(let i=first+1;i<last;i++)if(kinds[i]===LEVEL)kinds[i]=RAISED
+  return true
+}
+/** An island keeps cars away with a raised end, and is low only where people walk through it. One with too little room before the crossing stays flat. */
+function withNoses({x,z}:Line,kinds:Uint8Array,tips:readonly Spot[],passed:(x:number,z:number)=>boolean){
+  for(const [u,v] of tips){
+    let tip=-1,near=.3
+    for(let i=0;i<x.length;i++){const away=Math.hypot(x[i]-u,z[i]-v);if(away<near){near=away;tip=i}}
+    if(tip<0||!closeGaps(x,z,kinds,tip)||kinds[tip]===MAPPED)continue
+    const sides=[-1,1].map(step=>{
+      let i=tip,gone=0
+      while(i+step>=0&&i+step<x.length&&gone<NOSE){
+        const next=i+step
+        gone+=Math.hypot(x[next]-x[i],z[next]-z[i])
+        if(kinds[next]===MAPPED)return {end:i,gone:Infinity}
+        // Where people walk through, the stones may be left out.
+        if(kinds[next]===NOTHING)return {end:i,gone}
+        i=next
+        if(passed(x[i],z[i]))return {end:i,gone}
+      }
+      return {end:i,gone:Infinity}
+    })
+    const room=Math.min(...sides.map(side=>side.gone))
+    if(room===Infinity)continue
+    const [from,to]=sides.map(side=>side.end)
+    kinds.fill(room<ROOM?LOWERED:RAISED,from,to+1)
+    for(const {end,gone} of sides)if(gone<Infinity)kinds[end]=LOWERED
+  }
+}
+/** Metres from the middle of a track in which no kerb stands. The nearest ones run along the cars at 1.2 m or more. */
+const RAILS=1
+/** Takes out the stones that would lie across rails, and lets those beside them come down. */
+function withoutTracks({x,z}:Line,kinds:Uint8Array,onTrack:(x:number,z:number)=>boolean){
+  const cut:number[]=[]
+  for(let i=0;i<kinds.length;i++)if(kinds[i]!==NOTHING&&kinds[i]!==MAPPED&&onTrack(x[i],z[i])){kinds[i]=NOTHING;cut.push(i)}
+  for(const i of cut)for(const step of [-1,1]){
+    let end=i+step,long=0
+    if(!kinds[end]||kinds[end]===MAPPED)continue
+    if(kinds[end]===RAISED)kinds[end]=LOWERED
+    // A stone or two on their own between two tracks are no kerb.
+    while(kinds[end+step]&&long<2){long+=Math.hypot(x[end+step]-x[end],z[end+step]-z[end]);end+=step}
+    if(long<1&&!kinds[end+step])kinds.fill(NOTHING,Math.min(i,end),Math.max(i,end)+1)
+  }
+}
+function trackMap({tracks,x:left=0,z:top=0}:LineTile){
+  const cells=new Map<number,number[]>(),key=(x:number,z:number)=>Math.floor(x/4)+4096*Math.floor(z/4)
+  if(tracks)for(let i=0;i<tracks.length;i+=4){
+    const x=tracks[i]-left,z=tracks[i+1]-top
+    if(Math.min(x,z)<-3||Math.max(x,z)>195)continue
+    for(const u of new Set([Math.floor((x-2)/4),Math.floor((x+2)/4)]))for(const v of new Set([Math.floor((z-2)/4),Math.floor((z+2)/4)])){
+      const cell=cells.get(u+4096*v)
+      if(cell)cell.push(i);else cells.set(u+4096*v,[i])
+    }
+  }
+  return (x:number,z:number)=>(cells.get(key(x,z))??[]).some(i=>{
+    const a=x+left-tracks![i],b=z+top-tracks![i+1],dx=tracks![i+2],dz=tracks![i+3]
+    return Math.abs(a*dx+b*dz)<=1&&Math.abs(a*dz-b*dx)<RAILS
+  })
 }
 
 export interface Traced {
@@ -425,14 +519,19 @@ export function trace(tile:LineTile):Traced {
     return kind
   })
   const surveyed=rounded(standing(tile),kerbs,(line,i)=>kinds[line][i]===LOWERED||kinds[line][i]===RAISED,LOW*MOST),runs=surveyed.map(run=>cornered(run,surveyed,0))
-  const highs:(Float32Array|undefined)[]=[]
+  const highs:(Float32Array|undefined)[]=[],tips=kerbs.map(line=>line.tips??[])
   if(runs.length)for(const [i,line] of kerbs.entries()){
     const laid=onRuns(line,kinds[i],runs)
     kerbs[i]=laid.line
     kinds[i]=laid.kinds
     highs[i]=laid.highs
   }
-  kerbs.forEach((line,i)=>withoutHumps(line,kinds[i]))
+  const onTrack=trackMap(tile)
+  kerbs.forEach((line,i)=>{
+    withoutHumps(line,kinds[i])
+    withNoses(line,kinds[i],tips[i],(x,z)=>lowered(x,z,PASSAGE))
+    withoutTracks(line,kinds[i],onTrack)
+  })
   const rest=withoutCrumbs(withoutRoads(ground,n),n)
   const seams=follow(rest,n,factor,(i,below)=>{
     const j=below?i+n:i+1
@@ -486,7 +585,8 @@ export function linePicture(tile:LineTile){
     // Where the map brings the stone, the kind of road takes the place of what stands there, and its own place is empty.
     const kind=kinds[k][t<.5?i:i+1],high=highs[k]
     if(kind!==MAPPED||!high){
-      const tall=rows[k][i]+(rows[k][i+1]-rows[k][i])*t,step=kind===LOWERED||kind===RAISED?Math.round((tall-LOW)/(1-LOW)*5):0
+      const stone=(j:number)=>kinds[k][j]!==NOTHING&&kinds[k][j]!==LEVEL,row=rows[k]
+      const tall=stone(i)&&stone(i+1)?row[i]+(row[i+1]-row[i])*t:row[t<.5?i:i+1],step=kind===LOWERED||kind===RAISED?Math.round((tall-LOW)/(1-LOW)*5):0
       const stands=kind!==LOWERED&&kind!==RAISED?kind:step<=0?LOWERED:step>=5?RAISED:step-1|1<<12
       return stands|road<<2|(Math.floor(s/RUN*256)&255)<<4
     }
