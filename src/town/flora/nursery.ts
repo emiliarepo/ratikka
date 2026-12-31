@@ -36,7 +36,7 @@ const coats:Readonly<Record<number,Needles|Leaves>>={
   10:{sort:5,size:.006,area:.216,apart:.9,hang:1.2,masses:{size:.075,flat:.9,apart:1,hang:3}},
   11:{sort:4,size:.0085,area:.33,apart:.9,hang:.4,masses:{size:.07,flat:.6,apart:1.25,hang:.5}},
   12:{sort:0,size:.0035,area:.18,apart:.9,hang:.9,masses:{size:.06,flat:.8,apart:.95,hang:2.3,thick:.9}},
-  13:{sort:1,size:.0044,area:.3,apart:.9,hang:.35,masses:lime},
+  13:{sort:1,size:.0044,area:.4,apart:.9,hang:.35,masses:lime},
   14:{sort:2,size:.0077,area:.244,apart:.9,hang:.3,masses:{size:.078,flat:.55,apart:2.53,hang:.35}},
   15:{sort:3,size:.0067,area:.35,apart:.9,hang:.15,masses:{size:.075,flat:.55,apart:1.2,hang:.3}}}
 /** Pruned for the traffic: no low boughs, and a slim crown. */
