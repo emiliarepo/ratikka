@@ -1,5 +1,5 @@
 import {BufferAttribute,Color,DoubleSide,DynamicDrawUsage,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,MeshBasicMaterial,Vector3,type BufferGeometry} from 'three'
-import {abs,attribute,cameraPosition,float,floor,fract,length,max,mix,mx_noise_float,normalWorldGeometry,positionGeometry,positionLocal,positionWorld,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {Fn,abs,attribute,cameraPosition,float,floor,fract,length,max,mix,mx_noise_float,normalWorldGeometry,positionGeometry,positionLocal,positionWorld,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Steps} from '../../core/works.js'
 import {steady} from '../../render/gpu/nodes.js'
@@ -7,6 +7,8 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {fitting} from '../../render/lamplight.js'
 import {bring,geometryOf,type Model,type Shape} from '../../render/models.js'
 import type {SkyUniforms} from '../../render/weather.js'
+import {lays,rush,stirs} from '../../render/stir/air.js'
+import {tremor} from '../../render/stir/tremor.js'
 import {blow,wind,yields} from '../../render/wind.js'
 import {carRain,roofSnow} from '../../vehicles/cars/paintwork.js'
 import type {Loose} from '../../render/loose.js'
@@ -228,7 +230,9 @@ function finished({t}:Pick<SkyUniforms,'t'>){
   // Each garment falls a little to one side, and in a slow bend of its own.
   const own=chance.mul(6.28),leans=sin(own.mul(5)).mul(.022).add(sin(p.z.mul(6).add(own.mul(3))).mul(.02)).mul(low).mul(when(CLOTH))
   const goes=swings.add(nods)
-  material.positionNode=positionLocal.add(vec3(wind.way.x.mul(goes),0,wind.way.y.mul(goes))).add(vec3(row.x.mul(leans),0,row.y.mul(leans)))
+  // The wind of a tram takes cloth and leaves along, and all that stands trembles as the ground does.
+  const gale=stirs()?lays(rush(place)).mul(low.mul(when(CLOTH)).mul(.3).add(high.mul(when(LEAF)).mul(.35))):vec2(0),shakes=stirs()?Fn(()=>tremor(place))().mul(sin(t.mul(39).add(own))).mul(p.y.clamp(0,1.5)).mul(.005):float(0)
+  material.positionNode=positionLocal.add(vec3(gale.x.add(shakes),0,gale.y.add(shakes.mul(.4)))).add(vec3(wind.way.x.mul(goes),0,wind.way.y.mul(goes))).add(vec3(row.x.mul(leans),0,row.y.mul(leans)))
   steady(material,roofSnow,carRain)
   return material
 }

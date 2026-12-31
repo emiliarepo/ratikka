@@ -41,6 +41,9 @@ function rgb(hex: number) {
   return color;
 }
 
+/** How much of the light of the street reaches paint at this height. */
+export const ao = (y: number) => Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97);
+
 // Accumulate indexed triangles by finish, so a whole saloon costs one opaque draw.
 export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THREE.Material>>) {
   const panels: number[] = [];
@@ -64,8 +67,8 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   }
   function point(b: Buffer, x: number, y: number, z: number, u = 0, v = 0, shade = 1) {
     b.p.push(x, y, z);
-    const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
-    b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
+    const lit = shade * (b === buffers.get('paint') ? ao(y) : 1);
+    b.c.push(b.color.r * lit, b.color.g * lit, b.color.b * lit);
     if (b === buffers.get('print') || b === buffers.get('chart')) b.uv.push(u, v);
     if (b === buffers.get('paint')) surface.push((pane || (b.hasLivery ? 1 : finishId)) + sheet);
   }

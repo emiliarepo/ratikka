@@ -263,6 +263,31 @@ test('two views in one frame update hidden branches when shown for the second vi
   assert.deepEqual([...child.matrixWorld.elements],stockWorld(scene,child))
 })
 
+test('shut doors that tremble cost one more draw for each finish, however many leaves there are',()=>{
+  const paint=new T.MeshBasicMaterial(),body=new T.Group(),leaves=[0,1,2,3].map(()=>{
+    const leaf=new T.Group()
+    leaf.add(new T.Mesh(new T.BoxGeometry(),paint))
+    body.add(leaf)
+    return leaf
+  })
+  body.add(new T.Mesh(new T.BoxGeometry(),paint))
+  const settle=joinShut(body,leaves),drawn=()=>{
+    const seen:T.Mesh[]=[]
+    body.traverse(o=>{if(o instanceof T.Mesh&&o.layers.mask)seen.push(o)})
+    return seen
+  }
+  for(let i=0;i<70;i++)settle()
+  assert.equal(drawn().length,1)
+  body.userData.quiver=.002
+  settle()
+  const [own,loose]=drawn()
+  assert.equal(drawn().length,2)
+  assert.equal(loose.position.x,.002)
+  assert.deepEqual([own.geometry.drawRange,loose.geometry.drawRange],[{start:0,count:36},{start:36,count:144}])
+  leaves[0].position.x=.1
+  settle()
+  assert.equal(drawn().length,5,'an open door shows its leaves')
+})
 test('a door that opens after joinShut updates both layers and world matrix at once',()=>{
   const scene=new T.Scene(),car=new T.Group(),body=new T.Group(),leaf=new T.Group()
   const mat=new T.MeshLambertMaterial()

@@ -1,6 +1,10 @@
 import {BLOCK,Band,Low,ease} from './dsp.js'
-import {WALLS,WALL_AT} from './packet.js'
+import {WALL,WALLS,WALL_AT} from './packet.js'
 
+/** Metres in which an echo fades past the end of a wall. */
+const EDGE=3
+/** Metres to where an underpass begins to let a sound out. */
+const VAULT=9
 const SOUND=343,HEAD=.0875,JUMP=6
 /** One sound at a place. What it says now is heard once it has travelled here, which also bends the pitch of whatever passes. */
 export class Voice{
@@ -12,6 +16,8 @@ export class Voice{
   x=0;y=0;z=1
   gain=0
   cut=2e4
+  /** How much stone is overhead, from 0 to 1. What is beyond its ends hardly fills it. */
+  vault=0
   /** Seconds in which it ends when another needs its place. What has gone on for long must not break off. */
   ends=.03
   /** Seconds in which it comes in. */
@@ -87,13 +93,15 @@ export class Voice{
       straight[i]=air.low(h)*(was+rise*(i+1))
     }
     // The street answers with nearly the same strength to a sound that is near and one that is far.
-    const near=Math.max(.8,this.nearer),reach=open*near/(1+near/spread)
+    const near=Math.max(.8,this.nearer),reach=open*near/(1+near/spread+this.vault*(near/VAULT)**2)
     for(let i=0;i<BLOCK;i++)send[i]+=straight[i]*reach
     if(turned)this.turn(left,right,dt)
     for(let j=0;j<echoes;j++){
-      const o=WALL_AT+j*4,w=this.walls[j],nx=now[o],nz=now[o+1],gap=now[o+2]-(x*nx+z*nz)
+      const o=WALL_AT+j*WALL,w=this.walls[j],nx=now[o],nz=now[o+1],gap=now[o+2]-(x*nx+z*nz)
       const ix=x+2*gap*nx,iz=z+2*gap*nz,path=Math.sqrt(ix*ix+iz*iz+y*y),there=gap>0&&path<120
-      const goal=there?now[o+3]*open*this.gain*this.shown/Math.max(1.5,path):0
+      // It comes back from one place on the wall. Near the end of a front it fades, and where a side street opens there is none.
+      const foot=gap>0?(x*nz-z*nx)*now[o+2]/(now[o+2]+gap):0,whole=Math.min(1,Math.max(0,.5+(foot-now[o+4])/EDGE))*Math.min(1,Math.max(0,.5+(now[o+5]-foot)/EDGE))
+      const goal=there?now[o+3]*whole*open*this.gain*this.shown/Math.max(1.5,path):0
       const next=w.loud+(goal-w.loud)*ease(dt,.06)
       if(next<1e-6&&w.loud<1e-6){w.loud=0;w.lag=NaN;continue}
       const aim=Math.min(most,(there?path:0)/SOUND*rate)

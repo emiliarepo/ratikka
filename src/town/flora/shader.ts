@@ -86,6 +86,8 @@ export interface Blade {
   crown?:{from:V3;mean:F;alone:number;needles:F}
   /** On a weed, which stands down in the lawn and has no more of the sky than the grass around it. */
   weed?:boolean
+  /** 1 on a petal, which has none of the green of a leaf in it: light that comes through keeps its colour. */
+  bloom?:F
 }
 /** The same for a leaf of a tree: it glows against the sun, but no more than real ones do. */
 const GLOW=vec3(1.2,1.12,.6)
@@ -118,11 +120,11 @@ export class LeafLight extends PhysicalLightingModel {
     const scatter=leaf.mul(mix(1,.38,needles)).mul(needled).mul(thin).mul(through.mul(through).mul(2.3).add(.32).add(rim))
     // The leaves of a real crown face every way. A picture has one side, which would catch all of the sun or none.
     const caught=this.projected&&!initialLevel.compact?mix(facing,initialLevel.deep?facing.mul(.6).add(.18):facing.mul(.36).add(.3),leaf):facing
-    const lit=vec3(caught).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(1,1.12,.44).mul(scatter)).toVar()
+    const lit=vec3(caught).mul(mix(1,mix(.78,1.09,thin),leaf)).add((this.blade?.bloom?mix(vec3(1,1.12,.44),vec3(1),this.blade.bloom):vec3(1,1.12,.44)).mul(scatter)).toVar()
     if(this.blade){
       // The side that the sun shines on is a dull green, and the other one glows. So bright and dark leaves lie side by side.
       const {is,upper,seen,far,vein}=this.blade,slant=dot(upper,toLight).toVar(),front=step(0,slant.mul(seen)).toVar()
-      const {crown}=this.blade,glow=crown?mix(GLOW,vec3(.3,.34,.12),crown.needles):THROUGH
+      const {crown}=this.blade,glow=crown?mix(GLOW,vec3(.3,.34,.12),crown.needles):this.blade.bloom?mix(THROUGH,vec3(1.45),this.blade.bloom):THROUGH
       const single=mix(glow.mul(vein.mul(-.55).add(1)),vec3(1),front).mul(slant.abs())
       const crowd=vec3(crown?float(.5):(this.blade.weed?saturate(dot(up(),toLight)):facing).mul(.36).add(.3)).add(glow.mul(through.mul(through).mul(.42)))
       lit.assign(mix(lit,mix(single,crowd,far).mul(crown?mix(1,reaches(crown.from,crown.mean,toLight),this.sun===toLight?crown.alone:.6):1),is))
@@ -182,7 +184,9 @@ export class LeafLight extends PhysicalLightingModel {
       sky.mulAssign(mix(vec3(1),vec3(1.9,2.1,1.4),u.depth.mul(bright.oneMinus()).mul(step(cell,4)).mul(needles.oneMinus()).mul(open.oneMinus())))
     })
     // The picture gives a leaf the light that comes from one side. A weed is thin and stands between the blades, which are green and shade the other side.
-    if(this.blade?.weed&&u.sky)sky.mulAssign(mix(vec3(1),vec3(.62,.78,.85),u.sky.traced))
+    // Its flowers stand above them. A white one that lost its red to the grass was turquoise in the shade.
+    const bloom=this.blade?.bloom??float(0)
+    if(this.blade?.weed&&u.sky)sky.mulAssign(mix(vec3(1),mix(vec3(.62,.78,.85),vec3(.75),bloom),u.sky.traced))
     // Light bounced from the surrounding autumn leaves reaches the shaded
     // side of the crown as well. Keep the sky on bark and evergreen needles.
     const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())
@@ -204,6 +208,7 @@ export class LeafLight extends PhysicalLightingModel {
     const evergreen=step(2,cell).mul(step(cell,3)),leafy=step(cell,4).mul(u.broadleaf).mul(evergreen.oneMinus()).mul(wood.oneMinus())
     const through=(this.blade?.low?vec3(1.1,1.26,.88):vec3(1.2,1.26,.84)).toVar()
     if(this.fine)through.addAssign(vec3(1.4,1.2,.5).mul(saturate(dot(this.sun,positionViewDirection).negate()).pow2()).mul(smoothstep(.04,.2,spray)))
+    if(this.blade?.bloom)through.assign(mix(through,vec3(1.15),bloom))
     sky.mulAssign(mix(vec3(1),through,leafy).mul(mix(vec3(1),needleShade(needled,open,u.depth),evergreen)))
     // A flat picture has no leaves behind that catch the sun, so its shaded side needs their light.
     if(this.projected&&!initialLevel.compact)
@@ -211,6 +216,9 @@ export class LeafLight extends PhysicalLightingModel {
     if(crown&&before&&this.blade){
       // Only the top of each mass sees the sky. Below it is the light that a few leaves have let through, and further in there is hardly any.
       const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(.21,.26,.14),vec3(1.17,1.155,1),seen.pow(1.15)).toVar()
+      // Whoever stands below sees the sky and the lit leaves above through each blade.
+      const below=smoothstep(-.1,.7,dot(this.blade.upper,up())).mul(step(this.blade.seen,0)).mul(crown.needles.oneMinus()).toVar()
+      inside.addAssign(vec3(1.05,1.6,.24).mul(below).mul(seen.add(.42)))
       // A closed sky shines from all sides into the gaps between the masses, and through each leaf from behind, more yellow than it came.
       if(initialLevel.passes===3&&u.sky)inside.assign(mix(inside,mix(vec3(.62,.6,.36),vec3(1.88,1.74,1.42),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
       const autumn=mix(vec3(1),vec3(1.7,1.15,.6),u.autumn.mul(seen.oneMinus()).mul(crown.needles.oneMinus())),fill=u.sky?streetFill(u.sky,positionWorld):float(1)

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { fleet, sign, type AtlasRegion } from '../artic/finishes.js';
 import type { Batch, Finish } from '../artic/geometry.js';
+import { loosen, quiver } from '../shiver.js';
 import { Wipers, barPoints, bladePoints, turnedPoints, type Glass } from '../wiper.js';
 import { initialLevel } from '../../render/levels.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
@@ -123,6 +124,7 @@ export function wiper(parent: T.Group) {
   const glass: Glass = (at, x, y, off) => at.set(x, y, tip + rake(y) + bow(x) - off);
   const blades = new Wipers(glass, initialLevel.compact ? 54 : solidPoints), { mesh } = blades;
   mesh.name = 'Wiper';
+  loosen(mesh, 'wiper');
   mesh.userData.tip = tip + rake(0.97);
   mesh.frustumCulled = false;
   parent.add(mesh);
@@ -146,7 +148,7 @@ export function wiper(parent: T.Group) {
     blades.blade(dx, y - 0.62, y + 0.29);
   }
   return ({ weather, time, wipers = needsWipers(weather) }: Pick<VehicleState, 'weather' | 'time' | 'wipers'>) => {
-    const angle = 0.76 * Math.cos(Math.min(1, rounds.step(wipers, weather === 'snow' ? 2.45 : 1.68, time) / 1.6) * Math.PI * 2);
+    const angle = 0.76 * Math.cos(Math.min(1, rounds.step(wipers, weather === 'snow' ? 2.45 : 1.68, time) / 1.6) * Math.PI * 2) + quiver(mesh);
     if (angle === previous) return;
     previous = angle;
     blades.draw(() => shapes(0.96 * Math.sin(angle), 0.96 * Math.cos(angle)));

@@ -255,7 +255,7 @@ export class Blow{
   vent(seed:number){
     const {out,rate,noise}=this,slow=this.drift.step(BLOCK/rate),blade=(92+seed%7*13)*(1+.002*slow)/rate,hum=100/rate
     this.band.to(420+seed%5*95,.8)
-    const loud=db(75+seed%4*1.6)*(1+.1*slow)
+    const loud=db(66+seed%4*1.6)*(1+.1*slow)
     for(let i=0;i<BLOCK;i++){
       const p=this.blade+=blade,h=this.hum+=hum
       out[i]=loud*(1.5*this.band.run(noise.next())+1.1*this.low.run(noise.next())+.12*(1+.3*wave(p/5))*(wave(p)+.5*wave(2*p))+.04*wave(h))

@@ -18,6 +18,8 @@ import type {Markets} from './market.js'
 
 // Under snow nobody sees what lies on the ground, and the tables are packed away.
 const buried=new Set<Piece>(['table','fallen','gum','stain','scraps'])
+/** Metres from the eye within which somebody may ask what stands there. */
+const HEARD=16
 /** Marks too faint or too small for the picture of a phone. */
 const faint=new Set<Piece>(['gum','stain','scraps'])
 const heights:Partial<Record<Piece,number>>={rail:1.44,cage:1.72,cabinet:1.18,scooter:1.1,notes:.5,grit:.7,crate:.7,sacks:.7,fallen:.4}
@@ -56,6 +58,8 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
   /** What the shops have out just now. */
   const stands=new WeakMap<Site,boolean>()
   const displays=createDisplays(group,sky,()=>{pending=true})
+  /** What stands near enough to be heard. */
+  const standing:Site[]=[]
   const update=(camera:T.Camera,forward:T.Vector3,season:string,hour:number,rain:boolean,snow:boolean,cab:boolean,snowing=snow)=>{
     const eye=camera.position,width=camera.projectionMatrix.elements[0]
     if(stock===inventoryRevision&&!pending&&quarter===Math.floor(hour*4)&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&wet===(rain||snowing)&&winter===snow&&time===season)return
@@ -104,7 +108,7 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
     const rows=[visible.filter(s=>!flat.has(s.kind)),visible.filter(s=>flat.has(s.kind))]
     for(const mesh of batches.values())mesh.count=0
     displays.begin()
-    shade.count=0
+    shade.count=standing.length=0
     for(const [row,most] of [[rows[0],limit],[rows[1],marks]] as const){
       const far=row.length>most?Math.sqrt(distance(row[most])):reach
       for(const site of row.slice(0,most)){
@@ -128,6 +132,7 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
         if(!stands.get(site)){displays.gone(site);continue}
         const body=footprintOf(site,fade)
         if(body)bodies.push(body)
+        if(d<HEARD&&!low)standing.push(site)
         if(!inView)continue
         // A post keeps its width, so what is stuck on it does too.
         const grow=kind==='notes'?1:fade
@@ -171,5 +176,5 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
     solids?.furnish(bodies)
   }
   /** What stands on the pavements and can carry snow. */
-  return Object.assign(update,{get snowy(){return displays.snowy}})
+  return Object.assign(update,{standing:standing as readonly Site[],get snowy(){return displays.snowy}})
 }

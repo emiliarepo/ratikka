@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { modelled } from '../../render/models.js';
 import { initialLevel } from '../../render/levels.js';
 import { HUB, hubs, pairOfBlades } from '../../render/optics/cinema.js';
+import { loosen, quiver } from '../shiver.js';
 import { Wipers, barPoints, bladePoints, turnedPoints, type Glass } from '../wiper.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
@@ -239,6 +240,7 @@ export function wipers(parent: THREE.Group, tip: number) {
   const blades = new Wipers(glass, initialLevel.compact ? 104 : solidPoints), { mesh } = blades;
   mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
   mesh.name = 'Wipers';
+  loosen(mesh, 'wiper');
   mesh.userData.tip = tip;
   parent.add(mesh);
   const rounds = (mesh.userData.rounds = new Rounds());
@@ -267,7 +269,7 @@ export function wipers(parent: THREE.Group, tip: number) {
   }
   function refresh({ weather, time, wipers = needsWipers(weather) }: Pick<VehicleState, 'weather' | 'time' | 'wipers'> = {}) {
     const phase = Math.min(1, rounds.step(wipers, weather === 'snow' ? 2.55 : 1.65, time) / 1.52);
-    const angle = middle + turn * Math.cos(phase * 2 * Math.PI);
+    const angle = middle + turn * Math.cos(phase * 2 * Math.PI) + quiver(mesh);
     if (angle === previous) return;
     previous = angle;
     blades.draw(() => shapes(arm * Math.sin(angle), arm * Math.cos(angle)));
