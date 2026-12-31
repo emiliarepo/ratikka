@@ -111,6 +111,9 @@ const RUNG=1.5
 const LEAK=8.4
 /** How hard steel cracks on steel where a rail has a gap. */
 const CLACK=14
+/** The hard edge of a joint in the car. A wheel and a rail that meet with a step swing against each other between 600 and 1500 Hz for some
+ * thousandths of a second. The thud alone is a mallet on a mattress. */
+const EDGE={cab:44,saloon:85}
 /** How much harder a crossing strikes in the car than a weld, beyond its bend. */
 const BLOW=3.2
 /** How far the floor lifts a small knock towards a great one while the wheels roll, or nobody would hear most welds. A crossing stays as it is. */
@@ -176,7 +179,7 @@ class Truck{
     this.ground=GROUND.map(hz=>new Band(rate,hz,1.5))
     this.deck.set([[61,5,1],[97,6,1],[158,5,.8]])
     this.knocks=new Knocks(rate,24)
-    this.cracks=new Knocks(rate,24)
+    this.cracks=new Knocks(rate,48)
     this.smooth=new Low(rate)
     this.worn=new Low(rate,1100)
     this.edge=new Low(rate,1900)
@@ -207,6 +210,9 @@ class Truck{
     // Steel on steel: a crack that needs no mode to be heard, and that few joints have as hard as a crossing.
     this.cracks.add(delay+.0003,clack*f*noise.between(.7,1.3),.00016)
     this.cracks.add(delay+.0021,-.5*clack*f*noise.between(.5,1.2),.0003)
+    if(!indoor)return
+    const half=.5/noise.between(720,1240),edge=EDGE[cab?'cab':'saloon']*f*noise.between(.8,1.25)
+    for(let i=0;i<5;i++)this.cracks.add(delay+.0003+i*half,edge*(-.68)**i,half)
   }
   render(out:Float32Array,nature:Nature,m:Motion,part:number){
     const {push,noise,rate}=this,bend=m.bend[part],bridge=m.bridge[part],rough=m.rough[part],ground=m.ground[part],wavy=m.wavy[part],v=Math.abs(m.speed),dt=BLOCK/rate
