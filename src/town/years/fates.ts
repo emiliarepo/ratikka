@@ -13,6 +13,7 @@ const KINDS:readonly (readonly [RegExp,number])[]=[
   [/wire|overhead|contact|pole|span|pylv/i,1900],
   // The tram keeps its rails, and so the bridges that carry them.
   [/Line \S+ bridges/,-1],
+  [/flower beds/,1886],
   [/statue|patsas|bench|penkki|fence|aita|wall|muuri|step|stair|porra/i,1890]
 ]
 /** The kind of what has no name that says it. */

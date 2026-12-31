@@ -160,6 +160,8 @@ export function createAir(u:SkyUniforms,grains:Texture){
 const OVER_TOWN=[.013,.0095,.0075] as const
 /** What is left of the light of the air over a city without current, and how much more of the stars an eye sees by then. */
 const UNLIT=.13,OPENED=.9
+/** What is left of the light in the air at night when the lamps of the city below are out. It fades with the sky behind it, or far streets would shine before a black sky. */
+export const unlitAir=(night:Node<'float'>)=>mix(1,UNLIT,mains.gone.mul(smoothstep(.25,.94,night)))
 
 export function createDome(u:SkyUniforms,grains:Texture){
   const {noise,gradient,glow}=createAir(u,grains),flat=u.clouds.value?undefined:flatClouds(u,noise)
@@ -233,6 +235,7 @@ export function createDome(u:SkyUniforms,grains:Texture){
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
     if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))
     const edge=rimmed(u,vec3(d.x,0,d.z),horizon).toVar()
+    if(milky)edge.mulAssign(unlitAir(night))
     col.assign(mix(col,edge,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
     if(!initialLevel.compact)If(blizzard.hard.greaterThan(0),()=>{col.assign(mix(col,drivenColour(u.hazeTint),whiteout(d.mul(400).add(cameraPosition))))})
     return vec4(mix(edge,col,smoothstep(-.034,.022,d.y)),1)
