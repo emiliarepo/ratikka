@@ -748,7 +748,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return [...near,...platformRooms(),...city.scenery.flatMap(({room,group})=>[room,group]),city.east?.group,eastern?.scenery.group]
       .filter(room=>room!==undefined).filter(room=>room.visible)
   }
-  const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear,lit:createDeskShade(display,seated)})
+  const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear,panes:details.units?.all,lit:createDeskShade(display,seated)})
   /** Everything that carries people, for the rain. The Metro adds its trains to the roots that move. */
   const vehicles={*[Symbol.iterator](){yield* shadows.moving;yield city.terminus.group}}
   // Phones keep the few drops of old.

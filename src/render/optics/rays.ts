@@ -56,13 +56,73 @@ const wide=({min,max}:Box3)=>Math.max(max.x-min.x,max.z-min.z)>WIDE
 const blank=(from:object,box:Box3):Kept=>({from,box:box.clone(),count:0,many:0,first:-1,branch:-1,sent:0,linked:false})
 interface Kept {from:object;box:Box3;grown?:Grown;count:number;many:number;first:number;branch:number;sent:number;linked:boolean;/** It has nothing that could stop a ray. */empty?:boolean}
 
-/** The triangles of the city around the eye, and what a ray meets among them. Each house has a tree of its own, grown by a worker,
- * and a small one ties them together. */
-export function createRays(city:CasterCity){
+/** The triangles on the graphics card, and the walk through them. */
+function plantTree(){
   const tree=instancedArray(BRANCHES*BRANCH,'vec4'),shapes=instancedArray(MOST*SHAPE,'vec4')
   /** The share of the light that a crown in leaf keeps. */
   const leaves=number(.65)
-  const branches=tree.toReadOnly(),sides=shapes.toReadOnly(),rows=tree.value,corners=shapes.value,rowsArray=rows.array as Float32Array,cornersArray=corners.array as Float32Array
+  const branches=tree.toReadOnly(),sides=shapes.toReadOnly()
+  /** Metres to the first triangle that faces a ray, below `reach` if there is one, and its place in the list. A ray that starts inside a
+   * wall leaves it, for the shapes here are a little plainer than what the picture shows. */
+  const strike=(from:V3,way:V3,reach:F,luck:F)=>{
+    const safe=(v:F)=>select(abs(v).lessThan(1e-7),1e-7,v),turned=vec3(1).div(vec3(safe(way.x),safe(way.y),safe(way.z))).toVar()
+    const best=float(reach).toVar(),found=float(-1).toVar(),stack=array('float',32).toVar() as unknown as {element(i:Node<'int'>):F},deep=int(0).toVar(),at=float(0).toVar()
+    const box=(low:V4,high:V4)=>{
+      const a=low.xyz.sub(from).mul(turned).toVar(),b=high.xyz.sub(from).mul(turned).toVar(),near=min(a,b).toVar(),far=max(a,b).toVar()
+      const enter=max(max(near.x,near.y),max(near.z,0)).toVar()
+      return select(enter.lessThanEqual(min(min(far.x,far.y),min(far.z,best))),enter,1e9).toVar()
+    }
+    Loop(220,()=>{
+      const back=int(0).toVar()
+      If(at.lessThan(0),()=>{
+        const name=at.negate().toVar(),first=floor(name.div(NAMES)).toVar(),many=name.sub(first.mul(NAMES)).toVar()
+        Loop({start:int(0),end:int(many),type:'int'},({i}:{i:Node<'int'>})=>{
+          const row=int(first).add(i).mul(SHAPE).toVar(),a=sides.element(row).toVar(),u=sides.element(row.add(1)).xyz.toVar(),v=sides.element(row.add(2)).xyz.toVar()
+          const h=cross(way,v).toVar(),det=dot(u,h).toVar(),s=from.sub(a.xyz).toVar(),q=cross(s,u).toVar(),f=float(1).div(det).toVar()
+          const b=f.mul(dot(s,h)).toVar(),c=f.mul(dot(way,q)).toVar(),t=f.mul(dot(v,q)).toVar()
+          const porous=a.w.lessThan(LEAF+.5).and(fract(luck.add(first.add(float(i)).mul(.618034))).greaterThan(select(a.w.lessThan(NEEDLE+.5),.8,leaves)))
+          If(porous.not().and(det.greaterThan(1e-9)).and(b.greaterThanEqual(0)).and(c.greaterThanEqual(0)).and(b.add(c).lessThanEqual(1)).and(t.greaterThan(.001)).and(t.lessThan(best)),()=>{
+            best.assign(t)
+            found.assign(first.add(float(i)))
+          })
+        })
+        back.assign(1)
+      }).Else(()=>{
+        const row=int(at).mul(BRANCH).toVar(),a=branches.element(row).toVar(),b=branches.element(row.add(1)).toVar()
+        const one=box(a,b),two=box(branches.element(row.add(2)),branches.element(row.add(3)))
+        const first=one.lessThanEqual(two)
+        If(min(one,two).greaterThanEqual(1e8),()=>{back.assign(1)}).Else(()=>{
+          If(max(one,two).lessThan(1e8),()=>{
+            stack.element(deep).assign(select(first,b.w,a.w))
+            deep.addAssign(1)
+          })
+          at.assign(select(first,a.w,b.w))
+        })
+      })
+      If(back.greaterThan(0),()=>{
+        If(deep.lessThanEqual(0),()=>{Break()})
+        deep.subAssign(1)
+        at.assign(stack.element(deep))
+      })
+    })
+    return {metres:best,found}
+  }
+  /** The way a triangle faces towards a ray, and its colour, below 0 for the ground. */
+  const shapeAt=(found:F,way:V3)=>{
+    const row=int(found).mul(SHAPE).toVar(),a=sides.element(row).toVar(),flat=cross(sides.element(row.add(1)).xyz,sides.element(row.add(2)).xyz).normalize().toVar()
+    const ink=a.w.toVar(),b=floor(ink.div(65536)).toVar(),g=floor(ink.sub(b.mul(65536)).div(256)).toVar(),c=vec3(ink.sub(b.mul(65536)).sub(g.mul(256)),g,b).div(255).toVar()
+    return {normal:flat.mul(select(dot(flat,way).greaterThan(0),-1,1)).toVar(),paint:vec4(c.mul(c),ink)}
+  }
+  return {tree,shapes,leaves,strike,shapeAt}
+}
+let shared:ReturnType<typeof plantTree>|undefined
+/** The one tree of the city, for the light and for the mirrors. It takes 70 MB, so only Ultra may ask for it. */
+export const cityTree=()=>shared??=plantTree()
+
+/** The triangles of the city around the eye, and what a ray meets among them. Each house has a tree of its own, grown by a worker,
+ * and a small one ties them together. */
+export function createRays(city:CasterCity){
+  const own=cityTree(),{tree,shapes,leaves,strike,shapeAt}=own,rows=tree.value,corners=shapes.value,rowsArray=rows.array as Float32Array,cornersArray=corners.array as Float32Array
   const room={shapes:createRoom(0,MOST),branches:createRoom(TOP,BRANCHES-TOP)}
   const kept=new Map<string,Kept>(),boxes=new WeakMap<object,{box:Box3;parts:number}>(),state={count:0,houses:0,/** Is something still missing close by? */bare:true},ball=new Sphere()
   let worker:Worker|undefined,busy=0,tick=0,settled=false
@@ -209,57 +269,6 @@ export function createRays(city:CasterCity){
     own.onerror=event=>{event.preventDefault();busy=0;own.terminate();worker=undefined}
     return own
   }
-  /** Metres to the first triangle that faces a ray, below `reach` if there is one, and its place in the list. A ray that starts inside a
-   * wall leaves it, for the shapes here are a little plainer than what the picture shows. */
-  const strike=(from:V3,way:V3,reach:F,luck:F)=>{
-    const safe=(v:F)=>select(abs(v).lessThan(1e-7),1e-7,v),turned=vec3(1).div(vec3(safe(way.x),safe(way.y),safe(way.z))).toVar()
-    const best=float(reach).toVar(),found=float(-1).toVar(),stack=array('float',32).toVar() as unknown as {element(i:Node<'int'>):F},deep=int(0).toVar(),at=float(0).toVar()
-    const box=(low:V4,high:V4)=>{
-      const a=low.xyz.sub(from).mul(turned).toVar(),b=high.xyz.sub(from).mul(turned).toVar(),near=min(a,b).toVar(),far=max(a,b).toVar()
-      const enter=max(max(near.x,near.y),max(near.z,0)).toVar()
-      return select(enter.lessThanEqual(min(min(far.x,far.y),min(far.z,best))),enter,1e9).toVar()
-    }
-    Loop(220,()=>{
-      const back=int(0).toVar()
-      If(at.lessThan(0),()=>{
-        const name=at.negate().toVar(),first=floor(name.div(NAMES)).toVar(),many=name.sub(first.mul(NAMES)).toVar()
-        Loop({start:int(0),end:int(many),type:'int'},({i}:{i:Node<'int'>})=>{
-          const row=int(first).add(i).mul(SHAPE).toVar(),a=sides.element(row).toVar(),u=sides.element(row.add(1)).xyz.toVar(),v=sides.element(row.add(2)).xyz.toVar()
-          const h=cross(way,v).toVar(),det=dot(u,h).toVar(),s=from.sub(a.xyz).toVar(),q=cross(s,u).toVar(),f=float(1).div(det).toVar()
-          const b=f.mul(dot(s,h)).toVar(),c=f.mul(dot(way,q)).toVar(),t=f.mul(dot(v,q)).toVar()
-          const porous=a.w.lessThan(LEAF+.5).and(fract(luck.add(first.add(float(i)).mul(.618034))).greaterThan(select(a.w.lessThan(NEEDLE+.5),.8,leaves)))
-          If(porous.not().and(det.greaterThan(1e-9)).and(b.greaterThanEqual(0)).and(c.greaterThanEqual(0)).and(b.add(c).lessThanEqual(1)).and(t.greaterThan(.001)).and(t.lessThan(best)),()=>{
-            best.assign(t)
-            found.assign(first.add(float(i)))
-          })
-        })
-        back.assign(1)
-      }).Else(()=>{
-        const row=int(at).mul(BRANCH).toVar(),a=branches.element(row).toVar(),b=branches.element(row.add(1)).toVar()
-        const one=box(a,b),two=box(branches.element(row.add(2)),branches.element(row.add(3)))
-        const first=one.lessThanEqual(two)
-        If(min(one,two).greaterThanEqual(1e8),()=>{back.assign(1)}).Else(()=>{
-          If(max(one,two).lessThan(1e8),()=>{
-            stack.element(deep).assign(select(first,b.w,a.w))
-            deep.addAssign(1)
-          })
-          at.assign(select(first,a.w,b.w))
-        })
-      })
-      If(back.greaterThan(0),()=>{
-        If(deep.lessThanEqual(0),()=>{Break()})
-        deep.subAssign(1)
-        at.assign(stack.element(deep))
-      })
-    })
-    return {metres:best,found}
-  }
-  /** The way a triangle faces towards a ray, and its colour, below 0 for the ground. */
-  const shapeAt=(found:F,way:V3)=>{
-    const row=int(found).mul(SHAPE).toVar(),a=sides.element(row).toVar(),flat=cross(sides.element(row.add(1)).xyz,sides.element(row.add(2)).xyz).normalize().toVar()
-    const ink=a.w.toVar(),b=floor(ink.div(65536)).toVar(),g=floor(ink.sub(b.mul(65536)).div(256)).toVar(),c=vec3(ink.sub(b.mul(65536)).sub(g.mul(256)),g,b).div(255).toVar()
-    return {normal:flat.mul(select(dot(flat,way).greaterThan(0),-1,1)).toVar(),paint:vec4(c.mul(c),ink)}
-  }
-  return {follow,leaves,strike,shapeAt,state,rows:rowsArray,shapes:cornersArray,dispose(){worker?.terminate();for(const store of [tree,shapes])(store.value as unknown as {dispose?():void}).dispose?.()}}
+  return {follow,leaves,strike,shapeAt,state,rows:rowsArray,shapes:cornersArray,dispose(){worker?.terminate();if(shared===own)shared=undefined;for(const store of [tree,shapes])(store.value as unknown as {dispose?():void}).dispose?.()}}
 }
 export type Rays=ReturnType<typeof createRays>

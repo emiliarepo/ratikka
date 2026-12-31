@@ -295,9 +295,13 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     // The leaves hang as the wall paints them.
     const {v}=across(),post=shop?float(0):postOf(age),leaf=leafOf({at:local.xy,half:grown.x,high:grown.y,post}),dice=diceOf(leaf.right,thrownFor()).toVar()
     const corner=leaf.at.toVar(),flat=vec2(dot(positionWorld.xz,vec2(n.z.negate(),n.x)),positionWorld.y)
-    const by=lean({at:corner,own:dice,old:shop?float(.12):select(post.greaterThan(0),.1,1),metres:flat}).toVar(),away=thrown(v,n,by).toVar()
+    const inner=shop?float(0):second,old=shop?float(.12):select(post.greaterThan(0),.1,1),by=lean({at:corner,own:dice,old,metres:flat}).toVar()
+    // The second sheet hangs in a frame of its own in an old window, and in a new one it is sealed to the first and bends the other way. So everything
+    // stands in the glass twice, a little apart.
+    if(!shop)by.assign(mix(by,lean({at:corner.negate(),own:dice.zxy,old,metres:flat.add(3.7)}),inner.mul(mix(.16,.45,old))))
+    const away=thrown(v,n,by).toVar()
     // Both sheets of glass together give back what `twoPanes` says.
-    const inner=shop?float(0):second,gloss=one.sub(twoPanes(facing(v,n)).oneMinus().sqrt()).toVar()
+    const gloss=one.sub(twoPanes(facing(v,n)).oneMinus().sqrt()).toVar()
     // The same street as in the paint of the wall, or a window would change its colour where the two meet.
     const mirrored=throughGlass(shop?shopMirror(away,n,by.mul(1.3)):trueMirror(bool(true),positionWorld.add(n.mul(.2)),away,()=>houseView(positionWorld,away,skySeen(u,away),tones.sunDir))).toVar(),pixels=fwidth(flat)
     mirrored.addAssign(u.sunlight.mul(u.sunBright).mul(glint(max(0,dot(away,u.sunDir)).toVar(),pixels.x.add(pixels.y))).mul(2))

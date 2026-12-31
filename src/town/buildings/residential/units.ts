@@ -306,6 +306,8 @@ export function createUnits(u:SkyUniforms){
     }
   }
   return {group,ready,eye,step,built,
+    /** All parts of the tiles around, also those too far off for a model. */
+    *all():Generator<Unit>{for(const units of tiles.values())yield* units},
     /** What burns in the shops at this hour. */
     hours,
     /** The parts of a tile, until `drop`. */
