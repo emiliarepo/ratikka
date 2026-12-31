@@ -1,7 +1,8 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,fwidth,length,max,min,mix,mod,
-  metalness,normalView,normalWorld,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+  metalness,normalView,normalWorld,normalWorldGeometry,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {BEAM,BESIDE,FILMED,GLINT,beamOf,beamSide,ofCar,packed,scattered,taken} from './beam.js'
 import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
@@ -16,8 +17,6 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 /** Squares of the ground, in metres, and how many there are along a side around the eye. */
 const SIDE=8,ACROSS=48
-/** A beam that reaches farther than this, in metres, is a full beam. */
-export const FULL=64
 /** Most lamps in one square, and in reach of the eye altogether. */
 const MOST=16,ALL=1000
 /** Four lamps to a point of the picture, as each number holds two of them. */
@@ -36,23 +35,13 @@ export const BODIES=24
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const STREAK=.36,OPEN=.5
-/** The same on Ultra, and how many times as strong a dipped beam is there as a lamp that shines all around. In photographs headlights draw the brightest lines of all. */
-const LINES=.5,DIPPED=.5
+const LINES=.5
+/** How much of a beam a wet road sends on, beside a lamp that shines all around. In photographs headlights draw the brightest lines of all. */
+const DIPPED=.036
 /** The brightest that a streak gets where the ground also mirrors the lamp itself. */
 const CALM=1.2
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
 const BRIGHT=.3,PAPER=1.2
-/** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
-const BEAM=90
-/** A dipped beam has no edge to the sides. Most of its light lies within ten degrees, and a little of it reaches the snow banks beside the track.
- * The film shows bright light only a little brighter, so even a hundredth of the beam is seen on snow. `aside` is the cosine of the angle. */
-const CORE=.035,WIDE_LIGHT=.05,LAST=.72
-export const beamSide=(cos:number)=>{
-  const q=2*(1-cos),end=Math.min(1,Math.max(0,(cos-LAST)/(.93-LAST)))
-  return (Math.exp(-q/CORE)*(1-WIDE_LIGHT)+WIDE_LIGHT/(1+q*q*120))*end*end*(3-2*end)
-}
-/** How far to the side the last of it lies, for each metre ahead. */
-const BESIDE=Math.sqrt(1/LAST**2-1)
 /** Keep the old response through middle grey. Above it, roll off the
  * reflected lamp light as a whole, keeping its hue and the sky light.
  * The grid already softens the sum of overlapping lamps on dark surfaces. */
@@ -215,14 +204,14 @@ export class Lamplight {
     this.count=this.standing=0
   }
   /** `mirrored` is the share that wet ground may show, and `ahead` is the direction of a beam, as an angle around the vertical, plus `WINDOW` for
-   * a window. A lamp without one shines down. `street` is below zero for the lantern of a street, and says which way that runs, see `wayOf`. */
-  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number,pane?:Pane,street=0){
+   * a window. A lamp without one shines down. `tip` is how far the vehicle of a beam tips up. `street` is below zero for the lantern of a street, and says which way that runs, see `wayOf`. */
+  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number,pane?:Pane,street=0,tip=0){
     if(this.count===ALL)return
     const {data}=this,id=this.count++,o=(FIRST*WIDE+id*2)*4
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
     // Street lamps burn warm, against the blue of the sky.
     const green=ahead===undefined?WARM[1]:1,blue=ahead===undefined?WARM[2]:1
-    data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?street:ahead+4
+    data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?street:ahead>4?ahead+4:packed(ahead,tip)
     const power=watt*Math.max(r,g,b)
     if(initialLevel.passes===3&&ahead!==undefined&&ahead>4){
       const p=pane??PLAIN,wide=p[0],tall=p[1],face=p[2],parts=p[3],shades=p[4],from=this.standing
@@ -435,25 +424,17 @@ export class Lamplight {
           If(left.greaterThan(0),()=>{
             const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
             // A lamp behind a surface adds nothing to it, unless light passes through.
-            If(bool(seesThrough).or(dot(normalView,lightDirection).greaterThan(lightingModel?.lampEdge??0)),()=>{
+            const met=dot(normalView,lightDirection).toVar(),level=initialLevel.passes>1&&!seesThrough?dot(normalWorldGeometry,l).toVar():null,car=ofCar(reach)
+            // The small slopes of snow that lean away from a car are lit by those beside them.
+            If(bool(seesThrough).or(met.greaterThan(lightingModel?.lampEdge??0)).or(level?level.greaterThan(0).and(car):bool(false)),()=>{
               const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
-              // A beam is wide to the sides, and cut off a little above the lamp.
               If(light.w.greaterThan(0),()=>{
-                const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
-                // A dipped beam is brightest a few degrees below its lamp and faint before the nose. Little of it goes straight ahead, or a platform
-                // edge would be white along its whole length. It does not reach a station below.
-                const steep=max(l.y.sub(.03),0).div(.055).toVar()
-                const dipped=smoothstep(0,.08,l.y).mul(.97).add(.03).div(steep.mul(steep).add(1))
-                // A full beam goes straight ahead and a little above, so masts and trunks catch it far away and the track before the nose hardly.
-                const tilt=l.y.sub(.015).toVar(),across=tilt.div(select(tilt.greaterThan(0),.03,.07)).toVar(),high=across.mul(across).add(1).toVar()
-                const level=select(reach.greaterThan(FULL),float(1).div(high.mul(high)),dipped).mul(smoothstep(6,3,delta.y))
-                const aside=ahead.mul(inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01)))
+                const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(4+WINDOW),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
-                const off=aside.oneMinus().mul(2).toVar(),side=exp(off.div(-CORE)).mul(1-WIDE_LIGHT).add(float(WIDE_LIGHT).div(off.mul(off).mul(120).add(1))).mul(smoothstep(LAST,.93,aside))
-                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),side.mul(level).mul(BEAM)))
+                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),beamOf(l,light.w,reach,delta.y).mul(select(car,taken(max(met,0)),1))))
                 // Much of the light that grazes a wet street stays on the water and runs on.
-                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.6).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
+                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(select(ofCar(reach),FILMED[1],FILMED[0])).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
               })
               const gloss=initialLevel.passes===3?float(1).toVar():null
@@ -468,12 +449,16 @@ export class Lamplight {
               })
               const oldShine=shine.toVar(),oldSum=initialLevel.compact?null:sum.toVar()
               lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+              if(oldSum&&level)If(car,()=>{
+                const whole=diffuseColor.rgb.mul(light.rgb).mul(left.mul(left).mul(beamOf(l,light.w,reach,delta.y)).mul(taken(max(level,0))).mul(max(level,0)).div(d.add(near)).mul(POWER/Math.PI))
+                sum.assign(oldSum.add(mix(sum.sub(oldSum),whole,scattered(diffuseColor.rgb))))
+              })
               if(oldSum)sum.assign(oldSum.add(underLamp(sum.sub(oldSum).toVar(),light.rgb)))
               if(gloss)shine.assign(mix(oldShine,shine,gloss))
               // Dipped beams meet wet stone at grazing incidence. A point
               // source would leave an unbounded white patch on polished slabs.
               If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
-                const glint=shine.sub(oldShine).toVar()
+                const glint=shine.sub(oldShine).mul(select(ofCar(reach),GLINT,1)).toVar()
                 shine.assign(oldShine.add(glint.div(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))))
               })
             })
@@ -605,8 +590,10 @@ export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2
     const across=slope.x.mul(flatWay.y).sub(slope.y.mul(flatWay.x)),spread=calm?dot(slope,slope).add(across.mul(across).mul(NARROW)):dot(slope,slope)
     const share=exp(spread.div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
     const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
-    // Headlights are dipped, so little of them reaches the eye by way of the road.
-    sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),calm?DIPPED:.07,1).mul(fract(place.w).div(.9)).mul(calm?mix(1,smoothstep(SOFT[0],SOFT[1],delta.y.div(length(delta.xz)).div(calm.behind.x.max(.001))).mul(calm.behind.z),smoothstep(1,2.5,d.sqrt().sub(calm.behind.y))):1)).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
+    // The road lies below the edge of a dipped beam, so its light reaches the eye by way of the stone even where the lamp itself does not dazzle. Beside the beam it
+    // fades to nothing, before the lamp leaves the list of this direction. The lamp map of phones knows no beam.
+    const beam=light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),way=initialLevel.passes<2?float(.07):beamOf(l,light.w,floor(place.w).div(16),delta.y,true).mul(DIPPED)
+    sum.addAssign(light.rgb.mul(select(beam,way,1).mul(fract(place.w).div(.9)).mul(calm?mix(1,smoothstep(SOFT[0],SOFT[1],delta.y.div(length(delta.xz)).div(calm.behind.x.max(.001))).mul(calm.behind.z),smoothstep(1,2.5,d.sqrt().sub(calm.behind.y))):1)).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
   })
   // Bright streaks keep their colour.
   const bright=sum.mul(flat).mul(grit).mul(calm?LINES:STREAK).toVar()

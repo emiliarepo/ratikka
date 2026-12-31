@@ -1908,9 +1908,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:initialLevel.passes===3?300:64);i++){
         const v=fleet.visible[i]
-        if(v.dist>6400)continue
-        pushTramLamps(v.train,v.pos,beam,lampmap,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
-        pushTramWindows(v.train,v.pos,v.entry,beam,lampmap)
+        // On High and Ultra the beam of a tram fades out with the metres, and does not come on at once.
+        const far=passes>1?beam*(1-T.MathUtils.smoothstep(Math.sqrt(v.dist),90,130)):v.dist>6400?0:beam
+        if(far<=0)continue
+        pushTramLamps(v.train,v.pos,far,lampmap,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
+        if(v.dist<=6400)pushTramWindows(v.train,v.pos,v.entry,beam,lampmap)
       }
       if(life.group.visible&&life.fleet.group.visible)tramLamps.push(...life.fleet.pools)
       yard.lamps(tramLamps,beam,game.clock)

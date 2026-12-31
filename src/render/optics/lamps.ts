@@ -14,7 +14,8 @@ import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
 import {POSTS,ROW,ULTRA,softPool,streetOf,streetPool,wayOf} from '../gpu/street-pool.js'
-import {FULL,darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {DIPS,FULL} from '../gpu/beam.js'
+import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {freeze,frost} from '../frost.js'
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
@@ -34,12 +35,14 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
   /** Direction of a beam, as an angle around the vertical. A lamp without one shines down. */
   ahead?:number,
   /** The size of a window. Only Ultra knows it. */
-  pane?:Pane]
+  pane?:Pane,
+  /** How far the vehicle of a beam tips up, as the rise of its way for each metre. */
+  tip?:number]
 /** How far the wind has moved the light of a lamp that hangs, in metres. */
 export const swaying=new WeakMap<Lamp,Readonly<{x:number;z:number}>>()
 const beamReach=45,fullReach=110
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
-export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=initialLevel.compact?510:40):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
+export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=initialLevel.compact?510:40,tip=0):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz),undefined,tip]
 /** Fraction of the beam reach at which the compact light map tests the height of the pool. */
 export const beamCentre=.35
 const nose=new T.Vector3(),forward=new T.Vector3()
@@ -53,8 +56,8 @@ export function cabBeams(sections:readonly {group:T.Object3D;length:number}[],sh
   // materials the same energy at one point would wash out wet rails.
   if(compact)return [headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,510)]
   // Close to the nose each headlight has its own pool of light.
-  const beams=[-.85,.85].map(side=>headlight(nose.x+forward.z*side,nose.y,nose.z-forward.x*side,forward.x,forward.z,share/2))
-  if(full>0)beams.push([nose.x,nose.y,nose.z,fullReach,share*full*300,1,.97,.9,Math.atan2(forward.x,forward.z)])
+  const beams=[-.85,.85].map(side=>headlight(nose.x+forward.z*side,nose.y,nose.z-forward.x*side,forward.x,forward.z,share/2,undefined,forward.y))
+  if(full>0)beams.push([nose.x,nose.y,nose.z,fullReach,share*full*300,1,.97,.9,Math.atan2(forward.x,forward.z),undefined,forward.y])
   return beams
 }
 /** How bright the face of a shop window is, for each watt and metre of its lamp. */
@@ -331,7 +334,8 @@ export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>{
   }
   // A driver only has the full beam on in clear air.
   if(reach>FULL)return
-  give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
+  // Air lights up little before the lamps of a car, as they shine down.
+  give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*(reach===DIPS?.006:.0163),r,g,b)
 }
 /** Service lights are independent of street lighting and the clock. */
 export function nearServiceLights(city:LightCity,eye:T.Vector3){
@@ -570,7 +574,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,base=POSTS*(initialLevel.passes===3?ULTRA*(1-.6*shared.water!.u.lid.value):1),posts=base*sooner
     const ground=poolAt(ctx.night,ctx.season==='winter'?0:wetness(ctx)),pools=ctx.night>0?base*ground/ctx.night:base
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
-    const ultra=initialLevel.passes===3,give=(way:number,...[u,y,w,reach,watt,r,g,b,ahead,pane]:Lamp)=>{
+    const ultra=initialLevel.passes===3,give=(way:number,...[u,y,w,reach,watt,r,g,b,ahead,pane,tip]:Lamp)=>{
       if(cabin&&ahead===undefined){
         if(cabin.front)overhead(camera.position,u,y,w,reach,watt,g<r*.5)
         else passBy(camera.position,u,y,w,watt)
@@ -583,7 +587,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
           const all=power*far*pools
           near.push([u,y,w,Math.round(wide*16)/16,r*all,g*all*WARM[1],b*all*WARM[2],way])
         }
-        lamps.add(u,y,w,wide,power*far*(way?pools:ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane,way)
+        lamps.add(u,y,w,wide,power*far*(way?pools:ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane,way,tip)
       }
       mirror(u,y,w,ahead===undefined?watt*far:watt,r,g*(ahead===undefined?WARM[1]:1),b*(ahead===undefined?WARM[2]:1))
     }
