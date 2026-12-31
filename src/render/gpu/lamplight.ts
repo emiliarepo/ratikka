@@ -1,11 +1,11 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,min,mix,mod,
+import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,fwidth,length,max,min,mix,mod,
   metalness,normalView,normalWorld,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
-import {flag,four,number,pair,triple} from './nodes.js'
+import {flag,four,number,pair,triple,unevenness} from './nodes.js'
 import {lightOf} from './lit.js'
 import {SHADES,away as gapTo,behind,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
 import {EVEN,HEAD,POWER,over,road,roadLight,softPool,streetPool} from './street-pool.js'
@@ -498,11 +498,12 @@ export class Lamplight {
   lines(){
     return Fn(()=>{
       const sum=vec3(0).toVar(),up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
-      const flat=smoothstep(.9,.985,dot(normalView,up)).mul(underLamps.wet).toVar()
+      const flat=smoothstep(.9,.985,dot(normalView,up)).mul(underLamps.wet).toVar(),metre=fwidth(positionWorld.xz).toVar()
+      const face=normalWorld,slope=face.xz.div(max(face.y,.3)).toVar(),long=length(slope),lean=slope.mul(min(1,float(.3).div(max(long,.01)))).mul(.35).toVar()
+      const turned=initialLevel.passes<3?float(0):unevenness(lean).toVar()
       If(flat.greaterThan(.01).and(this.lit).and(distance(this.eye,cameraPosition).lessThan(.01)).and(this.inside(positionWorld).not()),()=>{
-        if(initialLevel.passes<3){sum.assign(streaksOn(positionWorld,flat,this.ahead));return}
-        const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
-        sum.assign(streaksOn(positionWorld,flat,this.ahead,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))).mul(.35),most:CALM,behind:this.passes()}))
+        if(initialLevel.passes<3){sum.assign(streaksOn(positionWorld,flat,metre,this.ahead));return}
+        sum.assign(streaksOn(positionWorld,flat,metre,this.ahead,{lean,turned,most:CALM,behind:this.passes()}))
       })
       return sum
     })()
@@ -527,15 +528,16 @@ export class Lamplight {
 }
 /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
  * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
- * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. Where the
- * ripples of the ground are known, `lean` says which way they tilt it, `most` keeps the streaks so faint that the ripples show in them, and `behind`
+ * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. `metre` is the size of a pixel on the ground. Where the
+ * ripples of the ground are known, `lean` says which way they tilt it and `turned` how unevenly inside a pixel, `most` keeps the streaks so faint that the ripples show in them, and `behind`
  * tells how much passes the vehicles in between and how far off the first of them is. */
-export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;most:number;behind:Node<'vec2'>}):V3{
+export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;turned:F;most:number;behind:Node<'vec2'>}):V3{
   const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
   // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
   const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
-  const rough=mix(.2,.085,smoothstep(.42,.66,patch)).toVar(),square=rough.mul(rough).toVar()
-  const grit=grain(p.xz.mul(38)).mul(.9).add(.45),sum=vec3(0).toVar()
+  const rough=mix(.2,.085,smoothstep(.42,.66,patch)).toVar(),square=(calm?rough.mul(rough).add(calm.turned.mul(2)):rough.mul(rough)).toVar()
+  // The grain is as fine as gravel. Where a pixel holds several, each would take the light of one, and white specks would crawl over the street.
+  const grit=mix(grain(p.xz.mul(38)),.5,smoothstep(.012,.045,max(metre.x,metre.y))).mul(.9).add(.45),sum=vec3(0).toVar()
   lamps(flatWay,(place,light)=>{
     const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(d)).toVar(),half=normalize3(l.add(view)).toVar()
     const tilt=half.xz.div(max(half.y,.05)),slope=(calm?tilt.sub(calm.lean):tilt).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()

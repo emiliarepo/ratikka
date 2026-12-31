@@ -1,5 +1,6 @@
 import {westRoomFit} from '../stations/metro/admission/native-west.js'
 import {initialLevel} from '../render/levels.js'
+import {itisMirror} from '../stations/metro/itakeskus/layout.js'
 import {mouth,ride,track} from '../vehicles/saloon/mouth.js'
 import type {Display} from '../render/gpu/display.js'
 import {platformFittings} from '../stations/metro/admission/platform-fittings.js'
@@ -294,7 +295,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   // Under cover the streets wait until they were drawn once. The rails and lining east of Kulosaari must not.
   const approach=createApproach(stage.display,stage.scene,layer,
     [...interiors,stage.city.eastTrack?.group,stage.city.eastLining?.group],data.stations)
-  const floors=stage.level.reflections?platformReflections(camera,data.stations,stations,halls):undefined
+  const floors=stage.level.reflections?platformReflections(camera,data.stations,stations,east&&initialLevel.passes===3?[...halls,{group:east.itisArtwork,mirror:itisMirror,deferred:true}]:halls):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
     if(stage.level.detail>1)actors.push(crowd.group)
@@ -390,6 +391,18 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     return {daylight,cover}
   }
+  /** How far the roof of a stop of the Metro covers a place, for every eye, also one that follows a tram or a film. */
+  function roofOver(eye:T.Vector3){
+    const {route}=journey,{corridorSections}=route.direction
+    for(const {s} of route.stops){
+      const p=route.pose(s),x=eye.x-p.x,z=eye.z-p.z
+      if(x*x+z*z>160*160)continue
+      const deep=T.MathUtils.smoothstep(stage.city.cover(eye),6,12)
+      const along=s+x*p.tx+z*p.tz,beside=Math.abs(z*p.tx-x*p.tz)
+      return Math.max(deep,Number(beside<26&&eye.y>p.y-1&&eye.y<p.y+5&&!!corridorSections?.some(c=>c.kind==='covered'&&c.fromS<=along&&along<=c.toS)))
+    }
+    return 0
+  }
   /** Returns false, and leaves the last picture up, when a station ahead is not ready to be seen. */
   function render(display:Display,dt:number,paused:boolean){
     const j=journey,step=paused?0:dt
@@ -416,7 +429,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
-    network.roofed=hall?0:cover
+    network.roofed=hall?0:Math.max(cover,roofOver(eye))
     if(own){
       const {route}=j,{surface}=route.direction,at=own.frame.s,pose=route.pose(at),along=at+(eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz
       track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
@@ -515,7 +528,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }
       const gap=frame.path?frame.stop===undefined?Infinity:0:
         minStopGap(j.routeFor(direction,frame.run).stops,frame.s)
-      model.stationLight(lamplit*clamp((130-gap)/70,0,1))
+      const beside=clamp((130-gap)/70,0,1)
+      model.stationLight(lamplit*beside,beside)
     }
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
@@ -528,7 +542,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
     passages.update({clock:j.clock,hour:stage.ctx.hour,eye,camera,walker:j.walking?j.person:null,season:settings.season},people)
-    people.finish(j.walking&&!aboard)
+    people.finish(eye)
     approach.work()
   }
   function silence(){
@@ -552,7 +566,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)}
   network.surface=(clock,eye,concourseAudio,aboard)=>{
     if(concourseAudio)attachAudio(concourseAudio)
-    floors?.update(stage.display,0,reflectedActors)
     journey.clock=clock
     updateCars(eye)
     approach.follow(eye,false)
@@ -569,7 +582,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of near)car.riders?.update(car.model,clock,people,eye,settings.season)
     exchange.update(clock,eye,near,settings.season)
     wheels.update(clock,eye,near,settings.season)
+    network.roofed=roofOver(eye)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
+    // A film camera sees the same polished floors as somebody who walks there.
+    floors?.update(stage.display,initialLevel.passes===3&&!aboard&&network.roofed?stage.level.detail:0,reflectedActors)
   }
   function sealedStart(){
     const t=journey.train
