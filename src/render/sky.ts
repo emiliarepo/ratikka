@@ -74,10 +74,17 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
   const clouds=u.clouds.value,h=max(d.y,.0005).toVar(),up=vec3(d.x,h,d.z).toVar(),out=vec4(behind,1).toVar()
   if(!clouds)return out
   If(clouds.on.greaterThan(0),()=>{
+    // A veil of high cloud is thicker along a low view. It shines around the sun, which it blurs, and long threads run through it.
+    If(u.milk.greaterThan(.002),()=>{
+      const beside=max(0,float(1).sub(dot(d,u.sunDir))).toVar(),thread=wide?clouds.wisps(up,wide,2.6).mul(.9).add(.72):float(.95)
+      const hides=float(1).sub(exp(u.milk.mul(thread).mul(-1.25).div(h.add(.32)))).mul(smoothstep(-.02,.05,h)).toVar()
+      const shine=exp(beside.mul(-3)).mul(.6).add(exp(beside.mul(-34)).mul(1.5)).add(1)
+      out.assign(vec4(mix(out.rgb,u.milkLight.mul(shine).mul(u.milk.mul(-.3).add(.86)).mul(h.mul(-.25).add(1)),hides),hides.oneMinus()))
+    })
     if(wide){
       // Ice throws most of the light on, so it shines around the sun.
-      const ice=clouds.wisps(up,wide).mul(smoothstep(.01,.13,h)).mul(.6).toVar(),beside=max(0,float(1).sub(dot(d,u.sunDir)))
-      out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),ice.oneMinus()))
+      const ice=max(clouds.wisps(up,wide).mul(u.ice),clouds.drawn(up,wide)).mul(smoothstep(.01,.13,h)).mul(.6).toVar(),beside=max(0,float(1).sub(dot(d,u.sunDir)))
+      out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),out.a.mul(ice.oneMinus())))
     }
     const {sunny,open,share}=clouds.look(up)
     const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=clouds.away(up).toVar()

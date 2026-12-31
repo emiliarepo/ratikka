@@ -2,6 +2,7 @@ import {LinearFilter,LinearMipmapLinearFilter,RedFormat,RepeatWrapping,UnsignedB
 import type {Node} from 'three/webgpu'
 import {Fn,Loop,cos,float,floor,fract,hash,log2,max,mix,sin,smoothstep,texture,uint,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
+import {number} from './gpu/nodes.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
 
 type F=Node<'float'>
@@ -24,6 +25,8 @@ const grain=(p:V2,n:number,seed:number)=>{
 export function createCirrus(display:Display,size:number){
   const map=passPicture({type:UnsignedByteType,format:RedFormat,generateMipmaps:true,minFilter:LinearMipmapLinearFilter,magFilter:LinearFilter,wrapS:RepeatWrapping,wrapT:RepeatWrapping})
   map.setSize(size,size)
+  /** How far the wind draws the threads: short tufts at 0, and hooks with long tails at 1. */
+  const hooks=number(.4)
   const paint=new Pass('Cirrus',Fn(()=>{
     const curl=(n:number,by:number)=>vec2(grain(place,n,n*31),grain(place,n,n*57)).sub(.5).mul(by)
     const field=(p:V2,parts:readonly (readonly [cells:number,seed:number,share:number])[])=>{
@@ -34,7 +37,7 @@ export function createCirrus(display:Display,size:number){
     // Eddies bend the threads and each has a length of its own. Straight, equal ones look combed.
     const p=place.add(curl(9,.068)).add(curl(23,.022)).add(curl(71,.0047)).toVar()
     const turn=grain(p,3,77).sub(.5).mul(1.7).add(.35).toVar(),way=vec2(cos(turn),sin(turn)).toVar(),side=vec2(way.y.negate(),way.x)
-    const bend=grain(p,5,901).sub(.5).mul(14).toVar(),long=grain(p,26,611).pow2().mul(.136).add(.012).toVar(),sum=float(0).toVar(),all=float(0).toVar()
+    const bend=grain(p,5,901).sub(.5).mul(14).toVar(),long=grain(p,26,611).pow2().mul(hooks.mul(.17).add(.068)).add(hooks.mul(.02).add(.004)).toVar(),sum=float(0).toVar(),all=float(0).toVar()
     Loop(TAPS,({i}:{i:Node<'int'>})=>{
       const back=float(i).add(.5).div(TAPS).toVar(),s=back.mul(long).toVar(),q=p.sub(way.mul(s)).sub(side.mul(s.mul(s).mul(bend))).toVar()
       sum.addAssign(smoothstep(.48,.86,field(q,[[22,3001,.4],[58,3011,.28],[150,5003,.2],[330,5113,.12]])).mul(back.oneMinus()))
@@ -47,9 +50,11 @@ export function createCirrus(display:Display,size:number){
   const seen=texture(map.texture)
   let painted=false
   return {
-    paint(){
-      if(painted)return
+    /** Once for each day. */
+    paint(drawn=.4){
+      if(painted&&drawn===hooks.value)return
       painted=true
+      hooks.value=drawn
       const target=display.getRenderTarget()
       try{paint.draw(display,map)}
       finally{display.setRenderTarget(target)}

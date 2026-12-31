@@ -2,6 +2,7 @@ import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFi
 import {NodeMaterial,QuadMesh,type Node,type TextureNode} from 'three/webgpu'
 import {Fn,If,abs,cos,dot,float,fract,int,interleavedGradientNoise,ivec2,length,max,min,mix,screenCoordinate,select,sin,smoothstep,sqrt,step,texture,uv,vec2,vec4} from 'three/tsl'
 import type {Display} from './display.js'
+import {number} from './nodes.js'
 
 type V2=Node<'vec2'>
 /** Place on a screen-sized pass, from the lower left corner. Three counts from the upper one. */
@@ -29,6 +30,8 @@ export const softSun=(map:TextureNode,at:Node<'vec3'>,metre:Node<'vec3'>,aside:N
 }
 /** Half the width of the sun, as metres of soft edge for each metre to what throws the shadow, and the most metres. */
 const DISC=.00465,WIDEST=.42
+/** How many times as wide as the disc the bright place is that throws the shadows. A veil of cloud blurs it. */
+export const blurred=number(1)
 /** The most metres of ground along the view that one pixel looks at. */
 const REACH=1.5
 /** A map of the sun, for places counted from the top. `way` is 1 for depths that grow towards the sun and -1 for others. */
@@ -79,7 +82,7 @@ export function softShade(sun:SunMap,at:Node<'vec3'>,{metre,deep,slope}:ReturnTy
   const down=vec2(1,-1),{around,lit}=looksAround(sun,at,slope.mul(down).toVar(),strip.mul(down).toVar()),way=float(sun.way as number)
   let nearest=sun.depth(at.xy).mul(way)
   for(let i=0;i<4;i++)nearest=max(nearest,sun.depth(at.xy.add(around(i,4).mul(metre).mul(WIDEST))).mul(way))
-  const spread=nearest.sub(at.z.mul(way)).div(deep).clamp(0,WIDEST/DISC).mul(DISC).toVar()
+  const spread=nearest.sub(at.z.mul(way)).div(deep).clamp(0,WIDEST/DISC).mul(DISC).mul(blurred).min(WIDEST*2).toVar()
   // Not below the width of a texel, or the steps of the map show.
   const ring=max(spread.mul(metre),vec2(1).div(sun.pixels).mul(.7)).toVar()
   return Fn(()=>{
