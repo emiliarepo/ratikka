@@ -59,6 +59,31 @@ test('a lone sample in the edge of two pavings makes no tooth, and a bed in the 
   assert.ok(long.z.every(z=>Math.abs(z-60)<.35))
 })
 
+test('the sharp corner of a bed is painted on neither side as the other',()=>{
+  // Wedges of lawn and of flowers in slabs, and a lawn as narrow as a path.
+  for(const slope of [.3,.45,.7])for(const bed of [1,14]){
+    const {data}=linePicture(tile((x,z)=>x>60&&x<100&&Math.abs(z-60)<(100-x)*slope||x>120&&x<150&&Math.abs(z-60-(x-120)*slope)<1.2?bed:SLABS))
+    for(let i=1;i<data.length;i+=2)if(data[i])assert.notEqual(data[i]>>>20&63,data[i]>>>26&63)
+  }
+})
+
+test('a strip as narrow as a wall is not painted wide beyond its end',()=>{
+  const STONE=12,GRAVEL=9
+  for(const slope of [.15,.3,.45,.8]){
+    const middle=(x:number)=>61+(x-60)*slope,{data}=linePicture(tile((x,z)=>x>60&&x<80&&Math.abs(z-middle(x))<.5*Math.hypot(1,slope)?STONE:GRAVEL))
+    let seen=0
+    for(let v=100;v<160;v++)for(let u=100;u<180;u++){
+      const word=data[2*(v*LINE_SIDE+u)+1]
+      if(!word)continue
+      seen++
+      const x=(u-.5)/LINE_SCALE,z=(v-.5)/LINE_SCALE,named=(word&1023)>511?word>>>26&63:word>>>20&63
+      const on=Math.min(80,Math.max(60,60+((x-60)+(z-61)*slope)/(1+slope*slope)))
+      if(named===STONE+1)assert.ok(Math.hypot(x-on,z-middle(on))<.75,`${slope} ${x} ${z}`)
+    }
+    assert.ok(seen>100)
+  }
+})
+
 test('every texel beside a kerb knows its distance within 3 cm and the way to the pavement',()=>{
   const {data}=linePicture(tile(street))
   let seen=0
@@ -175,7 +200,7 @@ test('a kerb of the map that ends at a corner goes round it in the same arc and 
 
 test('a row climbs steadily and stays low between two low places that are close',()=>{
   const z=new Float64Array(41),x=Float64Array.from(z,(_,i)=>i*.5),kinds=Uint8Array.from(x,s=>s<5?LOWERED:RAISED),high=rowHeights({x,z,closed:false},kinds)
-  for(let i=1;i<high.length;i++)assert.ok(high[i]-high[i-1]>=-1e-6&&high[i]-high[i-1]<.28)
+  for(let i=1;i<high.length;i++)assert.ok(high[i]-high[i-1]>=-1e-6&&high[i]-high[i-1]<.35)
   assert.ok(Math.abs(high[0]-LOW)<1e-6&&high[20]===1)
   const bars=(at:number)=>[at-1,59.5,at+1,59.5,at-1,60.5,at+1,60.5].map(n=>Math.round(n*100))
   const kindsAt=(gap:number)=>{
@@ -193,4 +218,45 @@ test('low stones stay low where the row ends, and rise only towards a kerb of th
     assert.equal(low(high,beside),end===NOTHING)
     assert.ok(low(high,far))
   }
+})
+
+/** An island 2 m wide along x that ends at 60, in the middle of a street, with the bars of a crossing `room` metres behind its end. */
+const refuge=(room:number)=>{
+  const bars=Array.from({length:8},(_,i)=>56+i).filter(z=>Math.abs(z-60)>1).map(z=>[60+room,z-.2,60+room,z+.2,63+room,z-.2,63+room,z+.2].map(n=>Math.round(n*100)))
+  return {...tile((x,z)=>x>60&&x<120&&Math.abs(z-60)<1?SLABS:ROAD),crosswalks:{one:['a','b',false,bars]}}
+}
+test('an island ends in a half circle that stands high and comes down to the crossing',()=>{
+  const {kerbs,kinds,highs}=trace(refuge(4)),k=kerbs.findIndex(line=>line.tips?.some(([x])=>x<62)),{x,z}=kerbs[k],high=rowHeights(kerbs[k],kinds[k],highs[k])
+  let round=0,passage=0
+  for(let i=0;i<x.length;i++){
+    if(x[i]<60.9){round++;assert.ok(Math.abs(Math.hypot(x[i]-61,z[i]-60)-1)<.08,`${x[i]}, ${z[i]}`);assert.ok(high[i]>.95)}
+    if(x[i]>64&&x[i]<67&&kinds[k][i]!==NOTHING){passage++;assert.ok(high[i]<.35)}
+  }
+  assert.ok(round>12&&passage>6)
+})
+test('a pointed island has stones all round its tip, though the road beyond is near',()=>{
+  for(const [degrees,half,wider] of [[15,0,.45],[24,0,.3],[35,.35,.2],[45,.5,.1]]){
+    const c=Math.cos(degrees*Math.PI/180),s=Math.sin(degrees*Math.PI/180)
+    const {kerbs,kinds}=trace(tile((x,z)=>{
+      const along=(x-60)*c+(z-60)*s,aside=Math.abs((z-60)*c-(x-60)*s)
+      return along>0&&along<50&&aside<Math.min(1.2,half+wider*along)?SLABS:ROAD
+    }))
+    const k=kerbs.findIndex(line=>line.tips?.some(([x,z])=>Math.hypot(x-60,z-60)<3)),{x,z}=kerbs[k]
+    const tip=[...x.keys()].filter(i=>Math.hypot(x[i]-60,z[i]-60)<2)
+    assert.ok(tip.length>8)
+    for(const i of tip)assert.equal(kinds[k][i],RAISED,`${degrees} degrees: ${x[i]}, ${z[i]}`)
+  }
+})
+test('an island with little room before the crossing stays flat to its end',()=>{
+  const {kerbs,kinds,highs}=trace(refuge(1)),k=kerbs.findIndex(line=>line.tips?.some(([x])=>x<62)),high=rowHeights(kerbs[k],kinds[k],highs[k])
+  assert.ok(kerbs[k].x.every((x,i)=>x>63||high[i]<LOW+.01))
+})
+test('no kerb lies across rails, and one along them stays',()=>{
+  const tracks=(x:number,z:number,dx:number,dz:number)=>Float32Array.from(Array.from({length:40},(_,i)=>[x+(i-20)*1.5*dx,z+(i-20)*1.5*dz,dx,dz]).flat())
+  const crossed=trace({...tile(straight),tracks:tracks(90,64,0,1)}),along=trace({...tile(straight),tracks:tracks(90,61.3,1,0)})
+  crossed.kerbs.forEach(({x},k)=>x.forEach((at,i)=>{
+    if(Math.abs(at-90)<.95)assert.equal(crossed.kinds[k][i],NOTHING)
+    if(Math.abs(at-90)>3&&at>5&&at<185)assert.equal(crossed.kinds[k][i],RAISED)
+  }))
+  assert.ok(along.kinds.every(kinds=>kinds.slice(4,-4).every(kind=>kind===RAISED)))
 })

@@ -2,8 +2,11 @@ import * as T from 'three'
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import type {MetroStock} from '../metro-stock.js'
-import {farShape,glassShape,liningColour,litLining,paneColour,stationLit,tunnel} from './shades.js'
+import { initialLevel } from '../../render/levels.js';
+import {coat,farShape,glassShape,liningColour,litLining,paneColour,stationLit,tunnel} from './shades.js'
 import {roomOf,type Behind} from '../saloon/glass.js'
+import {follows} from '../saloon/daylit.js'
+import {STRIP} from './room.js'
 import {dress,painted} from '../../render/dress.js'
 
 const sides=[-1,1],white=0xfaffff
@@ -45,7 +48,7 @@ export function signUV(i:number):[number,number,number,number]{
 /** The older cars have a cover for each lamp, and the first of them cooler light. */
 const behind = (stock: MetroStock): Behind => ({
   seat: 0xff4b19, wall: 0xe4e1d8, heights: [0, 0, 0, 0],
-  fittings: { glass: 1.53, ceiling: 3.2, driver: 99, strip: [1.01, stock === 'M200' ? 0.135 : 0.115, stock === 'M300' ? 99 : 1.46],
+  fittings: { glass: 1.53, ceiling: 3.2, driver: 99, strip: follows() && stock === 'M300' ? [...STRIP, 99] : [1.01, stock === 'M200' ? 0.135 : 0.115, stock === 'M300' ? 99 : 1.46],
     rail: [stock === 'M300' ? 0.52 : 0.541, stock === 'M300' ? 3 : 3.077, 1.62], light: stock === 'M100' ? 0xf8fdff : 0xfef5dc },
 });
 
@@ -60,12 +63,12 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   map.anisotropy = 4;
   const attrs = { side: T.DoubleSide, vertexColors: true };
   const paint = new T.MeshStandardMaterial({ ...attrs, roughness: 0.35 });
-  /** How much the lamps of a platform light the train, from 0 to 1. The walls beside it have a fixed brightness. */
-  const lamps = { value: 0 };
+  /** How much the lamps of a platform light the train, from 0 to 1, and how much its roof keeps the sky away. The walls beside it have a fixed brightness. */
+  const lamps = { value: 0, roof: 0 };
   paint.userData.stationLamps = lamps;
   // The door seals share a plane with the paint. Keep only the upper panel at each overlap.
   paint.userData.panels = true;
-  dress(paint, {}, near ? stationLit : farShape);
+  dress(paint, initialLevel.passes === 3 ? { colorNode: coat } : {}, near ? stationLit : farShape);
   const glass = near
     ? new T.MeshStandardMaterial({
         ...attrs,

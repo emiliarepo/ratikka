@@ -2,9 +2,9 @@ import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoothstep,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
 import {number,pair} from '../gpu/nodes.js'
-import {swapping} from '../gpu/marks.js'
+import {mayChange,swapping} from '../gpu/marks.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
-import type {CinemaUniforms} from './cinema.js'
+import {wiperAt,wiperBefore,type CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 
 type F=Node<'float'>
@@ -38,15 +38,23 @@ const unpack=(c:V3)=>{
 /** A point and the four at its corners. */
 const CORNERS=[[0,0],[-1,-1],[1,-1],[-1,1],[1,1]] as const
 const AROUND=[[0,0],[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as const
+/** Which of them are a point and the four beside it. */
+const CROSS=[0,2,4,5,7] as const
+/** A drawn picture has changed here when its points differ from what was seen there by more than this share of all contrast around. */
+const ANEW=[.18,.4] as const
 
 /** Puts the picture together at the size of the screen from what was drawn now and from the pictures before.
  * `depth` has the four samples of the city, `metres` turns it into metres, and `reversed` says that near is above far. */
 export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,depth:TextureNode,metres:V2,reversed:boolean,space:Space,cinema:CinemaUniforms){
-  const inner=space.size,screen=pair(1,1),beside=pair(),keep=number(),moved=pictureNode(moves)
+  const inner=space.size,screen=pair(1,1),beside=pair(),keep=number(),redrawn=number(),moved=pictureNode(moves)
   /** Where a place before the eye was in the last picture. */
   const then=(q:V3)=>cinema.lastClip.mul(vec4(cinema.motion.before(q),1)).toVar()
   moved.mergeable=depth.mergeable=false
   const read=(map:TextureNode,at:V2)=>map.load(ivec2(at.clamp(vec2(0),inner.sub(1)))) as unknown as Node<'vec4'>
+
+  const samples=(at:V2)=>[0,1,2,3].map(i=>depth.load(ivec2(at)).level(int(i)).r as unknown as F)
+  /** Metres to what a sample of the depth shows. */
+  const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
 
   /** Where the nearest surface around each point was in the last picture, seen from here. Z and W are the metres to it and to
    * the farthest one, at that time. An edge moves with what stands in front. */
@@ -55,7 +63,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     for(const [x,y] of CORNERS){
       const q=at.add(vec2(x,y)).clamp(vec2(0),inner.sub(1)).toVar()
       // A wire may lie between the points, but one of the four samples of a point meets it.
-      const [a,b,c,d]=[0,1,2,3].map(i=>depth.load(ivec2(q)).level(int(i)).r as unknown as F)
+      const [a,b,c,d]=samples(q)
       const hi=max(max(a,b),max(c,d)).toVar(),lo=min(min(a,b),min(c,d)).toVar(),[front,back]=reversed?[hi,lo]:[lo,hi]
       If(reversed?front.greaterThan(near):front.lessThan(near),()=>{
         near.assign(front)
@@ -63,9 +71,11 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       })
       far.assign(reversed?min(far,back):max(far,back))
     }
-    const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
     const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
-    const p=space.ray(seen).mul(z).toVar(),old=then(p)
+    const p=space.ray(seen).mul(z).toVar()
+    // A wiper moves by itself. Without its own past a fast blade was as coarse as the smaller picture, and torn.
+    If(wiperAt(p,cinema),()=>{p.assign(wiperBefore(p,cinema))})
+    const old=then(p)
     const to=old.xy.div(max(old.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
     return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
   })()
@@ -135,8 +145,16 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     If(known,()=>{
       const old=before(from).toVar()
       // All around a wire has its motion. The window frame behind it has not, and got a notch.
-      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar()
+      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar(),passing=float(0).toVar()
       If(apart,()=>{
+        // A point that holds a piece of what stands in front goes with it. To pick the past of the street behind for it, only because the
+        // new picture happens to show the street there, would throw away the settled edge and leave steps.
+        const [p,q,r,s]=samples(tap.clamp(vec2(0),inner.sub(1))),nearest=reach(reversed?max(max(p,q),max(r,s)):min(min(p,q),min(r,s)))
+        apart.assign(nearest.greaterThan(m.z.mul(1.1).add(.03)))
+      })
+      If(apart,()=>{
+        const front=space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.z).toVar()
+        passing.assign(smoothstep(.0005,.002,length(cinema.motion.before(front).sub(front)).div(m.z)))
         const far=then(space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.w)),there=far.xy.div(max(far.w,.001)).mul(.5).add(.5).toVar()
         If(abs(abs(pick(past,there,screen).a).sub(m.w)).lessThan(m.w.mul(.03).add(.06)),()=>{
           const behind=before(there).toVar()
@@ -150,11 +168,24 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       // A still picture takes its time. In motion each look back costs sharpness, so there the new points count more.
       const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
-      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture.
-      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7))})
+      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture. At the edge of a
+      // pole or a house a new picture differs only because it looks a little to the side, and taking it would leave every edge in steps.
+      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7).mul(passing))})
+      // A display has a new number, and nothing here has moved. Each point drawn now lies somewhere between the points of the screen, and what
+      // was seen right there tells the old number from an edge that stays: at such an edge both are nearly the same.
+      If(redrawn.greaterThan(0).and(mayChange(raws[0].a)),()=>{
+        const middle=at.sub(tap).sub(.5).sub(beside).toVar(),low=lo.toVar(),high=hi.toVar(),miss=float(0).toVar()
+        for(const i of CROSS){
+          const was=pack(look(past,from.add(vec2(...AROUND[i]).sub(middle).div(inner).mul(vec2(1,-1)))).rgb).toVar()
+          miss.addAssign(length(around[i].sub(was)))
+          low.assign(min(low,was))
+          high.assign(max(high,was))
+        }
+        fresh.assign(max(fresh,smoothstep(...ANEW,miss.div(CROSS.length).div(length(high.sub(low)).add(.02)))))
+      })
       now.assign(mix(old,now,clamp(fresh,.02,select(mesh,SWAP,1))))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
   })()
-  return {motion,rebuild,screen,beside,keep}
+  return {motion,rebuild,screen,beside,keep,redrawn}
 }

@@ -3,7 +3,42 @@ import { green, yellow, seal, steel, dark, pane } from './panels.js';
 import { sign, fleet } from '../artic/finishes.js';
 import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
+import { blacken } from '../wiper.js';
 import { Rounds } from '../../core/rounds.js';
+import { initialLevel } from '../../render/levels.js';
+import { modelled } from '../../render/models.js';
+
+/** The lower body of an end, bent from one sheet: flat in the middle, with round corners that run out below the windows. Its normals belong to
+ * the whole curve, so that one picture of the street runs over it. */
+function nose(b: Batch, t: number, edge: number, width: number, front: number) {
+  const SOFT = 0.17, across = 1.15 - width, along = front - edge, long = Math.hypot(across, along);
+  // From the side wall to the middle: the slanted sheet, the corner, and half of the front.
+  const near: [number, number] = [width + (across / long) * SOFT, front - (along / long) * SOFT];
+  const half = (s: number, soft: number): [number, number] => {
+    if (s < 1) return [1.15 + (near[0] - 1.15) * s, edge + (near[1] - edge) * s];
+    if (s > 2) return [(width - SOFT) * (3 - s), front];
+    const f = s - 1, sharp = f < 0.5 ? [near[0] + (width - near[0]) * 2 * f, near[1] + (front - near[1]) * 2 * f] : [width - SOFT * (2 * f - 1), front];
+    const bow = [(1 - f) ** 2 * near[0] + 2 * f * (1 - f) * width + f * f * (width - SOFT), (1 - f) ** 2 * near[1] + (1 - (1 - f) ** 2) * front];
+    return [sharp[0] + (bow[0] - sharp[0]) * soft, sharp[1] + (bow[1] - sharp[1]) * soft];
+  };
+  const COLUMNS = 49, middle = (COLUMNS - 1) / 2;
+  const at = (i: number, y: number): [number, number] => {
+    const off = (i - middle) / middle, [x, z] = half(3 - 3 * Math.abs(off), 1 - T.MathUtils.smoothstep(y, 1.4, 1.71));
+    return [Math.sign(off) * x, z];
+  };
+  for (const [low, high, rows, color] of [[0.62, 0.76, 2, 0x005339], [0.76, 1.71, 12, green]]) {
+    const up = (j: number) => low + ((high - low) * j) / (rows - 1);
+    b.grid(color, COLUMNS, rows, (i, j) => {
+      const [x, z] = at(i, up(j));
+      return [x, up(j), t * z];
+    }, false, (i, j) => {
+      const y = up(j), [ax, az] = at(Math.max(0, i - 1), y), [cx, cz] = at(Math.min(COLUMNS - 1, i + 1), y), long = Math.hypot(cx - ax, cz - az);
+      // Even the front is a shallow bow, and the sheet leans back a little towards the windows.
+      const x = (az - cz) / long, z = (cx - ax) / long;
+      return [x + (0.12 * (ax + cx)) / 2, 0.05 * (y - 1.1), t * z];
+    });
+  }
+}
 
 export function end(b: Batch, front: boolean, low: boolean) {
   const t = front ? -1 : 1,
@@ -16,9 +51,10 @@ export function end(b: Batch, front: boolean, low: boolean) {
     [width, y, depth(y)],
     [1.15, y, t * edge],
   ];
+  const round = modelled() && !low;
+  if (round) nose(b, t, edge, width, Math.abs(depth(0)));
   for (const [a, c, color] of [
-    [0.62, 0.76, 0x005339],
-    [0.76, 1.71, green],
+    ...round ? [] : [[0.62, 0.76, 0x005339], [0.76, 1.71, green]],
     [1.71, 1.762, yellow],
     [front ? 2.798 : 3.035, 3.201, yellow],
   ]) {
@@ -125,28 +161,64 @@ export function end(b: Batch, front: boolean, low: boolean) {
   // Kerb mirror and the narrow service hatch beneath the windscreen.
   b.rod(yellow, [0.911, 2.755, -4.527], [1.32, 2.755, -4.527], 0.017);
   b.rod(yellow, [1.32, 2.755, -4.527], [1.32, 2.492, -4.527], 0.017);
-  b.box(seal, 1.32, 2.366, -4.527, 0.164, 0.319, 0.07);
-  b.box(steel, 1.32, 2.366, -4.484, 0.141, 0.29, 0.018);
+  // High and Ultra have a real mirror here, from `bench.ts`.
+  if (initialLevel.detail !== 2) {
+    b.box(seal, 1.32, 2.366, -4.527, 0.164, 0.319, 0.07);
+    b.box(steel, 1.32, 2.366, -4.484, 0.141, 0.29, 0.018);
+  }
   b.box(0x005235, -0.087, 1.68, -4.871, 0.266, 0.172, 0.028);
   b.box(green, -0.087, 1.68, -4.889, 0.242, 0.149, 0.015);
   b.box(seal, 0, 2.796, -4.693, 1.515, 0.054, 0.143);
 }
 
+/** The length of the arms of the wiper on High and Ultra, and how far they turn to each side. */
+export const REACH = 0.78, TURN = 0.96;
 export function blade(group: T.Group, materials: Materials) {
   const arm = new T.Group(),
     b = batch(arm, materials);
   arm.position.set(-0.087, 1.68, -4.921);
   arm.rotation.order = 'XYZ';
   arm.rotation.x = 0.075;
-  b.rod(seal, [0, 0, 0], [0, 0.768, 0], 0.017);
-  b.rod(dark, [0.032, 0, 0], [0.032, 0.658, 0], 0.009);
-  b.rod(seal, [0, 0.314, 0.026], [0, 1.064, 0.026], 0.016);
+  const real = initialLevel.detail === 2, twin = new T.Group(), rubber = new T.Group();
+  if (real) {
+    // Two thin arms of flat steel move as a parallelogram, so the blade between their ends stays upright.
+    b.rod(seal, [0, 0, 0], [0, REACH, 0.004], 0.0055);
+    b.rod(seal, [0, 0, -0.012], [0, 0, 0.014], 0.02, 'paint', 14);
+    const second = batch(twin, materials), held = batch(rubber, materials);
+    second.rod(dark, [0, 0, 0], [0, REACH, 0.004], 0.004);
+    second.rod(seal, [0, 0, -0.012], [0, 0, 0.01], 0.013, 'paint', 12);
+    second.finish();
+    held.box(seal, 0.022, 0, 0.008, 0.066, 0.026, 0.01);
+    held.box(seal, 0, 0, 0.021, 0.008, 0.6, 0.007);
+    held.box(dark, 0, 0, 0.013, 0.011, 0.3, 0.006);
+    for (const y of [-0.22, 0.22]) held.box(dark, 0, y, 0.017, 0.013, 0.02, 0.012);
+    held.finish();
+    for (const part of [twin, rubber]) {
+      part.rotation.order = 'XYZ';
+      part.rotation.x = arm.rotation.x;
+      group.add(part);
+    }
+    twin.position.set(arm.position.x + 0.044, arm.position.y, arm.position.z);
+    Object.assign(arm.userData, { upright: REACH, turn: TURN });
+  } else {
+    b.rod(seal, [0, 0, 0], [0, 0.768, 0], 0.017);
+    b.rod(dark, [0.032, 0, 0], [0.032, 0.658, 0], 0.009);
+    b.rod(seal, [0, 0.314, 0.026], [0, 1.064, 0.026], 0.016);
+  }
   b.finish();
   group.add(arm);
+  // The paint of the car would mirror the sky in arms as thin as these, and lay the slush of the street on them.
+  if (real) blacken([arm, twin, rubber]);
   arm.name = 'Valmet wiper arm';
+  rubber.name = 'Valmet wiper blade';
   const rounds = arm.userData.rounds = new Rounds(),
     period = Math.PI / 2;
   return (on: boolean, time?: number) => {
-    arm.rotation.z = -0.87 + 0.77 * (1 - Math.cos(4 * Math.min(period, rounds.step(on, period, time))));
+    const swing = 1 - Math.cos(4 * Math.min(period, rounds.step(on, period, time)));
+    arm.rotation.z = real ? TURN * (swing - 1) : -0.87 + 0.77 * swing;
+    if (!real) return;
+    twin.rotation.z = arm.rotation.z;
+    const along = REACH * Math.cos(arm.rotation.z), lean = arm.rotation.x;
+    rubber.position.set(arm.position.x - REACH * Math.sin(arm.rotation.z), arm.position.y + along * Math.cos(lean), arm.position.z + along * Math.sin(lean));
   };
 }

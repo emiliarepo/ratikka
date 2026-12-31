@@ -295,6 +295,9 @@ def vehicle(folder, name, cuts=()):
             # The game has y up and drives to -z. Here z is up and the tram comes out to -y.
             q = np.stack([-q[:, 0], q[:, 2], q[:, 1]], 1)
             tri = idx.reshape(-1, 3)
+            # Blender 5.3 crashes on a triangle that uses a point twice, and on the same triangle twice.
+            tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 2] != tri[:, 0])]
+            tri = tri[np.sort(np.unique(np.sort(tri, 1), axis=0, return_index=True)[1])]
             deep = q[tri, 1].mean(1)
             for car, low, high, middle in zip(cars, edges, edges[1:], middles):
                 own = tri[(deep >= low) & (deep < high)].ravel()
@@ -313,7 +316,7 @@ def vehicle(folder, name, cuts=()):
                 if s['uv']:
                     uv = m.uv_layers.new()
                     uv.data.foreach_set('uv', floats(s['uv'], 2)[own].ravel())
-                m.update()
+                m.update(calc_edges=True)
                 if s['n']:
                     r = (np.linalg.inv(a[:3, :3]).T@floats(s['n'], 3).T).T
                     r = np.stack([-r[:, 0], r[:, 2], r[:, 1]], 1)

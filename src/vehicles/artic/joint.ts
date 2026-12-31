@@ -56,13 +56,15 @@ export function joint(front: CarSection & { shell?: THREE.Group }, back: CarSect
     }
   geo.setAttribute('position', positions);
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  if (lit) geo.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(Array.from({ length: (count + 1) * N }, (_, k) => (k % N > outside ? 5 : 0)), 1));
+  // Without this, or without shadows, the paint of the whole tram is built once more for the bellows alone.
+  geo.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(Array.from({ length: (count + 1) * N }, (_, k) => (lit && k % N > outside ? 5 : 0)), 1));
   geo.setIndex(indices);
   const normals = new THREE.BufferAttribute(new Float32Array(positions.array.length), 3).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('normal', normals);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, front.length / 2), 2.6);
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'Bellows';
+  mesh.receiveShadow = true;
   front.group.add(mesh);
   if (lit) Object.assign(mesh.userData, front.shell?.userData ?? {});
   const previous = new THREE.Matrix4(),

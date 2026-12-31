@@ -87,7 +87,7 @@ export class Hall{
   }
 }
 /** Smears what comes in, so that walls far apart do not rattle like a stick along a fence. */
-class Blur{
+export class Blur{
   private readonly out=new Float32Array(BLOCK)
   private readonly line:Float32Array
   private at=0

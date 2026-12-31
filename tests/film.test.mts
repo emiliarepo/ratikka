@@ -24,6 +24,43 @@ test('signs keep their own colours through the film',()=>{
   }
 })
 
+test('the foot of the curve makes black of the last light, leaves middle grey alone and gives signs their colours back',()=>{
+  const footed=filmOf(1.65,.24,.3,.012),step=(x:number,film=clear)=>255*(1.055*valueOf(develop(vec3(x,x,x),film))[0]**(1/2.4)-.055)
+  assert.ok(step(.006,footed)<.6*step(.006),`${step(.006)} becomes ${step(.006,footed)}`)
+  assert.ok(Math.abs(step(.18,footed)-step(.18))<.5)
+  assert.ok(step(.05,footed)>.85*step(.05),'shade stays open')
+  let last=-99
+  for(let x=0;x<4;x=x*1.1+.002){const now=step(x,footed);assert.ok(now>=last);last=now}
+  for(const v of [.004,.02,.18,.5,.9])assert.ok(Math.abs(valueOf(develop(exposedBeforeFilm(vec3(v,v,v),footed),footed))[0]-v)<.01)
+})
+
+test('strong sunlit colours stay off the edge of the screen, and others and the sky stay as they were',()=>{
+  const screen=(c:number[],film:ReturnType<typeof filmOf>)=>valueOf(develop(vec3(...c as [number,number,number]),film)).map(v=>255*(v<.0031?v*12.92:1.055*v**(1/2.4)-.055))
+  for(const [contrast,meet,bend] of [[1.55,.27,0],[1.65,.09,.3]]){
+    const hard=filmOf(contrast,meet,bend),soft=filmOf(contrast,meet,bend,0,1)
+    for(const strong of [[.55,.02,.004],[1.2,.02,.01],[.02,.2,.07],[.8,.45,.02]]){
+      const seen=screen(strong,soft)
+      assert.ok(Math.min(...seen)>15,`${strong} becomes ${seen}`)
+      assert.ok(Math.abs(Math.max(...seen)-Math.max(...screen(strong,hard)))<1)
+    }
+    for(const plain of [[.18,.18,.18],[.8,.6,.4],[.35,.75,1.6],[.17,.29,.62]])screen(plain,soft).forEach((v,i)=>assert.ok(Math.abs(v-screen(plain,hard)[i])<1.5,`${plain}`))
+    let last=0
+    for(let g=.3;g>=0;g-=.01){const [,now]=screen([.5,g,g/3],soft);assert.ok(!last||now<=last+.3);last=now}
+  }
+  // The wine red of a pub tram stays red, and the orange red of a metro train leans to orange.
+  const [wine,orange]=[[.41,.006,.012],[.8,.06,.005]].map(([r,g,b])=>screen([r!*1.1,g!*.66,b!*.4],filmOf(1.55,.27,0,0,1)))
+  assert.ok(Math.abs(wine![1]!-wine![2]!)<14&&wine![1]!<60,`${wine}`)
+  assert.ok(orange![1]!-orange![2]!>25,`${orange}`)
+  // The violet of a commuter train in the sun and in the shade, as the film left it before, and colours that must not follow it.
+  const soft=filmOf(1.55,.27,0,0,1),light=(seen:number[])=>valueOf(exposedBeforeFilm(vec3(...seen.map(v=>((v/255+.055)/1.055)**2.4) as [number,number,number]),plain))
+  const [sunny,shaded]=[[182,57,151],[150,55,145]].map(seen=>screen(light(seen),soft))
+  assert.ok(sunny![0]!>150&&sunny![0]!<172&&sunny![1]!/sunny![0]!>.42&&sunny![1]!/sunny![0]!<.56&&sunny![2]!/sunny![0]!>.82,`${sunny}`)
+  assert.ok(Math.abs(shaded![0]!-150)<14&&Math.abs(shaded![1]!-55)<14,`${shaded}`)
+  for(const still of [[150,120,90],[110,163,220],[222,178,150],[120,120,120]])screen(light(still),soft).forEach((v,i)=>assert.ok(Math.abs(v-still[i]!)<2,`${still}`))
+  for(let k=.1,last=0;k<6;k*=1.1){const [red]=screen(light([182,57,151]).map(v=>v*k),soft);assert.ok(red!>=last-.01,`${k}`);last=red!}
+  for(const sign of [[.6,.12,.03],[.05,.3,.12],[.05,.3,.6],[.3,.07,.25]])valueOf(develop(exposedBeforeFilm(vec3(...sign as [number,number,number]),soft),soft)).forEach((v,i)=>assert.ok(Math.abs(v-sign[i])<.02,`${sign}`))
+})
+
 test('dark rail and paving remain distinct below middle grey',()=>{
   const grey=(x:number)=>valueOf(develop(vec3(x,x,x)))[0]
   // Out of 255 steps on the screen.
@@ -114,6 +151,8 @@ test('sunlight fades through the turn of a curved surface without lighting its b
   assert.ok(light(0)>0&&light(0)<.1)
   assert.ok(Math.abs((light(.01)-light(0))-(light(0)-light(-.01)))<.0002)
   for(const x of [-.3,0,.2])assert.ok(Math.abs(light(x,0)-Math.max(0,x))<1e-7)
+  // A trunk of 18 cm turns by .12 within the patch and is drawn without sun on its dark side. A cloud must find none there.
+  for(const x of [-.2,0,.2])assert.ok(Math.abs(valueOf(sunFacing(float(x),float(1),float(.12)))[0]-Math.max(0,x))<1e-7)
 })
 
 test('a wall mirrors as much sky at the side of the picture as in its middle',()=>{

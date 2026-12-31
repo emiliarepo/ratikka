@@ -1,21 +1,26 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {localSurface,SIZE,type Tile} from '../../ground/spatial.js'
 import {occupied} from '../walls.js'
-import {shopDoor,shopsOf,type StreetRow} from './model.js'
+import {closedShops} from '../../../render/weather.js'
+import {frontLights,shopDoor,shopsOf,type StreetRow} from './model.js'
 import type {Solid} from '../../ground/solids.js'
 
 /** Half width along the wall and full depth from the back of the piece. */
 export const sizes={
   board:[.31,.66],flowers:[.81,.69],crate:[.71,.66],rail:[.78,.65],table:[1.07,1.14],
   pot:[.31,.58],bike:[.92,.52],grit:[.53,.61],bin:[.29,.53],
-  grate:[.51,.38],cover:[.32,.64],outlet:[.13,.37],scuff:[.65,.91],joint:[1.5,1.28],
+  grate:[.51,.38],cover:[.32,.64],scuff:[.65,.91],joint:[1.5,1.28],
   cabinet:[.44,.38],cage:[.42,.7],sacks:[.52,.54],scooter:[.6,.5],fallen:[.6,1.24],
   notes:[.15,.3],gum:[.72,1.2],stain:[.6,.6],scraps:[.3,.46],
 } as const
 export type Piece=keyof typeof sizes
 /** `tx` and `tz` follow the wall. Nobody puts a thing down quite straight: `turn` is how far it stands off that line.
  * A mark on the ground follows it, by `rise` metres per metre along the wall and `fall` away from it. */
-export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number;turn?:number;rise?:number;fall?:number}
+export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number;turn?:number;rise?:number;fall?:number
+  /** What the shop behind it sells. */
+  shop?:string
+  /** The share of shops that are shut when this one shuts, as its window has it. */
+  shuts?:number}
 export interface FrontWalk {wall:StreetRow['wall'];entries:number[]}
 /** The snow map needs the same door positions as the pavement furniture. */
 export const frontWalks=new WeakMap<Tile,FrontWalk[]>()
@@ -23,6 +28,14 @@ export type Stop={origin:{x:number;z:number;tx:number;tz:number};sign:{width?:nu
 export type Clear=(x:number,y:number,z:number)=>boolean
 export const paving:ReadonlySet<number>=new Set([6,10,11,19,23])
 const street:Piece[]=['bike','grit','bin','cabinet','bike','scooter','cabinet']
+/** What a shop sells before its door. It takes that in when it rains, through the winter unless it is clothes on a dry day, and before it closes. */
+const goods:ReadonlySet<Piece>=new Set<Piece>(['rail','crate','flowers'])
+/** Whether a shop has this out at this hour. Everything else stands there day and night. */
+export function putOut({kind,shuts=.4}:Pick<Site,'kind'|'shuts'>,hour:number,rain:boolean,snowing:boolean,winter:boolean){
+  if(!goods.has(kind))return true
+  if(rain||snowing||winter&&kind!=='rail'||hour<7.5||hour>21)return false
+  return Math.max(closedShops(hour-.4),closedShops(hour+.4))<shuts
+}
 /** Nobody walks into these. */
 export const flat:ReadonlySet<Piece>=new Set<Piece>(['grate','cover','scuff','joint','notes','gum','stain','scraps'])
 /** How far a piece may stand off the line of the wall, in radians each way. */
@@ -54,9 +67,9 @@ export function crossingsOf(tile:Tile){
 function stock(kind:string):Piece{
   switch(kind){
     case 'florist':return 'flowers'
-    case 'bakery':case 'greengrocer':case 'convenience':case 'supermarket':return 'crate'
+    case 'greengrocer':case 'convenience':case 'supermarket':return 'crate'
     case 'second_hand':case 'clothes':case 'shoes':return 'rail'
-    case 'pub':case 'cafe':case 'restaurant':return 'table'
+    case 'pub':case 'cafe':case 'restaurant':case 'bakery':return 'table'
     default:return 'board'
   }
 }
@@ -76,7 +89,8 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
   const crossings=crossingsOf(tile)
   const sites:Site[]=[],walks:FrontWalk[]=[]
   const near=stops.filter(({origin:p})=>Math.abs(p.x-tile.x-96)<133&&Math.abs(p.z-tile.z-96)<133)
-  for(const {wall,doors,shops} of rows){
+  for(const row of rows){
+    const {wall,doors,shops}=row
     yield
     const [x,z,a,b]=wall
     const len=Math.hypot(a-x,b-z)
@@ -95,7 +109,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       else if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
     }
     walks.push({wall,entries})
-    function place(kind:Piece,u:number,back:number){
+    function place(kind:Piece,u:number,back:number,shop?:string,shuts?:number){
       const [w,d]=sizes[kind],low=flat.has(kind),mid=back+d/2
       const X=x+tx*u-tz*mid,Z=z+tz*u+tx*mid
       if(u<w||u>len-w||X<tile.x+1.3||Z<tile.z+1.3||X>tile.x+SIZE-1.3||Z>tile.z+SIZE-1.3)return false
@@ -135,17 +149,18 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
         if(tile.walls?occupied(tile,px,pz):p.blocked)return false
       }
       const own=(seed+Math.round(u*23))>>>0
-      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own)})
+      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own),shop,shuts})
       return true
     }
-    for(const {x:u,width,kind,id,store} of shops){
+    for(const shop of shops){
+      const {x:u,width,kind,id,store}=shop
       if(store)continue
       const side=Number(id.slice(1))%5%2?-1:1,offer=stock(kind)
       const start=u+side*(width*.5-sizes[offer][0]-.36)
-      if(width>2*sizes[offer][0]+.72&&!place(offer,start,.41)&&offer!=='board')
-        place('board',u+side*(width*.5-.76),.48)
-      if(width>5.6&&(offer==='table'||Number(id.slice(1))%3===0))place(offer==='table'?'board':'pot',u-side*.28,.43)
-      if(width>7.1&&offer==='table')place('table',u-side*1.73,.42)
+      if(width>2*sizes[offer][0]+.72&&!place(offer,start,.41,kind,frontLights(row,shop)[0]?.[1])&&offer!=='board')
+        place('board',u+side*(width*.5-.76),.48,kind)
+      if(width>5.6&&(offer==='table'||Number(id.slice(1))%3===0))place(offer==='table'?'board':'pot',u-side*.28,.43,kind)
+      if(width>7.1&&offer==='table')place('table',u-side*1.73,.42,kind)
       const out=waste(kind)
       if(out&&Number(id.slice(1))%3!==1)place(out,u-side*(width*.5+sizes[out][0]-.2),.36)
     }
@@ -164,7 +179,6 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       put(utility,[1.62+shift,len-1.62-shift,len*.45])
       if(len>22)put(spare,[len*.62+shift,len*.3-shift])
       place('grate',len-1.53,.36)
-      if(!shops.some(s=>s.x-s.width/2<.68))place('outlet',.48,.33)
       if(len>10)place('cover',len*.53,1.83)
       // Only carry seams along a measured, parallel kerb. At corners,
       // crossings and oblique stretches leave the surface alone.

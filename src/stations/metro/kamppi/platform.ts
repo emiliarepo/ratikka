@@ -1,5 +1,6 @@
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,kamppiWestEnd,type Point} from '../../parts/platforms/frame.js'
+import {initialLevel,onScreen} from '../../../render/levels.js'
 import {liftNose} from './west-lift.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
@@ -9,13 +10,13 @@ import {adverts,type Adverts} from '../../parts/adverts/index.js'
 import {graphics,terminalWall,type PrintPanel} from './graphics.js'
 
 const iron=0x323135,steel=0xa9a7a5,white=0xfffaeb
-const sides=[-1,1]
+const sides=[-1,1],ultra=initialLevel.passes===3
 const bell=(n:number)=>Math.exp(-n*n)
 
 function* paving({group,frame:{length,world,half},maps,high,solid}:PlatformInterior){
   const stone=paint(512,512,c=>{
     c.fillStyle='#fffcf8';c.fillRect(0,0,512,512)
-    c.globalAlpha=.73;c.drawImage(maps.stone.image,0,0)
+    c.globalAlpha=ultra?.14:.73;c.drawImage(maps.stone.image,0,0)
     c.globalAlpha=.32;c.fillStyle='#756969'
     for(let i=0;i<512;i+=64){
       c.fillRect(i,0,1.3,512);c.fillRect(0,i,512,1.3)
@@ -24,7 +25,7 @@ function* paving({group,frame:{length,world,half},maps,high,solid}:PlatformInter
   const floor=Batch.platformFloor(world,stone,([x,,z])=>[x/2.56,z/2.56],{tiles:[8,8],polish:.68})
   const fall=(x:number,z:number)=>{
     const lamps=Math.abs(z)-13.81
-    const l=.14+.25*bell(lamps/3.1)+.14*bell(lamps/1.58)
+    const l=(ultra?.56:.14)+.25*bell(lamps/3.1)+.14*bell(lamps/1.58)
     const gleam=.31*bell((Math.abs(lamps)-1.65)/.72)+.18*bell((Math.abs(z)-9.8)/.71)
     const crossing=(bell((x-22)/7)+bell((x-84)/6))*.27
     const wall=x<west||x>east?z<0?coreHalf:liftNose(x):undefined
@@ -46,10 +47,10 @@ function* paving({group,frame:{length,world,half},maps,high,solid}:PlatformInter
         const q=[p(a,l),p(b,l),p(b,r),p(a,r)] as const
         floor.quad(...q,c,q.map(([x,,z])=>fall(x,z)))
       }
-      for(let j=1;j<cuts.length;j++)band(cuts[j-1],cuts[j],0xfff8ef)
+      for(let j=1;j<cuts.length;j++)band(cuts[j-1],cuts[j],ultra?0xf4eadb:0xfff8ef)
       const p=(x:number,d:number):Point=>[x,0,k*(half(x)-d)]
       const q:Point[]=[[a,0,k*15.65],[b,0,k*15.65],p(b,.88),p(a,.88)]
-      floor.quad(q[0],q[1],q[2],q[3],0xfff8ef,q.map(([x,,z])=>fall(x,z)))
+      floor.quad(q[0],q[1],q[2],q[3],ultra?0xf4eadb:0xfff8ef,q.map(([x,,z])=>fall(x,z)))
       band(.88,.77,0xf2bc59,true)
       band(.77,.43,0x444348,true)
       band(.43,0,0xfaf3ec,true)
@@ -155,15 +156,15 @@ function* casing(room:PlatformInterior,x:number,z:number,dx:number,dz:number,pri
     b.quad(p(l,y,d),p(r,y,d),p(r,h,d),p(l,h,d),color,[lo,lo,hi,hi])
   }
   panel(0,run,0,3.04,0x382f2a,0)
-  rock.quad(p(0,0,.027),p(run,0,.027),p(run,.72,.027),p(0,.72,.027),0xe7d2b1,[.59,.59,1.21,1.21],run,.66)
+  rock.quad(p(0,0,.027),p(run,0,.027),p(run,.72,.027),p(0,.72,.027),onScreen(0xc4b8a4,0xe7d2b1),[.59,.59,onScreen(1.05,1.21),onScreen(1.05,1.21)],run,.66)
   panel(0,run,.70,.758,iron,.047)
   const n=Math.floor(run/(high?.076:.143))
   for(let i=0;i<n;i++){
     yield
     const l=run*i/n,r=run*(i+.7)/n
-    panel(l,r,.765,2.32,0x9d8160,.031,.41,.76)
+    panel(l,r,.765,2.32,onScreen(0x83745a,0x9d8160),.031,.41,.76)
     if(high){
-      panel(l,l+.009,.765,2.32,0xc7ae8d,.033,.53,1.23)
+      panel(l,l+.009,.765,2.32,onScreen(0x9c8e75,0xc7ae8d),.033,.53,onScreen(1.1,1.23))
       b.quad(p(l,.765),p(l,.765,.031),p(l,2.32,.031),p(l,2.32),0x6a5746)
     }
   }
@@ -235,10 +236,10 @@ function returnWall({solid:b,rock,high}:PlatformInterior,x:number,s:number,k:num
     const a=1-.28*Math.sin(i*Math.PI/n)
     const panel=(l:number,h:number,d:number,tint:number,g=1)=>
       b.quad(p(i,l,d),p(i+1,l,d),p(i+1,h,d),p(i,h,d),tint,[g*a,g*a,g,g])
-    rock.quad(p(i,0,.027),p(i+1,0,.027),p(i+1,.72,.027),p(i,.72,.027),0xe7d2b1,[.56,.56,1,1],(i+1)*.119,.66,0,i*.119)
+    rock.quad(p(i,0,.027),p(i+1,0,.027),p(i+1,.72,.027),p(i,.72,.027),onScreen(0xc4b8a4,0xe7d2b1),[.56,.56,onScreen(.95,1),onScreen(.95,1)],(i+1)*.119,.66,0,i*.119)
     panel(.71,2.34,0,0x382f2a)
     panel(.70,.758,.047,iron)
-    b.quad(p(i,.765,.031),p(i+.7,.765,.031),p(i+.7,2.32,.031),p(i,2.32,.031),0xad906e,[.49*a,.45*a,.89,.84])
+    b.quad(p(i,.765,.031),p(i+.7,.765,.031),p(i+.7,2.32,.031),p(i,2.32,.031),onScreen(0x8a7a5f,0xad906e),[.49*a,.45*a,.89,.84])
     b.quad(p(i,.765,0),p(i,.765,.031),p(i,2.32,.031),p(i,2.32,0),0x6a5746)
     b.quad(p(i+.7,.765),p(i+.7,.765,.031),p(i+.7,2.32,.031),p(i+.7,2.32),0x6a5746)
     b.quad(p(i,2.315),p(i+1,2.315),p(i+1,2.315,.082),p(i,2.315,.082),0xfff4da)
@@ -310,13 +311,13 @@ function* arcade(room:PlatformInterior,k:number,print:PrintPanel,ads:Adverts,sha
       const rib=(u:number,t:number,d:number)=>at(u,2.79+t*2.96,.041+d+.46*Math.sin(t*Math.PI)-.085*t)
       const lo=j/count,hi=(j+1)/count
       const tone=(t:number)=>.36+.32*Math.sin((x+t)*.65)**2+1.12*bell((t-.186)/.029)
-      b.quad(rib(x,lo,0),rib(r,lo,0),rib(r,hi,0),rib(x,hi,0),0x554f4b,[tone(lo),tone(lo),tone(hi),tone(hi)])
+      b.quad(rib(x,lo,0),rib(r,lo,0),rib(r,hi,0),rib(x,hi,0),onScreen(0x33302e,0x554f4b),[tone(lo),tone(lo),tone(hi),tone(hi)])
       if(i===0||i===19){
         const edge=i===0?x:r
         b.quad(rib(edge,lo,0),rib(edge,hi,0),at(edge,2.79+hi*2.96,-.12),at(edge,2.79+lo*2.96,-.12),0x3a3834)
       }
       b.quad(rib(x,lo,.067),rib(x+.067,lo,.067),rib(x+.067,hi,.067),rib(x,hi,.067),0x302d2b)
-      b.quad(rib(x,lo,0),rib(x,lo,.067),rib(x,hi,.067),rib(x,hi,0),0x9b8e79)
+      b.quad(rib(x,lo,0),rib(x,lo,.067),rib(x,hi,.067),rib(x,hi,0),onScreen(0x4d473f,0x9b8e79))
     }
   }
   b.box(66,.02,k*coreHalf,.076,2.86,.078,0xc0c1ba)

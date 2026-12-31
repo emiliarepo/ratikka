@@ -2,7 +2,7 @@ import {Point} from './point.js'
 import {random} from '../../core/random.js'
 
 /** A trunk, bough, branch or twig from its parent to its tip. `node` is the point of the parent that it grows from. */
-export interface Stem {points:Point[];radii:number[];order:number;parent?:Stem;node:number}
+export interface Stem {points:Point[];radii:number[];order:number;parent?:Stem;node:number;/** Into how many pieces each step of its growth was bent. */fold:number}
 /** How a species grows. Lengths are shares of the height of the tree, and angles are degrees. Rows go by order: boughs, branches, shoots, twigs. */
 export interface Habit {
   /** Radius of the trunk above its foot, and of the last twigs. */
@@ -27,8 +27,16 @@ export interface Habit {
   rise:readonly [number,number,number,number]
   /** Side shoots stand in pairs. */
   pairs?:boolean
+  /** How much the lowest boughs sink before their tips turn up, and how unlike each other all boughs are. */
+  arch?:number
+  uneven?:number
 }
-const RAD=Math.PI/180,STEP=[.05,.032,.02,.014,.012]
+const RAD=Math.PI/180,STEP=[.05,.032,.02,.014,.012],BENT=[0,2,2,1,1]
+/** A bough bends evenly instead of having a knee at each step, and shoots find a place anywhere along it instead of growing in bunches. */
+const bent=(points:Point[])=>points.flatMap((a,i)=>{
+  const b=points[i+1]
+  return b?[a,a.clone().add(b).multiplyScalar(.5625).addScaledVector(points[Math.max(0,i-1)],-.0625).addScaledVector(points[Math.min(points.length-1,i+2)],-.0625)]:[a]
+})
 
 /** Grow a tree one unit high that stays within `reach` of its trunk at each height and to each side. The same seed gives the same tree. */
 export function grow(habit:Habit,reach:(y:number,x:number,z:number)=>number,seed:number):Stem[]{
@@ -39,21 +47,25 @@ export function grow(habit:Habit,reach:(y:number,x:number,z:number)=>number,seed
     const out=Math.max(Math.hypot(p.x,p.z)/Math.max(.02,reach(p.y,p.x,p.z)),.92*(p.y-habit.base)/(1-habit.base))
     return r()<(out-.2)/.5
   }
-  function stem(start:Point,way:Point,length:number,order:number,parent?:Stem,node=0):Stem|undefined{
+  function stem(start:Point,way:Point,length:number,order:number,parent?:Stem,node=0,sinks=0):Stem|undefined{
     const n=Math.max(2,Math.min(22,Math.round(length/STEP[order]))),step=length/n,points=[start],dir=way.clone().normalize()
     const crook=order?habit.crook[order-1]:.1,rise=order?habit.rise[order-1]:0
     // A bough turns this way and that about its course, and does not wander off.
     const a=r()*6.28,b=r()*6.28,course=dir.clone()
     for(let i=0;i<n;i++){
       const t=(i+1)/n
-      course.y+=rise*step/length*(rise<0?1.6*t:1)
+      course.y+=(rise*(rise<0?1.6*t:1)+sinks*(2.2*t-1.4))*step/length
       dir.set(Math.sin(a+i*1.9)+r()-.5,(Math.sin(b+i*2.3)+r()-.5)*.8,Math.cos(a*1.7+i*1.6)+r()-.5).multiplyScalar(crook*(order?1:t)).add(course).normalize()
       const p=points[i].clone().addScaledVector(dir,step),far=Math.hypot(p.x,p.z),most=reach(p.y,p.x,p.z)*.985
       if(order&&(far>most||p.y>.99||p.y<.012))break
       points.push(p)
     }
     if(points.length<2)return
-    const made:Stem={points,radii:[],order,parent,node}
+    // A shoot that hangs turns the most.
+    const times=BENT[order]+(order===3&&rise<-1?1:0)
+    let all=points
+    for(let i=0;i<times;i++)all=bent(all)
+    const made:Stem={points:all,radii:[],order,parent,node,fold:2**times}
     stems.push(made)
     return made
   }
@@ -87,17 +99,17 @@ export function grow(habit:Habit,reach:(y:number,x:number,z:number)=>number,seed
     }
   }
   const top=habit.fork?.[0]??.965,trunk=stem(new Point(),new Point((r()-.5)*.03,1,(r()-.5)*.03),top,0)!,last=trunk.points.length-1
-  const bough=(y:number,yaw:number,tilt:number,length:number)=>{
+  const bough=(y:number,yaw:number,tilt:number,length:number,sinks=0)=>{
     const node=Math.max(1,Math.min(last,Math.round(y/top*last)))
-    const limb=stem(trunk.points[node],new Point(Math.sin(yaw)*Math.sin(tilt),Math.cos(tilt),Math.cos(yaw)*Math.sin(tilt)),length,1,trunk,node)
+    const limb=stem(trunk.points[node],new Point(Math.sin(yaw)*Math.sin(tilt),Math.cos(tilt),Math.cos(yaw)*Math.sin(tilt)),length,1,trunk,node,sinks)
     if(limb)divide(limb,length)
   }
   const [low,high]=habit.spread,count=habit.boughs,yaw=r()*6.28
   for(let i=0;i<count;i++){
-    const t=(i+r()*.7)/count,y=habit.base+(top*.985-habit.base)*t**(habit.even?.9:1.15),tilt=(low+(high-low)*t)*RAD*near(.2)
+    const t=(i+r()*.7)/count,y=habit.base+(top*.985-habit.base)*t**(habit.even?.9:1.15),tilt=(low+(high-low)*t)*RAD*near(.2+(habit.uneven??0)*.25)
     // As long as the crown lets it: out to the rim, or up to the top.
     const out=reach(Math.min(.95,y+.16*Math.cos(tilt)+.04),Math.sin(yaw),Math.cos(yaw))/Math.max(.3,Math.sin(tilt)),above=(.99-y)/Math.max(.05,Math.cos(tilt))
-    bough(y,yaw+i*2.4+(r()-.5)*.7,tilt,Math.min(out*1.08,above)*(i%4===2?.55+.2*r():.82+.26*r()))
+    bough(y,yaw+i*2.4+(r()-.5)*.7,tilt,Math.min(out*1.08,above)*(i%4===2?.55+.2*r():.82+.26*r())*(1-(habit.uneven??0)*r()**2),(habit.arch??0)*Math.max(0,1-1.5*t))
   }
   if(habit.fork)for(let i=0,[,n,angle]=habit.fork;i<n;i++){
     const tilt=angle*RAD*near(.4)*(i?1:.35)
@@ -116,7 +128,7 @@ function thicken(stems:readonly Stem[],{trunk,twig}:Habit){
     let sum=1
     // A tip without a shoot of its own runs out to a point.
     if(!load[load.length-1])s.radii=[twig*.45]
-    for(let k=load.length-1;k>=0;k--)load[k]=sum+=load[k]+.12
+    for(let k=load.length-1;k>=0;k--)load[k]=sum+=load[k]+.12/s.fold
     if(s.parent)loads.get(s.parent)![s.node]+=load[0]
   }
   const most=loads.get(stems[0])![0],power=Math.log(trunk/twig)/Math.log(most)

@@ -1,3 +1,4 @@
+import {initialLevel} from './levels.js'
 import {Color,MathUtils,type DirectionalLight,type HemisphereLight} from 'three'
 import type {SkyUniforms} from './weather.js'
 
@@ -25,7 +26,9 @@ const CLEAR=rows([
   [-5.5,0x0c2658,0x1d4884,0x365f96,0xd8927e,0x66709c,0x726f94,0x223460,0x545c86,0xc87c8c,.2,5,9],
   [-2,0x173c74,0x356699,0x6080ab,0xf6a67c,0xa08ca6,0xd08e80,0x434e78,0x94849a,0xff9e84,.35,4,7.5],
   [2,0x23466f,0x456990,0x8093ae,0xffb070,0xb8949f,0xffae76,0x505670,0xf2ac80,0xffc49a,.4,3.4,6.5],
-  [8,0x28568b,0x5682ae,0x9fb2c7,0xffc98e,0xc9adb0,0xffc692,0x626b84,0xffc692,0xffdcb8,.25,3,5.5],
+  // Up to here clouds have the peach of an evening. Higher up they are white, as at noon in January.
+  [6,0x265183,0x517aa5,0x96a8bf,0xffc185,0xc4a5ab,0xffbe89,0x5c657e,0xfbbe8c,0xffd4af,0.3,3.133,5.833],
+  [8,0x28568b,0x5682ae,0x9fb2c7,0xffc98e,0xc9adb0,0xffe9cf,0x626b84,0xffe9cf,0xffeedd,.25,3,5.5],
 ])
 // Around midsummer the sun only dips below the edge and moves along it, so half of the sky stays lit and no eye gets used to the dark.
 const WHITE=rows([
@@ -134,6 +137,9 @@ const DAY_FILM=1
 const clearAir=blankAir(),clearBeam=blankBeam()
 /** How far the sun is up for the light of a clear day. Below, the painted tables hold. */
 export const risen=(degrees:number)=>MathUtils.smoothstep(degrees,7,18)
+/** How far the pale air of a clear sky lies low over the roofs, by the height of the sun. In photographs of Helsinki at noon, in January as in June, the
+ * sky is deep blue from ten degrees up. The evening keeps its high glow. */
+export const sheer=(degrees:number)=>MathUtils.smoothstep(degrees,4,9)
 /** Take the largest channel out of a light, as its power. */
 function power(c:Color){
   const most=Math.max(c.r,c.g,c.b)
@@ -173,12 +179,16 @@ export const metered=({ground,skyPower}:Beam,sunlit=1)=>Math.min(1,GROUND*(1.8-.
 /** How much of a white night a date has, from the height of the sun at its midnight, in degrees. */
 export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 
-const other=blankAir()
+const other=blankAir(),TOWN=new Color().setRGB(.128,.093,.034)
 /** The air with the sun at `degrees`. `grey` is how far cloud covers the sky. */
 export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air){
-  out.town.setRGB(.052,.034,.021).multiplyScalar(1-MathUtils.smoothstep(degrees,-9,-1))
+  // What the city throws up at its clouds. Any warmer or brighter, a rainy night has a mauve sky, and wet streets look into it.
+  out.town.setRGB(.002,.006,.018).multiplyScalar(1-MathUtils.smoothstep(degrees,-9,-1))
   read(CLEAR,degrees,out)
   if(degrees<2)toward(out,read(WHITE,degrees,other),whiteNight(midnight))
+  // The lamps of the city stand in the low air on a clear night.
+  const lamps=(initialLevel.detail===2?.75:0)*(1-MathUtils.smoothstep(degrees,-13,-7))*(1-whiteNight(midnight))*(1-grey)
+  for(const low of [out.away,out.near,out.belt])low.lerp(TOWN,lamps)
   if(risen(degrees))toward(out,clearDay(degrees).air,risen(degrees))
   toward(out,read(GREY,degrees,other),grey*.94)
   return out

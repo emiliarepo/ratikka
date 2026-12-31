@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {abs,dot,float,floor,fract,fwidth,hash,materialEmissive,max,mix,mx_noise_float,normalWorld,positionWorld,smoothstep,vec2,vec3} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
 import {rime} from '../../render/frost.js'
+import {seaworn} from '../../render/waterline.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Point} from '../../core/route.js'
 
@@ -35,7 +36,7 @@ export function floodlit(material:MeshStandardMaterial,deck:number,along:Point){
   // In deep frost the sea freezes on to the foot, and what splashes and smokes higher up turns into rime.
   const up=p.y.sub(mx_noise_float(vec3(across.mul(.8),p.y.mul(.3),4)).mul(.7).add(mx_noise_float(vec3(across.mul(4),p.y.mul(2.5),9)).mul(.22))).toVar()
   const ice=smoothstep(1.7,1.35,up).max(smoothstep(6.5,1,up).mul(.55)).mul(rime)
-  const stone=mix(painted.mul(tone),vec3(.72,.79,.86),ice).toVar()
+  const stone=mix(seaworn(painted.mul(tone)),vec3(.72,.79,.86),ice).toVar()
   // Light from below draws the edge of every board and lift.
   const relief=tone.sub(1).mul(1.3).add(1).max(0)
   return dress(material,{colorNode:stone,emissiveNode:stone.mul(relief).mul(materialEmissive as unknown as Node<'vec3'>).mul(light)})
