@@ -65,12 +65,23 @@ The track places every body of a car, as it does for doors, boarding, collision 
 - `tremble` and `lumps` in a `CarSpec` say how much and how coarsely a floor trembles. It belongs to the place on the rails and grows with the speed. An old tram trembles more than a new one, and a train least. Only what stands on a floor feels it. The body itself is not drawn with it.
 - `Fleet.jolts()` lists what the wheels of the player's car ran over in this picture: the kind, bogie, axle, force and place along the car.
 
-| | Tram | Train and Metro |
-| --- | --- | --- |
-| Lean for each m/s² to the side | 1.1° | 0.9°, and a third of the push |
-| Nod under full service braking | 0.4° | below 0.1° |
-| Slow waves of the body | 1.25 Hz up and down, 0.8 Hz from side to side | the same |
-| Share of a knock that shakes the body | 55% | 26% |
+| | Tram | Commuter train | Metro |
+| --- | --- | --- | --- |
+| Lean in a bend | outwards, 1.1° for each m/s² | inwards with the tilt of the track, up to 2° | the same, up to 1.7° |
+| Swings up and down, to the side, over | 1.25, 1.15 and 0.8 Hz | 1.0, 0.62 and 0.68 Hz. Old trains on steel springs 1.1, 0.68 and 0.68 | 1.5, 1.05 and 1.0 Hz |
+| Share of a knock that shakes the body | 55% | 40%, old trains 50% | 42% |
+| Sway of the body on straight track at 80 km/h, from one side to the other | 5 to 6 mm, though no tram goes so fast | 13 to 15 mm | 14 mm |
+
+The numbers are in `springs.ts`. They are chosen by eye and by what a passenger car is known to do, not measured on these trains. Rails in the game lie level, so `cant` leans the body and not the track, and not in bends sharper than 300 m, where points lie.
+
+Points of the railway come from the turnouts that the map has and `src/stations/rail/turnouts.ts` draws: the blades 17 m before the place where the tracks meet, and the crossing 13 m after it. Whoever makes the sound of wheels gets the same places from `Trackbed.visit` and `Fleet.jolts()`. The packed Metro has no turnouts, so its trains meet only welds and joints.
+
+These limits keep a ride from making people sick. `tests/springs.test.mts` holds the trains to them.
+
+- Nothing sways slower than half a swing a second. Around one swing in five seconds is the worst.
+- The horizon moves by at most 20 pixels of 1080 over points at any speed, and rolls by half a degree.
+- The desk moves by at most 20 pixels to the side on straight track, and by 40 for a moment over points. The driver's head leaves out 30% of the sway of a train (`aloof`), which is why the desk moves in the picture at all.
+- Points do not spill coffee.
 
 A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. At 1080 lines the horizon goes by about 6 pixels at a start, 7 under the full service brake and 12 the other way as the wheels stop, rolls by 0.3° into a bend of 25 m where the car leans 1.1°, and trembles by half a pixel at 40 km/h. More than twice that makes people sick. Judge it in a film with a real driver: a scripted ride at one speed has no start and no brake. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them.
 
