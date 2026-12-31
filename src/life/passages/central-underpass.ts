@@ -26,7 +26,7 @@ for(const {id,foot,head,width} of flights){
 
 /** The station underpass, day and night: from the park and from Elielinaukio to the trains. */
 export const centralUnderpass:Passage={
-  id:'central-underpass',centre:inCity(-58,-238,FLOOR),reach:110,nodes,links,rate:.55,
+  id:'central-underpass',centre:inCity(-58,-238,FLOOR),reach:110,nodes,links,rate:1.7,most:120,
   ends:{park:.2,eliel:.12,w16960360:.13,w16960321:.13,w1176578922:.13,w470004897:.09,w1148057158:.2},
   open:(x,z)=>!!tunnelFloor(...inYard(x,z))
 }
