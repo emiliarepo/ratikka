@@ -350,5 +350,37 @@
     "to": "false && b.through && b.id",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a returning cyclist leaves a moving driver braking room"
+  },
+  {
+    "name": "the first driver in front of a tram stays until everyone ahead has crossed",
+    "file": "life/traffic/flow/index.js",
+    "from": "!this.over(j, plan) && !this.ahead(j, plan)",
+    "to": "!this.over(j, plan)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver in front of a tram leaves as soon as the tram can no longer reach those who cross ahead"
+  },
+  {
+    "name": "every tram counts as a fast one",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "pace && to > from ? pace(from, to) : 0",
+    "to": "0",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver crosses ahead of a tram that its track keeps slow, but not of a fast one"
+  },
+  {
+    "name": "a driver counts on the speed of the bend for the whole street behind it",
+    "file": "life/traffic/flow/index.js",
+    "from": "drive(at, cruise,",
+    "to": "drive(at, Math.min(top, cruise),",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver who turns into a long street does not count on the speed of the bend all the way"
+  },
+  {
+    "name": "a car takes the braking room of a tram that its track keeps slow",
+    "file": "life/traffic/flow/streets.js",
+    "from": "room[i] = 1 + v * v / 2",
+    "to": "room[i] = 0",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a queue stays off an oncoming tram’s track until the whole vehicle can leave"
   }
 ]
