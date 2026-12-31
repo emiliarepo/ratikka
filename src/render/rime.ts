@@ -22,9 +22,9 @@ export function rimed(colour:V3,share:F|number=1):V3{
     const open=dot(normalWorldGeometry,vec3(-.42,.62,.37)),own=vec3(colour).toVar(),top=max(own.r,max(own.g,own.b)),deep=top.sub(min(own.r,min(own.g,own.b))).mul(smoothstep(.02,.2,top)).div(max(top,.01))
     const white=mix(own,NEEDLES,smoothstep(-.95,.45,open.add(grains.sub(.5).mul(.7))).mul(deep.mul(-.62).add(1)).mul(rime).mul(share))
     if(initialLevel.passes!==3)return white
-    // What stands in a snowstorm is white on one side, all of it on the same.
+    // What stands in a snowstorm is white on one side, all of it on the same, and on top.
     const thrown=float(0).toVar()
-    If(blizzard.deep.greaterThan(0),()=>{thrown.assign(plastered(positionWorld,normalWorldGeometry,float(0),1.5))})
+    If(blizzard.deep.greaterThan(0),()=>{thrown.assign(max(plastered(positionWorld,normalWorldGeometry,float(0),1.5),smoothstep(.55,.9,normalWorldGeometry.y).mul(smoothstep(.01,.05,blizzard.deep))))})
     return mix(white,vec3(...SNOW).mul(.95),thrown)
   })()
 }

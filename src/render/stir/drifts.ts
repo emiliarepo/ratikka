@@ -48,8 +48,10 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   for(const {depthTexture:d} of tops){d.compareFunction=null;d.minFilter=d.magFilter=T.NearestFilter}
   const middle=pair(1e6,1e6),high=number(),reversed=!!display.reversedDepthBuffer
   const picture=(name:string)=>Object.assign(new StorageTexture(SIDE,SIDE),{name,type:T.HalfFloatType,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false})
-  /** How the ground and what stands on it receive snow: metres of lee, the height in two parts, and how hard the wind sweeps it, -1 where none falls, or -2 where no ground has come yet.
+  /** How the ground and what stands on it receive snow: metres of lee, the height in two parts, and how hard the wind sweeps it, -1 where none falls, -1.25 on the rim of a step, or -2 where no ground has come yet.
    * And the snow itself: its depth, and how far it is pressed. */
+  /** Along a step: the share of the ground around that belongs to its upper side, how much higher that is than here, and which way it falls. */
+  const steps=picture('Steps of the street')
   const lie=picture('Lee of the street'),snow=picture('Snow of the storm')
   const from=number(),known=number(),corner=pair(),before=pair(1e6,1e6),count=number(),adds=number(),state=instancedArray(SIDE*SIDE*2,'vec2')
   const spots=Array.from({length:BODIES},()=>new T.Vector4()),forms=Array.from({length:BODIES},()=>new T.Vector4()),at=listed(spots),form=listed(forms)
@@ -111,8 +113,31 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     swept.assign(max(stands(p.add(blizzard.way.mul(.3))),stands(p.add(blizzard.way.mul(.62))).mul(.6)).min(1))
     const banked=stands(p.add(blizzard.way.mul(1.35))).min(1).mul(swept.oneMinus())
     lee.assign(max(lee,banked.mul(.42)))
+    // The wind keeps the rim of a platform or a wall thin, and right at its edge bare.
+    const lower=(x:number,y:number)=>step(.2,ground.sub(topAt(p.add(vec2(x,y)))))
+    const ring=(r:number)=>[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,-.7],[.7,-.7],[-.7,.7]].map(([x,y])=>lower(x*r,y*r)).reduce((a,b)=>a.add(b)).toVar()
+    const rim=[-1,0,1].flatMap(x=>[-1,0,1].filter(y=>x||y).map(y=>lower(x*CELL,y*CELL))).reduce((a,b)=>max(a,b)).toVar()
+    swept.assign(max(swept,ring(.28).mul(.3)).min(1))
+    const share=float(0).toVar(),higher=float(0).toVar(),falls=vec2(0).toVar()
+    const flat=(q:V2)=>{const t=topAt(q).toVar(),f=floorAt(q).toVar();return select(t.sub(f).lessThan(.45),t,f)}
+    const disk=[...Array(49).keys()].map(i=>[i%7-3,Math.floor(i/7)-3] as const).filter(([x,y])=>x*x+y*y<11)
+    const uneven=([[3,0],[-3,0],[0,3],[0,-3],[2,2],[-2,-2],[2,-2],[-2,2]] as const).map(([x,y])=>abs(flat(p.add(vec2(x*CELL,y*CELL))).sub(ground))).reduce<F>((a,b)=>max(a,b),float(0))
+    If(uneven.greaterThan(.18),()=>{
+      const lands=disk.map(([x,y])=>flat(p.add(vec2(x*CELL,y*CELL))).sub(ground).toVar()),near=(v:F)=>select(abs(v).lessThan(.75),v,0)
+      const top=lands.reduce<F>((a,b)=>max(a,near(b)),float(0)).toVar(),low=lands.reduce<F>((a,b)=>min(a,near(b)),float(0))
+      If(top.sub(low).greaterThan(.2),()=>{
+        const weigh=disk.map(([x,y])=>Math.exp(-(x*x+y*y)/5)),all=weigh.reduce((a,b)=>a+b)
+        disk.forEach(([x,y],i)=>{
+          const on=step(top.sub(.15),lands[i]).mul(weigh[i]/all).toVar()
+          share.addAssign(on)
+          falls.subAssign(vec2(x,y).mul(on))
+        })
+        higher.assign(top)
+      })
+    })
+    textureStore(steps,uvec2(instanceIndex.mod(uint(SIDE)),instanceIndex.div(uint(SIDE))),vec4(share,higher,falls)).toStack()
     const coarse=floor(ground.mul(4)).div(4).toVar(),open=select(own.greaterThan(.3),0,1)
-    textureStore(lie,uvec2(instanceIndex.mod(uint(SIDE)),instanceIndex.div(uint(SIDE))),vec4(lee,coarse,ground.sub(coarse),select(ground.lessThan(high.sub(UP+DOWN-1)),-2,select(open.greaterThan(.5),swept,-1)))).toStack()
+    textureStore(lie,uvec2(instanceIndex.mod(uint(SIDE)),instanceIndex.div(uint(SIDE))),vec4(lee,coarse,ground.sub(coarse),select(ground.lessThan(high.sub(UP+DOWN-1)),-2,select(rim.greaterThan(.5),-1.25,select(open.greaterThan(.5),swept,-1))))).toStack()
   })().compute(SIDE*SIDE)
   look.setName('Lee of the street')
 
@@ -198,13 +223,18 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   /** Corners of the surface: `gap` cells apart, on cells that keep their places while the eye moves. */
   const eye=pair(),corners=(gap:F)=>floor(eye.div(CELL).div(gap)).add(positionGeometry.xz).mul(gap).toVar()
   material.positionNode=Fn(()=>{
-    const cell=corners(positionGeometry.y),p=cell.add(.5).mul(CELL).toVar(),land=(x:number,y:number)=>{const v=loadAt(lie as unknown as GpuTexture,cell.add(vec2(x,y))).toVar();return v.y.add(v.z)}
+    const cell=corners(positionGeometry.y),p=cell.add(.5).mul(CELL).toVar(),lieAt=(x:number,y:number)=>loadAt(lie as unknown as GpuTexture,cell.add(vec2(x,y))).toVar(),land=(x:number,y:number)=>{const v=lieAt(x,y);return v.y.add(v.z)},kind=lieAt(0,0).w.toVar()
     const here=land(0,0).toVar(),deep=loadAt(snow as unknown as GpuTexture,cell).x.toVar(),lies=here.add(deep).toVar(),gx=land(3,0).sub(land(-3,0)).div(6*CELL),gz=land(0,3).sub(land(0,-3)).div(6*CELL)
-    // Where it ends at a wall its last corner stands inside the wall, as high as the snow before it.
-    If(deep.lessThan(.004),()=>{
-      const beside=(x:number,y:number)=>{const d=loadAt(snow as unknown as GpuTexture,cell.add(vec2(x,y))).x.toVar(),high=land(x,y).add(d);return select(d.greaterThan(.02).and(high.lessThan(here.add(.02)).or(high.lessThan(here.add(d)))),high,-1e4)}
-      const next=max(max(beside(1,0),beside(-1,0)),max(max(beside(0,1),beside(0,-1)),max(max(beside(1,1),beside(-1,-1)),max(beside(1,-1),beside(-1,1))))).toVar()
-      If(next.greaterThan(-1e3).and(abs(next.sub(here)).greaterThan(.12)),()=>{lies.assign(next)})
+    // Where it ends at a wall its last corner stands inside the wall, as high as the snow before it. On the rim of a step that is the snow
+    // below, so that it runs level into the stone.
+    If(kind.lessThan(-.5).and(kind.greaterThan(-1.5)),()=>{
+      const low=float(1e4).toVar(),top=float(-1e4).toVar()
+      for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]] as const){
+        const d=loadAt(snow as unknown as GpuTexture,cell.add(vec2(x,y))).x.toVar(),level=land(x,y).add(d).toVar()
+        If(d.greaterThan(.02),()=>{low.assign(min(low,level));top.assign(max(top,select(level.lessThan(here.add(d).add(.02)),level,-1e4)))})
+      }
+      const next=select(kind.lessThan(-1.1),low,top)
+      If(abs(next).lessThan(1e3),()=>{lies.assign(next)})
     })
     lean.assign(vec2(clamp(gx,-.5,.5),clamp(gz,-.5,.5)))
     // The coarse part goes under the fine one, and both sink out of sight where the field ends.
@@ -246,8 +276,38 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   })()
   Object.assign(material,{name:'Snow of the storm',roughness:.93,metalness:0})
 
+  /** The snow on the upper side of a step: one height cannot hang over an edge, so there a sheet of its own runs on past it and bends down. Everywhere
+   * else it hides just below the rest. */
+  const lip=new SheenMaterial(light=>{
+    light.indirectDiffuse.mulAssign(streetFill(u,place))
+    snowFill(light,one,u)
+    addLamplight(light,place,vec3(0,1,0))
+  })
+  const upon=varyingProperty('float','driftUpon'),bends=varyingProperty('vec2','driftBends')
+  lip.positionNode=Fn(()=>{
+    const cell=corners(one),p=cell.add(.5).mul(CELL).toVar(),ground=loadAt(lie as unknown as GpuTexture,cell).toVar(),edge=loadAt(steps as unknown as GpuTexture,cell).toVar()
+    const here=ground.y.add(ground.z).toVar(),lies=here.add(loadAt(snow as unknown as GpuTexture,cell).x).sub(.02).toVar(),full=min(blizzard.deep.mul(.6),.12).mul(grain(p,.9).x.mul(.5).add(.75)).toVar()
+    upon.assign(edge.x.mul(step(.012,full)))
+    bends.assign(edge.zw.mul(edge.x.oneMinus()).mul(1.6))
+    If(edge.x.greaterThan(0),()=>{
+      // As deep as what lies beside it, also at the foot of a fence.
+      const beside=([[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]] as const).map(([x,y])=>loadAt(snow as unknown as GpuTexture,cell.add(vec2(x,y))).x).reduce<F>((a,b)=>max(a,b),float(0)).add(.004)
+      const over=here.add(edge.y).add(mix(-.05,max(full,min(beside,.3).mul(smoothstep(.55,.72,edge.x))),smoothstep(.22,.56,edge.x)))
+      lies.assign(over)
+    })
+    place.assign(vec3(p.x,lies,p.y))
+    return place
+  })()
+  lip.normalNode=normalize(cameraViewMatrix.mul(vec4(bends.x.add(grain(place.xz,.21).x.sub(.5).mul(.3)),1,bends.y.add(grain(place.xz,.21).y.sub(.5).mul(.3)),0)).xyz)
+  lip.colorNode=Fn(()=>{
+    const p=place.xz
+    Discard(upon.lessThan(grain(p,.7).x.mul(.13).add(grain(p,.12).y.mul(.05)).add(.28)))
+    return vec3(...SNOW).mul(grain(p,.03).x.mul(.05).add(grain(p,1.1).y.mul(.05)).add(.93)).mul(mix(vec3(1),vec3(.62,.69,.79),smoothstep(.2,1.1,bends.length())))
+  })()
+  Object.assign(lip,{name:'Snow over an edge',roughness:.93,metalness:0,side:T.DoubleSide})
+
   /** Squares around the eye, fine ones close by and coarse ones beyond, with their gap in the second number of each corner. */
-  function squares(){
+  function squares(whole=true){
     const place:number[]=[],index:number[]=[]
     const lay=(half:number,gap:number,hole:number)=>{
       const start=place.length/3,row=half*2+1
@@ -259,7 +319,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
       }
     }
     lay(144,1,0)
-    lay(127,4,34)
+    if(whole)lay(127,4,34)
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(place,3))
     g.setAttribute('normal',new T.Float32BufferAttribute(place.map((_,n)=>n%3===1?1:0),3))
@@ -268,6 +328,9 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   }
   const mesh=new T.Mesh(squares(),steady(material))
   Object.assign(mesh,{name:'Kinokset',frustumCulled:false,matrixAutoUpdate:false,receiveShadow:true,visible:false})
+  const edge=new T.Mesh(squares(false),steady(lip))
+  Object.assign(edge,{name:'Lipat',frustumCulled:false,matrixAutoUpdate:false,receiveShadow:true})
+  mesh.add(edge)
   let left=0,age=0,last=0,whole=false
   /** Who drove here before the eye came. */
   const earlier:Passer[]=[]
@@ -328,7 +391,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
       if(n)display.compute(show)
     },
     clear(){earlier.length=0;known.value=0;last=0;mesh.visible=false},
-    dispose(){look.dispose();move.dispose();show.dispose();lie.dispose();snow.dispose();for(const map of tops){map.dispose();map.depthTexture.dispose()}mesh.geometry.dispose();material.dispose();mesh.removeFromParent()},
+    dispose(){look.dispose();move.dispose();show.dispose();lie.dispose();steps.dispose();snow.dispose();for(const map of tops){map.dispose();map.depthTexture.dispose()}mesh.geometry.dispose();material.dispose();edge.geometry.dispose();lip.dispose();mesh.removeFromParent()},
   }
 }
 export type Drifts=ReturnType<typeof createDrifts>

@@ -82,9 +82,9 @@ export function crusted(p: V3, along: F, flat: F, normal: V3) {
   const pushed = smoothstep(0, 0.42, length(vec2(p.x.mul(0.8), p.y.sub(0.84)))).oneMinus().mul(ends).mul(step(0.76, p.y)).toVar();
   const splash = max(stuck(0.037, pushed.mul(0.75)), max(stuck(0.021, pushed.mul(0.8)), stuck(0.011, pushed.mul(0.7))));
   const ledge = smoothstep(0.35, 0.7, normal.y).mul(smoothstep(0.12, 0.3, grain(p.xz.mul(vec2(9, 7))).add(fine.mul(0.25)))).toVar();
-  // In a snowstorm it drives into the snow: a white beard under the lamps, torn upwards, and patches wherever the face holds them.
-  const storm = smoothstep(0, 0.12, blizzard.deep).toVar(), face = p.y.sub(0.95).mul(0.62).add(lump.sub(0.5).mul(0.75)).add(broad.sub(0.5).mul(0.35)).add(fine.sub(0.5).mul(0.3));
-  const beard = smoothstep(0.1, -0.08, face.sub(storm.mul(0.3))).mul(ends).mul(storm).toVar();
+  // In a snowstorm it drives into the snow: a white beard under the lamps, thin at its upper rim.
+  const storm = smoothstep(0, 0.12, blizzard.deep).toVar(), face = p.y.sub(0.95).mul(0.62).add(lump.sub(0.5).mul(0.2)).add(broad.sub(0.5).mul(0.3)).add(fine.sub(0.5).mul(0.05));
+  const beard = smoothstep(0.16, -0.14, face.sub(storm.mul(0.3))).mul(ends).mul(storm).toVar();
   const cover = max(max(max(crust, clods.mul(0.8)).mul(flat), max(splash, ledge)), beard).mul(roofSnow).clamp(0, 0.96);
   // Thrown slush is brown behind a wheel and grey elsewhere. On a ledge and before the nose the snow stays nearly white.
   const slush = mix(vec3(0.42, 0.415, 0.405), vec3(0.22, 0.195, 0.17), near.mul(0.6).add(broad.mul(0.3))).mul(lump.mul(0.35).add(fine.mul(0.25)).add(0.7));
