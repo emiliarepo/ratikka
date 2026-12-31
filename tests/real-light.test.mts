@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Vector3} from 'three'
 import {growLump} from '../web/render/optics/lumps.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
-import {allAround,bodiesOf,joinTrees} from '../web/render/real/near.js'
+import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
 import {opened} from '../web/render/real/meter.js'
 import {Still} from '../web/scene/still.js'
 import {parcels,type RealLight} from '../web/render/real/index.js'
@@ -138,4 +138,19 @@ test('the card gets the work in small parcels that leave no row out',()=>{
     for(let i=1;i<all.length;i++)assert.equal(all[i][0],all[i-1][0]+all[i-1][1])
     assert.equal(all.at(-1)![0]+all.at(-1)![1],Math.min(high,row+rows))
   }
+})
+
+test('the dome of the sky and what writes no colour keep no sun from the city',()=>{
+  const dome=Object.assign(new MeshBasicMaterial(),{vertexNode:{}}),scene=town(),before=allAround(scene,[],new Vector3(0,2,0)).length
+  assert.ok(hidden(dome)&&hidden(new MeshBasicMaterial({colorWrite:false}))&&hidden(new MeshLambertMaterial({polygonOffset:true})))
+  assert.ok(!hidden(stone)&&!hidden(Object.assign(new MeshBasicMaterial(),{vertexNode:null})))
+  scene.add(new Mesh(new BoxGeometry(900,900,900),dome))
+  scene.updateMatrixWorld(true)
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,before)
+})
+
+test('in a lit room the photograph opens as the game does',()=>{
+  const dim=Float32Array.from({length:4000},(_,i)=>[.06,.2,.4,5][i%4])
+  assert.ok(opened(dim).gain>1.35)
+  assert.equal(Math.round(opened(dim,1).gain*100),110)
 })

@@ -128,3 +128,14 @@ test('a face of the tunnel looks the way it was told, whichever way its corners 
     assert.ok(b.sub(a).cross(c.sub(a)).dot(new Vector3().fromBufferAttribute(normal,0))>0)
   }
 })
+
+test('white tiles give back more light than plaster, stone and wood',()=>{
+  const root=new Group(),scene=new Group()
+  scene.add(root)
+  const box={x:0,z:0,cos:1,sin:0,u:5,v:5,low:0,high:3,sources:[{at:[0,2.9,0],ink:[1,1,1]}]} as const
+  const mean=(room:Parameters<typeof lightRooms>[0][number])=>{
+    const back=lightRooms([room],root)
+    try{return roomRows({x:0,z:0}).rows[12]!}finally{back()}
+  }
+  assert.ok(mean({...box,keeps:.8})>mean(box)*2.5)
+})

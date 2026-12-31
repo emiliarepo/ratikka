@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mains,mainsAt} from '../mains.js'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,bool,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {MOVING,WINDOW} from '../gpu/lamplight.js'
 import {lanternLight} from '../gpu/street-pool.js'
@@ -11,7 +11,7 @@ import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import {brightOf,comfortable,darkOf,exposure,metered} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
-import {WHITE,whiteIn} from '../film.js'
+import {LAMPS,WHITE,whiteIn,whiteOf} from '../film.js'
 import {vaultAt} from '../overcast.js'
 import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
@@ -144,7 +144,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return seen
   }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
-  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F)=>{
+  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3})=>{
     const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar()
     If(found.greaterThanEqual(0),()=>{
       const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
@@ -165,7 +165,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
       })
       seen.assign(light.mul(albedo))
-    }).ElseIf(d.y.lessThan(.35),()=>{
+    // No way out of a room leads to the roofs of the city. Its windows are among its lamps.
+    }).ElseIf(lost?lost.inside:bool(false),()=>{if(lost)seen.assign(lost.light)}).ElseIf(d.y.lessThan(.35),()=>{
       // Beyond the triangles only the heights from above are known.
       const t=float(reach).toVar()
       Loop(10,()=>{
@@ -358,12 +359,12 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         sum.addAssign(vec2(log2(light.mul(shown).clamp(.004,1.5)),1).mul(counts))
       })
       const mean=exp2(sum.x.div(max(sum.y,1))),lid=sky.u.lid
-      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid)),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
+      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid),eyeInRoom),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
     })
     // In a room the eye gets used to the colour of its lamps as well, though not all the way: white plaster stays a little warm.
     if(initialLevel.passes===3)If(eyeInRoom.greaterThan(0),()=>{
       const rooms=roomLights(),room=rooms.of(eyeAt).toVar()
-      If(room.greaterThanEqual(int(0)),()=>{white.assign(mix(white,whiteIn(rooms.mean(room,dome(vec3(0,1,0))),WHITE[0]),eyeInRoom))})
+      If(room.greaterThanEqual(int(0)),()=>{white.assign(mix(white,whiteOf(rooms.mean(room,dome(vec3(0,1,0))),LAMPS),eyeInRoom))})
     })
     const held=eye.element(int(0))
     held.assign(mix(held,vec4(wanted,white),pace))
