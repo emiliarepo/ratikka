@@ -35,7 +35,8 @@ const GRADES=[
   {drawn:ultraShare,scale:1.6,taps:12,steps:24,windows:true,far:16,gather:20,reach:9,near:2,smear:16}] as const
 
 /** How much further the film of Ultra opens below a closed sky, and the eye in the street below it once more. The sky is the brightest thing in the
- * picture and close to white, and so are white walls, as in a photograph of a bright grey day. */
+ * picture and close to white, and so are white walls, as in a photograph of a bright grey day. Over snow a camera does neither: there the sky is a
+ * middle grey of 165 to 230, and fresh snow gets 0.7 to 1.3 times its light. */
 const GREY_DAY=.4,SOFT=.2
 /** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey and not black. */
 const DRY=1.25
@@ -294,8 +295,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.sunny.value=active&&sky.u.sunBright.value>.02?1:0
       // Snow and air full of ice are as bright as the sky, so an eye that looks towards the low sun closes further. Such air is dry and holds hardly any haze.
       const ice=frost.value*sky.u.sunBright.value*fade
-      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)*(1+(DRY-1)*dry)
-      u.soft.value=1+SOFT*closed
+      const bare=closed*(1-sky.u.snow.value)
+      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*bare)*(1+(DRY-1)*dry)
+      u.soft.value=1+SOFT*bare
       u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
