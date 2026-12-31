@@ -16,6 +16,20 @@ export const shoulderOf=({form,age,girth,shoulders=0}:Look)=>(age<12?.137:lerp(.
 const TORSO=hip[1]
 export const SHOULDER=.401
 
+// Two muscles descend from the skull and spread into the shoulders.
+// Both the fitted shirts and the sculpted coats expose this same slope.
+export function neckVertex(clay:Clay,p:XYZ,skin:Ink,tone:number,bone:Skin){
+  const [x,y,z]=p
+  if(z>-.018&&y>1.44){
+    const back=ease((z+.018)/.035),rise=ease((y-1.44)/.034),high=ease((y-1.485)/.042)
+    const spread=back*rise*(1-high)
+    const ridge=bump(Math.abs(x),.019+.013*ease((1.5-y)/.05),.014)-bump(x,0,.017)
+    p=[x*(1+.09*spread*ease((1.5-y)/.04)),y,z+.0034*spread*ridge]
+    tone+=.095*spread*ridge-.23*back*high
+  }
+  return clay.vertex(p,shade(skin,tone),bone)
+}
+
 // Height above the hips, half width, front and back.
 const broad=curve([[.505,.062,.052,.064],[.478,.108,.06,.076],[.448,.155,.075,.092],[.4,.166,.099,.107],[.34,.164,.117,.112],[.28,.153,.115,.108],
   [.2,.137,.107,.099],[.1,.131,.102,.091],[.02,.15,.106,.104],[-.05,.165,.105,.118],[-.11,.165,.102,.12]])
@@ -472,7 +486,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
             const z=lerp(z0,-r*front-.031,t)+.008*back*Math.max(0,-front)
             const p:XYZ=[x,TORSO+y,z-.004*tendon-.002*front+.004*pit]
             const tone=.87-.14*ease((y-.51)/.058)+.11*tendon-.36*pit
-            const v=clay.vertex(p,shade(skin,tone),joint(y-.505,.045,bones.torso,bones.neck,bones.head))
+            const v=neckVertex(clay,p,skin,tone,joint(y-.505,.045,bones.torso,bones.neck,bones.head))
             return clay.comb(v,[side,0,-front],ease((.54-y)/.026)*ease(front))
           })
           return cols.map((_,i)=>row[Math.floor(i/2)])
@@ -647,8 +661,9 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       const a=i*2*Math.PI/m,t=(y-.45)/.1,r=w*(1+.1*bump(t,.08,.28)-.09*bump(t,.58,.3)+(portrait?-.22*ease((y-.54)/.08):.08*bump(t,.99,.25)))
       const apple=look.form<.5&&look.age>15?.005*bump(y,.515,.012)*bump(Math.sin(a),0,.3)*Math.max(0,Math.cos(a)):0
       const slack=mature*bump(y,.55,.045)*Math.max(0,Math.cos(a))
-      const v=clay.vertex([r*Math.sin(a),TORSO+y-.006*slack,-(r+apple+.006*slack)*Math.cos(a)*1.04+lerp(.01,portrait?-.032:-.016,Math.min(1,t))],shade(skin,portrait?.86-.14*ease((y-.51)/.058):y>.53?.72:.9),
-        joint(y-.505,.045,bones.torso,bones.neck,bones.head))
+      const p:XYZ=[r*Math.sin(a),TORSO+y-.006*slack,-(r+apple+.006*slack)*Math.cos(a)*1.04+lerp(.01,portrait?-.032:-.016,Math.min(1,t))]
+      const bone=joint(y-.505,.045,bones.torso,bones.neck,bones.head)
+      const v=portrait?neckVertex(clay,p,skin,.86-.14*ease((y-.51)/.058),bone):clay.vertex(p,shade(skin,y>.53?.72:.9),bone)
       // Where the two surfaces meet, the exposed chest inside a
       // round collar and the throat need the same outward normals.
       if(portrait&&cut.collar==='round'&&y<.55)clay.comb(v,[Math.sin(a),0,-Math.cos(a)],ease((.55-y)/.04))

@@ -61,7 +61,7 @@ test('all twelve skin tones keep their hue and saturation under blue sky and war
 })
 
 test('ceiling strips light the cheek above the jaw while daytime fill stays even',()=>{
-  const receive=(level:number,up:number)=>valueOf(ceilingLight(float(level),float(up)))[0]
+  const receive=(level:number,up:number)=>valueOf(ceilingLight(float(level),float(up),float(1),float(1.55)))[0]
   for(const up of [-1,0,1])assert.equal(receive(.19,up),1)
   const jaw=receive(.74,-.55),cheek=receive(.74,0),brow=receive(.74,.55)
   assert.ok(jaw>.2&&jaw<cheek*.6&&cheek<1&&brow>1&&brow<1.4)
@@ -191,4 +191,17 @@ test('the exposed neck inside a round collar takes the same light as the face',(
     found++
   }
   assert.ok(found>=12)
+})
+
+test('overhead strips leave detail on a raised hand without dimming a cheek or sleeve',()=>{
+  const receive=(up:number,skin:number,y:number,level=.74)=>valueOf(ceilingLight(float(level),float(up),float(skin),float(y)))[0]
+  for(const up of [-1,-.5,0,.5,1]){
+    const face=receive(up,1,1.55)
+    assert.equal(receive(up,0,.86),face)
+    assert.equal(receive(up,1,.86,.19),1)
+    if(up<=0)assert.equal(receive(up,1,.86),face)
+  }
+  const hand=receive(1,1,.86)
+  assert.ok(hand>receive(0,1,.86)&&hand<1,`upward hand takes ${hand} times the light`)
+  assert.ok(receive(.6,1,1.09)<hand)
 })
