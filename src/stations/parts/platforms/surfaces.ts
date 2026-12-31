@@ -40,10 +40,10 @@ export const laidBricks=Fn(()=>{
 })() as V3
 
 /** Concrete as it came out of the boards. */
-export const rawConcrete=Fn(()=>{
+export const rawConcrete=(shade=.93)=>Fn(()=>{
   const p=positionLocal,cloud=grain3(p.mul(.8)).mul(.34).add(grain3(p.mul(vec3(4,2.1,4))).mul(.24)).add(.7)
   const pore=one.sub(step(speck(floor(vec2(p.x.add(p.z),p.y.add(p.x.sub(p.z))).mul(75))),.045).mul(.4).mul(near(.02)))
-  return painted.mul(vec3(.93,.92,.91)).mul(cloud).mul(pore)
+  return painted.mul(shade).mul(vec3(1,.99,.98)).mul(cloud).mul(pore)
 })() as V3
 
 /** A round column in a sheet of brushed steel. Its brush smears every lamp up and down, so that only the direction along the floor counts.

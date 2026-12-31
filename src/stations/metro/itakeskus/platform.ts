@@ -478,10 +478,10 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
       }
       const back=west?g-.84:g
       band(left,right,left+.732,right+.732,0xa99e90,slab)
-      band(left+.732,right+.732,left+.823,right+.823,0xeaae45,b)
+      band(left+.732,right+.732,left+.823,right+.823,0xdd9a2e,b)
       band(left+.823,right+.823,left+.84,right+.84,0xffedc1,b)
       if(west){
-        band(back,back,g-.732,g-.732,0xeaae45,b)
+        band(back,back,g-.732,g-.732,0xdd9a2e,b)
         band(g-.732,g-.732,g,g,0xa99e90,slab)
       }
       const row=(v:number,j:number)=>v+.84+(back-v-.84)*j/strips
@@ -496,7 +496,7 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
     }
     if(deck!==b){
       finish.push(yield* deck.finishing(group))
-      const floor=ultra&&dressLast(group,Fn(()=>trodden(painted.mul(.93),8).add(carriageLight()))() as ReturnType<typeof trodden>)
+      const floor=ultra&&dressLast(group,Fn(()=>trodden(painted.mul(.64),8).add(carriageLight()))() as ReturnType<typeof trodden>)
       if(floor instanceof Mesh)decks.push(floor)
     }
   }
@@ -610,7 +610,7 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
     finish.push(yield* labels.finishing(group),()=>plate.dispose())
   }
   if(slab!==b)finish.push(yield* slab.finishing(group))
-  if(ultra&&slab!==b)dressLast(group,rawConcrete)
+  if(ultra&&slab!==b)dressLast(group,rawConcrete(.66))
   if(wall!==b)finish.push(yield* wall.finishing(group))
   if(ultra&&wall!==b)dressLast(group,laidBricks)
   if(sheet){

@@ -146,7 +146,7 @@ export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:Pl
     const bounce=returnLight.add(strip).add(spill).mul(aisle.mul(.91).add(.09)).toVar()
     if(floor)return (ultra?trodden(painted.mul(vec3(1.12,1.16,1.2)),8):painted).mul(bounce).mul(.59).add(carriageLight())
     if(ultra&&kind==='rock')bounce.addAssign(vec3(.23,.21,.185).mul(smoothstep(3.3,4.4,h)))
-    const surface=!ultra||kind==='plain'?painted:kind==='rock'?rawConcrete:glazed(kind,vec2(along,beside),h,3.527,axis,(at,blur)=>{
+    const surface=!ultra||kind==='plain'?painted:kind==='rock'?rawConcrete():glazed(kind,vec2(along,beside),h,3.527,axis,(at,blur)=>{
       const lamp=strips(at.x,abs(at.y)),far=lamp.dx.pow2().add(lamp.dz.pow2())
       return exp(far.div(blur.mul(blur)).negate()).mul(float(.12).div(blur)).mul(2.2)
     })
