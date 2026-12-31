@@ -110,8 +110,8 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
         wallBay(solid,windows,x,w,top,half+3.76,side)
         if(named(x)&&top>3&&w>2.4){
           const v=side*(half+3.69)
-          box(mid,1.33,side*(half+3.705),2.36,.54,.02,0x15171a)
-          boards.face([mid+side*1.15,1.36,v],[mid-side*1.15,1.36,v],.48,'')
+          box(mid,1,side*(half+3.705),2.36,.54,.02,0x15171a)
+          boards.face([mid+side*1.15,1.03,v],[mid-side*1.15,1.03,v],.48,'')
         }
         continue
       }
