@@ -940,7 +940,8 @@ export function createGround(u:GroundUniforms){
         return select(m.lessThan(3.5).or(among(m,14,15)),1,0)
       }
       // Snow lies thicker than the kerb, so its rim wanders over the hard edge.
-      const g4=groundUV.add(.5).add(mineral.gb.sub(.5).mul(2.4)).toVar(),g5=ivec2(floor(g4)).toVar(),f=fract(g4).toVar()
+      // On the lower steps a path is so narrow that so wide a wander would leave its edge bare for metres.
+      const g4=groundUV.add(.5).add(mineral.gb.sub(.5).mul(initialLevel.compact||cleared?2.4:select(id.equal(9),.8,2.4))).toVar(),g5=ivec2(floor(g4)).toVar(),f=fract(g4).toVar()
       const h=f.mul(f).mul(float(3).sub(f.mul(2))).toVar(),corner=(x:number,y:number)=>bedAt(g5.add(ivec2(x,y)))
       const bed=mix(mix(corner(0,0),corner(1,0),h.x),mix(corner(0,1),corner(1,1),h.x),h.y).toVar()
       If(vegetation,()=>{
@@ -950,10 +951,10 @@ export function createGround(u:GroundUniforms){
         const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
         // Where people walk the snow of the verge ends in a torn rim. A road keeps its kerb.
         const rim=initialLevel.compact||cleared?null:select(walked.greaterThan(.5).and(id.greaterThan(5.5)),1,0).toVar()
-        const depth=rim?bed.add(torn.mul(mix(.55,.8,rim))).add(speck.sub(.5).mul(.3).add(fines.r.sub(.5).mul(.22)).mul(rim)).toVar():null
-        const spill=(depth&&rim?smoothstep(mix(.5,.24,rim),mix(1.02,.36,rim),depth).mul(mix(.85,1,rim)):smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85)).toVar()
+        const depth=rim?bed.add(torn.mul(mix(.55,.8,rim)).add(speck.sub(.5).mul(.3).add(fines.r.sub(.5).mul(.22)).mul(rim)).mul(mix(1,bed.mul(4).min(1),rim))).toVar():null
+        const spill=(depth&&rim?smoothstep(mix(.5,.17,rim),mix(1.02,.27,rim),depth).mul(mix(.85,1,rim)):smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85)).toVar()
         // Snow stands a few centimetres above the path and shades its edge.
-        if(depth&&rim)albedo.mulAssign(smoothstep(.02,.24,depth).mul(rim).mul(smoothstep(24,60,reach).oneMinus()).mul(-.34).add(1))
+        if(depth&&rim)albedo.mulAssign(smoothstep(.01,.17,depth).mul(rim).mul(smoothstep(24,60,reach).oneMinus()).mul(-.34).add(1))
         If(spill.greaterThan(.01),()=>{
           // The square of earth round a street tree is too small to spill over.
           // A verge also has a bed further along its edge.
@@ -972,7 +973,7 @@ export function createGround(u:GroundUniforms){
           }else if(rim)If(id.equal(9).not(),()=>{spill.mulAssign(along(g5))})
           else spill.mulAssign(along(g5))
         })
-        albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.2).add(.86)),spill))
+        albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.2).add(rim?mix(.86,.98,rim):.86)),spill))
         lies.assign(max(lies,spill.mul(u.snow)))
         if(cleared)look.cover.assign(max(look.cover,spill.mul(u.snow)))
       })

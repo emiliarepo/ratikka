@@ -87,14 +87,14 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     facing.assign(normalize(smooth.sub(vec3(slope.x,0,slope.y))))
     // Snow passes light on from side to side, so its form is a faint shade and never a dark outline on the lawn. These factors multiply, so each stays near one.
     const hollow=smoothstep(-.05,.42,crown.mul(.4).add(lump.z.mul(.35)).add(crumb.z.mul(.25)))
-    shade.assign(hollow.mul(.2).add(.86).mul(facing.y.mul(.2).add(.82)).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.16).add(1)).mul(fine.y.mul(.1).add(.95)))
+    shade.assign(hollow.mul(.2).add(1.02).mul(facing.y.mul(.2).add(.82)).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.16).add(1)).mul(fine.y.mul(.1).add(.95)))
     facing.assign(normalize(facing.add(vec3(0,1.2,0))))
     const low=one.sub(smoothstep(-.01,.1,rise.add(coarse.x.sub(.5).mul(.1)))).mul(.5)
     const specks=smoothstep(.8,.9,coarse.y.mul(.75).add(old.mul(.25))).mul(one.sub(smoothstep(.05,.25,rise))).mul(.35)
     const dirt=max(low,specks).toVar()
     clean.assign(one.sub(dirt))
     // Snow that has lain for days is a little greyer than what covers the lawn.
-    return mix(vec3(...SNOW).mul(old.mul(.14).add(.84)),vec3(.25,.235,.215).mul(coarse.x.mul(.7).add(.62)),dirt)
+    return mix(vec3(...SNOW).mul(old.mul(.12).add(.92)),vec3(.25,.235,.215).mul(coarse.x.mul(.7).add(.62)),dirt)
   })()
   const material=new SheenMaterial(light=>{
     // As on the street beside it: the share of the sky, the lamps, and the shade of the form over both.
