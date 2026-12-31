@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {spend} from '../../../render/panels.js'
 import {signage} from './signs.js'
+import {onMains} from '../../../render/dress.js'
 
 export type Point3 = readonly [number, number, number]
 type Quad = [Point3, Point3, Point3, Point3]
@@ -81,7 +82,7 @@ export function frame(group: T.Group){
       side:T.DoubleSide,depthWrite:false,shininess:62,specular:0x9abdc5})
     panes.forceSinglePass=true
     batch('Eliel · lasi',glass,panes)
-    const panels=new T.MeshBasicMaterial({map:signage()})
+    const panels=onMains(new T.MeshBasicMaterial({map:signage()}))
     batch('Eliel · opasteet',lit,panels)
     return panels
   }

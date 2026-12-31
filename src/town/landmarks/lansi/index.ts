@@ -7,6 +7,7 @@ import {entrance} from './entrance.js'
 import {hall} from './hall.js'
 import {galleries} from './gallery.js'
 import {signs} from './signs.js'
+import {onMains} from '../../../render/dress.js'
 
 export {blocks}
 export const replacedIds=['b794282','b794284'] as const
@@ -20,7 +21,7 @@ export function createLansi(quality=1){
   hall(b)
   galleries(b)
   const metal=paint(),{glass,night}=glazing()
-  const lights=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  const lights=onMains(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
   lights.color.setScalar(.53)
   for(const mesh of [
     b.metal.add(root,metal,'Merialumiini ja teräs',true),

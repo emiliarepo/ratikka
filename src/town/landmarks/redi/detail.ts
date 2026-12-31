@@ -2,7 +2,7 @@ import {drawnPicture} from '../../../render/drawn.js'
 import * as T from 'three'
 import {If,abs,atan,cameraPosition,clamp,cos,diffuseColor,dot,float,floor,fract,fwidth,max,min,mix,normalView,normalWorld,normalize,positionLocal,positionViewDirection,
   positionWorld,reflect,select,smoothstep,step,vec3} from 'three/tsl'
-import {dress} from '../../../render/dress.js'
+import {dress,onMains} from '../../../render/dress.js'
 import {seen} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {spend} from '../../../render/panels.js'
@@ -53,7 +53,7 @@ const shapes=(dusk:ReturnType<typeof number>)=>({
 export function detailKit(group:T.Group,night:ReturnType<typeof number>){
   const matrix=new T.Matrix4(),tint=new T.Color()
   const {bounced,mirrored}=shapes(night),trim=new T.MeshStandardMaterial({roughness:.67})
-  const lit=new T.MeshBasicMaterial({toneMapped:false})
+  const lit=onMains(new T.MeshBasicMaterial({toneMapped:false}))
   const glass=new T.MeshPhongMaterial({transparent:true,opacity:.31,depthWrite:false,
     side:T.DoubleSide,specular:0x9ebdce,shininess:64})
   glass.forceSinglePass=true
@@ -218,7 +218,7 @@ function signMesh(boards:Board[]){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(idx);g.computeVertexNormals()
-  const mesh=new T.Mesh(g,new T.MeshBasicMaterial({map,toneMapped:false}))
+  const mesh=new T.Mesh(g,onMains(new T.MeshBasicMaterial({map,toneMapped:false})))
   mesh.name='Kalasatama – Fiskehamnen'
   return mesh
 }

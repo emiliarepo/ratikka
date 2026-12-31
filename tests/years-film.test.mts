@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Scene,Vector2} from 'three'
 import {uniform} from 'three/tsl'
-import {levels} from '../web/render/levels.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {YearPlayer} from '../web/scene/year/index.js'
 
 const noop=()=>{}
@@ -35,17 +35,31 @@ function journey(){
   const ground={meta:{bounds:[-1e5,-1e5,1e5,1e5],sea:0},tiles:new Map([[tile.key,tile]]),surface:()=>({y:4.3,kind:'grass'})}
   const thing=(name:string)=>{const root=new Group(),mesh=new Mesh(new BoxGeometry(),new MeshLambertMaterial());mesh.name=name;root.add(mesh);return root}
   const layers={buildings:thing('house'),landmarks:thing('church'),objects:thing('lamp'),bridges:thing('Line 4 bridges'),trees:new Group()}
+  const loose=[thing('Windows'),thing('signal lamps')]
   const lens={bird:null as object|null,cut:false,clearance:{crossed:()=>0},eye:camera,frame:noop}
   const behind=()=>false,life={blur:undefined as unknown},u={cloudPhase:uniform(12.5)}
   const stage={camera,lens,scene:new Scene(),sky:{u},routes:{'4-0':route},life,level:levels[levels.length-1],ctx:{season:'winter',weather:'snow',time:33,hour:9},
-    track:{wireLayer:thing('wire'),stops:thing('shelter')},table:{at:()=>[]},screen:{state:{on:true}},
+    homes:()=>loose.slice(0,1),kerbside:()=>loose.slice(1),track:{wireLayer:thing('wire'),stops:thing('shelter')},table:{at:()=>[]},screen:{state:{on:true}},
     city:{ground,layers,changingStreets:false,flora:{makeTile:()=>new Group()}},hold:{busy:false},
     display:{domElement:new Canvas(),behind:behind as unknown,rebind:noop,missed:0,getDrawingBufferSize:(size:Vector2)=>size.set(1280,720)},sound:{suspend:noop,resume:noop,context:noop}}
   const settings={touch:false,fov:62,season:'winter',weather:'snow',volume:0,muted:true,reduced:false}
   const player={game,settings,stage,input:{clear:noop,draw:noop},pages:{hide:noop},hud:{refresh:noop},hidden:false,loading:false,playing:true,stale:false,last:0,save:noop,open:noop}
-  return {game,lens,stage,behind,player:player as unknown as YearPlayer}
+  return {game,lens,stage,behind,loose,player:player as unknown as YearPlayer}
 }
 
+test('windows go with their house and signals with their street, though they are in no layer of the city',async()=>{
+  const usual=levels.indexOf(initialLevel)
+  startGraphics(levels.length-1)
+  const {loose,stage,player}=journey(),film=AgesFilm.at(player,undefined,true),fate=(root:Group)=>root.children[0].userData.fate as number|undefined
+  assert.ok(film)
+  assert.equal(fate(loose[0]),0)
+  assert.ok(fate(loose[1])!>1900)
+  assert.equal(stage.city.layers.landmarks.children[0].userData.built,1912,'a tower far away has a year too')
+  await film.action('escape')
+  assert.equal(fate(loose[0]),undefined)
+  assert.equal(stage.city.layers.landmarks.children[0].userData.built,undefined)
+  startGraphics(Math.max(0,usual))
+})
 test('the years, whole or cut short, leave the journey and the street as they were',async()=>{
   for(const [step,until] of [[1/15,99],[1/60,99],[1/30,14]] as const){
     const {game,lens,stage,behind,player}=journey(),before=structuredClone({traffic:game.traffic,train:game.train,clock:game.clock})

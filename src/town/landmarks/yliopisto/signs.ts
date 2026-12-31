@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {drawnPicture} from '../../../render/drawn.js'
 import {D,point} from '../../buildings/vuorikatu.js'
+import {onMains} from '../../../render/dress.js'
 
 export function campusSigns(group:T.Group,lit:T.MeshBasicMaterial[],textures:T.Texture[]){
   function paint(w:number,h:number,draw:(g:CanvasRenderingContext2D,w:number,h:number)=>void){
@@ -10,7 +11,7 @@ export function campusSigns(group:T.Group,lit:T.MeshBasicMaterial[],textures:T.T
     return map
   }
   function panel(u:number,v:number,y:number,w:number,h:number,angle:number,map:T.CanvasTexture){
-    const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide})
+    const mat=onMains(new T.MeshBasicMaterial({map,side:T.DoubleSide}))
     const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat)
     mesh.position.set(...point(u,y,v));mesh.rotation.y=Math.PI+angle+.05
     group.add(mesh);lit.push(mat)
