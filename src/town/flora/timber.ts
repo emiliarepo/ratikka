@@ -14,6 +14,8 @@ export const RINGS=[0,9,20,45,72,140] as const
 /** Which copies throw shadows, and the metres from the eye beyond which the lighter of them is enough. */
 export const CAST=4,CAST_FAR=5,CASTS=26
 export const PIXEL=.00062
+/** A tree lower than this many metres is as fine in the picture as a tall one further away. */
+export const SMALL=7.5
 /** Metres around the eye in which a dense wood spares nothing. */
 export const BESIDE=8
 const TALL=15

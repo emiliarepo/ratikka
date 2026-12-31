@@ -6,7 +6,7 @@ import type {Season} from './atlas.js'
 import {bareReach,sparing,type FloraUniforms} from './shader.js'
 import {GLIMPSED,SHADE} from '../../render/shadows.js'
 import {initialLevel} from '../../render/levels.js'
-import {BESIDE,CAST,CASTS,CAST_FAR,RINGS} from './timber.js'
+import {BESIDE,CAST,CASTS,CAST_FAR,RINGS,SMALL} from './timber.js'
 import type {WoodMaterial} from './wood.js'
 import {PortraitMaterial,createAlbum,easel} from './far.js'
 
@@ -110,12 +110,12 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   const caster=(d:number)=>d<CASTS+STEP+1?CAST:CAST_FAR
   /** Never so near that a flat picture stands among the trees beside the eye. */
   const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,bareReach()*(sparing()/k)**.7)
-  /** How much to spare so that these trees, by species and distance, do not have too many triangles. */
-  function spared(trees:readonly (readonly [id:number,d:number])[]){
+  /** How much to spare so that these trees, by species, distance and how much coarser a small one may be, do not have too many triangles. */
+  function spared(trees:readonly (readonly [id:number,d:number,fine:number])[]){
     let k=sparing()
     for(;k<DENSE*sparing();k*=1.12){
       let sum=0
-      for(const [id,d] of trees)if(d<endOf(k)+STEP)sum+=triangles(id,copy(d,k))+triangles(id,caster(d))
+      for(const [id,d,fine] of trees)if(d<endOf(k)+STEP)sum+=triangles(id,copy(d,k*fine))+triangles(id,caster(d))
       if(sum<most())break
     }
     return k
@@ -135,7 +135,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     reach.value=endOf(spare.value)
     if(!stale&&far<STEP*STEP&&Math.abs(spare.value-built)<EASE*5)return
     lastX=x;lastZ=z;stale=false
-    const near:[Stand,number,number][]=[],trees:[number,number][]=[]
+    const near:[Stand,number,number,number][]=[],trees:[number,number,number][]=[]
     for(const stand of stands){
       if(!grown.has(stand.id+':0'))continue
       // A tile hangs in the city a little after it was made.
@@ -144,8 +144,9 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       for(let i=0;i<stand.seeds.length;i++){
         const d=Math.hypot(array[i*16+12]-x,array[i*16+14]-z)
         if(d>bareReach()+STEP)continue
-        near.push([stand,i,d])
-        trees.push([stand.id,d])
+        const fine=Math.min(2.5,Math.max(1,SMALL/Math.max(1,Math.hypot(array[i*16+4],array[i*16+5],array[i*16+6]))))
+        near.push([stand,i,d,fine])
+        trees.push([stand.id,d,fine])
       }
     }
     wanted=spared(trees)
@@ -153,10 +154,10 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     if(!(far<40**2)){spare.value=wanted;reach.value=endOf(wanted)}
     built=spare.value
     const found=new Map<string,[Stand,number][]>()
-    for(const [stand,i,d] of near){
+    for(const [stand,i,d,fine] of near){
       if(d>reach.value+STEP)continue
       const own=formOf(stand.id,stand.seeds[i]),form=grown.has(stand.id+':'+own)?own:0
-      for(const ring of initialLevel.deep?[copy(d,built),caster(d),GLIMPSE]:[copy(d,built),caster(d)]){
+      for(const ring of initialLevel.deep?[copy(d,built*fine),caster(d),GLIMPSE]:[copy(d,built*fine),caster(d)]){
         const key=stand.id+':'+form+':'+ring,list=found.get(key)
         if(list)list.push([stand,i])
         else found.set(key,[[stand,i]])
