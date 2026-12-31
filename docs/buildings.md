@@ -66,7 +66,7 @@ The client plans openings from the visible wall triangles in `src/town/buildings
 - A generated door can have its sill raised on a shallow, nearly level rise of 10–22 cm. Beyond a 41 cm step, look for a level landing in the same bay or along the same wall. Try a 96 cm single door if the double door cannot fit. Keep fitted entrances and the street slope.
 - Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step. A shop leaves out any opening that a station cuts in its wall, such as a Metro door (`visibleStreetRows`).
 - A house with a model of its own can leave its street front to the city. List it in `shopWalls` (`src/town/landmarks/replacements.ts`) with its outline and the height up to which the wall is free. It then gets shops and a front door by the same rules as any other house, and its windows can use `cityGlass`. Phones keep the plain painted front.
-- No house has the same invented shop twice while another one is free.
+- No house has the same invented shop twice while another one is free, and a name of the inner city returns after eighty metres at the earliest ([names.ts](../src/town/buildings/shopfronts/names.ts)).
 
 Packed heights cannot reveal a buried garage, a planted roof or an outside stair. Counts from the audits describe generated openings, never real windows. Distant buildings have no ground heights, so a sill can change as you approach.
 

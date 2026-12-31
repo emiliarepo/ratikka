@@ -24,7 +24,7 @@ export class HushPlan {
   /** Seconds at which the wire is dead and at which it is live again. */
   readonly wire:readonly [from:number,to:number]
   readonly end:number
-  constructor(at:{x:number;z:number},/** Radians. */from:number,seed:number){
+  constructor(at:{x:number;z:number},/** Radians. */from:number,readonly seed:number){
     const roll=random(seed),dark=mix(...DARK,roll()),places:{x:number;z:number;away:number;far:number}[]=[]
     for(const [many,far] of RINGS){
       const turn=roll()*2*Math.PI

@@ -28,6 +28,8 @@ const PAVED=.5
 const PATCHES=3
 // Milliseconds a frame to look where stations have taken the ground.
 const SURVEY=2
+/** Milliseconds a frame to plant the next cell, and with bare ground closer than `SHY` of the reach, where a player would see it. */
+const PLANT=4,HURRY=12,SHY=.7
 /** Metres of bare gravel on each side of the middle of a train track. */
 const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
@@ -377,6 +379,8 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
   let next={key:'',tile:undefined as Tile|undefined,taken:new Uint8Array(0),done:0}
 
   let planting:ReturnType<typeof fill>|undefined
+  // Under the snow stand only the stalks, and none of the low plants. Another season needs every cell anew.
+  let winter=false
 
   function* tracks():Work<TrackMap>{
     // The eye can leave a cell meanwhile. The next one carries on with the same map.
@@ -409,7 +413,7 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
   }
   function* fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>){
     const x=i*CELL,z=k*CELL,cell:Cell={patches:[],x:x+CELL/2,z:z+CELL/2}
-    if(low&&reach.value===REACH){
+    if(low&&!winter&&reach.value===REACH){
       const {paved,gone}=coverOf(tile,i,k,walked,removed(tile),taken),map=yield* tracks()
       // The hedges of a neighbour are asked for too, beyond what the notes of this cell hold.
       cell.low=yield* low.plant(tile,i,k,map(i,k),(px,pz)=>px>=x&&pz>=z&&px<x+CELL&&pz<z+CELL?gone(px,pz)||paved(px,pz)||localSurface(tile,px,pz).y<sea+BANK:false)
@@ -419,7 +423,7 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
     if(!green)return cell
     if(rich){
-      const map=(yield* tracks())(i,k),grown=yield* swardSteps(tile,i,k,coverOf(tile,i,k,walked,removed(tile),taken),map,map.length?railSquares(x,z,map):undefined,GRAVEL)
+      const map=(yield* tracks())(i,k),grown=yield* swardSteps(tile,i,k,coverOf(tile,i,k,walked,removed(tile),taken),map,map.length?railSquares(x,z,map):undefined,GRAVEL,winter)
       if(grown.n)plant(cell,grown.root.slice(0,grown.n*4),grown.kind.slice(0,grown.n*4),boxOf(grown.root,grown.kind,grown.n),grown.n,grown.way.slice(0,grown.n*4))
       return cell
     }
@@ -440,8 +444,7 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
 
   function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,radius:number,season?:Season){
     if(radius!==reach.value){clear();reach.value=radius}
-    // In winter only dry stalks stand out of the snow.
-    const winter=season==='winter'
+    if(winter!==(season==='winter')){clear();winter=!winter}
     group.visible=radius>0&&(rich||!winter)
     low?.show(group.visible&&!winter&&radius===REACH)
     if(!group.visible){clear();return}
@@ -457,8 +460,8 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
     wanted.sort((a,b)=>a[0]-b[0])
     let budget=radius<REACH?1:cells.size?2:Infinity
     const until=cells.size||radius<REACH?performance.now()+SURVEY:Infinity
-    const finish=until===Infinity?Infinity:performance.now()+12
-    for(const [,i,k] of wanted){
+    const began=until===Infinity?Infinity:performance.now()
+    for(const [d,i,k] of wanted){
       if(budget<=0)break
       const tile=active.get(Math.floor((i+.5)*CELL/192)+'_'+Math.floor((k+.5)*CELL/192))?.tile
       if(!tile||aboveReach(tile,i,k,eye.y,radius))continue
@@ -470,6 +473,7 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
       next.done=survey(tile,i,k,removed(tile),next.taken,next.done,until)
       if(next.done<next.taken.length)break
       planting??=fill(i,k,tile,next.taken)
+      const finish=began+(d<radius*SHY?HURRY:PLANT)
       let step=planting.next()
       while(!step.done&&performance.now()<finish)step=planting.next()
       if(!step.done)break

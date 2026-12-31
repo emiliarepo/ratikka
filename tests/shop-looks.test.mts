@@ -8,6 +8,7 @@ import {LIGHTS,buildsOf,looksOf} from '../web/town/buildings/shopfronts/looks.js
 import {NIGHTLONG,FIRST,LONE,PLANS,createHours,firstGlow,glowAt,guarded,named,planOf,spills,trades} from '../web/render/shop-hours.js'
 import {TRADES,tradeOf} from '../web/town/buildings/shopfronts/room.js'
 import {SCRAWLS,scrawlOf} from '../web/town/buildings/shopfronts/atlas.js'
+import {traderAt,traders} from '../web/town/buildings/shopfronts/names.js'
 import {canWrite} from '../web/town/streets/clutter/letters.js'
 
 const kinds=['cafe','clothes','florist','books','hairdresser','restaurant','optician','bakery','shoes','supermarket','shop']
@@ -24,6 +25,12 @@ test('neighbours never share their paint, their light, their letters or what bur
   assert.ok(pub.every(l=>l.cool<.5)&&chemist.every(l=>l.cool>.8))
 })
 
+test('no invented shop stands twice in the same stretch of street',()=>{
+  assert.equal(new Set(traders.map(([,name])=>name)).size,traders.length)
+  for(const [x,z] of [[0,0],[-312,-1007],[4123,-6890]])for(let dx=-75;dx<=75;dx+=3)for(let dz=-75;dz<=75;dz+=3)
+    if(Math.hypot(dx,dz)<78&&Math.max(Math.abs(dx),Math.abs(dz))>9.9)assert.notEqual(traderAt(x,z),traderAt(x+dx,z+dz),`${dx}, ${dz}`)
+  for(let i=0;i<traders.length;i++)assert.notEqual(traders[i][0],traders[(i+1)%traders.length][0],traders[i][1])
+})
 test('a street at nine, at eleven and at three has other windows lit',()=>{
   assert.equal(LIGHTS.length,6)
   // About as many of each kind as there are in the city.

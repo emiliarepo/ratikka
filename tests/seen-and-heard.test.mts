@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Matrix4,PerspectiveCamera,Vector3} from 'three'
 import {Engine} from '../web/audio/engine/engine.js'
-import {things} from '../web/audio/engine/things.js'
+import {lasts,things} from '../web/audio/engine/things.js'
 import {Packer} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import {Suspension} from '../web/core/suspension.js'
@@ -44,8 +44,9 @@ function jump(x:Float32Array){
 test('each thing sounds once, from its side, and begins without a tick',()=>{
   for(const type of things)if(type!=='beeper'&&type!=='rails'&&type!=='pole'){
     const thing=(on:boolean):Placed[]=>on?[{id:7,kind:'thing',type,x:4,y:0,z:1,gain:1,cut:2e4,long:type==='wings'?1.4:.2,pace:5}]:[]
-    const {left,right}=hear(4.5,t=>({view:'walk',placed:thing(t>=1&&t<4)}))
-    const before=energy(right,.4,.9),during=energy(right,1,2),after=energy(right,3.5,4)
+    // An alarm goes on for longer than the others.
+    const over=Math.max(3.5,lasts[type]+1.5),{left,right}=hear(over+1,t=>({view:'walk',placed:thing(t>=1&&t<over+.5)}))
+    const before=energy(right,.4,.9),during=energy(right,1,2),after=energy(right,over,over+.5)
     assert.ok(during>before*4,`${type} ${during/before}`)
     assert.ok(energy(right,1,2)>energy(left,1,2)*1.3,`${type} comes from the right`)
     assert.ok(after<during*.25,`${type} does not begin again`)
