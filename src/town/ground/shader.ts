@@ -233,7 +233,7 @@ export function createGround(u:GroundUniforms){
     // Stones and surfaces meet along lines that were traced as the tile loaded.
     const lines=stones?linesOf(edges,int(dim.x)):undefined,cutLine=float(0).toVar(),beside={away:float(-1).toVar(),along:float(0).toVar(),way:vec2(1,0).toVar()}
     if(lines&&kerb){
-      const creep=grown(p,1.3).mul(.06).add(grown(p,41).sub(.4).mul(.07)).max(0)
+      const creep=grown(p,1.3).mul(.03).add(grown(p,41).sub(.4).mul(.03)).max(0)
       const {joint,line}=settle(lines,groundUV.div(origin.z),{id,second,blend,turf,drainage,kerb},across,down,creep)
       cutLine.assign(joint)
       If(line.known.and(line.level.not()),()=>{
@@ -997,8 +997,8 @@ export function createGround(u:GroundUniforms){
       const edge=turf.add(speck.sub(.5).mul(.15)).add(fines.r.sub(.5).mul(.12)).add(trod.mul(.3))
       const fringe=select(vergeGrass,smoothstep(.31,.45,edge),smoothstep(.47,.6,edge))
       // Along the traced line the grass ends in straw and moss. A dark rim all round would look burnt.
-      const soil=mix(vec3(.172,.143,.063),lines?vec3(.088,.078,.038):vec3(.045,.031,.02),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
-      albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(lines?.65:1).mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+      const soil=mix(vec3(.172,.143,.063),lines?vec3(.088,.078,.038):vec3(.082,.078,.036),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
+      albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(lines?.5:.7).mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
     })
     // The quarter-metre wear map follows the rails. Its channels
     // switch to tyre pressure and footprints when snow settles.
