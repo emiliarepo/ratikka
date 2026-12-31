@@ -1,1 +1,1 @@
-On Ultra, short hair follows the head and fades into the skin above the ears and at the neck.
+On Ultra, short hair follows the head, fades at the ears and neck and falls in finer locks over the forehead. Faces have warmer cheeks and ears, softer highlights and more visible stubble. Yellow work jackets keep their folds in bright sun.

@@ -120,7 +120,7 @@ export function surface(){
   // Leave room for sunlight on the lightest skin. The same pigment
   // goes on exposed arms and hands as under the cap.
   const portrait=initialLevel.crowd===2&&!smallCrowd()
-  const blush=(close?vec3(.054,-.031,-.032):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
+  const blush=(close?vec3(.087,-.049,-.045):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
   const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
   const combed=cos(strands.x.mul(close?1460:840).add(broad.mul(9))).mul(close?.22:.4).mul(seen(close?.0043:.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
   const bumps=pores.mul(close?.000135:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
@@ -135,7 +135,7 @@ export function surface(){
   return {
     tint,worn:close?worn:undefined,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
-    roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(wet.mul(.1)).add(weave.mul(.06)),
+    roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.62:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(wet.mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
     flesh:{skin,hair,warmth,mouth,extraRoll,darkHair:close?darkHair(ink.g,locks).toVar():undefined,complexion:close?bend.negate():undefined,bare:close?smoothstep(-.25,0,stuff):undefined,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,

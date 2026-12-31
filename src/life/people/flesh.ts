@@ -27,8 +27,8 @@ export function skinLight(skin:Node<'float'>,red:Node<'float'>,deep:boolean){
   // there, especially on downward-facing planes lit by paving.
   return {
     sky:mix(vec3(1),deep?vec3(1.79,1.72,1.57):vec3(1.33,1.04,.83),dark),
-    sheen:skin.mul(deep?.67:.76).add(dark.mul(deep?.12:.19)).oneMinus(),
-    sun:skin.mul(.37).add(dark.mul(.28)).oneMinus(),
+    sheen:skin.mul(.76).add(dark.mul(deep?.08:.19)).oneMinus(),
+    sun:skin.mul(deep?.52:.37).add(dark.mul(deep?.18:.28)).oneMinus(),
   }
 }
 

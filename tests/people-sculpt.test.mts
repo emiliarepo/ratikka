@@ -900,6 +900,7 @@ test('the folds beside the nose and the stubble stay close to the colour of the 
     // Colour stores the square root of the linear channel. A cheek
     // may blush, but the crease should not look like different skin.
     const fold=landmark(23,61)
+    assert.ok(grain[landmark(32,32)/2]>.035)
     for(const v of [landmark(43,78),fold,landmark(32,32)]){
       const red=color[v]/color[hand],blue=color[v+2]/color[hand+2]
       const minimum=v===fold&&look.age>55?.87:.91
@@ -932,7 +933,8 @@ test('a sunlit complexion keeps the folds of an older face and a pinker cheek th
   assert.ok(aged[brow]<.94*aged[forehead]&&young[brow]>.97*young[forehead])
   assert.ok(aged[fold]<.94*young[fold]&&aged[fold]>.84*aged[cheek])
   const blush=(v:number)=>aged[v]/aged[v+1]
-  assert.ok(blush(cheek)>1.05*blush(forehead))
+  assert.ok(blush(cheek)>1.09*blush(forehead))
+  assert.ok(blush(landmark(0,81))>1.09*blush(forehead))
 })
 
 test('a child’s cheek shades gradually into the temple on both sides',()=>{
