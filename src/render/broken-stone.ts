@@ -61,6 +61,8 @@ export interface Heap {
   readonly laid:readonly number[][]
 }
 
+/** Metres that every heap fits in, so that a shader can rely on it. */
+const DEEP=.15
 /** How many kinds of stone there are. */
 export const KINDS=12
 /** Pour stones of `from` to `to` metres into a square, one after the other, and look at it from above. */
@@ -119,7 +121,7 @@ export function* heap(size=512,metres=1.28,from=.03,to=.063):Work<Heap>{
   }
   let least=Infinity,most=0
   for(const y of high){least=Math.min(least,y);most=Math.max(most,y)}
-  const depth=most-least,around=blurred(high,size,Math.round(.03*scale)),pixels=new Uint8Array(size*size*4),seen=new Set<number>()
+  const depth=Math.max(DEEP,most-least),around=blurred(high,size,Math.round(.03*scale)),pixels=new Uint8Array(size*size*4),seen=new Set<number>()
   for(let i=0;i<high.length;i++){
     const sunk=Math.min(1,Math.max(0,(around[i]-high[i])/.03)),tone=whose[i]<0?.3:laid[whose[i]][8]
     // A steep face goes on below what the eye of the picture sees.
