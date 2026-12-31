@@ -1440,6 +1440,21 @@ test('the jaw, cheek and chin distinguish four outlines on the same adult',()=>{
   assert.ok(tapered.cheek-tapered.lower>long.cheek-long.lower+7)
 })
 
+test('a broad nose tip rolls into the wings on both sides of the bridge',()=>{
+  for(const id of [96,1486,251,108,184,43,308,37,113]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p}=sculpt(model,look)!
+    const depth=(x:number,y:number)=>-p[landmark(x,y)+2]/UNIT/look.head
+    const tip=depth(0,80)
+    for(const side of [-1,1]){
+      const rim=depth(7*side,80),wing=depth(14*side,76)
+      assert.ok(tip-rim<.0055&&tip>wing,`${id} tip and rim`)
+      assert.ok(wing>depth(7*side,76)+.003,`${id} nostril`)
+      assert.ok(tip-depth(3.5*side,95)<.009,`${id} bridge`)
+    }
+  }
+})
+
 test('in profile an older face has a heavier lid, lower cheek and lobe, longer nose and finer lips',()=>{
   const look=lookOf(170,'winter',{proportions:true})
   const {groups,ordinals}=model.get('head')!

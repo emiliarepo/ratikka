@@ -267,16 +267,24 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
           z+=.0028*child*bump(a,0,.013)*bump(y,.084,.012)
         }
       }
-      const tip=bump(x,0,.015)*bump(y,.08,.019)
-      y+=(.006*(face.wings-face.nose)*grown-.0016*mature)*tip
-      z-=.004*mature*tip
-      const bridge=bump(x,0,.019)*bump(y,.083,.019)
-      x*=1+(1.23*(face.wings-1)*grown-.1*child)*bridge
-      z-=.009*grown*(face.bridge-.5)*bump(x,0,.012)*bump(y,.1,.017)
+      if(z<-.055&&a<.027&&y>.058&&y<.122){
+        // Keep the bridge broad as it runs into the tip. Roll the tip
+        // over a short septum with a separate wing outside each nostril.
+        const ridge=bump(a,0,.011)*bump(y,.099,.016)
+        const tip=bump(a,0,.012)*bump(y,.081,.013)
+        const bulb=bump(a,.008,.0037)*bump(y,.081,.0065)
+        const wing=bump(a,.014,.006)*bump(y,.076,.007)
+        const nares=bump(a,.0086,.0039)*bump(y,.073,.0026)
+        const projection=.008*(face.nose-1)-.001*softFace+.0035*mature
+        z+=grown*((.0032-projection)*tip-.00175*bulb-.0041*wing+.0019*nares
+          -(.003+.005*(face.bridge-.5))*ridge)
+        const base=bump(a,0,.021)*bump(y,.08,.019)
+        x*=1+(.13+.84*(face.wings-1))*grown*base-.1*child*base
+        y+=(.003*(face.wings-face.nose)*grown-.0008*mature+.002*grown)*base
+      }
       z-=.0038*(face.cheek-.5)*cheek
       z-=.002*grown*face.brow*bump(y,.132,.011)*bump(a,.031,.023)
       z-=.007*grown*(face.chin-.5)*jaw*bump(x,0,.03)
-      z-=.019*grown*(face.nose-1-.117*softFace)*bump(x,0,.013)*bump(y,.082,.015)
       if(z<-.04&&mouth>.001){
         // The middle of the upper lip sits between two shallow arcs.
         // Bend the loops together so the lower lip meets both of them.
@@ -296,12 +304,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       y+=.0018*grown*bump(y,.004,.016)*bump(a,0,.026)
       z+=.0023*grown*bump(y,.016,.018)*bump(a,0,.022)
       if(z<-.037){
-        // The wing stands proud of the tear-shaped hollow. A shallow groove
-        // turns down and around the cushion outside the corner of the mouth.
+        // A shallow groove turns around the cushion at the lip corner.
         z+=.0024*softFace*grown*bump(a,.022,.023)*bump(y,.13,.011)
-        const wing=bump(a,.014,.0076)*bump(y,.077,.0078)
-        const nares=bump(a,.0094,.0039)*bump(y,.0723,.0026)
-        z+=grown*(.0022*nares-.0025*wing-.00375*bump(y,.08,.0088)*bump(a,0,.01)-.0018*bump(a,0,.008)*bump(y,.103,.015))
         z-=.0015*grown*width*(bump(seam,.004,.0033)+1.08*bump(seam,-.0039,.0034))
         z+=.00067*width*bump(seam,0,.00115)+.0012*bump(a,.024,.004)*mouth
         y+=.3*grown*(1-mature)*seam*bump(seam,0,.009)*width
@@ -364,7 +368,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.48*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
     const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
-    const nostril=bump(a,.0094,.0035)*bump(y,.0722+.18*(a-.0089),.00265)
+    const nostril=bump(a,.0094,.0035)*bump(y,.0722+.002*grown+.18*(a-.0089),.00265)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
     const fold=bump(a,.019+.38*(.072-y),.004)*bump(y,.06,.021)
     const hollow=bump(a,.032,.018)*bump(y,.095+12*(a-.035)**2,.0038)
@@ -396,7 +400,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const plane=bump(a,.0105,.005)*bump(y,.096,.018)
       const underside=bump(y,.072+13*a*a,.0047)*bump(a,0,.013)
       const tip=bump(y,.081,.0065)*bump(a,0,.009)
-      paint=shade(paint,1+grown*(.108*bridge-.129*plane-.14*underside*(1-.5*transmission)+.12*tip))
+      paint=shade(paint,1+grown*(.08*bridge-.063*plane-.14*underside*(1-.5*transmission)+.12*tip))
       const part=face.parted*bump(seam,.0027,.0038)*ease((.018-a)/.009)
       const arc=.26+.74*Math.min(1,(a/.0255)**2.4)
       const lift=Math.max(mouth*arc*ease((.046-a)/.021),.38*part,.38*cheeks*ease((.069-a)/.023)*ease((.107-y)/.019))
