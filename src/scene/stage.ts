@@ -24,6 +24,7 @@ import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
 import {Ground,bytes,cellKey} from "../town/ground/spatial.js"
 import {holds} from "../town/ground/earth.js"
+import {LIE_SIDE,LIE_STEP,createLie} from '../town/ground/lie.js'
 import {section} from "../town/bridges/index.js"
 import {createEscalatorView} from '../stations/parts/escalator/index.js'
 import {streetArtwork} from '../town/landmarks/kaisa/index.js'
@@ -67,6 +68,7 @@ import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
+import type {Still} from './still.js'
 import type {MovingCar} from '../render/optics/velocity.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
@@ -747,7 +749,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return [...near,...platformRooms(),...city.scenery.flatMap(({room,group})=>[room,group]),city.east?.group,eastern?.scenery.group]
       .filter(room=>room!==undefined).filter(room=>room.visible)
   }
-  const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear,lit:createDeskShade(display,seated)})
+  const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear,panes:details.units?.all,lit:createDeskShade(display,seated)})
   /** Everything that carries people, for the rain. The Metro adds its trains to the roots that move. */
   const vehicles={*[Symbol.iterator](){yield* shadows.moving;yield city.terminus.group}}
   // Phones keep the few drops of old.
@@ -850,11 +852,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
-  const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add})
+  const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add,tiles:city.ground.tiles})
   const falls=cleared&&answers?.powder?createFalls({puffs:winter.puffs,powder:answers.powder.veil,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
   if(answers)life.wildlife.guests.birds=answers.birds
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
-  const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover,(x,z)=>{const tile=city.ground.tiles.get(cellKey(x,z));return tile?holds(tile,x,z):1}):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
+  const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,{side:LIE_SIDE,step:LIE_STEP,street:createLie(city.ground.tiles,track.trackBed),routes},optics.cover,(x,z)=>{const tile=city.ground.tiles.get(cellKey(x,z));return tile?holds(tile,x,z):1}):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
   const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.
@@ -890,7 +892,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group,...city.beds?[city.beds.group]:[]]
   const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
-  const forward=new T.Vector3()
+  const forward=new T.Vector3(),ownTram=()=>({entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player})
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
   // On High and Ultra a pantograph lifts its wire, and lamps swing from theirs.
@@ -1159,7 +1161,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     winter.reset()
     wake.clear()
     answers?.clear()
-    rain?.spray.clear()
+    rain?.clear()
     litter?.clear()
     arcs.clear()
     restWires()
@@ -1271,7 +1273,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     winter.reset()
     wake.clear()
     answers?.clear()
-    rain?.spray.clear()
+    rain?.clear()
     litter?.clear()
     arcs.clear()
     restWires()
@@ -1386,9 +1388,38 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const part=(name:string)=>{if(told<5)story?.extend(', '+name)}
   /** Stop a frame once the city is ready. */
   let cityOnly=false
+  /** The light of the street, followed on the card while everything stands still. */
+  let halted:Still|undefined
+  function letGo(){
+    halted?.dispose()
+    halted=undefined
+    display.kept?.again()
+  }
+  /** Turns it on or off. It ends by itself once the eye or the sky moves. */
+  async function realLight(on:boolean,failed:()=>void){
+    if(!on)return halted&&letGo()
+    if(halted||!post||level.passes<2)return
+    const [{RealLight},{Still}]=await Promise.all([import('../render/real/index.js'),import('./still.js')]),{bird}=lens
+    if(halted||!bird&&!lens.free)return
+    halted=new Still(camera,()=>new RealLight({display,scene,camera,sky,tiles:()=>city.ground.tiles.values(),people:()=>life.group.visible?life.people:[],develop:optics.develop,
+      seen:draw=>stationsNear(camera.position,()=>city.flora.seen(camera,draw))}),
+      ()=>JSON.stringify([lens.bird===bird&&!bird?.hours,lens.bird?.sky,innerWidth,innerHeight,devicePixelRatio,level.passes]),error=>{
+        console.warn('No light to follow',error)
+        letGo()
+        failed()
+      })
+  }
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     inMetro=shared||metroEye
     if(settle.busy&&!inMetro)return
+    if(halted?.on){
+      if(lens.bird)lens.update(game,fleet,dt,settings,inputs,titleTime)
+      display.beginFrame()
+      const now=halted.frame()
+      // A photo taken before the first sample shows what the game draws.
+      if(now==='drawn'||now==='waits'&&dt)return
+      if(now==='moved')letGo()
+    }
     if(story&&told<5&&++told<5)story.step('picture '+told)
     if(adaptive){
       const ratio=cadence.sample(dt,false,game.rate<=1&&!city.busy)
@@ -1617,9 +1648,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       caps?.update(step,ctx.season==='winter',camera.position,[city.layers.objects,city.layers.bridges,track.wireLayer,track.stops],()=>[...fleet.visible.map(({train})=>train),...fleet.player.group.visible?[fleet.player]:[]],loose)
       falls?.update(game.clock,step,camera.position,city.active.values(),runners())
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
-      const ownTram=game.walking||isTrain(game.stock)?undefined:{entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player}
-      if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,ownTram)
-      if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera,life.cars,ownTram?[...fleet.visible,ownTram]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y),level.passes===3)
+      const own=game.walking||isTrain(game.stock)?undefined:ownTram()
+      if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,own)
+      if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera,life.cars,own?[...fleet.visible,own]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y),level.passes===3)
       litter?.update(ctx.time,covered||level.detail!==2?undefined:ctx.year?ctx.year.fallen>0?'autumn':undefined:ctx.season==='winter'?undefined:ctx.season,camera.position,wake.near,wetness(ctx),level.passes===3,ctx.year)
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
@@ -1771,7 +1802,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       else surroundings.update(camera,false,aboard?3.2:0,aroundHide,dt)
       if(rain){
         rain.spray.update(game.clock,ctx.night,passes===3&&!sealed&&!inMetro)
-        rain.update(ctx,{eye:camera.position,ground:city.ground.surface(camera.position.x,camera.position.z,camera.position.y-1).y??camera.position.y-1.7,cars:life.cars,rooms:vehicles,whole:passes===3&&!sealed&&!inMetro,step:dt})
+        rain.update(ctx,{eye:camera.position,ahead:forward,ground:city.ground.surface(camera.position.x,camera.position.z,camera.position.y-1).y??camera.position.y-1.7,cars:life.cars,trams:game.walking||isTrain(game.stock)?fleet.visible:[...fleet.visible,ownTram()],rooms:vehicles,whole:passes===3&&!sealed&&!inMetro,step:dt})
         answers?.settle(dt,ctx.season==='winter'&&passes===3&&!sealed&&!inMetro)
       }
       drawSealed(sealed||atStation?outdoors():[],()=>
@@ -1786,6 +1817,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(shaded&&!foreseeing)shadows.submitted()
     spent.picture=performance.now()-drawBegan
     tick++
+    halted?.rest(tileBuilt||city.busy)
     if(!menu&&(!lens.bird||lapse))updateSound(step,true,silent?undefined:hetki.rave)
     if(!menu&&game.walking&&farTrains.warns(game,game.walker)){
       sound.antic('warning')
@@ -1812,7 +1844,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       view:walking?'walk' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:indoors,
       work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
-      rave,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
+      rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
       lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
@@ -1869,7 +1901,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){
     deferAdverts(false)
     throw error

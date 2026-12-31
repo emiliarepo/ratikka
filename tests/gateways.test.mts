@@ -44,6 +44,17 @@ test('a passage has a ceiling and an opening at each end that looks out of the h
   assert.equal(gateways(house({ends:1}),0)[0].mouths.length,1)
 })
 
+test('the lamps of a passage hang in its middle, inside the house, and as many as it is long',()=>{
+  const [both]=gateways(house(),0),[one]=gateways(house({ends:1}),0)
+  assert.equal(both.lamps.length,2)
+  assert.equal(one.lamps.length,1)
+  for(const gate of [both,one])for(const [x,z] of gate.lamps){
+    assert.ok(Math.abs(x)<.01&&Math.abs(z)<4)
+    assert.ok(Math.abs(gate.across(x,z))<.01)
+  }
+  assert.equal(Math.abs(both.across(1.8,2)),1.8)
+})
+
 test('a closed recess, a canopy and a high ceiling are no passages',()=>{
   assert.deepEqual(gateways(house({ends:0}),0),[])
   assert.deepEqual(gateways(house({sides:false}),0),[])

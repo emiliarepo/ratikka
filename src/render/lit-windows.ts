@@ -6,7 +6,7 @@ import {number} from './gpu/nodes.js'
 type F=Node<'float'>
 /** How many of the lamps behind windows burn after dark, at every full hour. Homes go to bed from ten on, and
  * few are up at two. Offices empty out after five, and the cleaners and the stairs stay. */
-const HOMES=[.37,.17,.07,.045,.045,.08,.46,.84,.78,.6,.5,.48,.5,.5,.55,.7,.86,.96,1,1,1,1,.92,.66]
+const HOMES=[.32,.15,.06,.045,.045,.08,.46,.84,.78,.6,.5,.48,.5,.5,.55,.7,.86,.96,1,1,1,.95,.74,.46]
 const OFFICES=[.09,.07,.06,.06,.08,.16,.38,.78,1,1,1,1,1,1,1,1,1,.84,.58,.42,.3,.22,.16,.11]
 const at=(row:readonly number[],hour:number)=>{
   const h=mod(hour,24),i=Math.floor(h)

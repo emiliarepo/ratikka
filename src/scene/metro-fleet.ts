@@ -8,7 +8,7 @@ import type {DirectionId,MetroJourney} from '../travel/metro/journey.js'
 import {outOfService,type MetroFrame} from '../travel/metro/service.js'
 import type {MetroStock} from '../vehicles/metro-stock.js'
 import {metroSpec,pathOfRail,Springs} from '../vehicles/springs.js'
-import {heavy,Trackbed} from '../core/trackbed.js'
+import {metroBed} from '../travel/metro/track.js'
 import {programme} from '../vehicles/metro-screens/programme.js'
 import {trainScreens,type TrainScreens} from '../vehicles/metro-screens/index.js'
 import type {MetroSoundFrame} from '../audio/metro/index.js'
@@ -202,7 +202,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       }
     }
   }
-  const beds=[0,1].map(direction=>new Trackbed('metro '+direction,[],heavy))
+  const beds=([0,1] as const).map(metroBed)
   /** `dt` is the time since the last picture, and `still` keeps the bodies of the player's train on the track. */
   function updateCars(surfaceEye?:Vector3,dt=0,still=false){
     const visible=new Set<string>(),coming=new Set<string>(),seen=new Set<string>()
