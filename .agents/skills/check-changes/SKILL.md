@@ -158,6 +158,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Fingertips poke through a pocket or a pocket takes a hand intended for a prop | `tests/people-sculpt.test.mts` checks the same jacket from eight sides with the hand free and with a hand pose requested. |
 | The fringe of a scarf disappears as a passenger turns | `tests/people-sculpt.test.mts` checks that the packed fringe has no open edges below the hem. |
 | Jeans break through the side of a coat when the legs swing apart | `tests/people-sculpt.test.mts` checks the lining and waistband from eight angles across four phases of a stride. |
+| A seated driver's trousers showed through the jacket at the hip | Use the eight views in `tests/people-sculpt.test.mts` on a leaning driver and passengers in long coats. Check the hip through the side window and the seat from the aisle. |
 | The fingers of the nearest rider washed out under the ceiling strips | Check the Valmet rider view at night. In `tests/people-shade.test.mts`, compare an upward palm with a cheek and a sleeve under the same strip, then in daylight. |
 | The neck looked like a tube under short hair | Compare the back of a passenger’s neck in the Valmet in daylight. Check the relief and shade on a T-shirt, shirt and jacket in `tests/people-sculpt.test.mts`. |
 | The iris disappeared into shadow in profile | Check the narrow white beside the iris against the centre, corners and upper lid in `tests/people-sculpt.test.mts`. Look along the X54 aisle in daylight and after dark. |
