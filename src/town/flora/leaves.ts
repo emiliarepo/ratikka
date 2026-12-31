@@ -9,13 +9,13 @@ type V3=Node<'vec3'>
  * them it is yellow. `sky` is how much light it gets, `height` its share of the height of the tree, and `lot` its own number. */
 export function seasonOf(u:FloraUniforms,tree:V3,kind:F,phase:F,sky:F,height:F,lot:F){
   const turned=sky.mul(.5).add(height.mul(.35)).add(lot.mul(.3)).add(fract(phase.mul(.73)).sub(.4).mul(.5)).toVar()
-  const yellow=vec3(max(tree.x,.42),max(tree.x.mul(.64),.27),.022),red=mix(tree,mix(vec3(.5,.17,.02),vec3(.42,.055,.025),smoothstep(.3,.9,lot)),mix(.45,.9,step(1.5,kind).mul(step(kind,2.5))))
+  const yellow=vec3(max(tree.x,.42),max(tree.x.mul(.64),.27),.022),red=mix(tree,mix(vec3(.5,.17,.02),vec3(.42,.055,.025),smoothstep(.3,.9,lot)),mix(.45,.7,step(1.5,kind).mul(step(kind,2.5))))
   // Red comes where most of the sun was, and not on every tree.
   const autumn=mix(mix(mix(vec3(...LATE),yellow,smoothstep(.46,.62,turned)),tree,smoothstep(.66,.82,turned)),red,smoothstep(.84,1.06,turned.add(fract(phase.mul(5.3)).sub(.5).mul(.3))))
   return mix(tree,autumn,u.autumn)
 }
 /** No two leaves have the same green: old ones are blue and dark, and young ones at the light are yellower. */
-export const leafTone=(colour:V3,tone:F,sky:F)=>colour.mul(mix(vec3(.72,.82,.96),vec3(1.24,1.14,.86),tone.mul(.75).add(sky.mul(.25))))
+export const leafTone=(colour:V3,tone:F,sky:F)=>colour.mul(mix(vec3(.77,.81,.9),vec3(1.24,1.14,.86),tone.mul(.75).add(sky.mul(.25))))
 /** In the light a real leaf is a dull green with some of the sky in it. Autumn keeps its colours. */
 export function freshOf(u:FloraUniforms,own:V3){
   const plain=u.autumn.mul(-.8).add(1)

@@ -28,14 +28,14 @@ const lime:Masses={size:.088,flat:.62,apart:.92,leaves:27000,hang:1.1}
 const coats:Readonly<Record<number,Needles|Leaves>>={
   2:{long:.0078,thick:.00019,apart:.0011,angle:1.05,young:.026,order:3},
   3:{long:.0044,thick:.00027,apart:.0012,angle:1,young:.05,order:2},
-  0:{size:.003,wide:.8,apart:.0031,hang:.9,masses:{size:.06,flat:.8,apart:1.05,leaves:17000,hang:2.6}},
-  1:{size:.0052,wide:.95,apart:.0042,hang:.35,masses:lime},
+  0:{size:.0047,wide:.82,apart:.0031,hang:.9,masses:{size:.075,flat:.8,apart:.72,leaves:28000,hang:2.1}},
+  1:{size:.0056,wide:.95,apart:.0042,hang:.35,masses:lime},
   7:{size:.0066,wide:1.05,apart:.0044,hang:.3,masses:{size:.13,flat:.7,apart:.95,leaves:27000,hang:.35}},
   8:{size:.0056,wide:.66,apart:.0042,hang:.15,masses:{size:.105,flat:.6,apart:1.2,leaves:26000,hang:.3}},
   9:{size:.0052,wide:.5,apart:.005,hang:.3,masses:{size:.07,flat:.7,apart:1.1,leaves:17000,hang:.6}},
   10:{size:.0062,wide:.28,apart:.007,hang:1.2,masses:{size:.075,flat:.9,apart:1,leaves:24000,hang:3}},
   11:{size:.006,wide:.62,apart:.0056,hang:.4,masses:{size:.1,flat:.6,apart:1.05,leaves:22000,hang:.5}},
-  12:{size:.0034,wide:.8,apart:.0031,hang:.9,masses:{size:.055,flat:.8,apart:1.05,leaves:15000,hang:2.4}},
+  12:{size:.0042,wide:.8,apart:.0031,hang:.9,masses:{size:.06,flat:.8,apart:.95,leaves:19000,hang:2.3}},
   13:{size:.0056,wide:.95,apart:.0042,hang:.35,masses:lime},
   14:{size:.007,wide:1.05,apart:.0044,hang:.3,masses:{size:.11,flat:.7,apart:.95,leaves:24000,hang:.35}},
   15:{size:.006,wide:.66,apart:.0042,hang:.15,masses:{size:.095,flat:.6,apart:1.15,leaves:24000,hang:.3}}}

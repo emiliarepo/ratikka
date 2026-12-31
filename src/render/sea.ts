@@ -417,6 +417,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar()
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
+      // Measured on real seas, the last air still leans the faces between the lanes this much. The spectrum has no such ripples in so light a wind.
+      rough.addAssign(lull.sub(lane).max(0).mul(bare).mul(stirred.oneMinus()).mul(.006))
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
       rough.addAssign(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02))
       const level=max(length(v.xz),1e-4).toVar(),ahead=v.xz.div(level).toVar(),cot=level.div(max(v.y,.002)).toVar()
@@ -501,8 +503,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // It is made of single faces, which turn away again within a second. Each cell of water holds one that leans by chance as
       // the roughness says. Seen flat a cell is a short dash, so it has to be long enough to fill one point of the picture from top to bottom. Only towards the
       // horizon there are so many to a point that they run together.
-      // The light of a high sun comes from below the eye, where every wave is large enough to show its own.
-      const high=smoothstep(.12,.5,sunDir.y).toVar(),merged=max(smoothstep(9,70,cot).mul(.97).add(.03),high.mul(.6)).toVar(),scale=log2(max(pixel.mul(cot.clamp(1,7)).mul(.7),.02)).toVar(),coarse=floor(scale).toVar()
+      // A high sun shines from below the eye, where the waves are large enough to show its light by themselves.
+      const high=smoothstep(.12,.5,sunDir.y).toVar(),merged=max(smoothstep(9,70,cot).mul(.97).add(.03),high).toVar(),scale=log2(max(pixel.mul(cot.clamp(1,7)).mul(.7),.02)).toVar(),coarse=floor(scale).toVar()
       const face=(level:F)=>{
         const at=floor(p.div(exp2(level))).add(8192).mod(1024).toVar(),id=uint(at.x).add(uint(at.y).mul(uint(1024))).add(uint(level.add(16)).mul(uint(1048576))).mul(uint(3)).toVar()
         const round=hash(id).mul(2*Math.PI).add(u.t.mul(hash(id.add(uint(1))).mul(2.2).add(1))),far=sqrt(log(max(hash(id.add(uint(2))),1e-4)).mul(-2))
@@ -510,14 +512,14 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       }
       const faces=[face(coarse),face(coarse.add(1))] as const,between=fract(scale)
       const path=(to:Node<'vec3'>)=>{
-        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.mul(.6).add(.0004).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
+        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.add(.0006).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
         const lit=(lean:V2)=>{const miss=off.add(lean.mul(reach)).toVar();return exp(miss.mul(miss).div(narrow).mul(-.5).dot(vec2(1)))}
         // A little of the light comes from ripples too small for any of them, as a veil.
         const veil=mix(.05,1,max(merged,high)).mul(exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y))))
         const share=mix(lit(faces[0]),lit(faces[1]),between).div(sqrt(narrow.x.mul(narrow.y))).mul(.9).add(veil.mul(.1)).div(2*Math.PI).div(half.y.pow(4))
         return share.mul(one.sub(clamp(dot(half,v),0,1)).pow(5).mul(.98).add(.02)).div(max(c,.08).mul(4))
       }
-      col.addAssign(beam.mul(path(sunDir).min(mix(12,30,max(merged,high))).mul(.62)).mul(sunny).mul(free))
+      col.addAssign(beam.mul(path(sunDir).min(mix(mix(12,30,merged),9,high)).mul(mix(.62,1,high))).mul(sunny).mul(free))
       If(night.greaterThan(.25),()=>{
         col.addAssign(vec3(.64,.83,1).mul(path(u.moon).min(30)).mul(u.moonlight).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
       })
