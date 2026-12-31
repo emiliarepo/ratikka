@@ -2,7 +2,11 @@ import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,length,max,mix,normalize,positionGeometry,select,sin,smoothstep,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {particles} from '../../render/particles.js'
+import {dryRooms,listed,within} from '../../render/dry.js'
+import {number} from '../../render/gpu/nodes.js'
+import type {Cabin} from '../../render/optics/cinema.js'
 import type {Display} from '../../render/gpu/display.js'
+import {glint} from '../../render/glint.js'
 import type {Over} from '../../render/showers.js'
 import {sunAt,shadeOf} from '../../render/sun-at.js'
 import type {Sky} from '../../render/weather.js'
@@ -15,6 +19,8 @@ interface Shoe {x:number;y:number;z:number;east:number;south:number;moves:number
 
 export function createCrumbs({u}:Pick<Sky,'u'>,over:Over,lamps?:Display['lamps']){
   const at=varyingProperty('vec2','crumbAt'),alpha=varyingProperty('float','crumbAlpha'),kind=varyingProperty('float','crumbKind'),ahead=varyingProperty('float','crumbAhead'),own=varyingProperty('float','crumbOwn'),sunny=varyingProperty('float','crumbSunny'),one=float(1),lit=varyingProperty('vec3','crumbLit')
+  // The wire hangs over the roof of the tram that shakes it. What falls there stays on the roof.
+  const rooms=dryRooms(),floors=listed(rooms.a),ways=listed(rooms.b),bodies=number()
   const pool=particles('Langalta putoava',kinds,3200,time=>{
     const material=new NodeMaterial()
     Object.assign(material,{name:'Crumbs',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
@@ -30,7 +36,7 @@ export function createCrumbs({u}:Pick<Sky,'u'>,over:Over,lamps?:Display['lamps']
         sunny.assign(sunAt(p))
         own.assign(fract(born.x.mul(7.3).add(born.w.mul(5.1))))
         at.assign(corner.xy.mul(2))
-        alpha.assign(look.w.mul(size.div(wide)).mul(select(airy,one.sub(f).mul(smoothstep(0,.1,f)),1)))
+        alpha.assign(look.w.mul(size.div(wide)).mul(select(airy,one.sub(f).mul(smoothstep(0,.1,f)),1)).mul(within(floors,ways,bodies,p).oneMinus()))
         lit.assign(vec3(0))
         if(lamps)If(u.night.greaterThan(.02),()=>{
           const sight=normalize(p.sub(cameraPosition)).toVar()
@@ -40,7 +46,7 @@ export function createCrumbs({u}:Pick<Sky,'u'>,over:Over,lamps?:Display['lamps']
             const onwards=mix(.8,smoothstep(.1,.98,dot(delta,sight).div(d.sqrt().max(.01))).mul(1.7).add(.3),select(look.z.equal(2),1,0))
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(6)).mul(onwards).mul(select(glow.w.greaterThan(0),.06,1)))
           })
-          lit.mulAssign(u.night.mul(3))
+          lit.assign(glint(lit.mul(3),select(look.z.equal(2),.7,1)).mul(u.night))
         })
         mv.xy.addAssign(corner.xy.mul(vec2(wide,long)))
         place.assign(cameraProjectionMatrix.mul(mv))
@@ -63,7 +69,8 @@ export function createCrumbs({u}:Pick<Sky,'u'>,over:Over,lamps?:Display['lamps']
     /** Whatever else falls in the same way, from a bough. */
     add:pool.add,
     /** `crust` says how much snow the wires carry, and `wet` how many drops. */
-    update(clock:number,step:number,night:number,eye:T.Vector3,shoes:Iterable<Readonly<Shoe>>,crust:number,wet:number){
+    update(clock:number,step:number,night:number,eye:T.Vector3,shoes:Iterable<Readonly<Shoe>>,crust:number,wet:number,/** The vehicles around, and the cab or saloon that the eye is in. */vehicles:Iterable<T.Object3D>=[],cabin?:Cabin|null){
+      bodies.value=rooms.collect(vehicles,eye,REACH,cabin)
       if(step>0&&step<.5&&crust+wet>.05)for(const {x,y,z,east,south,moves} of shoes){
         if(Math.hypot(x-eye.x,z-eye.z)>REACH+AHEAD)continue
         for(let n=Math.floor(step*moves*EACH*(crust>0?crust:wet*2)+rand());n>0;n--){

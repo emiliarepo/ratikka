@@ -291,6 +291,7 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
     const mesh=new T.Mesh(g,capSnow(rides))
     mesh.name=name
     mesh.receiveShadow=true
+    mesh.userData.late=rides
     return mesh
   }
   function look(eye:T.Vector3,layers:readonly T.Object3D[],trams:Iterable<Rider>,loose:Iterable<Loose>){

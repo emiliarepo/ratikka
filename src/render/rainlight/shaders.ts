@@ -367,6 +367,9 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // so there it never lies thick enough to be a mirror.
   const thick=dark.mul(smoothstep(.35,.75,facet.y)).toVar()
   const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(3).add(pour).mul(thick)).max(.6)).mul(.8).add(.02).add(damp.mul(.16).add(pour.mul(.12)).mul(thick)).mul(free).mul(one.sub(joint.mul(.92))).mul(film).toVar()
+  // Along the ground a slab is not one mirror: its film breaks over every grain, so by day it gives back half of a grey sky and not all of it. Wet
+  // paving under dark houses lay there as white as snow.
+  if(initialLevel.passes===3)stone.mulAssign(mix(1,mix(.84,.6,slab),smoothstep(.72,.96,edge).mul(night.oneMinus())))
   // So wet asphalt is nearly black from above. Along the ground the tops of its stones show the sky and the trees, each for itself.
   if(setts)If(rough.greaterThan(.01),()=>{
     // Each size of grain goes over into its own mean before a pixel is as wide, or the smaller copies of the noise lie on the road as pale patches.

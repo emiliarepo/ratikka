@@ -75,15 +75,20 @@ test('walk up, take a bike, ride 30 m and accept a return at every paved rack',{
       const offer=game.bikeOffer()
       if(offer?.label!=='Take a bike'||offer.station!==row)continue
       const pickup={...p}
-      for(const degrees of [90,-90,180,135,-135,110,-110,155,-155]){
+      // Straight away first. Where a yard has a fence, a rider who comes to a stop turns and goes on along it.
+      for(const turn of [0,45,-45])for(const degrees of [90,-90,180,135,-135,110,-110,155,-155]){
         Object.assign(p,pickup,{bearing:bearing+degrees*Math.PI/180})
         journeyCommand('transfer',game)
         assert.ok(game.bicycle,row.name)
         furnish()
-        for(let i=0;i<180;i++){
+        for(let i=0,stops=0,since=0;i<(turn?450:180);i++){
           game.stride(1/15,{forward:1})
           if(Math.hypot(p.x-pickup.x,p.z-pickup.z)>=30)return {hire:game.hire,pickup}
-          if(i>10&&game.bicycle.speed<.05)break
+          if(i-since>10&&game.bicycle.speed<.05){
+            if(!turn||++stops>6)break
+            p.bearing+=turn*Math.PI/180
+            since=i
+          }
         }
         game.hire.reset()
       }

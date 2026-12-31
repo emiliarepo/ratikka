@@ -1,4 +1,4 @@
-import {BufferAttribute,Color,type Group,type Material,type Texture} from 'three'
+import {BufferAttribute,Color,Mesh,MeshBasicMaterial,type Group,type Material,type Texture} from 'three'
 import {hallLocal,hallWorld,type Area} from '../../town/landmarks/asema/hall-plan.js'
 import {Batch,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {drawnPicture} from '../../render/drawn.js'
@@ -83,6 +83,11 @@ export class Skin extends Printed {
   }
 }
 
+/** The rooms of shops hang in `root` from its child `first` on. By day the eye has closed for the street, and their lamps leave no white hole in the wall. */
+export function shopsByDay(root:Group,first:number){
+  const rooms=initialLevel.stations==='high'?root.children.slice(first).flatMap(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial&&!o.material.transparent?[o.material]:[]):[]
+  return (night:number)=>{for(const {color} of rooms)color.setScalar(1-.38*(1-night))}
+}
 /** A lamp for `lightUp`: its place, its strength, and the room that it lights. */
 export interface RoomLamp {u:number;v:number;h:number;power:number;room:Area;ink?:readonly [number,number,number]}
 const WARM=[1,.9,.74] as const

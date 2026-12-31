@@ -12,7 +12,7 @@ import {ROW,drawDial} from './departures.js'
 import {stationPrint} from './slabs.js'
 import {chalk,lettering,mural,painting,poster,timetable} from './hall-art.js'
 import * as has from './hall-furniture.js'
-import {Printed,Skin,at,dice,fit,grain,lightUp,sheetOf,yard,type Facing,type Hole,type RoomLamp} from './hall-kit.js'
+import {Printed,Skin,at,dice,fit,grain,lightUp,sheetOf,shopsByDay,yard,type Facing,type Hole,type RoomLamp} from './hall-kit.js'
 import {wetWays} from './hall-wet.js'
 import {polishedStone,shopGlass,wingDaylight} from './hall-light.js'
 import {StationBatch,glowing} from './station-batch.js'
@@ -58,7 +58,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
   const reflected:Group['children']=[]
   let job:Steps|undefined,ready=false,minute=-1,dial:ReturnType<typeof face>|undefined
   const far=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0x8f979a),night=new Color(0xffffff)
-  let shut:Group['children'][number]|null=null
+  let shut:Group['children'][number]|null=null,shopLight:ReturnType<typeof shopsByDay>|undefined
   disposables.push(far)
 
   /** Frames of the real windows. Behind them lies a dim picture of a lit room, for as long as the rooms are not drawn. */
@@ -618,7 +618,9 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       shops.add({name,trade,tone,front:[p(near,v0),p(near,v1)],back:[p(back,v1),p(back,v0)]})
     }
     const release=[shops.solid(frames,root),frames.finish(root)]
+    const first=root.children.length
     release.push(yield* shops.finishing(root))
+    shopLight=shopsByDay(root,first)
     disposables.push(...release.map(dispose=>({dispose})))
     yield
 
@@ -677,6 +679,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       const now=Math.floor(time/60)
       if(dial&&root.visible&&now!==minute){minute=now;dial.draw(time)}
       wet.update()
+      shopLight?.(Math.min(1,dark))
       far.color.lerpColors(day,night,Math.min(1,dark*1.4))
     },
     dispose(){

@@ -1134,7 +1134,12 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const site of sites)if(!site.cuts&&distance(site,x,z,size)<=accessMargin){
       surveys.add(site)
       const work=prepare(site)
-      while(!site.cuts&&!work.next().done)yield
+      // Helsinki Central has well over a thousand steps, most of them tiny. Take them together.
+      let from=performance.now()
+      while(!site.cuts&&!work.next().done)if(performance.now()-from>=.4){
+        yield
+        from=performance.now()
+      }
       surveys.delete(site)
     }
   }

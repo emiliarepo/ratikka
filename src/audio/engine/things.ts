@@ -1,14 +1,14 @@
 import {BLOCK,Band,Drift,Hits,Low,Noise,db,ease,wave} from './dsp.js'
 
 /** What happens once at a place that somebody can see, the beeper of a crossing, and rails that sing before a tram is there. */
-export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves','rails','sign','bell','glass','pole','creak','ring','kneel'] as const
+export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves','rails','sign','bell','glass','pole','creak','ring','kneel','relay'] as const
 export type Thing=typeof things[number]
 /** Loudness in dB at one metre of a strong one, to choose whom the ears hear best. */
-export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66,rails:66,sign:70,bell:68,glass:68,pole:58,creak:60,ring:84,kneel:84}
+export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66,rails:66,sign:70,bell:68,glass:68,pole:58,creak:60,ring:84,kneel:84,relay:80}
 /** The same as an amplitude. Short hits and narrow bands carry less than their number says, so each is set by how far it stands out of its street or cab. */
-export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:91,beeper:81,keys:82,spill:82,strap:99,rush:120,stick:93,brake:84,leaves:97,rails:84,sign:114,bell:94,glass:96,pole:96,creak:93,ring:90,kneel:94}
+export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:91,beeper:81,keys:82,spill:82,strap:99,rush:120,stick:93,brake:84,leaves:97,rails:84,sign:114,bell:94,glass:96,pole:96,creak:93,ring:90,kneel:94,relay:97}
 /** Seconds until it is over. */
-export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2,rails:Infinity,sign:1.3,bell:1.5,glass:.9,pole:Infinity,creak:1.7,ring:1.7,kneel:2.2}
+export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2,rails:Infinity,sign:1.3,bell:1.5,glass:.9,pole:Infinity,creak:1.7,ring:1.7,kneel:2.2,relay:.6}
 /** Seconds in which a place fades in. Something short waits for that, or its beginning is lost. */
 const LATE=.055
 /** Seconds from one tick of a crossing to the next while its lamp is red, and while it is green. */
@@ -170,6 +170,14 @@ export class Things{
       this.rush(620*f,.4*loud,.9,LATE+.03,.7,380,.08)
       this.rush(3400*f,.6*loud,.3,LATE+1.25,.6,2400,.015)
       hits.add({hz:128,end:84,level:.8*loud,seconds:.22,delay:LATE+1.55,attack:.008})
+    }else if(thing==='relay'){
+      // The contactor of a cabinet in the street falls in, its door answers, and a smaller one follows.
+      for(const [at,share] of [[LATE,1],[LATE+n.between(.014,.022),.45],[LATE+n.between(.16,.27),.4]] as const){
+        hits.add({hz:1900*f,level:.5*share*loud,seconds:.022,delay:at,attack:.001})
+        hits.add({hz:410*f,end:340,level:.7*share*loud,seconds:.06,delay:at,attack:.0015})
+        this.rush(2900*f,.4*share*loud,.014,at,1.4,1700,.001)
+      }
+      hits.add({hz:100,level:.12*loud,seconds:.4,delay:LATE+.03,attack:.02})
     }else if(thing==='glass'){
       for(let i=0,at=LATE;i<4;i++){
         const hz=n.between(2600,3900)*f,force=loud*n.between(.35,1)*(1-.15*i)

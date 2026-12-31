@@ -26,6 +26,7 @@ import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
 import './slender.js'
+import '../standing.js'
 import {nearView} from './precise.js'
 import {staticBoundsOf,staticLayerOf,syncStaticLayer,type StaticEntry,type StaticLayer} from './still.js'
 
@@ -555,6 +556,13 @@ export class Display extends WebGPURenderer {
     for(const list of Object.values(shape.attributes))send(list,1)
     if(shape.index)send(shape.index,2)
     return bytes
+  }
+  /** Draw what may come a moment late, such as drops and leaves. It leaves out what waits for its shader. Built within the picture, one of
+   * them stops the graphics process of a browser, and the whole game with it, for up to a second. */
+  unhurried(draw:()=>void){
+    const {patient}=this
+    this.patient='all'
+    try{draw()}finally{this.patient=patient}
   }
   /** Nobody sees the picture that is being drawn, so it may take long and jump. */
   get unseen(){return !!this.gathered}

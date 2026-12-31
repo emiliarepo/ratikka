@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {openCity} from '../qa/landings.mjs'
-import {shows} from '../qa/scene_places.mjs'
+import {shows,weatherFor} from '../qa/scene_places.mjs'
 import {cellKey} from '../web/town/ground/spatial.js'
 import {createHetki,scenes} from '../web/life/encounters/index.js'
 import {lawns} from '../web/life/encounters/popups.js'
@@ -23,7 +23,7 @@ test('everybody in the staged scenes stands as high above the ground as on a fla
     around(site.x,site.z)
     const flat={surface:(x:number,z:number)=>({x,z,y:site.y,kind:'granite',blocked:false,tile:''})}
     const [here,there]=[ground,flat].map(ground=>createHetki({paths:{platforms:[]},routes:{},ground,pieces:[site],visitSeed:0}))
-    const {gate}=site,frame={season:gate.seasons?.[0]??'summer',hour:((gate.fromHour??11)+1)%24,weather:gate.weather?.[0]??'clear',wind:1}
+    const {gate}=site,frame={season:gate.seasons?.[0]??'summer',hour:((gate.fromHour??11)+1)%24,weather:weatherFor(gate),wind:1}
     let seen=0
     for(let n=0;n<24;n++){
       const clock=site.timeline.duration*n/24
