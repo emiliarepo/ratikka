@@ -8,7 +8,7 @@ import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
 import {showing} from '../../render/rainlight/around.js'
 import {lacquerMirror} from '../../render/rainlight/trace.js'
-import {SheenMaterial,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
+import {SheenMaterial,mirroredSky,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {cabGlass,glazed} from '../saloon/cab-glass.js'
@@ -459,7 +459,7 @@ const saloon=seen((sum,light)=>{
     // Keep the grazing reflection, with a much fainter wash straight on.
     // On Ultra the clear coat shows what stands there, and not only a brighter tone.
     const along=one.sub(face),wash=pow(along,4).mul(.71).add(.048)
-    const plain=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(openSky),share=modelled()?plain.toVar():plain
+    const plain=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(mirroredSky),share=modelled()?plain.toVar():plain
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
@@ -484,7 +484,7 @@ const saloon=seen((sum,light)=>{
       return
     }
     // Polish is on the coloured sheets and, from end to end between the windows, on black glass. The bellows have none.
-    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(openSky).toVar()
+    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(mirroredSky).toVar()
     // Sprayed paint is never as flat as glass.
     const rough=()=>{
       const street=truly(ray,()=>image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03),band.lessThan(.001)).toVar()
@@ -504,7 +504,7 @@ const saloon=seen((sum,light)=>{
       // On a round edge a pixel holds a whole street, and one lamp of it would sparkle.
       const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
       // Dirt lies over the clear coat and takes its shine.
-      const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(openSky).toVar()
+      const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(mirroredSky).toVar()
       const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning)),dark).toVar()
       street.addAssign(lines(ray,p.y,along).mul(dark))
       const sunlit=smoothstep(.12,.5,max(light.directDiffuse.r,max(light.directDiffuse.g,light.directDiffuse.b)).div(max(rgb.r,max(rgb.g,rgb.b)).max(.03))).mul(daylight)

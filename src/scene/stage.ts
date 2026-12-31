@@ -740,7 +740,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const glass=wetGlass(sky)
   scene.add(glass.group)
   const post=optics.supported&&(!compact||display.api==='WebGPU')
-  const lighting=createLighting(city.ground,()=>level,post,!!display.surroundings,eye=>sky.u.streetSky.value?.sunlit(eye,forward,sky.u.sunDir.value)??1,city.roofed)
+  const lighting=createLighting(city.ground,()=>level,post,!!display.surroundings,eye=>sky.u.streetSky.value?.sunlit(eye,forward,sky.u.sunDir.value)??1,city.roofed,
+    // Only on Ultra do these decks cast a shadow.
+    initialLevel.passes===3?city.rata?.decked:undefined)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
   for(const eye of surroundings.cameras)screen.around.add(eye)
