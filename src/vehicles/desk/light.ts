@@ -127,13 +127,16 @@ const THROUGH=.72
 const WITHIN=.3,/** What finds its way below the desk after many turns. */FLOOR=.004
 /** The light that waits outside: above the bonnet, on the street ahead, on the left and on the right. The city knows it at points in the air, so it is blue under the sky,
  * warm beside a wall in the sun and dark under a bridge or a tree. The same for the whole cab, so each corner of a mesh may ask. */
-export const waiting=([[0,.62,-.78],[0,-.3,-.95],[-.96,.28,0],[.96,.28,0]] as const).map(way=>varying(Fn(()=>{
+const outdoors=([[0,.62,-.78],[0,-.3,-.95],[-.96,.28,0],[.96,.28,0]] as const).map(way=>Fn(()=>{
   const ray=normalize(modelWorldMatrix.mul(vec4(...way,0)).xyz).toVar(),from=modelWorldMatrix.mul(vec4(way[0]*2.6,2.1+way[1],.6+way[2]*2.4,1)).xyz
   const known=lightFrom(from,ray).toVar(),up=smoothstep(-.3,.6,float(way[1]))
   // Where the city has no points yet, as in the first pictures of a ride.
   const guess=mix(vec3(skyIn).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)),vec3(tones.skyMid).mul(.25).add(vec3(skyIn).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)),up)
   return mix(guess,known.rgb,known.w.clamp(0,1)).mul(THROUGH).mul(mix(.05,1,openSky))
-})()))
+})())
+// A card hands on sixteen values at most, and one with three numbers counts as much as one with four. So the last way travels beside the others.
+const carried=['x','y','z'].map((axis,i)=>varying(vec4(outdoors[i],outdoors[3][axis as 'x'])))
+export const waiting=[...carried.map(all=>all.xyz),vec3(carried[0].w,carried[1].w,carried[2].w)]
 /** The light of the day on a face at `from` that looks along `n`: what comes straight from outside through the windows that it sees, and the little that the cab hands on. */
 export const dayInside=Fn(([from,n]:[V3,V3])=>{
   // A little off the face, or a place right on a panel would mix with what lies behind it.

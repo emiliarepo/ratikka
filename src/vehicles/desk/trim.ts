@@ -169,7 +169,8 @@ function surface(at:V3,facing:V3,limb=false){
     const out=leaves(p,ray,dull),seen=max(out.x,out.y).mul(shaded(p,ray).oneMinus()).mul(open).mul(deep?around.mul(.6).add(.4):one).toVar()
     const beyond=mix(vec3(tones.horizon).mul(.4).add(vec3(.32,.25,.17).mul(windowSun)),skyAt(tones,modelWorldMatrix.mul(vec4(ray,0)).xyz),smoothstep(-.12,.2,ray.y)).toVar()
     // By day the plastic mirrors what waits outside its windows, not a sky that a bridge or a house may hide.
-    if(deep)If(isKind(GLASS).not(),()=>{
+    // The sleeves and the skin are too dull to mirror it, and their shader has no room for more.
+    if(deep&&!limb)If(isKind(GLASS).not(),()=>{
       const ahead=mix(waiting[1],waiting[0],smoothstep(-.12,.35,ray.y)),beside=ray.x.greaterThan(0).select(waiting[3],waiting[2])
       beyond.assign(mix(beyond,mix(ahead,beside,smoothstep(.45,.8,abs(ray.x))),throughWindows))
     })

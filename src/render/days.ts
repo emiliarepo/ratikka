@@ -68,8 +68,8 @@ export function skyOf(air:Air,{height,warm}:Ground,weather:Weather):DaySky{
   }
 }
 
-/** The share of the sky that is covered, as an observer would call it. */
-export const coverOf=({heaps,rows,veil,ice}:DaySky)=>1-(1-heaps)*(1-.7*rows)*(1-.6*veil)*(1-.2*ice)
+/** The share of the sky that is covered, as an observer in the city would call it. Heaps that stand only inland or far out over the sea leave it blue. */
+export const coverOf=({heaps,ashore,rows,veil,ice}:DaySky)=>1-(1-heaps*(1-.8*Math.abs(ashore)))*(1-.7*rows)*(1-.6*veil)*(1-.2*ice)
 /** The weather that the station would report of such air. Rain and mist are not its business. */
 export const reported=(air:Air,ground:Ground)=>lidOf(air)>.5?'overcast':coverOf(skyOf(air,ground,'clouds'))>.3?'clouds':'clear'
 
