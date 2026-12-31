@@ -5,7 +5,7 @@ import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
 import {pair} from '../gpu/nodes.js'
-import {abs,clamp,fwidth,screenUV,step,vec2,vec4} from 'three/tsl'
+import {Fn,abs,clamp,dot,fwidth,screenUV,step,vec2,vec3,vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
 import {SEA,type Season,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
@@ -112,7 +112,16 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     farthest:above?farthestOf(depthOf(hdr),metres,space.size):undefined,sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
   const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear,rest,eyeAt:space.eyeAt,picture:uv=>look(space.image,uv).rgb,veil:new T.Scene()}:undefined,laying=over&&createLaying(clouds.texture,space.rangeAt)
   if(over&&laying)over.scene.add(laying.mesh)
-  const later=above&&over?createLater(over.scene,around):undefined
+  // By day the eye opens for the cab, and the light pass knows by how much. Several places together even out its grain, which turns from picture to picture.
+  const gain=Fn(()=>{
+    const plain=pictureNode(hdr.texture),shone=pictureNode(lit.texture),sum=vec2(1e-4).toVar(),at=vec2(screenUV.x,screenUV.y.oneMinus()).toVar()
+    for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+      const q=at.add(vec2(x,y).mul(5).div(space.size)).toVar()
+      sum.addAssign(vec2(dot(pick(shone,q,space.size).rgb,vec3(1)),dot(pick(plain,q,space.size).rgb,vec3(1))))
+    }
+    return sum.x.div(sum.y).clamp(.3,3)
+  })()
+  const later=above&&over?createLater(over.scene,around,gain):undefined
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
   /** Draws them, if any fall. */
   function rain(){

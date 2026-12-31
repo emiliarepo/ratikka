@@ -83,5 +83,5 @@ export function screenFilm(opening:Opening,panes:readonly Pane[]){
   const mesh=new Mesh(geometry,shown(film()))
   mesh.name='Screen film'
   mesh.renderOrder=9480
-  return initialLevel.passes===3?drawLater(mesh,({open})=>shown(film().mul(open)),true):mesh
+  return initialLevel.passes===3?drawLater(mesh,({open,gain})=>shown(film().mul(gain).mul(open)),true):mesh
 }

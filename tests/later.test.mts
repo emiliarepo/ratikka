@@ -5,7 +5,7 @@ import {float} from 'three/tsl'
 import {createLater,displayLater,drawLater} from '../web/render/optics/later.js'
 
 function stand(){
-  const city=new Scene(),over=new Scene(),cab=new Group(),eye=new PerspectiveCamera(),later=createLater(over,()=>float(1))
+  const city=new Scene(),over=new Scene(),cab=new Group(),eye=new PerspectiveCamera(),later=createLater(over,()=>float(1),float(1))
   const thing=()=>new Mesh(new PlaneGeometry(),new MeshBasicMaterial())
   city.add(cab)
   const picture=()=>{
