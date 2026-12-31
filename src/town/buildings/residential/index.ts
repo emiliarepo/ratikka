@@ -238,7 +238,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         styled=dress(b,tile.x+96,tile.z+96,shape(b.id),near(b.id))
       }
       if(styled?.finish.type==='block'&&!area){
-        decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof,homes)
+        decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof,homes,rows)
       }else if(styled&&!area&&['shop','hall','pavilion'].includes(styled.finish.type??'')){
         decorateHall(styled.finish,tile,level===0,solids,!!styled.roof)
       }else if(styled&&!area&&styled.finish.type==='outbuilding'){

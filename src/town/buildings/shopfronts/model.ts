@@ -269,6 +269,14 @@ export function shopsOf(records:unknown,tile:Tile,b:Building){
   return mapped.length?mapped:generatedRows(tile,b)
 }
 
+/** Whether a shop or its door takes a part of the wall that is `half` metres wide to each side of a place. */
+export function besideShop(rows:readonly StreetRow[],x:number,z:number,half:number){
+  return rows.some(({wall:[a,c,u,v],shops,doors})=>{
+    const l=Math.hypot(u-a,v-c),along=((x-a)*(u-a)+(z-c)*(v-c))/l
+    return Math.abs((x-a)*(v-c)-(z-c)*(u-a))<l*1.35&&(shops.some(s=>Math.abs(along-s.x)<s.width/2+half)||doors.some(d=>Math.abs(along-d.x)<.85+half))
+  })
+}
+
 /** The shops of a house with a model of its own, which leaves its walls free for them up to a height, and the door of the house in the widest gap. */
 export function modelRows(tile:Tile,b:Building,{ring,top}:{readonly ring:[number,number][];readonly top:number}):readonly StreetRow[]{
   const rows=generatedRows(tile,{...b,rings:[[ring]]}).filter(row=>row.shops.every(s=>s.y+BOARD<top))

@@ -3,6 +3,7 @@ import * as T from 'three'
 import {fitsWallSpan,layout,type Plane} from './layout.js'
 import {blankGable,frontScore,hallStorey} from './typology.js'
 import type {Extrusion,Finish} from './dress.js'
+import {besideShop,streetRows,type StreetRow} from '../shopfronts/model.js'
 import {clearance,frame,type Instance} from './place.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 
@@ -15,11 +16,12 @@ const enamel=[0x3f7474,0x3f7474,0x3f7474,0x97563f,0x97563f,0x78899a,0x78899a]
 const fronts=[0xe2dfd6,0xe2dfd6,0xb9bfbf,0x8f9a9b,0xd8c9a8,0x5d676b,0xb06a50]
 
 // Balcony stacks, glazed stairs, canopies and roof edges for a dressed block.
-// Bays come from the same layout as its windows.
-export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],pitched:boolean,flats?:Balcony[]){
+// Bays come from the same layout as its windows. Where the street gives the house real shops, `fronts`, they take the ground floor.
+export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],pitched:boolean,flats?:Balcony[],fronts?:unknown){
   if(b.kind!=='apartment'&&b.kind!=='modern')return
   const {planes,edges,levels,step}=layout({...b,kind:b.kind,mesh:false})
   if(levels<3)return
+  const rows=streetRows(fronts)
   const cx=tile.x+96,cz=tile.z+96,seed=b.seed%251,edge=b.tint?.fascia??metal
   let longest=0
   for(const p of planes.values())if(p.top>b.base+step*levels*.63)longest=Math.max(longest,p.hi-p.lo)
@@ -29,11 +31,11 @@ export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],p
     if(p.count<3||p.pitch<2.35||p.pitch>4.2||width<longest*.45||blankGable(b,width,longest))continue
     const middle=fitsWallSpan(b,p,cx,cz,(p.lo+p.hi)/2,.5,b.base+step*1.2,b.base+step*2)
     if(!middle)continue
-    if(b.seed%6===2)shopfront(b,p,tile,near,solids,panes,step)
+    if(b.seed%6===2)shopfront(b,p,tile,near,solids,panes,step,rows)
     // The wall faces (-dz,dx), and z grows southwards.
     // Homes face the sun. Stairs and front doors take the shaded side.
     const outward=middle.dx
-    if(Math.abs(outward)>.15?outward<0:middle.dz<0)stairs(b,p,tile,near,solids,panes,levels,step)
+    if(Math.abs(outward)>.15?outward<0:middle.dz<0)stairs(b,p,tile,near,solids,panes,levels,step,rows)
     else if(b.seed%5)balconies(b,p,tile,near,solids,panes,levels,step,seed,flats)
   }
 }
@@ -83,12 +85,13 @@ export function decorateHall(b:Block,tile:Tile,near:boolean,solids:Instance[],pi
 
 // One block in six on a paved front has shops on the ground floor.
 const paved=new Set([6,8,10,11,15,19,23,24])
-function shopfront(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],step:number){
+function shopfront(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],step:number,rows:readonly StreetRow[]){
   const cx=tile.x+96,cz=tile.z+96,tone=fronts[(b.seed>>>4)%7]
   for(let i=0;i<p.count;i++){
     const u=p.lo+(i+.5)*p.pitch,wall=fitsWallSpan(b,p,cx,cz,u,p.pitch*.49,b.base+.4,b.base+step)
     if(!wall)continue
     const {x,z,dx,dz,w}=wall
+    if(besideShop(rows,x,z,w/2))continue
     const surface=localSurface(tile,x-dz*2,z+dx*2)
     if(!paved.has(surface.id)||Math.abs(surface.y-b.base)>.45)continue
     const grade=clearance(tile,b,x,z,dx,dz,w,.9,true)
@@ -153,7 +156,7 @@ function balconies(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],pane
   }
 }
 
-function stairs(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],levels:number,step:number){
+function stairs(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],levels:number,step:number,rows:readonly StreetRow[]){
   const cx=tile.x+96,cz=tile.z+96,n=Math.max(1,Math.round((p.hi-p.lo)/21)),door=Math.floor(p.count*.51)
   const trim=b.postwar?0x8b9392:metal
   for(let k=0;k<n;k++){
@@ -178,7 +181,7 @@ function stairs(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:I
       if(y>low+.3&&y<high-.3)box(0,y,.08,w,.3,.14,trim)
     }
     if(near)frame(panes,x,z,dx,dz)(0,(low+high)/2,.125,w-.04,high-low,1,new T.Color(2,0,.5))
-    if(!Number.isFinite(grade)||ground-b.base>step*.6)continue
+    if(!Number.isFinite(grade)||ground-b.base>step*.6||besideShop(rows,x,z,1.3))continue
     box(0,ground+2.52,.65,2.6,.16,1.3,trim)
     if(near){
       box(0,ground+1.12,.05,1.7,2.24,.12,glass)

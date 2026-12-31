@@ -49,6 +49,8 @@ function mitre(walls:readonly PaintedWall[],wall:PaintedWall,side:'left'|'right'
   return .01
 }
 
+/** How high the glass and the doors of a shop reach above the pavement. */
+const PANE=2.75
 /** The parts of a wall that shops and the doors between them take, from the pavement up. Their signs hang out a little `beside` them. */
 function shopSides(wall:PaintedWall,rows:readonly StreetRow[],beside=.06){
   const {x,z}=wall.at(wall.lo,wall.bottom),{dx,dz}=wall
@@ -124,7 +126,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
   const {storey,levels}=painted,plaster=moulded(painted.paint)
   /** On Ultra a band is of the same coat as its wall, a shade darker or lighter. A black or a white one looks like tape. */
   const like=(tone:number)=>fitter?new Color(tone).lerp(new Color(painted.paint),.65).getHex():tone
-  const age=fitter&&ageOf(b.kind,b.year),rows=fitter?streetRows(fronts):[]
+  const age=fitter&&ageOf(b.kind,b.year),rows=streetRows(fronts)
   for(const wall of painted.walls){
     // A curved front is a row of narrow walls. The models meet at their corners.
     if(wall.hi-wall.lo<(fitter?1:3.2))continue
@@ -147,9 +149,13 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       }
       return grade
     }
+    const shops=shopSides(wall,rows)
     const band=(bottom:number,top:number,out:number,depth:number,color:number,foot?:number)=>{
       if(foot===undefined&&bottom<footing()+.12)return
-      for(const [left,right] of clearRuns(wall,wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot)
+      // A shop or its door covers the line between two floors. Where the street climbs so far that the line would run
+      // across the glass, the ground floor of this wall has none, as pieces between the shops would hang there alone.
+      if(foot===undefined&&shops.some(o=>bottom<o.bottom+1+PANE&&top>o.bottom+1))return
+      for(const [left,right] of clearRuns({openings:[...wall.openings,...shops]},wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot)
     }
     /** A moulding in lengths of about 2 m, with a mitre at the corners of the house. `simple` draws what stands there for a length. */
     const mould=({fit}:Fitter,part:string,y:number,high:number,trim:number|Color,reach:number,simple:(left:number,right:number,solids:Instance[])=>void,deep=1)=>{
