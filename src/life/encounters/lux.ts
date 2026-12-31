@@ -8,7 +8,7 @@ import {landKinds} from './setpieces.js'
 export const luxSites=[
   {name:'tide',x:1555.41,z:-934.86,y:3.65,yaw:-3.11,depth:4,colors:[0x42ffcb,0x569bff]},
   {name:'bloom',x:-903.9,z:-938.95,y:6.8,yaw:-1.32,depth:4.1,colors:[0xff6997,0xffdb76]},
-  {name:'sails',x:-1656.17,z:2113.77,y:4.03,yaw:-2.06,depth:3,colors:[0x27dbff,0xff9971]},
+  {name:'sails',x:-1658.17,z:2113.77,y:4.07,yaw:2.75,depth:3,colors:[0x27dbff,0xff9971]},
   {name:'loom',x:1819.64,z:-2553.1,y:2.4,yaw:-1.29,depth:2.3,colors:[0xdf8eff,0x8cfff3]},
   {name:'orbit',x:372.34,z:261.87,y:1.85,yaw:-1.46,depth:4,colors:[0xffbc41,0xff6285]}
 ] as const
