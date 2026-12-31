@@ -106,7 +106,7 @@ export const nearMirrors=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
 /** Metres to the eye within which a pane also shows what stands close before it. */
 const NEAR=26
 // This module and that of the sky need each other, so ask for the triangles only as a shader is built.
-const glass=glassAround(around,initialLevel.passes===3?(p,r,wide)=>streetMet(p,r,wide):undefined)
+const glass=glassAround(around,initialLevel.passes===3?(p,r,wide)=>streetMet(p,r,wide,float(0)):undefined)
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
 export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=coatAround(around)
 /** Metres to the eye within which lacquer needs smooth edges. */
@@ -122,6 +122,14 @@ export const lacquerMirror=(p:V3,r:V3,wide:F):V3=>{
     If(distance(cameraPosition,p).lessThan(CLOSE),()=>{image.assign(softAround(around,there,p,found.y,wide))}).Else(()=>{image.assign(lightAround(around,there,p,found.y,wide))})
   })
   If(lost.greaterThan(0),()=>{image.assign(mix(image,paintMirror(p,r,wide.max(.02)),lost))})
+  return image
+}
+/** What the coat or a pane of a vehicle at `p` shows along `r`. The rays of Ultra find the street itself, and the slope of the panel bends it. A search through
+ * the views jumps wherever they have no picture, and on a flat side those jumps look like crumpled foil. `plain` is that search, for all without the rays. */
+export function bodyMirror(p:V3,r:V3,wide:F,plain:()=>V3):V3{
+  if(initialLevel.passes<3)return plain()
+  const street=streetMet(p,r,wide,float(1)).toVar(),image=street.rgb.toVar()
+  If(street.w.lessThan(.5),()=>{image.assign(plain())})
   return image
 }
 /** What truly stands along `r`, on Ultra and where `near` holds, and elsewhere what `plain` makes of it. No phone draws the views, so none

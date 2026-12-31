@@ -6,7 +6,8 @@ import type {Building} from './spatial.js'
 const SIZE=192,PAVEMENT=6,GRAVEL=9,SOIL=15
 /** What people walk on in a yard. One of these is enough. */
 const PAVING:ReadonlySet<number>=new Set([PAVEMENT,GRAVEL,10,11,19,23])
-/** What a small piece may turn into. Setts, granite and concrete are laid for a reason, and seldom in a yard. */
+/** What a small piece may turn into. Setts, granite and concrete are laid for a reason, and seldom in a yard. Paving never turns into
+ * gravel, as it may be the hard way to a door or a platform. */
 const PLAIN:ReadonlySet<number>=new Set([PAVEMENT,GRAVEL,23])
 /** Beside a street, a track or a cycle way the survey is right about the kinds. */
 const STREET:ReadonlySet<number>=new Set([7,8,12,13,16,17,18,20,22,24,25,255])
@@ -16,14 +17,17 @@ const LOOSE=Uint8Array.from({length:256},(_,id)=>Number(id===SOIL||PAVING.has(id
 const PIECE=320,YARD=2500
 /** Metres from a block of flats that its yard reaches. */
 const NEAR=26
+/** Metres round the edge of a train platform where no piece changes. Fences, ramps and steps there follow the kinds of the survey. */
+const PLATFORM=6
 
-/** `street` counts the sides that face a street, and `cut` says that another tile has the rest. */
+/** `street` counts the sides that face a street, and `cut` says that another tile has the rest or that it lies at a platform. */
 interface Piece {id:number;cells:Int32Array;near:number;street:number;cut:boolean}
 interface Court {factor:number;ground:Uint8Array;edges?:Uint8Array;buildings:readonly Building[]}
 
 /** Changes `ground` in place. The packed picture of the edges has an entry wherever two kinds meet, so those of edges that went are left
- * out of what this returns. Pieces that reach another tile stay as they are, as that one cannot know. */
-export function tidyCourts(tile:Court,i:number,k:number):Uint8Array|undefined{
+ * out of what this returns. Pieces that reach another tile stay as they are, as that one cannot know, and so do
+ * those at `platforms`, which has rows of x and z. */
+export function tidyCourts(tile:Court,i:number,k:number,platforms:Float32Array=new Float32Array()):Uint8Array|undefined{
   const {ground,factor,edges}=tile,x=(i+.5)*SIZE,z=(k+.5)*SIZE
   if(!edges||described(x,z)||classifyDistrict({x,z})==='central')return edges
   const homes=tile.buildings.filter(b=>typeof b.top==='number'&&typeof b.base==='number'&&b.top-b.base>8&&b.kind!=='works'&&b.kind!=='office').map(({rings})=>{
@@ -62,6 +66,13 @@ export function tidyCourts(tile:Court,i:number,k:number):Uint8Array|undefined{
     }
     pieces.push({id,cells:line.subarray(from,to),near,street,cut})
   }
+  for(let p=0;p<platforms.length;p+=2){
+    const u=(platforms[p]-i*SIZE)*factor+1,v=(platforms[p+1]-k*SIZE)*factor+1,r=PLATFORM*factor
+    for(let row=Math.max(0,Math.floor(v-r));row<=Math.min(dim-1,v+r);row++)for(let c=Math.max(0,Math.floor(u-r));c<=Math.min(dim-1,u+r);c++){
+      const own=owner[row*dim+c]
+      if(own>=0)pieces[own].cut=true
+    }
+  }
   const area=(p:Piece)=>p.cells.length/factor**2,yard=(p:Piece)=>!p.cut&&p.street*factor<p.cells.length*.06&&p.near>=p.cells.length*.6
   if(!pieces.some(yard))return edges
   const before=ground.slice()
@@ -73,7 +84,7 @@ export function tidyCourts(tile:Court,i:number,k:number):Uint8Array|undefined{
     for(const c of p.cells)for(let side=0;side<4;side++){
       const e=side===0?c-1:side===1?c+1:side===2?c-dim:c+dim,id=ground[e]
       if(owner[e]<0||owner[e]===owner[c])continue
-      if(PLAIN.has(id)&&(area(pieces[owner[e]])>area(p)||!PLAIN.has(p.id)))beside.set(id,(beside.get(id)??0)+1)
+      if(PLAIN.has(id)&&(id!==GRAVEL||p.id===GRAVEL)&&(area(pieces[owner[e]])>area(p)||!PLAIN.has(p.id)))beside.set(id,(beside.get(id)??0)+1)
     }
     const [id]=[...beside].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]??[]
     if(id===undefined||id===p.id)continue

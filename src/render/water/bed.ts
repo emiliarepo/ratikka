@@ -5,6 +5,7 @@ import {pair} from '../gpu/nodes.js'
 import {rutAt} from '../materials.js'
 import {standing} from '../rainlight/shaders.js'
 import {HOLDS,type Bed} from './field.js'
+import {filled} from './onset.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -49,7 +50,7 @@ export function createBed(noise:Texture,side:number,step:number){
     start(p){
       const [shape,holds]=lies(p),gutter=smoothstep(-.7,-.1,shape.y).mul(smoothstep(-.02,.02,shape.y).oneMinus()).mul(shape.z.mul(9).min(1))
       const stands=max(smoothstep(...SUNK,grain(p,.293)).mul(DIP*.4),gutter.mul(.007)).add(select(holds.y.sub(GROOVE).abs().lessThan(.07),DEEP*.8,0))
-      return stands.add(HOLDS).mul(holds.x.oneMinus().max(0))
+      return stands.add(HOLDS).mul(filled).mul(holds.x.oneMinus().max(0))
     }
   }
   return {bed,
