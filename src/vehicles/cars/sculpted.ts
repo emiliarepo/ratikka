@@ -2,7 +2,7 @@ import {BufferGeometry,Color,Float32BufferAttribute,Matrix4,Uint16BufferAttribut
 import {model,modelled,type Model,type Shape} from '../../render/models.js'
 import {sizesOf,type Coachwork} from './coachwork.js'
 
-// The bodies that scripts/models/cars.py cuts out of smooth skins, made ready for `enamel` and `pane`. Only Ultra has them.
+// The bodies that scripts/models/cars.py and cars_more.py cut out of smooth skins, made ready for `enamel` and `pane`. Only Ultra has them.
 
 /** What a point belongs to, for the paint. */
 export const KIND={plain:0,enamel:1,bowl:2,cloth:3,plate:4,headlamp:5,daylight:6,tail:7,amber:8,shirt:9,glass:10,cover:11,red:12,windscreen:13,rear:14,tyre:15} as const
@@ -11,10 +11,10 @@ type Kind=typeof KIND[keyof typeof KIND]
 const materials:Readonly<Record<string,readonly [ink:number,rough:number,metal:number,kind:Kind]>>={
   paint:[0xffffff,.2,0,KIND.enamel],trim:[0x27292c,.68,0,KIND.plain],gloss:[0x08090b,.14,0,KIND.bowl],rubber:[0x141518,.86,0,KIND.plain],
   chrome:[0xb4b9bc,.2,.9,KIND.plain],alloy:[0x8b9195,.36,.75,KIND.plain],rim:[0x3b3f43,.34,.6,KIND.plain],mirror:[0xc9cfd2,.12,.95,KIND.bowl],void:[0x050506,.95,0,KIND.cloth],
-  cloth:[0x17181b,.95,0,KIND.cloth],dash:[0x131417,.8,0,KIND.cloth],lens:[0xaeb9c2,.08,0,KIND.headlamp],drl:[0xdfe6ea,.3,0,KIND.daylight],
+  cloth:[0x33353a,.95,0,KIND.cloth],dash:[0x1f2124,.8,0,KIND.cloth],lens:[0xaeb9c2,.08,0,KIND.headlamp],drl:[0xdfe6ea,.3,0,KIND.daylight],
   red:[0x4a070b,.2,0,KIND.bowl],glow:[0x8c1015,.25,0,KIND.tail],amber:[0xb35a10,.25,0,KIND.amber],plate:[0xd4d6d0,.5,0,KIND.plate],
   disc:[0x77797a,.4,.8,KIND.plain],skin:[0x8f6a55,.8,0,KIND.cloth],shirt:[0xffffff,.95,0,KIND.shirt],taxi:[0xffbd30,.5,0,KIND.cloth],
-  card:[0x233a5c,.8,0,KIND.cloth],snow:[0xffffff,.9,0,KIND.plain],glass:[0x151a1c,.05,0,KIND.glass],clear:[0xe8eef0,.05,0,KIND.cover],'red-glass':[0x9c0c12,.05,0,KIND.red],
+  card:[0x233a5c,.8,0,KIND.cloth],paper:[0xa8a08e,.85,0,KIND.cloth],steel:[0x1d1f22,.55,.2,KIND.plain],snow:[0xffffff,.9,0,KIND.plain],glass:[0x151a1c,.05,0,KIND.glass],clear:[0xe8eef0,.05,0,KIND.cover],'red-glass':[0x9c0c12,.05,0,KIND.red],
 }
 /** Half the width and the height of the lettered part of a number plate. */
 const PLATE=[.234,.054] as const
@@ -123,18 +123,22 @@ function sculpt({materials:names,parts}:Model,i:number):Sculpted|undefined{
 }
 
 const made=new Map<number,Sculpted|undefined>()
-let found:Model|undefined,asked=false,settled=false
-/** The file is on its way, so whoever stands still should ask again. */
-export const sculptsComing=()=>asked&&!settled
-/** The body of a car, once the model is here. It is made when somebody first needs it, and shared by all streets. */
+/** The bodies lie in two files, which come one after the other. */
+const files:readonly {name:string;has:(sculpt:number)=>boolean}[]=[{name:'cars',has:sculpt=>sculpt<5},{name:'cars_more',has:sculpt=>sculpt>=5}]
+const found=new Map<string,Model|undefined>()
+let asked=false
+/** The files are on their way, so whoever stands still should ask again. */
+export const sculptsComing=()=>asked&&found.size<files.length
+/** The body of a car, once its model is here. It is made when somebody first needs it, and shared by all streets. */
 export function sculpted(shape:number):Sculpted|undefined{
   if(!modelled())return
   if(!asked){
     asked=true
-    void model('cars').then(m=>{found=m;settled=true})
+    for(const {name} of files)void model(name).then(m=>{found.set(name,m)})
   }
-  if(!found)return
-  if(!made.has(shape))made.set(shape,sculpt(found,shape))
+  const own=found.get(files.find(({has})=>has(shape))?.name??'')
+  if(!own)return
+  if(!made.has(shape))made.set(shape,sculpt(own,shape))
   return made.get(shape)
 }
 const rears=new Map<number,readonly [up:number,back:number]>()
@@ -146,8 +150,8 @@ export function rearEdge(shape:number){
   if(!body)return [roof-.05,back+.1] as const
   const p=body.attributes.position
   let top=0,y=0,z=-Infinity
-  for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.3)top=Math.max(top,p.getY(i))
-  for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.3&&p.getY(i)>top-.17&&p.getZ(i)>z){y=p.getY(i);z=p.getZ(i)}
+  for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.3&&p.getY(i)<roof+.03)top=Math.max(top,p.getY(i))
+  for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.3&&p.getY(i)>top-.17&&p.getY(i)<=top&&p.getZ(i)>z){y=p.getY(i);z=p.getZ(i)}
   rears.set(shape,edge=[y,z+.012])
   return edge
 }

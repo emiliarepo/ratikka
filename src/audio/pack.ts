@@ -230,6 +230,9 @@ export class Packer{
       packet[o+S.spin]=sound.spin??Math.abs(sound.speed??0)
       packet[o+S.rough]=sound.rough??0
       packet[o+S.ground]=sound.ground??0
+      packet[o+S.wavy]=sound.wavy??0
+      packet[o+S.filled]=sound.filled??0
+      packet[o+S.keen]=sound.keen??1
       if(!step||muted)continue
       const {knocks}=sound
       if(knocks)for(let j=0;j<knocks.length;j+=2)this.event(IMPACT,machine,part,knocks[j],knocks[j+1])
