@@ -1,9 +1,8 @@
 import { booths } from "./spec.js";
-import { type Kit, black, steel, wood, brass, cream, wine } from "./kit.js";
+import { type Kit, black, steel, wood, brass, cream, leather, wine } from "./kit.js";
 const sides = [-1, 1],
   pi = Math.PI,
-  mahogany = 0x5d2317,
-  leather = 0x832535;
+  mahogany = 0x5d2317;
 export function saloon({ box, rod, panel, quad }: Kit) {
   const seats: (typeof booths)[number]["benches"][number]["seats"] = [];
   box(0x465063, 0, 0.866, 0, 2.156, 0.012, 9.34);
