@@ -183,6 +183,21 @@ test('doors, wipers and curtains tremble on the ride, each in its own way, and r
   springs.hang(false)
   assert.equal(springs.car.loads.size,loads-things.length)
 })
+test('the floor of a tram shakes and sways at speed, within what riders bear, and no step aboard kicks it',()=>{
+  const rms=(values:readonly number[])=>Math.sqrt(values.reduce((sum,x)=>sum+x*x,0)/values.length)
+  const floor=(kmh:number)=>{
+    const up:number[]=[],aside:number[]=[],car=new Suspension(x54),speed=kmh/3.6,path={run:()=>({curvature:0,grade:0})},bed=new Trackbed('street')
+    car.loads.add({body:0,along:3,high:1.6,push(_dt,_forward,right,high){up.push(high);aside.push(right)}})
+    for(let i=0;i<60*40;i++)car.advance(path,bed,{s:50+speed*i/60,facing:1,speed,acceleration:0},1/60)
+    return {up:rms(up),aside:rms(aside),first:most(aside.slice(0,30)),later:most(aside)}
+  }
+  // ISO 2631 calls less than .315 m/s² not uncomfortable, and .5 to 1 fairly uncomfortable.
+  const slow=floor(12),usual=floor(30),quick=floor(50)
+  assert.ok(usual.up>.12&&usual.up<.4&&quick.up<.8,`${usual.up} ${quick.up}`)
+  assert.ok(usual.aside>.05&&usual.aside<.25&&quick.aside<.4,`${usual.aside} ${quick.aside}`)
+  assert.ok(slow.up<usual.up*.6&&slow.aside<usual.aside*.6,'it is calm at walking pace')
+  assert.ok(usual.first<=usual.later,`${usual.first} ${usual.later}`)
+})
 test('a place knocks one wheelset after the other, on every ride the same',()=>{
   const route=street('c'),bed=new Trackbed('c',[{s:100,kind:'points'}]),path=pathOf(route)
   const ride=(hz:number)=>{
