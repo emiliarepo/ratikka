@@ -235,7 +235,7 @@ def board():
             shot('advert', 4, *IDLE, 14, 46, sky=WET, warm=5, poster=dict(station='1000103', name='eikauppa', near=[-330, -20.4, -57.5]),
                  cam={'in': 'poster', 'eye': [[0, .8, 0, .16], [1, .86, 0, .16], [2.4, 3.9, -.9, .1], [4, 4.9, -1.5, .12]], 'look': [[0, 0, 0, .16], [1, 0, 0, .16], [2.4, 0, .25, .1], [4, 0, .4, .1]]}),
             kit.lux('orbit', 4, 372.34, 261.87, 1.85, -1.46),
-            platform('pasila', 4, 47336, 14, [[0, 8, 3.1, 2.7], [4, 29, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 95, 7, 3.2]], 19.4, sky=WET),
+            platform('pasila', 4, 47336, 9.5, [[0, 18, 3.1, 2.7], [4, 29, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 95, 7, 3.2]], 19.4, sky=WET),
         ]),
         (40, 'A year in one drive', [cab('spring', 0, SPRING, 10), cab('summer', 1, SUN, 10), cab('autumn', 2, WET, 10), cab('winter', 3, SNOW, 10)]),
         (42, 'Flat out', [
