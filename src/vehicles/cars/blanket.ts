@@ -13,7 +13,7 @@ import {coachGlass,coachwork,type Coachwork} from './coachwork.js'
  * height below which there are only sills and bumpers. */
 const MESH=.075,RIM=.17,STEEP=.95,SILL=.55
 /** How far the snow leans outwards at the sides of a car. */
-const CROWN=.3
+const CROWN=.35
 
 /** The highest point of the body over each place of a grid, or -1 beside it. */
 function roofline(car:Coachwork,wide:number,long:number){
@@ -89,8 +89,8 @@ export function blanketSnow(){
     const rolls=((texture(grit) as TextureNode).sample(positionLocal.xz.mul(1.7/256)).level(float(0)) as unknown as Node<'vec4'>).x
     const scraped=lie.y.mul(select(dice(7).lessThan(.5),fresh.oneMinus(),0))
     // Glass and rims that face the wind keep little, and behind the car it hangs over. The normal already stands as the car does.
-    const lee=dot(normalLocal.xz,laidBy).clamp(-.6,.6).toVar(),lip=lee.max(0).mul(1.4).toVar()
-    const over=lie.x.mul(depth).mul(select(lee.lessThan(0),lee.mul(1.1),lee.mul(.6)).add(1)).mul(rolls.mul(.5).add(.72)).mul(scraped.oneMinus()).toVar()
+    const lee=dot(normalLocal.xz,laidBy).clamp(-.4,.4).toVar(),lip=lee.max(0).mul(2.4).toVar()
+    const over=lie.x.mul(depth).mul(select(lee.lessThan(0),lee.mul(1.9),lee.mul(1.1)).add(1)).mul(rolls.mul(.5).add(.72)).mul(scraped.oneMinus()).toVar()
     thick.assign(over)
     instanceColor.assign(vec3(1))
     return positionLocal.add(vec3(laidBy.x.mul(over).mul(lip),over.sub(smoothstep(0,.02,over).oneMinus().mul(.03)),laidBy.y.mul(over).mul(lip)))
