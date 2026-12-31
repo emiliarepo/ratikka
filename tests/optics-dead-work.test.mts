@@ -6,8 +6,9 @@ import * as T from 'three'
 import {float} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
-import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
+import {LampLighting,Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
+import {Surroundings} from '../web/render/gpu/surroundings.js'
 import {Pass,depthOf,lightMap,passPicture,pictureNode,scenePicture} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
@@ -123,6 +124,27 @@ test('composite and extract branch around spill sampling, wet beads, and field b
 
   const gathered=compile(new Pass('Bounce',steps.gather(34,9)))
   assert.equal((gathered.slice(gathered.indexOf('for (')).match(/textureLoad|textureSample/g)??[]).length,2,'each of the many taps reads the two small pictures once')
+})
+
+for(const [name,step] of [['High',2],['Ultra',3]] as const)test(`on ${name} every lamp ahead still draws its line in the wet road once the shader is built`,async()=>{
+  const before=levels.indexOf(initialLevel)
+  startGraphics(levels.findIndex(({passes})=>passes===step))
+  try{
+    const {display,shaders,reset}=await makeDisplay()
+    display.lamps=new Lamplight()
+    display.surroundings=new Surroundings()
+    display.lighting=new LampLighting(display.lamps,display.surroundings)
+    const scene=new T.Scene()
+    scene.add(new T.Mesh(new T.PlaneGeometry(5,5),new MeshStandardNodeMaterial()),new T.DirectionalLight())
+    reset()
+    display.render(scene,new T.PerspectiveCamera(60,2,.1,100))
+    // The row with the lamps of each direction lies behind the two of every square of the ground.
+    const row=String(48*48*2),code=shaders.find(text=>text.includes(`+ ${row} )`))
+    assert.ok(code,'a lit floor looks up the lamps ahead')
+    const loop=code.slice(code.indexOf(`+ ${row} )`)),end=loop.indexOf('break;')
+    // Three once took the rest of this loop for dead code, and the streets were without lines for a day.
+    assert.match(loop.slice(end,end+400),/^break;[\s}]*nodeVar\d+ = .*4864[\s\S]*textureLoad/,'after the end of the list comes the light of a lamp')
+  }finally{startGraphics(before)}
 })
 
 test('mist skips its 3D compute dispatch when scattering and low mist are both zero',async()=>{

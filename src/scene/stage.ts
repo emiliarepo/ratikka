@@ -17,7 +17,7 @@ import {sliced,works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
-import {initialLevel,levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
+import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
 import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
@@ -874,7 +874,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   function resize(){
     dense=devicePixelRatio
-    level=levels[Math.max(0,settings.graphics-reduction)]
+    level=levelAt(settings.graphics-reduction)
     fetchScans()
     const px=innerWidth*innerHeight
     city.setLevel(level)

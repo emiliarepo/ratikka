@@ -15,6 +15,10 @@ const POLE=vec3(0,.8675,-.4975),NOON=vec3(0,.4975,.8675)
 /** Looks along the arc of a star. */
 const STEPS=9
 
+/** What a camera leaves of a clear blue sky at noon, well above the roofs. It shows it half as bright as the film alone would, and deeper. Only the picture of
+ * the sky gets this. The light that falls on the street, the haze and the edge of the sky stay as they are. */
+const BLUE=vec3(.62,.69,.78)
+
 type Rim=Record<'sunside'|'belt'|'rim'|'sunDir',Node<'vec3'>>
 const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
   const flat=d.xz.add(vec2(.0001,0)),sun=sunDir.xz.add(vec2(0,.0001))
@@ -134,6 +138,8 @@ export function createDome(u:SkyUniforms,grains:Texture){
     const d=normalize(varying(positionGeometry)).toVar()
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
+    const deep=initialLevel.passes===3?mix(vec3(1),BLUE,u.noon.mul(u.daylit).mul(smoothstep(.015,.3,h))).toVar():undefined
+    if(deep)col.mulAssign(deep)
     if(flat)col.assign(flat.streaks(d,h,col))
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
@@ -185,7 +191,7 @@ export function createDome(u:SkyUniforms,grains:Texture){
     col.assign(over.rgb)
     const through=mix(veil,1,amber.mul(flat?.76:.2)).toVar()
     col.addAssign(vec3(1,.88,.46).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
-    col.addAssign(glow(distSun).mul(mix(.53,1,through)))
+    col.addAssign(glow(distSun).mul(mix(.53,1,through)).mul(deep?mix(vec3(1),deep,smoothstep(.02,.3,distSun)):1))
     const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
     if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))
