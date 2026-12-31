@@ -124,6 +124,8 @@ export class Flow{
   private drift=new Map<number,[x:number,y:number,z:number]>()  // from a car's lane to where it is drawn, while it eases onto a lane that moved
   private arcs=new Uint8Array(0)     // arcs of a roundabout driven so far
   private barred=new Uint8Array(0)   // the way on is full, whoever has priority
+  private refusedBy=new Int32Array(0)   // car that last kept this one from going on
+  private refusedAt=new Int32Array(0)   // and the tick when it did
   private free:number[]=[]
   // Road sections near the player.
   private lanes=new Map<number,number>()          // global lane number to link
@@ -199,6 +201,7 @@ export class Flow{
     c.link.fill(-1,old)
     this.id=wider(this.id);this.make=wider(this.make);this.behind=wider(this.behind);this.before=wider(this.before);this.earlier=wider(this.earlier)
     this.pick=wider(this.pick);this.held=wider(this.held);this.won=wider(this.won);this.beside=wider(this.beside);this.wait=wider(this.wait);this.barred=wider(this.barred);this.arcs=wider(this.arcs)
+    this.refusedBy=wider(this.refusedBy);this.refusedAt=wider(this.refusedAt)
     for(let i=n-1;i>=old;i--)this.free.push(i)
   }
   private growLinks(n:number){
@@ -669,7 +672,7 @@ export class Flow{
     this.high=Math.max(this.high,i+1);this.population++
     d.link[i]=link;d.s[i]=s;d.v[i]=v;d.half[i]=half;d.top[i]=top;d.pull[i]=pulls[make]
     d.cap[i]=Infinity;d.brake[i]=0;d.ahead[i]=ahead
-    this.id[i]=id;this.make[i]=make;this.behind[i]=behind;this.before[i]=this.earlier[i]=this.beside[i]=this.held[i]=-1;this.wait[i]=this.barred[i]=0
+    this.id[i]=id;this.make[i]=make;this.behind[i]=behind;this.before[i]=this.earlier[i]=this.beside[i]=this.held[i]=-1;this.wait[i]=this.barred[i]=0;this.refusedBy[i]=-1
     this.arcs[i]=this.circle(link)?1:0
     this.pick[i]=this.choose(this.owner[link],id,make,this.arcs[i])
     if(ahead>=0)this.behind[ahead]=i
@@ -1445,9 +1448,10 @@ export class Flow{
   }
   private deny(i:number,why:string,link:number,by=-1){
     this.delays?.set(this.id[i],{why:why+' at link '+link,by:by<0?undefined:this.id[by]})
-    this.barred[i]=3
+    this.barred[i]=3;this.refuse(i,by)
     return false
   }
+  private refuse(i:number,by:number){this.refusedBy[i]=by;this.refusedAt[i]=this.now}
   // Check a crossing on the approach before asking for the junction. Until the
   // driver commits to it, only the crossing itself can reserve a turn beyond it.
   private tracksAhead(i:number){
@@ -1482,6 +1486,12 @@ export class Flow{
     const a=this.source[t],j=this.head[a]
     return j>=0&&!this.barred[j]&&this.goalOf(j)===t&&this.links.length[a]-this.ends(a,this.cars.half[j])-this.cars.s[j]-this.cars.half[j]<near
   }
+  // A driver who stands there until a cyclist has passed could not take the offer to go first.
+  // If the cyclist waits for another driver in turn, that one needs the room.
+  private letsRiderPass(j:number){
+    const rider=this.waitingForCycle.get(j)
+    return rider!==undefined&&this.bodies.some(b=>b.cycle&&b.id===rider&&b.waitingFor===undefined)
+  }
   // A stopped approach cannot ask someone it needs to move to yield.
   // Follow the last decisions until each neighbour is checked again.
   private waitsForRoadUser(j:number,id:number){
@@ -1500,6 +1510,20 @@ export class Flow{
     }
     return false
   }
+  // Whether a driver can only go once this other one has gone. The two can stand at different junctions,
+  // with whole queues between them. The last refusal counts for two seconds, as not every reason is checked each time.
+  private goesAfter(j:number,i:number){
+    const c=this.cars
+    for(let n=0;n<16&&j>=0&&c.link[j]>=0&&c.v[j]<.05;n++){
+      const k=c.link[j]
+      let next=c.ahead[j]
+      if(next<0&&this.kind[k]===TURN)next=this.tail[this.goal[k]]
+      if(next<0&&this.now-this.refusedAt[j]<=20)next=this.refusedBy[j]
+      if(next===i)return true
+      j=next
+    }
+    return false
+  }
   private may(i:number,t:number,rest:number){
     const c=this.cars,l=this.links,v=c.v[i],clash=this.clash[t]
     const time=(rest+l.length[t]+2*c.half[i])/Math.max(3.4,Math.min(v+1.5,12))
@@ -1515,6 +1539,7 @@ export class Flow{
     this.barred[i]=1
     if(this.full(i,b)){
       this.delays?.set(this.id[i],{why:'full exit '+this.owner[b],by:last<0?undefined:this.id[last]})
+      this.refuse(i,last)
       return false
     }
     if(clash.length&&this.users[t]>0&&last<0&&l.length[b]<2*c.half[i]+9)return false
@@ -1544,6 +1569,7 @@ export class Flow{
       const driver=this.crossing(clash[n],this.past[t][n],by)
       if(driver>=0){
         this.delays?.set(this.id[i],{why:'conflicting crossing before turn '+t,by:this.id[driver]})
+        this.refuse(i,driver)
         // Somebody stands there. The others need not wait for this one.
         if(this.wait[i]>20&&this.stands(clash[n]))this.barred[i]=3
         return false
@@ -1585,9 +1611,10 @@ export class Flow{
           if(driver>=0&&c.v[driver]<.05&&this.entries[b].some(entry=>this.owns(driver,entry)))continue
         }
         if(v<.05&&c.v[j]<.05){
-          if(this.waitsForRoadUser(this.id[j],this.id[i]))continue
+          if(this.letsRiderPass(this.id[j])||this.waitsForRoadUser(this.id[j],this.id[i])||this.goesAfter(j,i))continue
           this.waitingForTurn.set(this.id[i],this.id[j])
         }
+        this.refuse(i,j)
         this.delays?.set(this.id[i],{why:'yielding to turn '+u,by:this.id[j]})
         return false
       }
@@ -2056,9 +2083,11 @@ export class Flow{
         // A rider holding its owner must clear before this queue can move.
         if(this.tail[next]>=0)i=this.tail[next]
         else if(this.kind[k]===LANE){
-          const driver=this.crossingDriver(next)
-          if(driver<0||driver===i)return
-          i=driver
+          // Or its first driver lets somebody else cross, who waits for the rider.
+          const driver=this.crossingDriver(next),by=this.waitingForTurn.get(this.id[i])
+          const other=driver>=0||by===undefined?driver:this.id.indexOf(by)
+          if(other<0||other===i)return
+          i=other
         }
         else return
       }
