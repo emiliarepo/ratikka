@@ -3,6 +3,7 @@ import { abs, float, floor, fract, length, max, min, mix, select, smoothstep, sq
 import { grain, speckAt } from '../../render/gpu/grain.js';
 import { pixel } from '../saloon/wear.js';
 import { carRain, roofSnow } from '../cars/paintwork.js';
+import { rainClock } from '../../render/rain/air.js';
 import { axle } from './polish.js';
 
 export { carRain };
@@ -77,6 +78,19 @@ export function beaded(paint: V3, sky: V3, p: V3, along: F, flat: F) {
     out = mix(out, paint.mul(lens).add(sky.mul(foot.mul(0.16).add(glint.mul(0.55)))), inside);
   }
   return out;
+}
+
+/** The row of drops that hang from the edge of a roof at the height `edge`. Each swells until it falls, and the wind of a ride shakes them off early. */
+export function hanging(paint: V3, sky: V3, p: V3, along: F, edge: F, flat: F, ride: F) {
+  const close = smoothstep(0.0012, 0.0034, pixel).oneMinus().mul(carRain).mul(flat).toVar();
+  const cell = along.div(0.027).toVar(), column = floor(cell).toVar(), luck = speckAt(vec3(column, 3, 11)).toVar(), other = speckAt(vec3(column, 7, 5)).toVar();
+  const ripe = fract(rainClock.mul(luck.mul(0.16).add(0.07)).add(other)).toVar(), size = ripe.sqrt().mul(0.0062).add(0.0022).mul(abs(ride).mul(-0.55).add(1)).toVar();
+  // It is round below and drawn out to the edge above.
+  const from = vec2(fract(cell).sub(0.5).sub(luck.sub(0.5).mul(0.5)).mul(0.027), edge.sub(p.y).sub(size.mul(0.5))).toVar();
+  const at = from.div(vec2(size, size.mul(1.35))).toVar(), inside = smoothstep(0.75, 1.05, length(at)).oneMinus().mul(step(other, 0.72)).mul(close).toVar();
+  // A drop turns the street upside down: the light of the sky lies in its foot, and its top is dark.
+  const foot = smoothstep(-0.1, 0.85, at.y), glint = smoothstep(0.1, 0.32, length(at.sub(vec2(-0.3, -0.25)))).oneMinus();
+  return mix(paint, paint.mul(0.5).add(sky.mul(foot.mul(1.1).add(glint.mul(1.6)))), inside);
 }
 
 /** Whether a place is on a wall that water runs down, from 0 to 1, and how far along it is. */

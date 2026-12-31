@@ -14,6 +14,7 @@ from windows import section, smooth
 
 WIDE, HIGH, DEEP = 2.4, 2.72, .95
 GLASS = -.09
+IN = -.126
 REACH = .25
 
 LOOKS = {
@@ -123,7 +124,9 @@ def stage(kind, detail=2, wide=WIDE, high=HIGH):
     """Floor and ceiling behind the glass, and what closes the ends of the floor towards a door."""
     s, w, y = Shape(), wide / 2, SILL[kind] - .012
     a, b = GLASS - .005, -DEEP
-    s.face([(-w, y, a), (w, y, a), (w, y, b), (-w, y, b)], OAK if kind == 'timber' else WHITE)
+    # From IN on a part counts as indoors, so no snow lies there. The strip at the glass is a face of its own.
+    for near, far in ((a, IN), (IN, b)):
+        s.face([(-w, y, near), (w, y, near), (w, y, far), (-w, y, far)], OAK if kind == 'timber' else WHITE)
     s.face([(-w, y, b + .012), (w, y, b + .012), (w, y + .075, b + .012), (-w, y + .075, b + .012)], OAK if kind == 'timber' else WHITE)
     s.face([(-w, high, b), (w, high, b), (w, high, a), (-w, high, a)], LINEN)
     for side in (-1, 1):
@@ -138,7 +141,7 @@ def side(kind, high=HIGH):
     """The wall at the end of a shop, in the light of its spots: plaster over a panel. Both its faces show."""
     s, a, b = Shape(), GLASS - .005, -DEEP
     levels = [.01, .5, 1, 1.4, 1.8, 2.1, 2.35, 2.55, high]
-    depths = [a + (b - a) * i / 5 for i in range(6)]
+    depths = [a, *(IN + (b - IN) * i / 5 for i in range(6))]
     for low, top in zip(levels, levels[1:]):
         for near, far in zip(depths, depths[1:]):
             s.face([(0, low, near), (0, low, far), (0, top, far), (0, top, near)], LINEN if low > .4 else OAK if kind == 'timber' else WHITE)
