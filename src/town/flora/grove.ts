@@ -1,3 +1,4 @@
+import {spreadOut} from '../../render/gpu/spread.js'
 import {Color,Frustum,Group,type BufferGeometry,InstancedMesh,Matrix4,type Camera,type InstancedBufferAttribute} from 'three'
 import {formOf as formed} from './nursery.js'
 import {bareTree,evergreen,formsOf,growAll,habits,kindOf} from './habits.js'
@@ -98,7 +99,11 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       mesh.castShadow=true
       mesh.layers.set(SHADE)
     }
-    if(ring===GLIMPSE)mesh.layers.set(GLIMPSED)
+    if(ring===GLIMPSE){
+      mesh.layers.set(GLIMPSED)
+      // Wind bends the boughs, and from afar the shader makes leaves larger.
+      spreadOut(mesh,4)
+    }
     mesh.matrixAutoUpdate=false
     drawn.set(key,mesh)
     dress(mesh,id)

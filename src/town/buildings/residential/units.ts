@@ -1,3 +1,4 @@
+import {spreadOut} from '../../../render/gpu/spread.js'
 import {lightsUp,type Day} from '../../../core/calendar.js'
 import {ROLL,furled} from '../shopfronts/cloth.js'
 import {GREY,RED,SAWN} from '../../ground/stones.js'
@@ -207,12 +208,13 @@ export function createUnits(u:SkyUniforms){
   let stale=false,left=false,when:Season='summer'
   group.name='Windows'
 
-  function pile(into:Group,name:string,geometry:BufferGeometry,material:Material,order:number,drawn:Drawn,room:number){
+  function pile(into:Group,name:string,geometry:BufferGeometry,material:Material,order:number,drawn:Drawn,room:number,wide:number){
     const mesh=new InstancedMesh(lanes(geometry,room),material,room)
     mesh.name='Windows '+name
     mesh.count=0
     // It follows the camera, so there is nothing to gain from a look at its bounds.
     mesh.frustumCulled=false
+    spreadOut(mesh,wide)
     mesh.renderOrder=order
     mesh.receiveShadow=order<=ROOMS
     into.add(mesh)
@@ -220,18 +222,20 @@ export function createUnits(u:SkyUniforms){
   }
   async function build(family:Family,found:Model){
     const paint=joinery(u,grit,eye,found.materials,shows(family),family==='shops'?hours:undefined),{solid,pane,sheet,room,plug}=paint,own=new Group()
+    // The shader stretches each part to its opening, and those of a shop are wide.
+    const wide=family==='windows'?5:12
     own.visible=false
     group.add(own)
     for(const [name,levels] of found.parts){
       const glass=name.endsWith('-glass'),part=glass?name.slice(0,-6):name,arch=part==='plug-arched'
       if(!glass)made.set(part,{levels:levels.length,glass:found.parts.has(part+'-glass'),plug:'plug '+family})
       levels.forEach((shape,level)=>{
-        pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,levels.length>1&&!level||/^(plant|inside)/.test(part)?Math.min(NEAR,ROOM[family]):ROOM[family])
+        pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,levels.length>1&&!level||/^(plant|inside)/.test(part)?Math.min(NEAR,ROOM[family]):ROOM[family],wide)
       })
     }
-    if(family==='windows')pile(own,'room',new PlaneGeometry().translate(0,0,-.6),room,ROOMS,window,ROOM[family])
+    if(family==='windows')pile(own,'room',new PlaneGeometry().translate(0,0,-.6),room,ROOMS,window,ROOM[family],wide)
     // The shell of a house comes at -1, its shops at -3 and -2.
-    pile(own,'plug '+family,new PlaneGeometry(),plug,PLUG,window,ROOM[family])
+    pile(own,'plug '+family,new PlaneGeometry(),plug,PLUG,window,ROOM[family],wide)
     // The simple shapes stand until the graphics card can draw all of these, or a street would lose its shops for a moment.
     await readied(own,true)
     own.visible=true

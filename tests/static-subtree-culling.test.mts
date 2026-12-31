@@ -11,6 +11,7 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   PointLight,
+  RenderTarget,
   Scene,
   Vector3,
   VSMShadowMap,
@@ -21,6 +22,7 @@ import {Display} from '../web/render/gpu/display.js'
 import {lightMap} from '../web/render/gpu/passes.js'
 import {createCasters} from '../web/render/optics/distance.js'
 import {createShadows} from '../web/render/shadows.js'
+import {spreadOut} from '../web/render/gpu/spread.js'
 import {
   freezeStaticSubtree,
   isNoShadowSubtree,
@@ -726,6 +728,57 @@ test('a scene drawn again keeps its places for that picture only',async()=>{
     assert.equal(looks,3)
     assert.deepEqual(within,[false,true,true,false])
   }finally{
+    display.dispose()
+  }
+})
+
+test('a narrow view leaves out a repeated shape once none of its copies is within',async()=>{
+  const display=await makeDisplay(),scene=new Scene(),mat=new MeshLambertMaterial(),target=new RenderTarget(64,64),other=new RenderTarget(64,64)
+  const crowd=(name:string,places:readonly [number,number,number,number][],marked=true)=>{
+    const mesh=new InstancedMesh(new BoxGeometry(1,2,1).translate(0,1,0),mat,16)
+    mesh.name=name
+    mesh.count=places.length
+    mesh.frustumCulled=false
+    places.forEach(([x,y,z,size],i)=>{mesh.setMatrixAt(i,new Matrix4().makeRotationY(i).scale(new Vector3(size,size,size)).setPosition(x,y,z))})
+    if(marked)spreadOut(mesh,1)
+    scene.add(mesh)
+    return mesh
+  }
+  const ahead=crowd('ahead',[[0,0,30,1],[2,0,-30,1]]),behind=crowd('behind',[[0,0,30,1],[4,0,60,1]])
+  crowd('edge',[[0,0,30,1],[-7.8,0,-30,1]])
+  crowd('tall behind',[[0,0,20,1],[0,-60,-30,60]])
+  crowd('plain',[[0,0,30,1]],false)
+  const cam=new PerspectiveCamera(22.5,1,.1,400),draws=recordDraws(display)
+  cam.position.set(0,2,0)
+  cam.updateMatrixWorld(true)
+  const listed=(on:RenderTarget|null=target,least=.0001)=>{
+    draws.clear()
+    display.beginFrame()
+    display.setRenderTarget(on)
+    if(least)display.withLeast(least,()=>display.render(scene,cam))
+    else display.render(scene,cam)
+    display.setRenderTarget(null)
+    return [...draws.main].sort()
+  }
+  const all=['ahead','behind','edge','plain','tall behind'],some=all.filter(name=>name!=='behind')
+  try{
+    assert.deepEqual(listed(),all,'drawn once, so that its shader is there')
+    assert.deepEqual(listed(),some)
+    assert.deepEqual(listed(other),all,'another kind of picture has shaders of its own')
+    assert.deepEqual(listed(target,0),all,'the picture itself has them all')
+    assert.deepEqual(listed(null),all)
+    behind.setMatrixAt(1,new Matrix4().makeTranslation(1,0,-50))
+    assert.deepEqual(listed(),all,'it comes into view in the same picture')
+    behind.count=1
+    assert.deepEqual(listed(),some)
+    behind.material=new MeshLambertMaterial({color:'red'})
+    assert.deepEqual(listed(),all,'another material needs a shader too')
+    assert.deepEqual(listed(),some)
+    behind.position.z=-90
+    assert.deepEqual(listed(),all,'its owner moved it')
+    ahead.count=0
+  }finally{
+    draws.restore()
     display.dispose()
   }
 })
