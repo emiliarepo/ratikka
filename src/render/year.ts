@@ -71,7 +71,7 @@ const DEGREES:Knots=[[0,19],[60,18],[120,6],[150,2],[166,-3],[200,-7],[235,-6],[
 export const FILM=30
 const PACE:Knots=[[0,0],[1.3,8],[4.7,32],[6.4,72],[8.4,108],[10.4,126],[13.6,149],[14.4,157],[16.6,186],[20,206],[21.6,222],[23.4,240],[25,276],[26.2,298],[27.6,326],[28.6,344],[FILM,DAYS]]
 /** Seconds at which a day and a night go by, and how far such a round of 24 hours has got. It lingers in the evening, while windows are lit. */
-const NIGHTS=[1.2,10.2,16.5],ROUND:Knots=[[0,0],[1,6],[2.4,10.5],[3.5,24]]
+const NIGHTS=[1.2,10.2,16.5],ROUND:Knots=[[0,0],[1.35,6],[2.6,10.5],[3.9,24]]
 /** A curve through all knots that never turns back, and its slope at both ends. */
 function flow(knots:Knots,end:number){
   const steps=knots.slice(1).map(([t,d],i)=>(d-knots[i][1])/(t-knots[i][0]))

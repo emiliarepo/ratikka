@@ -17,7 +17,7 @@ export function createExposure(){
   })())
   let opened=1
   return {
-    /** Lays one more picture on those before, and shows them all in its stead. `open` is how far the film is open now. The pictures before keep the brightness
+    /** Lays one more picture on those before, and shows them all in its stead. `open` is all that the film multiplies the picture by now. The pictures before keep the brightness
      * that they had on it, or each dawn would flash while the film closes. */
     draw(display:Display,image:TextureNode,{seconds,step}:{seconds:number;step:number},open=1){
       const from:Texture=image.value,{width,height}=from.image as {width:number;height:number}

@@ -17,12 +17,14 @@ import {HIGH,choose,type Stand,type Tree} from './place.js'
 export interface YearPlayer extends BirdPlayer {game:Session;stage:Stage;settings:BirdPlayer['settings']&{volume:number;effects?:number;muted:boolean}}
 /** Seconds in which the street is made ready behind the picture, at least, and in which the picture comes and goes. */
 const READY=1.6,FADE=.5
+/** Seconds behind the picture after everything is there, and of the exposure until the film begins, so that nothing half drawn is left in its first picture. */
+const SETTLED=.5,BRIEF=.1
 /** So many times as fast as on the timetable the trams run. */
 const RUSH=5
 /** Seconds of the film among which it looks for its beginning. */
 const SEARCH=400
 /** Seconds of the film that lie on each other in one picture. Whatever stands still is sharp, and whatever passes is a streak. */
-const EXPOSED=.7
+const EXPOSED=.9
 /** The sun stands at this share of the way from noon to its setting, every day, so that its shadows only sweep. */
 const LATE=.4
 const LATITUDE=60.17*Math.PI/180
@@ -107,6 +109,7 @@ export class YearFilm extends Bird {
     this.t=this.t<0&&!this.whole?Math.min(-1e-6,this.t+dt):this.t+dt
     const t=Math.max(0,Math.min(FILM,this.t))
     this.hours.exposed.step=dt
+    this.hours.exposed.seconds=this.t<0?BRIEF:EXPOSED
     this.lit(t)
     this.hear(t)
     // The timetable runs on, so trams come, stand for a moment and go.
@@ -143,7 +146,10 @@ export class YearFilm extends Bird {
   }
   private expose(){
     const {stage}=this.player
-    this.whole||=this.t>=-1e-3&&!stage.display.missed&&!stage.city.changingStreets&&stage.city.flora.passes
+    if(!this.whole&&this.t>=-1e-3&&!stage.display.missed&&!stage.city.changingStreets&&stage.city.flora.passes){
+      this.whole=true
+      this.t=-SETTLED
+    }
     if(this.t<0)return
     if(this.t<FILM)this.reel?.take()
     else void this.reel?.end()
