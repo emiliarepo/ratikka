@@ -39,7 +39,9 @@ interface Around {
 
 // A half-metre lattice at the eye, doubling its pitch as the shorter
 // waves disappear. Outside the swell the sea can span long distances.
-function seaGrid(rings:readonly (readonly [count:number,pitch:number])[]=[[36,.5],[16,1],[12,2],[8,8],[6,64],[19,500]]){
+/** The last cells reach the horizon of somebody high above the roofs. */
+const AFAR=[6,6000] as const
+function seaGrid(rings:readonly (readonly [count:number,pitch:number])[]=[[36,.5],[16,1],[12,2],[8,8],[6,64],[19,500],AFAR]){
   const axis=[0]
   for(const [count,pitch] of rings){
     for(let i=0;i<count;i++)axis.push(axis[axis.length-1]+pitch)
@@ -199,7 +201,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // Keep reflected islands attached to their banks. Clear air above
     // the water scatters like the same path over a headland.
     const pathLength=d.mul(u.haze).toVar()
-    const fog=mix(one.sub(exp(pathLength.mul(pathLength).mul(-.9))),clearAir(pathLength),clearSea)
+    const fog=mix(one.sub(exp(pathLength.mul(pathLength).mul(-.9))),clearAir(pathLength),clearSea.mul(u.lofty.oneMinus()))
     const rim=rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon)
     col.assign(mix(col,rim,fog))
     if(stormy()){
@@ -594,7 +596,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
   // through the eye loses enough depth precision to drown low skerries.
   if(open)material.positionNode=open.place
   else if(relief)material.positionNode=positionLocal.add(vec3(0,0,wavesAt.z))
-  const water=new Mesh(open?seaGrid([[48,.25],[32,.5],[24,1],[16,2],[12,4],[8,16],[6,128],[19,500]]):relief?seaGrid():new PlaneGeometry(20000,20000,56,56),material)
+  const water=new Mesh(open?seaGrid([[48,.25],[32,.5],[24,1],[16,2],[12,4],[8,16],[6,128],[19,500],AFAR]):relief?seaGrid():new PlaneGeometry(20000,20000,56,56),material)
   // Three creates the comparison texture during the first shadow pass.
   water.onBeforeRender=()=>{
     const depth=sun.shadow.map?.depthTexture,lit=renderer.shadowMap.enabled&&sun.shadow.intensity>0&&depth?.compareFunction!=null

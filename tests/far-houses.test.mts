@@ -42,5 +42,6 @@ test('one sees farther from above, but in thick air less far than in clear air',
   const clear=.0006/farSight(.0006),mist=.004/farSight(.004)
   assert.ok(farSight(.0006)>5)
   assert.ok(mist>clear)
-  assert.equal(farSight(1e-6),1)
+  // High up the game's own air is too thin for the edge of the world.
+  assert.ok(farSight(3.4e-5)<1)
 })

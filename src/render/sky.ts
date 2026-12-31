@@ -47,7 +47,7 @@ export const hazeTowards=(u:SkyUniforms)=>{
   // Exponential fog loses virtually all contrast by the far side of
   // a bay. Keep its near falloff but let clear air thin out over distance.
   const path=positionView.z.mul(u.haze).toVar()
-  const clear=u.sunBright.mul(u.mist.oneMinus()).toVar()
+  const clear=u.sunBright.mul(u.mist.oneMinus()).mul(u.lofty.oneMinus()).toVar()
   // A line of sight to a high roof crosses less of the dense surface
   // layer. Match the first 27 metres of the height fog in the light pass.
   const rise=max(0,positionWorld.y.sub(cameraPosition.y))

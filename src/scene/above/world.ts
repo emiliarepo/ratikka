@@ -13,8 +13,6 @@ export const HOUSES='houses.rc'
 /** Metres between two points of the picture of the ground, and how far the city and the far city overlap. */
 const TEXEL=8,SOFT=160
 const TILE=192
-/** Milliseconds of a picture that the building of the far city may take. */
-const SLICE=6
 
 /** Everything beyond the streets that the city has in detail: all houses, the ground and every street lamp. Nobody loads it before the first look from above. */
 export class FarCity {
@@ -26,6 +24,8 @@ export class FarCity {
   /** All of it stands. */
   ready=false
   private over=false
+  /** Milliseconds of a picture that the building may take. */
+  slice=6
   readonly loading:Promise<void>
   constructor(private readonly stage:Stage){
     this.group.name='Far city'
@@ -34,11 +34,11 @@ export class FarCity {
   }
   private async load(){
     const {stage}=this,{far,meta,sky,places}=stage,{u}=sky
-    let due=performance.now()+SLICE
+    let due=performance.now()+this.slice
     const rest=async()=>{
       if(performance.now()<due)return
       await new Promise(requestAnimationFrame)
-      due=performance.now()+SLICE
+      due=performance.now()+this.slice
     }
     const [bytes,light]=await Promise.all([far.stored(HOUSES).then(inflate),readLight(GAPS)])
     const lamps:(readonly [x:number,z:number,power:number])[]=[],heads:Parameters<ReturnType<typeof createLampDots>['add']>[0][]=[]

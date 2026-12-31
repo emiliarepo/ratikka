@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {float,floor,hash,max,mix,positionGeometry,positionWorld,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {float,floor,hash,log2,max,mix,positionGeometry,positionWorld,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
 import type {RegionalRelief} from '../../render/land.js'
@@ -13,11 +13,13 @@ type V4=Node<'vec4'>
 const HEIGHT=.5,BELOW=-8
 /** So many metres of dark forest and sea lie around the survey, until the haze has them. */
 const BEYOND=42000
+/** Within so many metres of the last row its hills level out. */
+const EDGE=1500
 
 /** How thick the air is over the city on a clear evening, so that land and sky meet in it some 25 km away, and what of a thicker air in the street is left up there. */
 const AIR=6.8e-5,THICK=.42,PLAIN=.0006
-/** So many times as far as in the street one sees from high above. `haze` is the one down there. */
-export const farSight=(haze:number)=>Math.max(1,haze/(AIR*Math.max(1,haze/PLAIN)**THICK))
+/** So many times as far one sees from high above than through this `haze`. On a clear day it is below 1, or the edge of the world would show. */
+export const farSight=(haze:number)=>haze/(AIR*Math.max(1,haze/PLAIN)**THICK)
 
 /** The ground of the whole region: the relief of the survey, with that picture on it. */
 export class FarLand {
@@ -38,8 +40,9 @@ export class FarLand {
     this.relief.minFilter=this.relief.magFilter=T.LinearFilter
     this.relief.needsUpdate=true
     const n=Math.floor((wide-1)/every),m=Math.floor((high-1)/every),place=new Float32Array(3*(n+1)*(m+1)),index=new Uint32Array(6*n*m)
+    const skirt=(i:number,last:number)=>i===0?-BEYOND:i===1?-EDGE:i===last-1?EDGE:i===last?BEYOND:0
     for(let j=0,k=0;j<=m;j++)for(let i=0;i<=n;i++){
-      place[k++]=left+i*every*metres+(i===0?-BEYOND:i===n?BEYOND:0);k++;place[k++]=top+j*every*metres+(j===0?-BEYOND:j===m?BEYOND:0)
+      place[k++]=left+i*every*metres+skirt(i,n);k++;place[k++]=top+j*every*metres+skirt(j,m)
     }
     for(let j=0,k=0;j<m;j++)for(let i=0;i<n;i++){
       const a=j*(n+1)+i,b=a+n+1
@@ -61,12 +64,15 @@ export class FarLand {
     const at=(xz:Node<'vec2'>)=>(texture(this.relief,xz.sub(corner).add(metres/2).div(span)).level(float(0)) as unknown as V4)
     const height=(xz:Node<'vec2'>)=>max(at(xz).r.mul(255*HEIGHT).add(BELOW),.35) as unknown as F
     const spot=positionGeometry.xz
-    m.positionNode=vec3(spot.x,height(spot),spot.y)
-    // Where the survey ends the lamps go out over some kilometres, and the forest goes on.
-    const past=positionWorld.xz.sub(corner.add(whole.mul(.5))).abs().sub(whole.mul(.5)),out=max(past.x,past.y)
+    // Where the survey ends the lamps go out over some kilometres, and the forest goes on without hills.
+    const pastOf=(xz:Node<'vec2'>)=>{const past=xz.sub(corner.add(whole.mul(.5))).abs().sub(whole.mul(.5));return max(past.x,past.y)}
+    const out=pastOf(positionWorld.xz),flat=smoothstep(0,EDGE*.8,pastOf(spot))
+    m.positionNode=vec3(spot.x,mix(height(spot),float(4),flat),spot.y)
     const slope=(way:Node<'vec2'>)=>height(spot.sub(way)).sub(height(spot.add(way))).div(metres*4)
-    m.normalNode=transformNormalToView(varying(vec3(slope(vec2(metres*2,0)),1,slope(vec2(0,metres*2))).normalize())).normalize()
-    const xz=positionWorld.xz,what=texture(this.map,xz.sub(corner).div(whole)) as unknown as V4
+    m.normalNode=transformNormalToView(varying(vec3(slope(vec2(metres*2,0)).mul(flat.oneMinus()),1,slope(vec2(0,metres*2)).mul(flat.oneMinus())).normalize())).normalize()
+    const xz=positionWorld.xz,uv=xz.sub(corner).div(whole)
+    // Its last row would go on for ever as stripes. The further out, the broader are the coasts it still makes.
+    const what=mix(texture(this.map,uv),texture(this.map,uv).level(log2(max(out,1).div(40).add(1)).min(8)),smoothstep(0,60,out)) as unknown as V4
     const water=smoothstep(.42,.58,what.r),kept=smoothstep(-1400,-150,out).oneMinus().toVar(),wood=mix(float(1),at(xz).g,kept).toVar(),green=what.g.mul(kept).toVar(),street=smoothstep(.15,.7,what.b).mul(kept).toVar()
     const cell=floor(xz.div(9)),grain=hash(cell.x.add(cell.y.mul(4001)).add(2e7))
     const lawn=mix(vec3(.105,.125,.062),vec3(.022,.036,.021),max(wood,green.mul(.35)))

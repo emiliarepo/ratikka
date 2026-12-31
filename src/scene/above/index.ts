@@ -40,6 +40,8 @@ const MIDDLE=130
 /** No car drives by itself up there, only as a stream. */
 const ROADS=9000
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+/** Milliseconds of a picture for what still has to be built: as much of a second on a slow computer as on a fast one. */
+const part=(dt:number)=>clamp(dt*330,5,30)
 const smoother=(x:number)=>{const t=clamp(x,0,1);return t*t*t*(t*(6*t-15)+10)}
 
 /** The view from above. The camera leaves the seat through the window, rises until the whole city lies below, and falls into any vehicle that somebody points at. The journey goes on all the time. */
@@ -230,7 +232,7 @@ export class Above extends Bird {
   }
   /** The hole in the far city closes at the old place and opens at the new one, house by house, while the eye is high. */
   private moveStreets(dt:number){
-    const {stage}=this.player,{city}=stage,{next}=this
+    const {stage}=this.player,{city}=stage,{next}=this,share=part(dt)
     if(next){
       this.open=Math.max(0,this.open-dt/TURN)
       if(this.open)return
@@ -238,8 +240,8 @@ export class Above extends Bird {
       this.next=undefined
       city.overlook(next)
     }
-    city.process(5,true)
-    city.raiseSkyline(4)
+    city.process(share,true)
+    city.raiseSkyline(share)
     const near=[...city.desired.values()].filter(({distance})=>distance<NEAR)
     if(!this.arrived&&near.length&&near.every(({key})=>city.active.has(key)||city.failed.has(key))){
       this.arrived=true
@@ -289,6 +291,7 @@ export class Above extends Bird {
     over.dim=mix(1,OVER.dim,up*night)
     over.above=up
     const reach=Math.min(stage.city.horizon.reach,1300)*smooth(this.open)
+    this.far.slice=part(dt)
     this.far.show(this.eye,high,this.heart,reach,up,night)
     stage.city.standIn(!this.far.group.visible)
     this.lights.update(this.eye,high,up)
@@ -297,7 +300,7 @@ export class Above extends Bird {
     while(!this.made&&performance.now()<until)this.made=!!this.making.next().done
     this.stream+=14*dt
     this.roads?.show(this.eye,high,Math.max(.0011,up*.8),this.stream,share(game.clock)/peak)
-    if(this.phase==='rise')stage.city.raiseSkyline(4)
+    if(this.phase==='rise')stage.city.raiseSkyline(part(dt))
     this.name()
   }
   /** Says which vehicle the pointer is at. */

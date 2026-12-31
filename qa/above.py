@@ -1,6 +1,6 @@
 """Film the view from above: out of the seat, up over the city, and down into another vehicle, in one move.
 
-python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 17.2,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--stills]
+python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 19.5,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--stills]
 `--stills` keeps every tenth picture and makes no film. STAGE needs `houses.rc`, from compiler/far_houses.py.
 """
 import argparse
@@ -75,7 +75,7 @@ def main():
     parser.add_argument('stage', type=Path)
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     parser.add_argument('--out', type=Path, default=ROOT/'.local/above')
-    parser.add_argument('--sky', default='17.2,rain,autumn')
+    parser.add_argument('--sky', default='19.5,rain,autumn')
     parser.add_argument('--ride', default='12-0,700')
     parser.add_argument('--fps', type=int, default=30)
     parser.add_argument('--width', type=int, default=1280)
