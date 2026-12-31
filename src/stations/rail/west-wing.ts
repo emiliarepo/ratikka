@@ -8,10 +8,12 @@ import {eastBays,squareBays,squareDoors,underpassWay,wing,wingBenches,wingColumn
 import {shopRooms,type Trade} from '../parts/passage/shops.js'
 import {Batch as Panels} from '../parts/platforms/frame.js'
 import type {Steps} from '../../core/works.js'
-import {lettering,list,mural,painting,poster} from './hall-art.js'
+import {ROW,drawDial} from './departures.js'
+import {stationPrint} from './slabs.js'
+import {chalk,lettering,list,mural,painting,poster} from './hall-art.js'
 import * as has from './hall-furniture.js'
 import {Printed,Skin,at,dice,fit,grain,lightUp,sheetOf,yard,type Facing,type Hole,type RoomLamp} from './hall-kit.js'
-import {polishedStone} from './hall-light.js'
+import {polishedStone,wingDaylight} from './hall-light.js'
 import {StationBatch,glowing} from './station-batch.js'
 
 /** Walls, and what they are made of. */
@@ -39,11 +41,21 @@ const SEEN=75,EARLY=170,AT_ONCE=9
 /** The rooms are lit already, so lamps that move with the crowd only add a little warmth. */
 const SOFT=.12
 
+/** The dial of a clock, drawn anew every minute. */
+function face(){
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=ROW
+  const c=canvas.getContext('2d')
+  if(!c)throw Error('A station clock requires a 2D canvas context')
+  const map=stationPrint(canvas)
+  return {map,draw(time:number){drawDial(c,0,0,time);map.needsUpdate=true}}
+}
+
 /** The west wing of Helsinki Central: Postihalli, the open gateway, the shopping hallway with its rooms, and the two halls across it. */
 export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
   const root=group('Päärautatieaseman länsisiipi'),front=group('Länsisiiven ikkunat'),m=new StationBatch(),disposables:{dispose():void}[]=[]
   const reflected:Group['children']=[]
-  let job:Steps|undefined,ready=false
+  let job:Steps|undefined,ready=false,minute=-1,dial:ReturnType<typeof face>|undefined
   const far=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0x8f979a),night=new Color(0xffffff)
   let shut:Group['children'][number]|null=null
   disposables.push(far)
@@ -76,11 +88,11 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
   windows()
 
   function* build():Steps{
-    const floor=new Skin(2.3),walls=new Skin(3.1),glass=new Batch(),print=new Printed(),art=new Printed(),light:RoomLamp[]=[]
+    const floor=new Skin(2.3),walls=new Skin(3.1),glass=new Batch(),print=new Printed(),art=new Printed(),dials=new Printed(),light:RoomLamp[]=[]
     const box=(u:number,v:number,h:number,w:number,d:number,t:number,ink:number)=>m.axis(yard,u,h,-v,w,t,d,ink)
     const hard=(u:number,v:number,h:number,w:number,d:number,t:number,ink:number)=>m.solid.axis(yard,u,h,-v,w,t,d,ink)
     const sheet=(u0:number,v0:number,u1:number,v1:number,low:number,high:number,ink=0xc9dde0)=>glass.quad(at(u0,v0,low),at(u1,v1,low),at(u1,v1,high),at(u0,v0,high),ink)
-    const lamp=(room:Area,u:number,v:number,h:number,power:number)=>{light.push({u,v,h,power,room})}
+    const lamp=(room:Area,u:number,v:number,h:number,power:number)=>{light.push({u,v,h,power:power*(room===wing.bar?2.4:1),room})}
     /** Somebody who walks here carries the light of a real lamp. */
     const real=(u:number,v:number,h:number,reach:number,power:number)=>m.lamp(at(u,v,h),reach,power*SOFT)
     const wide=initialLevel.compact?1024:2048
@@ -89,7 +101,8 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     const pictures=sheetOf([mural(1),mural(2),mural(3),mural(4),...Array.from({length:10},(_,i)=>painting(i)),
       list('Lähtevät · Avgående · Departures','#14305c',17,1),list('Saapuvat · Ankommande','#b5522d',17,2),
       poster(['Hiljaa hyvä tulee','kunhan tulee ennen lähtöä'],'#2d5a52','#f6e6bd',1),poster(['Pulla lämmin','juna myöhässä'],'#a8442f','#fff2d6',2),
-      poster(['Talviaika','mutta kello käy'],'#2b3a5f','#f4d98c',3),poster(['Kuka jätti sateenvarjon?','Kysy löytötavaroista'],'#e3c15a','#33281a',4)],4,wide,wide/8)
+      poster(['Talviaika','mutta kello käy'],'#2b3a5f','#f4d98c',3),poster(['Kuka jätti sateenvarjon?','Kysy löytötavaroista'],'#e3c15a','#33281a',4),
+      chalk(['Tänään','lohikeitto','ja ruisleipä','jonoa: jonkin verran','juna odottaa?','ei odota'],'#20241f','#efe9d8'),chalk(['Yskä?','kuume?','molemmat?','ota numero','ja istu','Hyvää uutta vuotta'],'#17503b','#f2f6ea')],4,wide,wide/8)
     const sign=(i:number,u:number,v:number,h:number,w:number,facing:Facing,hung=false)=>{
       const t=w/8,side=facing==='north'||facing==='south',s=facing==='south'||facing==='east'?1:-1
       box(u,v,h,side?w+.08:.09,side?.09:w+.08,t+.08,iron)
@@ -103,6 +116,12 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       pictures.hang(art,i,u+(side?0:s*.045),v+(side?s*.045:0),h,w,t,facing)
     }
 
+    /** A square clock. They all show the same minute, so they share a dial. */
+    const clock=(u:number,v:number,h:number,size:number,facing:Facing)=>{
+      const f=fit(m,u,v,h,facing),s=size/2-.05
+      f.soft.box(0,-size/2,.04,size,size,.08,iron)
+      dials.sheet([f.p(-s,-s,.085),f.p(s,-s,.085),f.p(s,s,.085),f.p(-s,s,.085)],[0,0,1,0,1,1,0,1])
+    }
     /** A machine with its name over the screen. */
     function machine(u:number,v:number,facing:Facing,ink:number,kind:'tickets'|'drinks',seed:number){
       const h=floorHeight(u,v),deep=kind==='tickets'?.225:.4,{p}=fit(m,u,v,h,facing),[x,,z]=p(0,0,deep),q=hallLocal(x,z)
@@ -196,7 +215,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       walls.wall(x,a.v0,x,a.v1,F-.05,F+1.7,dado,lower,{foot:true})
       walls.wall(x,a.v0,x,a.v1,F+1.7,wingTop.rooms,cream,upper,{head:true})
     }
-    room(bar,{top:wingTop.rooms,ink:0x4d5a4c,floor:0x6b5138,ceiling:0x3a3632,dado:0x3d2a1e,high:1.15})
+    room(bar,{top:wingTop.rooms,ink:0x66765f,floor:0x7d6042,ceiling:0x6c645a,dado:0x3d2a1e,high:1.15})
     room(services,{top:7.6,ink:0xdfe3e1,floor:0x9a9891,ceiling:0xe6e6e2,dado:0x7d94a3,high:1.3})
     room(travel,{top:wingTop.rooms,ink:0xe4e4df,floor:0x8d8578,ceiling:0xd9d9d4})
     yield
@@ -208,7 +227,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     room(hall,{top:wingTop.hall,ink:cream,floor:0x6d6a68,ceiling:0xcabf9f,dado:granite,high:.95})
     room(porchEast,{top:8.4,ink:0xcbb79c,floor:matt,ceiling:0xb9a98e,dado:granite,high:.95})
     room(end,{top:wingTop.end,ink:cream,floor:terrazzo,ceiling:0xc9c2b2,dado:granite,high:1.1,base:4.1,cut:underpassWay})
-    room(gate,{top:wingTop.gate,ink:0x54504a,floor:0x6f6b66,ceiling:0x34363a,dado:0x857b72,high:.9,skip:['west','east']})
+    room(gate,{top:wingTop.gate,ink:0x8b857b,floor:0x7c7873,ceiling:0x55585c,dado:0x94897f,high:.9,skip:['west','east']})
     yield
     for(const g of wingGaps){
       const {a,b,h,head}=lining(g,g.leaves==='oak'?oakDark:g.leaves==='glass'?iron:moulding),s=g.along==='v'
@@ -293,7 +312,12 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     has.bin(fit(m,-88.6,-96.6,F,'west'),'round')
     has.machine(fit(m,-88.55,-98.2,F,'west'),0x57606a,'photo',1)
     machine(-90.62,-158.9,'west',0x2f7d56,'tickets',2)
-    has.aBoard(fit(m,-94.22,-79.05,F,.25),0x26231f);has.aBoard(fit(m,-91.2,-137.9,F,-.2),0x1f6b4f)
+    for(const [u,v,turn,back,cell] of [[-94.22,-79.05,.25,0x26231f,20],[-91.2,-137.9,-.2,0x1f6b4f,21]] as const){
+      const f=fit(m,u,v,F,turn)
+      has.aBoard(f,back)
+      // Written on both sides.
+      for(const s of [-1,1])pictures.lay(art,cell,[f.p(-s*.23,.13,s*.284),f.p(s*.23,.13,s*.284),f.p(s*.23,.95,s*.09),f.p(-s*.23,.95,s*.09)])
+    }
     has.bin(fit(m,-91.12,-116,F,'west'),'sorted')
     for(const [u,v,facing] of [[south.u0,-99.6,'east'],[south.u1,-108.2,'west'],[north.u1,-143.5,'west'],[post.u1,-53.4,'west']] as const)has.extinguisher(fit(m,u,v,F,facing))
     for(const [u,v,facing] of [[south.u0,-101.6,'east'],[north.u0,-133.4,'east'],[south.u1,-98.85,'west'],[north.u1,-151,'west']] as const)has.vent(fit(m,u,v,F+3.6,facing),.7,.35)
@@ -316,7 +340,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     for(let i=0;i<5;i++){
       const u=gate.u0+2.2+i*4.4
       box(u,under,wingTop.gate-.05,1.5,.2,.1,iron);fit(m,u,under,wingTop.gate-.115).glow.box(0,0,0,1.4,.02,.13,glowing)
-      lamp(gate,u,under,wingTop.gate-.3,8);if(i%2===0)real(u,under,wingTop.gate-.4,9,110)
+      lamp(gate,u,under,wingTop.gate-.5,15);if(i%2===0)real(u,under,wingTop.gate-.4,9,110)
       if(i)box(u-2.2,under,wingTop.gate-.14,.36,gate.v1-gate.v0,.28,0x4d4a45)
     }
     for(const [v,s] of [[gate.v0,1],[gate.v1,-1]] as const){
@@ -378,6 +402,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       lamp(hall,u,v,9.3,17);real(u,v,8.6,14,120)
     }
     lamp(porchEast,-84.7,-118.9,7.6,7);lamp(porchEast,-84.7,-122.5,7.6,7);for(const v of [-118.9,-122.5])fit(m,-84.7,v,7.7).glow.post(0,0,0,.16,.2,glowing,.16,12)
+    clock(-95.05,hall.v0+.24,F+5.1,1,'south');clock(middle,porchSouth.v1-.02,F+3.55,.6,'north')
     sign(4,hall.u0+.34,-120.74,F+3.35,3.4,'east');sign(3,hall.u1-.34,-120.74,F+3.5,3.2,'west')
     sign(1,middle,hall.v0+.3,F+3.72,3,'south');sign(6,middle,hall.v1-.3,F+3.72,3,'north')
     hang(14,-98.9,hall.v1-.06,F+1.85,1.9,1.3,'north',iron);hang(15,-101,hall.v1-.06,F+1.85,1.5,1.3,'north',iron);hang(17,-100,hall.v0+.06,F+1.95,2.6,1.4,'south',iron)
@@ -392,7 +417,8 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       const wall=[hall.u0,porchEast.u1,end.u0,end.u1].reduce((a,b)=>Math.abs(b-d.from)<Math.abs(a-d.from)?b:a),u0=Math.min(wall,d.to),u1=Math.max(wall,d.to)
       floor.flat({u0,u1,v0:d.at-half,v1:d.at+half},h+.003,0x7d766d,false)
       const v0=d.at-.85,v1=d.at+.85,u=wall-s*1.5
-      floor.flat({u0:Math.min(u-.9,u+.9),u1:u+.9,v0,v1},h+.006,0x27282a,false)
+      // The stairs to the underpass begin close to the doors on that side.
+      floor.flat({u0:v1<underpassWay.v1&&u>underpassWay.u0?Math.max(u-.9,underpassWay.u1+.12):u-.9,u1:u+.9,v0,v1},h+.006,0x27282a,false)
       walls.flat({u0:Math.min(mid,wall),u1:Math.max(mid,wall),v0:d.at-half,v1:d.at+half},h+2.85,oakDark,false)
       for(const k of [-1,1])walls.wall(Math.min(mid,wall),d.at+k*half,Math.max(mid,wall),d.at+k*half,h,h+2.85,moulding,[],{foot:true})
     }
@@ -407,6 +433,12 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     }
     for(const [u,s] of [[e.u0,1],[e.u1,-1]] as const)for(const v of [-181,-178.6,-174.2,-171.2,-166.9])box(u+s*.1,v,(edge+wingTop.end-.5)/2,.2,.6,wingTop.end-.5-edge,moulding)
     sign(3,e.u1-.12,-170.6,edge+3.35,2.6,'west');sign(4,e.u0+.12,-170.6,edge+3.35,2.6,'east')
+    // Timetables, a clock and the way to the lockers fill the north wall over the stairs.
+    hang(14,-97,e.v0+.06,edge+3.1,5,2.5,'south',iron);hang(15,-93.2,e.v0+.06,edge+3.1,1.9,2.5,'south',iron)
+    for(const [i,v] of [[17,-176.4],[19,-179.8]] as const){hang(i,e.u1-.05,v+1.7,edge+2.3,2,1.3,'west',iron)}
+    hang(16,e.u0+.05,-179.1,edge+2.5,2.2,1.4,'east',iron);hang(3,e.u0+.05,-170.2,edge+3.6,3.8,2,'east')
+    sign(5,-96.4,e.v0+.12,edge+4.85,4.6,'south')
+    clock(-101.2,e.v0,edge+3.9,1.1,'south')
     hang(15,-98.8,e.v1-.05,edge+1.85,2,1.3,'north',iron);hang(19,-101.4,e.v1-.05,edge+1.85,1.7,1.2,'north',iron)
     has.hallBench(fit(m,-102.1,-172.6,edge,'east'),2.4,9);has.bin(fit(m,-102.3,-179.6,edge,'east'),'sorted')
     machine(-101.6,-181.33,'south',0x2f7d56,'tickets',5);machine(-100.3,-181.15,'south',0x8a2f2f,'drinks',6)
@@ -415,7 +447,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     // ---- The café and bar on the west side
     {
       const a=bar,d=dice(21)
-      for(const [u,v] of [[-95.6,-87.6],[-95.6,-83.9]] as const){hard(u,v,(F+wingTop.rooms)/2,.42,.42,wingTop.rooms-F,0x3d2a1e);box(u,v,wingTop.rooms-.5,.6,.6,.14,brass)}
+      for(const [u,v] of [[-95.6,-87.6],[-95.6,-83.9]] as const){hard(u,v,(F+wingTop.rooms)/2,.42,.42,wingTop.rooms-F,0x7d5a3a);box(u,v,F+.5,.48,.48,1,0x4a3222);box(u,v,wingTop.rooms-.5,.6,.6,.14,brass)}
       has.counter(fit(m,-98.1,-95.6,F,'south'),5.4,{ink:0x7a3f24,top:0x2d2b2a})
       for(let i=0;i<6;i++)has.stool(fit(m,-100.3+i*.86,-94.75,F),0,0,0x7c3a2a)
       const back=fit(m,-98.6,-98.3,F,'south')
@@ -514,7 +546,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       for(const [u,v] of [[-87.4,-137.6],[-87.4,-134.6],[-84.9,-136],[-87.4,-131.7]] as const)for(const [k,face] of ['north','south'].entries())
         has.shelves(fit(m,u,v+(k?.03:-.03),F,face as Facing),2,[.2,.55,.9],inks,(v*3+k)|0,0xdfe2de)
       has.machine(fit(m,-90,-139.3,F,'south'),0x1f6b4f,'numbers',5);has.hallBench(fit(m,-90.1,-141.8,F,'east'),1.6,15)
-      const cross=(u:number,v:number,h:number,facing:Facing)=>{const f=fit(m,u,v,h,facing);f.soft.box(0,-.36,-.03,.72,.72,.05,0xe9ece8);f.glow.box(0,-.3,.01,.2,.6,.03,0x3fd48a);f.glow.box(0,-.1,.012,.6,.2,.03,0x3fd48a)}
+      const cross=(u:number,v:number,h:number,facing:Facing)=>{const f=fit(m,u,v,h,facing);f.soft.box(0,-.33,0,.26,.66,.05,0x1d4a36);f.soft.box(0,-.13,0,.66,.26,.05,0x1d4a36);f.glow.box(0,-.29,0,.18,.58,.07,0x3fd48a);f.glow.box(0,-.09,0,.58,.18,.068,0x3fd48a)}
       cross(-86.6,a.v0+.35,F+3.5,'south');cross(-91.35,-133.9,F+2.6,'south')
       for(let v=a.v0+1.5;v<a.v1;v+=2.8)for(const u of [-88.6,-84.8]){fit(m,u,v,wingTop.rooms-.04).glow.box(0,0,0,1.2,.02,.6,0xf4f8ff);light.push({u,v,h:wingTop.rooms-.3,power:9.5,room:a,ink:[.95,1,1]})}
       board.hang(print,14,north.u1-.2,-136,F+3.32,3,.375,'west');box(north.u1-.1,-136,F+3.32,.16,3.15,.48,iron)
@@ -553,8 +585,11 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     // ---- One mesh of each kind
     const stone=grain('terrazzo'),trowel=grain('plaster'),polish=initialLevel.stations==='high'
     yield* lightUp(floor,light,.2);yield* lightUp(walls,light,.24);yield* lightUp(m,light,.27,true)
-    const shine=roomLight(paint({map:stone}),40,.62,3,.2,polish?({directSpecular})=>{directSpecular.addAssign(polishedStone(stone,F).mul(.75))}:undefined)
-    const plaster=roomLight(paint({map:trowel}),40,.6,3,.12),plain=roomLight(paint(),40,.6,3,.16)
+    const shine=roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{
+      wingDaylight(light)
+      light.directSpecular.addAssign(polishedStone(stone,F).mul(.75))
+    }:undefined),day=polish?wingDaylight:undefined
+    const plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day),plain=roomLight(paint(),40,.6,3,.16,day)
     const clear=paint({transparent:true,opacity:.13,depthWrite:false}),ink=new MeshBasicMaterial({map:board.map}),pictured=new MeshBasicMaterial({map:pictures.map,color:0xd9d2c6})
     disposables.push(stone,trowel,shine,plaster,plain,clear,ink,pictured,board.map,pictures.map)
     const pavement=floor.hang(root,shine,'Länsisiiven lattia')
@@ -562,7 +597,10 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     yield
     const mesh=yield* m.meshing(plain,'Länsisiiven kalusteet')
     if(mesh)root.add(mesh)
-    print.hang(root,ink,'Länsisiiven kyltit');art.hang(root,pictured,'Länsisiiven kuvat')
+    dial=face()
+    const dialled=new MeshBasicMaterial({map:dial.map})
+    disposables.push(dialled,dial.map)
+    dials.hang(root,dialled,'Länsisiiven kellot');print.hang(root,ink,'Länsisiiven kyltit');art.hang(root,pictured,'Länsisiiven kuvat')
     glass.add(root,clear,'Länsisiiven lasit');m.glow.add(root,lit,'Länsisiiven valaisimet')
     reflected.push(...root.children.filter(child=>child!==pavement))
     lamps.push(...m.lamps)
@@ -583,7 +621,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
   return {
     complete,solid:m.solid,
     get floor(){return ready&&root.visible?{floor:F,objects:reflected}:null},
-    update(u:number,v:number,dark:number,until:number){
+    update(u:number,v:number,dark:number,until:number,time:number){
       const d=away(u,v)
       if(!ready&&d<EARLY){
         if(d<AT_ONCE)complete()
@@ -595,6 +633,8 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       }
       root.visible=d<SEEN
       if(shut)shut.visible=!ready||!root.visible
+      const now=Math.floor(time/60)
+      if(dial&&root.visible&&now!==minute){minute=now;dial.draw(time)}
       far.color.lerpColors(day,night,Math.min(1,dark*1.4))
     },
     dispose(){

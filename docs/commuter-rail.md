@@ -194,6 +194,26 @@ One plan holds every room, door, kiosk and screen: `hall-plan.ts`, with the west
 | Moved | Toilets, lockers and lost property are in the basement of the real station. Here they stand on the ground floor, beside the real way down. The travel desk stands in the former service point, which is empty until spring 2027. The car hire desk is in the wing; its room is a guess. |
 | Invented | Names, goods and pictures of all shops, restaurants, the museum and the pharmacy. The painting in the eastern restaurant is our own and only recalls the kind of landscape that hangs there. |
 
+### Ways beneath the tracks
+
+`central-tunnel-plan.ts` holds both tunnels, their stairs, lifts and ramps. The drawing, the walkers, the light, the rain, the sea and `tests/central-tunnels.test.mts` read it. Heights are N2000. The yard frame has u to the east and v to the south.
+
+| | |
+| --- | --- |
+| Certain | The outlines, stairs and lifts of the station underpass (w16759161, open since 2000) and of Kaisantunneli (w753384651, open since 4 May 2024), and the way between them (w1148057152): OpenStreetMap of 31 December 2026. The [HSL map of 7 November 2026](ring-stations.md) shows the same two ways and the lifts. The underpass is 185 m long and 7 m wide. Kaisantunneli is 220 m long, 8 m wide and 3 m high. The east stair has 31 steps and the west stair 30. |
+| Which platforms | The stairs and lifts of the underpass reach tracks 5–6, 7–8 and 9–10. Finnish Wikipedia says all platforms. HSL's map and OpenStreetMap agree on three, and the game follows them. Kaisantunneli has no stair to a platform. |
+| From photographs | Underpass: beige glazed tiles of 20 cm, a dark foot, fine pale slats with three rows of round lights, small beige pavers, upright air slots, tube handrails, blue signs. Kaisantunneli: large pale stone panels, light along the tops of the walls, long lamps in three rows, a red-brown cycle lane with a broken line, a slot drain, a granite kerb, grey paving with a dark band. |
+| Estimated | The floor of both at +0.10: thirty risers of 13 cm below the platform at +4.10. The ceiling of the underpass at +2.70. The ceiling of Kaisantunneli at +3.02, under the track bed at +3.14. Heights of the walls beside the ramps. |
+| Moved | The stairs to the platforms keep clear of masts and edge markings. The west stair and the west lift stand a few metres from their real places, to clear the front of the building. |
+| Invented | Where the posters, bins, screens, clocks, cabinets and grilles hang. Wear: some joints are gone, a few tiles are whiter than the rest, and a dark line runs at the height of shoes. The coloured glass in the real underpass is a protected work and is left out. |
+| Left out | Service tunnels for deliveries. They are closed to the public. People see the bicycle garage through its glass and do not enter. Steps (w895813863) and a lift lead from the west mouth of Kaisantunneli to track 19, and neither is built yet. |
+
+The hallway of the west wing hands people over at the head of its stairs, u −97.2 to −92.9 and v −169.6. The foundations of its north wall end at +3.00, above the way through. A test walks from the hallway to the underpass and back and looks along the whole way.
+
+The floors lie below the sea of the game, which runs on under the city, so `tunnelSea` cuts it. Lamps and sky are worked out for each corner when the station is built. A phone keeps that light in the colours of the corners. Other devices also show the lamps in tiles and wet floors.
+
+For the map, when the compiler is next changed: the height survey saw the west end while it was a building site. There it has a pit between u −166 and −148, v −246 and −231, where a paved square lies today. The client covers it. Kaisantunneli and its two ramps are missing in `compiler/tunnel_mouths.py`: the note there names `kaisa.py`, which is the ramp at Vuorikatu.
+
 ### Ilmala depot
 
 - [OSM way 25542109](https://www.openstreetmap.org/way/25542109) bounds the service roads and fences. Their centre lines follow the local Helsinki PBF and sample the packed one-metre terrain triangles. Rail crossings through walls cut 4.9 m wide bays centred on the supplied tracks. The renderer aims for 7 m above each rail, capped below the roof. Only halls with openings lose the original building collision. Solid wall segments do not acquire individual walking collisions.

@@ -162,7 +162,12 @@ export function sheetOf(cells:readonly Painter[],columns:number,width:number,row
     const l=(x+.5)/width,r=(x+a-.5)/width,top=1-(y+.5)/height,low=1-(y+b-.5)/height
     into.sheet([q(-1,-1),q(1,-1),q(1,1),q(-1,1)],[l,low,r,low,r,top,l,top],ink)
   }
-  return {map,hang}
+  /** Lays a cell on any four corners: lower left, lower right, upper right, upper left. */
+  function lay(into:Printed,i:number,corners:readonly [Point,Point,Point,Point],ink:Ink=0xffffff){
+    const [x,y,a,b]=box(i),l=(x+.5)/width,r=(x+a-.5)/width,top=1-(y+.5)/height,low=1-(y+b-.5)/height
+    into.sheet(corners,[l,low,r,low,r,top,l,top],ink)
+  }
+  return {map,hang,lay}
 }
 
 /** Small steps of a number that always gives the same row, for things that are alike and not equal. */

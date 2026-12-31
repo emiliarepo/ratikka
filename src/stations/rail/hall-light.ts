@@ -220,7 +220,20 @@ export const travellerLight:Shape=({indirectDiffuse})=>{
   const day=smoothstep(-.1,.12,tones.sunDir.y)
   const skylight=vec3(.75,.83,1).mul(window.pow2()).mul(day)
   const bounce=vec3(.48,.35,.23).mul(day.mul(.56).add(.44))
-  indirectDiffuse.addAssign(diffuseColor.rgb.mul(skylight.add(bounce)).mul(indoors))
+  // The west wing has lamps everywhere and windows only in its rooms.
+  const wing=smoothstep(rooms.end.v0-1,rooms.end.v0,p.z).mul(smoothstep(rooms.long.v0-1,rooms.long.v0,p.z).oneMinus()).mul(step(p.x,rooms.travel.u1))
+  const lamps=vec3(.86,.74,.58).mul(normalWorldGeometry.y.mul(.25).add(.75))
+  indirectDiffuse.addAssign(diffuseColor.rgb.mul(skylight.add(bounce).mul(indoors).add(lamps.mul(wing))))
+}
+
+/** Daylight in the west wing. It comes in through the outer walls, and far into the gateway from both of its ends. */
+export const wingDaylight:Shape=({indirectDiffuse})=>{
+  const origin=hallWorld(0,0),east=hallWorld(1,0),{gate,hall:west,travel}=rooms
+  const p=turned([east.x-origin.x,east.z-origin.z],positionWorld.sub(vec3(origin.x,0,origin.z)))
+  const near=min(p.x.sub(west.u0),float(travel.u1).sub(p.x)).max(0)
+  const open=smoothstep(gate.v0-.2,gate.v0-.05,p.z).mul(smoothstep(gate.v1+.05,gate.v1+.2,p.z).oneMinus())
+  const share=mix(exp(near.mul(-.34)).mul(.5),exp(near.mul(-.16)).mul(2.6),open)
+  indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.84,.93,1.06)).mul(share).mul(smoothstep(-.08,.2,tones.sunDir.y)))
 }
 
 /** Sun and sky through a rectangular roof light, in the hall's own axes.

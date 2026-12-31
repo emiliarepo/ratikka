@@ -703,10 +703,9 @@ at w470004897 and w1148057158 and lifts near n4642563750, n4642563748,
 n4642563760 and n173248867. The stairs and lifts reach tracks 5–10.
 The west stair sits about six metres farther into the apron to clear the
 frontage. The west lift moved about four metres north. The middle flights
-clear the existing overhead equipment and edge markings. The passage
-floor is estimated at 0.37 m to clear the client's water plane. The
-separate Kaisantunneli cycle route and a continuous interior connection
-to the Metro are outside this check.
+clear the existing overhead equipment and edge markings. Heights, finishes
+and Kaisantunneli are in [commuter rail](commuter-rail.md#ways-beneath-the-tracks).
+A continuous interior connection to the Metro is outside this check.
 
 At **Pasila**, compare the [VR station view](https://www.vr.fi/en/railway-stations-and-routes/pasila),
 [Tripla stair bank](https://d360a826i0u3o3.cloudfront.net/o/hyperin-portal/imageserver/tenants/2091/Tripla%20laituri%203%201000px.jpg)

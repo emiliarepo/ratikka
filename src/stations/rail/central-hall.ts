@@ -700,7 +700,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     },
     update(eye:{x:number;z:number},clock:number|undefined,night:number,departures?:Departures){
       const d=away(eye.x,eye.z),{u,v}=hallLocal(eye.x,eye.z),until=performance.now()+STEP
-      wing.update(u,v,night,until)
+      wing.update(u,v,night,until,clock??43200)
       if(!ready&&d<EARLY){
         if(d<AT_ONCE)complete()
         else advance(until)

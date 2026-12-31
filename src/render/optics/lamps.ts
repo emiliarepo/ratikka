@@ -487,10 +487,11 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     freeze(ctx)
     darkCar(ctx.below)
     const open=sightline(city)
-    const icy=!!dust&&frost.value>0&&ctx.night>.005
+    // No ice floats in a warm hall.
+    const icy=!!dust&&frost.value>0&&ctx.night>.005&&(ctx.inHall??0)<.5
     if(dust){
       // In the shade of a house nothing glitters.
-      const {sunDir,sunlight,sunBright}=shared.water!.u,{x:sx,y:sy,z:sz}=sunDir.value,sunny=frost.value>0&&sunBright.value>.02
+      const {sunDir,sunlight,sunBright}=shared.water!.u,{x:sx,y:sy,z:sz}=sunDir.value,sunny=frost.value>0&&sunBright.value>.02&&(ctx.inHall??0)<.5
       glint+=((sunny&&sy>.005?open(camera.position,x+sx*SHADED,camera.position.y+sy*SHADED,z+sz*SHADED):0)-glint)*.06
       if(!sunny)glint=0
       dust.sun.value.copy(sunDir.value)

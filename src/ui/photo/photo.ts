@@ -39,7 +39,7 @@ const controls=(app:PhotoPlayer)=>{
       ${button('photo','Return to journey','back','text')}
       ${button('guide','Light and lens','sun')}
       ${button('night','A night in 15 seconds','clock')}
-      ${initialLevel.passes>1&&!initialLevel.compact?button('year','A year in 30 seconds','sun')+button('real','Real light','lens'):''}
+      ${initialLevel.passes>1&&!initialLevel.compact?button('year','A year in 30 seconds','sun'):''}
       ${button('hud','Hide controls (H)','hide')}
       </nav>
       <aside><form>

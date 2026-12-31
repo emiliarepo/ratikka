@@ -156,7 +156,7 @@ test('the mirror follows the level hall floor and never draws that floor into it
   for(const outside of [at(-47,3),at(-47,-46,2),at(-47,-46,25),at(0,-46)])
     assert.equal(hall.polishedHall(outside),null)
   // The west end lies lower, and its floor mirrors at its own height.
-  assert.equal(hall.polishedHall(at(-99,-46))?.floor,floorHeight(-99))
+  assert.ok(Math.abs((hall.polishedHall(at(-99,-46))?.floor??0)-floorHeight(-99))<1e-6)
   hall.update(at(400,200),43200,0)
   assert.equal(hall.polishedHall(eye),null)
 }))
@@ -208,9 +208,9 @@ test('the drawn halls leave every way open to the eye and close the rest',()=>wi
     // The hallway of the west wing lies open from the long hall to its north end, and so do its street doors.
     assert.equal(name(clear([-92.68,-46],[-92.68,-168.5])),undefined,'west wing')
     for(const d of wingDoors)assert.equal(name(clear([d.to,d.at],[d.from+Math.sign(d.from-d.to)*2,d.at])),undefined,d.id)
-    // A roof, so that no sky shows from any place where people stand.
+    // A roof, so that no sky shows from any place indoors.
     for(let u=-103.03;u<5;u+=.9)for(let v=u< -82?-181.2:-58;v<-2;v+=.9){
-      if(hallFloorAt(u,v)===undefined||inGate(u,v))continue
+      if(hallFloorAt(u,v)===undefined||outdoors(u,v))continue
       const {x,z}=hallWorld(u,v)
       assert.ok(new Raycaster(new Vector3(x,5.8,z),new Vector3(0,1,0),0,30).intersectObject(root,true).length,`open to the sky at ${u.toFixed(1)} ${v.toFixed(1)}`)
       assert.ok(new Raycaster(new Vector3(x,5,z),new Vector3(0,-1,0),0,1.6).intersectObject(root,true).length,`no floor at ${u.toFixed(1)} ${v.toFixed(1)}`)

@@ -105,3 +105,14 @@ export const lakeland:Paint=(c,[,,w,h])=>{
   }
   for(let i=0;i<900;i++){c.fillStyle=d.next()<.5?'rgba(255,240,200,.05)':'rgba(30,40,30,.06)';c.fillRect(d.next()*w,d.next()*h,w*.03*d.next(),2)}
 }
+/** Chalk on a tall board. The cell is wide, so the letters are drawn narrow and stand right once they hang. */
+export const chalk=(lines:readonly string[],back:string,ink:string,tall=1.76):Paint=>(c,[,,w,h])=>{
+  const wide=h/tall,d=dice(lines[0].length)
+  c.fillStyle=back;c.fillRect(0,0,w,h);c.scale(w/wide,1)
+  c.fillStyle=ink;c.textAlign='center'
+  lines.forEach((text,i)=>{
+    c.font=(i?'400 ':'700 ')+Math.round(h*(i?.075:.115))+'px Georgia'
+    c.fillText(text,wide/2,h*(.2+i*.7/lines.length),wide*.86)
+  })
+  c.globalAlpha=.16;for(let i=0;i<40;i++)c.fillRect(d.next()*wide,d.next()*h,wide*.16*d.next(),1)
+}

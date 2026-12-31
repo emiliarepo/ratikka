@@ -317,6 +317,14 @@ OpenStreetMap also gives the doors of the west wing. Photographs in the same Com
 No photograph was found of the gateway hall after its works, or of the eight-sided kiosks after 2024. The game leaves those kiosks out.
 See [what is known and what is invented](commuter-rail.md#central-halls).
 
+### Ways beneath the tracks of Helsinki Central
+
+Looked at on 31 December 2026 for `src/stations/rail/central-tunnel-plan.ts`. No picture is stored in the game.
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), read through Overpass at 12:42 UTC, gives the outlines, stairs, lifts and names.
+Finnish Wikipedia on the [station underpass](https://fi.wikipedia.org/wiki/P%C3%A4%C3%A4rautatieaseman_k%C3%A4velytunneli) and on [Kaisantunneli](https://fi.wikipedia.org/wiki/Kaisantunneli) (CC BY-SA 4.0) gives years, lengths, widths and heights.
+Photographs on Wikimedia Commons (CC BY 4.0 and CC BY-SA 4.0) gave the finishes: the [underpass](https://commons.wikimedia.org/wiki/File:Underpass_at_the_Central_Station_in_Helsinki,_Finland,_2021.jpg) on 4 September 2021, and [Kaisantunneli](https://commons.wikimedia.org/wiki/Category:Kaisantunneli) since 2024.
+See [what is certain, estimated and invented](commuter-rail.md#ways-beneath-the-tracks).
+
 ### Ring Rail station diagrams
 
 See the [dated HSL inventory and layout audit](ring-stations.md) for all

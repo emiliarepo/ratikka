@@ -1,5 +1,5 @@
 import {complete} from '../../../core/works.js'
-import {centralWells,centralOpening} from '../../../stations/rail/central-passage.js'
+import {centralWells,centralOpening,centralBelow} from '../../../stations/rail/central-passage.js'
 import {lobbies,lobby} from '../asema/hall-plan.js'
 import * as T from 'three'
 import {initialLevel} from '../../../render/levels.js'
@@ -177,7 +177,7 @@ export function* yardSteps(data:YardData,ring=false){
 
   function surface(x: number,z: number,y?: number){
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
-    if(ring&&((y!==undefined&&y<1&&u> -104&&u< -3&&v> -265&&v< -181)||centralOpening(u,v)))return null
+    if(ring&&(y!==undefined&&centralBelow(x,z,y)||centralOpening(u,v)))return null
     if(u< -147||u>8.6||v< -500||v> -53.3)return null
     // The halls of the station own the floor of the lobbies. Shops stand between those.
     if(ring&&v>lobby.front-.06&&lobbies.some(p=>Math.abs(u-p)<=lobby.half))return null

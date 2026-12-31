@@ -63,7 +63,7 @@ export interface Hearing {
   water?:Spot
   /** How much ground is above the ears, from 0 to 1. */
   below:number
-  hall:boolean
+  hall:boolean|'passage'
   work?:WorkSound
   train?:PassingSound
   /** Only in a night of rockets: its plan, and seconds after midnight. */
@@ -470,7 +470,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(moved>12||outside&&gathered!==outlines?.count||time-looked>LOOK&&(moved>MOVED||time-looked>3)){
         looked=time
         Object.assign(from,eye)
-        if(deep||hall)survey.enclose(deep?'tunnel':'hall')
+        if(deep||hall)survey.enclose(deep?'tunnel':hall==='passage'?hall:'hall')
         else survey.look(eye,city.ground.tiles.get(Math.floor(eye.x/192)+'_'+Math.floor(eye.z/192)),leafy)
         const at=game.walker??eye,{kind}=city.ground.surface(at.x,at.z,at.y)
         floor=hall||deep?'hall':floorOf(kind)
