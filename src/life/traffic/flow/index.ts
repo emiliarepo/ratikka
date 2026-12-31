@@ -1344,8 +1344,10 @@ export class Flow{
   }
   /** How far the trams on a track may drive while somebody in front of them drives round a junction. */
   limit(key:string,from:number){
-    let least=Infinity
-    for(const [i,plan] of this.plans)if(plan.holds.length&&!this.over(i,plan))for(const [k,at] of plan.holds)if(k===key&&at>from-1)least=Math.min(least,at)
+    let least=Infinity,some=false
+    // Every tram asks, and mostly nobody drives round anything.
+    for(const {holds} of this.plans.values())if(holds.length){some=true;break}
+    if(some)for(const [i,plan] of this.plans)if(plan.holds.length&&!this.over(i,plan))for(const [k,at] of plan.holds)if(k===key&&at>from-1)least=Math.min(least,at)
     return least
   }
   // Whether a car has done what its permit was for: it is off the tracks, or in front of the trams on them.
