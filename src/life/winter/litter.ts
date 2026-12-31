@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,StorageInstancedBufferAttribute,type Node} from 'three/webgpu'
-import {Fn,Loop,attribute,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float,fract,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
+import {Fn,Loop,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
 import {random} from '../../core/random.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {sunAt} from '../../render/sun-at.js'
@@ -12,9 +12,10 @@ import {initialLevel} from '../../render/levels.js'
 import type {Sky} from '../../render/weather.js'
 import {createLoose} from '../answers/loose.js'
 import type {Rails} from '../answers/rails.js'
+import {SCRAPS,paperOf,scrapsNear} from '../answers/scraps.js'
 import {blow,wind} from '../../render/wind.js'
 import {leafEdge,leafVein} from '../../town/flora/bark.js'
-import {foliage,growth} from '../../town/flora/seasons.js'
+import {blossoms,foliage,growth} from '../../town/flora/seasons.js'
 import {kindOf} from '../../town/flora/habits.js'
 import {species,widthOf} from '../../town/flora/trees.js'
 import {patch} from '../../town/flora/sward.js'
@@ -72,10 +73,13 @@ export function settle(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,
 /** One thing that drives past. */
 export interface Mover {x:number;z:number;speed:number;half:number}
 
-/** The leaves of autumn on the ground around the eye. They lie under the tree that they come from, in its colours, and along the kerbs. Now and
+/** The kind of a petal. The leaves are below it, and paper above. */
+const PETAL=6
+
+/** What lies loose on the ground around the eye. In autumn that is leaves, in spring the petals of the trees that blossom, and a piece of paper here and there in any season but winter. Leaves lie under the tree that they come from, in its colours, and along the kerbs. Now and
  * then one more comes down. What drives past lifts those beside it. With the `air` of the street they fly in it and stay where they come down. */
 export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{display:Display;air:Air;rails:Rails;over?:Over}){
-  const deep=initialLevel.deep,EACH=deep?MANY:SOME,count=TREES*EACH,g=new T.InstancedBufferGeometry()
+  const deep=initialLevel.deep,EACH=deep?MANY:SOME,count=SCRAPS+TREES*EACH,g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-.11,0,-1,-.11,0,1,1.02,0,-1,1.02,0,1,-.11,0,0,1.02,0,0],3))
   g.setAttribute('normal',new T.Float32BufferAttribute(Array.from({length:18},(_,i)=>Number(i%3===1)),3))
   g.setIndex([0,4,5,0,5,2,4,1,3,4,3,5])
@@ -88,7 +92,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     form:new T.InstancedBufferAttribute(new Float32Array(count*4),4)
   }
   for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
-  g.instanceCount=count
+  g.instanceCount=SCRAPS
   g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
   const u={time:number(),eye:triple(),/** 1 while flying leaves are drawn apart. */apart:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=initialLevel.passes===3?stirred?.over:undefined
@@ -125,7 +129,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const c=cos(yaw),s=sin(yaw),along=vec3(c,0,s).toVar(),side=vec3(s.negate().mul(cos(tilt)),sin(tilt),c.mul(cos(tilt))).toVar(),top=cross(side,along).toVar()
     // Dry leaves curl up along both edges and at the tip.
     const curl=form.y.mul(corner.z.mul(corner.z).mul(.3).add(corner.x.max(0).mul(corner.x).mul(.22)))
-    const wide=select(own.w.lessThan(1),.4,select(own.w.lessThan(2),.47,select(own.w.lessThan(3),.52,.3)))
+    const wide=select(own.w.lessThan(1),.4,select(own.w.lessThan(2),.47,select(own.w.lessThan(3),.52,select(own.w.lessThan(PETAL),.3,select(own.w.lessThan(7),.42,select(own.w.lessThan(8),.2,.36))))))
     p.addAssign(along.mul(corner.x.sub(.45)).add(side.mul(corner.z.mul(wide))).add(top.mul(curl)).mul(long))
     facing.assign(cameraViewMatrix.mul(vec4(normalize(top.add(side.mul(corner.z.mul(form.y).mul(-.55)))),0)).xyz)
     return p
@@ -133,11 +137,22 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   material.positionNode=leaf(over?'lying':'all')
   const kind=dye.w.floor()
   const colours=()=>{
-    leafEdge(kind,at.x,at.y).lessThan(0).discard()
+    // A petal is round with a notch at its tip, and paper has straight edges.
+    const petal=sin(at.x.clamp(0,1).pow(1.3).mul(Math.PI)).max(0).pow(.6).sub(abs(at.y)).sub(smoothstep(.3,0,abs(at.y)).mul(smoothstep(.8,1,at.x)).mul(.8)),sheet=min(min(at.x,at.x.oneMinus()),abs(at.y).oneMinus().mul(.5))
+    select(kind.lessThan(PETAL-.5),leafEdge(kind,at.x,at.y),select(kind.lessThan(PETAL+.5),petal,sheet)).lessThan(0).discard()
     const lot=fract(dye.w),vein=leafVein(kind,at.x,at.y),spots=smoothstep(.6,.95,sin(at.x.mul(19).add(lot.mul(60))).mul(sin(at.y.mul(11).add(lot.mul(90)))))
     // The side that lay below is pale. Wet leaves are dark.
-    const colour=dye.rgb.mul(vein.mul(.22).add(.94)).toVar()
-    colour.assign(mix(colour,vec3(.085,.042,.02),spots.mul(.55)))
+    const colour=dye.rgb.mul(vein.mul(.22).mul(step(kind,PETAL-.5)).add(.94)).toVar()
+    colour.assign(mix(colour,vec3(.085,.042,.02),spots.mul(.55).mul(step(kind,PETAL-.5))))
+    // Paper has creases, dirt, and print: uneven lines, in columns on a page of a newspaper, with a headline there and a picture on a flyer. From further off
+    // than lines can be told apart they are a grey.
+    const slip=step(kind,7.5),page=step(8.5,kind),flyer=slip.add(page).oneMinus(),rows=select(kind.lessThan(8.5),13,38),line=at.x.mul(rows),across=at.y.mul(.5).add(.5),column=mix(across,fract(across.mul(3)),page)
+    const long=fract(sin(floor(line).mul(12.99).add(floor(across.mul(3)).mul(page).mul(37.7)).add(floor(lot.mul(64)).mul(7.3))).mul(4375.5)),text=mix(step(.45,fract(line)),.5,smoothstep(.2,.6,fwidth(line))).mul(step(.1,column)).mul(step(column,long.mul(select(kind.lessThan(8.5),.55,.12)).add(select(kind.lessThan(8.5),.36,.8))))
+    const inside=step(.08,at.x).mul(step(at.x,.93)).mul(step(.08,across)).mul(step(across,.92)),head=step(at.x,.17).mul(step(.1,at.x)).mul(step(across,.8)),shown=step(at.x,.52)
+    const print=mix(text.mul(.4),head.mul(.62),page.mul(step(at.x,.2))).mul(inside).mul(flyer.mul(shown).oneMinus()),ink=mix(vec3(.3,.12,.08),mix(vec3(.08,.16,.25),vec3(.12,.2,.09),step(.66,lot)),step(.33,lot))
+    const paper=step(PETAL+.5,kind).toVar(),crease=sin(at.x.mul(9).add(at.y.mul(5)).add(lot.mul(40))).mul(sin(at.x.mul(4).sub(at.y.mul(7)).add(lot.mul(90))))
+    colour.assign(mix(colour,colour.mul(print.oneMinus()).mul(crease.mul(.11).add(.9)),paper))
+    colour.assign(mix(colour,ink.mul(crease.mul(.2).add(1)),paper.mul(flyer).mul(shown).mul(inside)))
     colour.assign(mix(colour,colour.mul(.75).add(.05),step(faceDirection as unknown as F,0)))
     return vec4(colour.mul(sky.u.rain.mul(-.38).add(1)),1)
   }
@@ -177,25 +192,26 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   }
 
   interface Shed {x:number;y:number;z:number;height:number;id:number;seed:number;tile:Tile}
-  const groves=new WeakMap<Tile,Shed[]>(),slots=new Map<Shed,number>(),free=Array.from({length:TREES},(_,i)=>i),tint=new T.Color()
+  const slots=new Map<Shed,number>(),free=Array.from({length:TREES},(_,i)=>TREES-1-i),tint=new T.Color(),papers=new Map<string,number>(),bare=Array.from({length:SCRAPS},(_,i)=>i)
+  let groves=new WeakMap<Tile,Shed[]>(),spring=false,known=''
   const grove=(tile:Tile)=>{
     let all=groves.get(tile)
     if(!all)groves.set(tile,all=tile.plants.flatMap(([x,y,z,height,name,seed])=>{
       const id=species.indexOf(name as typeof species[number])
-      return height>3&&id>=0&&id!==2&&id!==3&&!(id>3&&id<7)?[{x,y,z,height,id,seed,tile}]:[]
+      return height>3&&id>=0&&id!==2&&id!==3&&!(id>3&&id<7)&&(!spring||blossoms(id,seed))?[{x,y,z,height,id,seed,tile}]:[]
     }))
     return all
   }
   let round=0
   /** Lay the leaves of a tree around it. */
   function shed({x,y,z,height,id,seed,tile}:Shed,slot:number){
-    const r=random(Math.imul(seed^0x51ab3c7d,2654435761)),wide=height*widthOf(id)*growth(id,seed)[0]*.5,own=foliage(id,'autumn',seed),shape=kindOf(id)
+    const r=random(Math.imul(seed^0x51ab3c7d,2654435761)),wide=height*widthOf(id)*growth(id,seed)[0]*.5,own=foliage(id,spring?'spring':'autumn',seed),shape=spring?PETAL:kindOf(id)
     // A whole turn more tells `loose` that these are new.
     round=round%60+1
     const tracks=stirred?tracksNear(x,z,stirred.rails.at):[]
-    const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056][shape]??.048
+    const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056,.022][shape]??.048
     for(let n=0;n<EACH;n++){
-      const i=slot*EACH+n,falls=n<FALLING,at=()=>{const a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62);return [x+Math.cos(a)*out,z+Math.sin(a)*out] as const}
+      const i=SCRAPS+slot*EACH+n,falls=n<FALLING,at=()=>{const a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62);return [x+Math.cos(a)*out,z+Math.sin(a)*out] as const}
       let [px,pz]=at()
       // The wind sweeps them together, so that they lie on top of each other in one place and hardly at all in the next.
       if(deep&&!falls&&patch(px,pz,2.3)<.55)[px,pz]=at()
@@ -210,26 +226,64 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       spot.setXYZW(i,home[0],lies.y+.012+pile,home[1],(r()+round)*Math.PI*2)
       // Those between the rails have just fallen, or the last tram would have taken them. Yellow when they fall, some still green, and brown after some days on the ground.
       tint.setRGB(...own).multiplyScalar(.75+.5*r())
-      if(age>.25)tint.lerp(new T.Color(...(r()<.5?[.15,.068,.026] as const:[.085,.043,.022] as const)),Math.min(.94,(age-.25)*2.2))
+      if(spring){
+        // Petals fade to a pale brown.
+        tint.lerp(new T.Color(.3,.2,.13),Math.max(0,age-.6)*1.2)
+      }else if(age>.25)tint.lerp(new T.Color(...(r()<.5?[.15,.068,.026] as const:[.085,.043,.022] as const)),Math.min(.94,(age-.25)*2.2))
       else if(age<.1)tint.lerp(new T.Color(.11,.13,.03),.7)
       dye.setXYZW(i,tint.r,tint.g,tint.b,shape+.02+.96*r())
       form.setXYZW(i,size*(.72+.6*r()),(deep?.3:.12)+(deep?.9:.5)*r()*r()*(age>.55?1.6:1),(r()-.5)*(home[2]?.4:lawn?.9:deep?.45:.22),falls?height*(.45+.4*r()):0)
     }
+    send(SCRAPS+slot*EACH,EACH)
+  }
+  function send(first:number,n:number){
     for(const row of Object.values(rows)){
-      row.addUpdateRange(slot*EACH*4,EACH*4)
+      row.addUpdateRange(first*4,n*4)
       row.needsUpdate=true
     }
   }
+  /** Lay a piece of paper where the wind has left it: between the rails, along the kerb, or where it fell. False while the ground there is not known. */
+  function strew(x:number,z:number,seed:number,y:number,i:number){
+    const {spot,dye,form}=rows,r=random(seed^0x2f6b1d),tile=tiles.get(cellKey(x,z))
+    form.setXYZW(i,0,0,0,0)
+    if(!tile)return false
+    const own=surfaceId(tile,x,z)
+    // Nobody drops any in a wood or on a lawn.
+    if(!SWEPT.has(own)&&!PATHS.has(own))return true
+    const tracks=stirred?tracksNear(x,z,stirred.rails.at):[],track=tracks.length&&r()<.5?tracks[Math.floor(tracks.length*r())]:undefined
+    const home=track??settle(tile,x,z,r,stirred?.rails.at)
+    if(!home||cellKey(home[0],home[1])!==cellKey(x,z))return true
+    const lies=localSurface(tile,home[0],home[1]),[kind,long,colour]=paperOf(r())
+    if(Math.abs(lies.y-y)>6)return true
+    round=round%60+1
+    spot.setXYZW(i,home[0],lies.y+.02,home[1],(r()+round)*Math.PI*2)
+    tint.setRGB(colour[0],colour[1],colour[2]).multiplyScalar(.8+.3*r())
+    dye.setXYZW(i,tint.r,tint.g,tint.b,kind+.02+.96*r())
+    form.setXYZW(i,long,.1+.25*r(),(r()-.5)*.12,0)
+    return true
+  }
   function drop(slot:number){
-    rows.form.array.fill(0,slot*EACH*4,(slot+1)*EACH*4)
-    rows.form.addUpdateRange(slot*EACH*4,EACH*4)
+    const first=SCRAPS+slot*EACH
+    rows.form.array.fill(0,first*4,(first+EACH)*4)
+    rows.form.addUpdateRange(first*4,EACH*4)
     rows.form.needsUpdate=true
     free.push(slot)
   }
   let lastX=Infinity,lastZ=Infinity,waiting:Shed[]=[]
   /** Which trees are near enough to have leaves. */
-  function look(x:number,z:number){
+  function look(x:number,z:number,y:number){
     lastX=x;lastZ=z
+    const scraps=new Map(scrapsNear(x,z,REACH).map(one=>[one.id,one]))
+    for(const [id,i] of papers)if(!scraps.has(id)){papers.delete(id);bare.push(i);rows.form.setXYZW(i,0,0,0,0);send(i,1)}
+    for(const [id,one] of scraps){
+      const i=papers.has(id)?undefined:bare.pop()
+      if(i===undefined)continue
+      if(!strew(one.x,one.z,one.seed,y,i)){bare.push(i);continue}
+      papers.set(id,i)
+      send(i,1)
+      stirred?.air.wake()
+    }
+    if(known==='summer')return
     const near:[Shed,number][]=[]
     for(const key of new Set([-1,1].flatMap(a=>[-1,1].map(b=>cellKey(x+a*REACH,z+b*REACH))))){
       const tile=tiles.get(key)
@@ -246,22 +300,31 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   function clear(){
     for(const [,slot] of slots)drop(slot)
     slots.clear()
+    for(const [,i] of papers){bare.push(i);rows.form.setXYZW(i,0,0,0,0);send(i,1)}
+    papers.clear()
     waiting=[]
     lastX=Infinity
   }
   return {
     mesh,
     /** One tree sheds its leaves in a picture. After a jump all of them do. */
-    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false){
-      if(!autumn){
+    update(time:number,/** Undefined where nothing lies: in winter, and below the ground. */season:'spring'|'summer'|'autumn'|undefined,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false){
+      if(season&&season!==known){
+        clear()
+        known=season
+        spring=season==='spring'
+        groves=new WeakMap()
+      }
+      if(!season){
         if(mesh.visible)clear()
         mesh.visible=false
         if(high)high.visible=false
         return
       }
       const jump=Math.hypot(eye.x-lastX,eye.z-lastZ)
-      if(!(jump<3)){stirred?.rails.look(eye);look(eye.x,eye.z)}
-      else if(waiting.length+slots.size===0)lastX=Infinity
+      if(!(jump<3)){stirred?.rails.look(eye);look(eye.x,eye.z,eye.y)}
+      // The tiles may still be on their way.
+      else if(waiting.length+slots.size===0&&(season==='autumn'||!tiles.has(cellKey(eye.x,eye.z))))lastX=Infinity
       for(let left=jump<30?1:TREES;left>0&&waiting.length;left--){
         const one=waiting.pop(),slot=free.pop()
         if(!one||slot===undefined)break
@@ -269,7 +332,9 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
         stirred?.air.wake()
         slots.set(one,slot)
       }
-      mesh.visible=slots.size>0
+      mesh.visible=slots.size+papers.size>0
+      g.instanceCount=SCRAPS+EACH*(1+Math.max(-1,...slots.values()))
+      loose?.only(g.instanceCount)
       // A pass of their own only while something flies. High draws all leaves in one.
       const apart=!!high&&whole&&mesh.visible&&!!stirred?.air.stirred
       if(high)high.visible=apart

@@ -68,6 +68,8 @@ export function seasonal(id:number,season:Season,seed:number):Rgb {
   return base
 }
 
+/** Whether a tree is in blossom in spring. Its petals fall and lie below it. */
+export const blossoms=(id:number,seed:number)=>seasonal(id,'spring',seed)[0]>1.5
 const linear=(v:number)=>((v/255+.055)/1.055)**2.4
 /** What is still green inside a crown in autumn. */
 export const LATE:Rgb=[.075,.105,.024]
