@@ -740,7 +740,8 @@ export function createGround(u:GroundUniforms){
       })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
       // Feet press the snow of a gravel path into a grey sheet. Bare gravel between white patches would look like a carpet.
-      const sheet=initialLevel.compact||cleared?cover:select(id.equal(9),cover.mul(.3).add(.8),cover)
+      const sheet=initialLevel.compact||cleared?cover:select(id.equal(9),cover.mul(.55).add(.45),cover)
+      if(!initialLevel.compact&&!cleared)albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.96,.97,1)),select(id.equal(9),snow.mul(.75),0)))
       albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(sheet).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
     })
     // A paved path can share a material cell with the bank between
@@ -949,7 +950,10 @@ export function createGround(u:GroundUniforms){
         const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
         // Where people walk the snow of the verge ends in a torn rim. A road keeps its kerb.
         const rim=initialLevel.compact||cleared?null:select(walked.greaterThan(.5).and(id.greaterThan(5.5)),1,0).toVar()
-        const spill=(rim?smoothstep(mix(.5,.16,rim),mix(1.02,.4,rim),bed.add(torn.mul(mix(.55,.95,rim)))).mul(mix(.85,.97,rim)):smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85)).toVar()
+        const depth=rim?bed.add(torn.mul(mix(.55,.8,rim))).add(speck.sub(.5).mul(.3).add(fines.r.sub(.5).mul(.22)).mul(rim)).toVar():null
+        const spill=(depth&&rim?smoothstep(mix(.5,.24,rim),mix(1.02,.36,rim),depth).mul(mix(.85,1,rim)):smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85)).toVar()
+        // Snow stands a few centimetres above the path and shades its edge.
+        if(depth&&rim)albedo.mulAssign(smoothstep(.02,.24,depth).mul(rim).mul(smoothstep(24,60,reach).oneMinus()).mul(-.34).add(1))
         If(spill.greaterThan(.01),()=>{
           // The square of earth round a street tree is too small to spill over.
           // A verge also has a bed further along its edge.
@@ -965,7 +969,8 @@ export function createGround(u:GroundUniforms){
               // New snow lies on the pavement as well, so nothing white ends there.
               spill.mulAssign(snowedIn.mul(.92).oneMinus())
             })
-          }else spill.mulAssign(along(g5))
+          }else if(rim)If(id.equal(9).not(),()=>{spill.mulAssign(along(g5))})
+          else spill.mulAssign(along(g5))
         })
         albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.2).add(.86)),spill))
         lies.assign(max(lies,spill.mul(u.snow)))

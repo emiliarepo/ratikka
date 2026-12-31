@@ -25,7 +25,9 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     const born=attribute<'vec4'>('born','vec4'),motion=attribute<'vec4'>('motion','vec4'),look=attribute<'vec4'>('look','vec4')
     const corner=positionGeometry,age=u.tm.sub(born.w).toVar(),life=motion.w,f=clamp(age.div(max(life,.0001)),0,1).toVar()
     const lies=look.z.equal(2),falls=cleared?among(look.z,1,3,5,8):among(look.z,1,3,5),drifts=cleared?look.z.equal(7):undefined,place=vec4(2,2,2,1).toVar()
-    own.assign(born.xz.mul(3).add(born.w))
+    // Far from the middle of the city these numbers grow too large for the noise, and it comes out as nothing.
+    const seat=born.xz.mul(3).add(born.w)
+    own.assign(cleared?fract(seat.div(32)).mul(32):seat)
     kind.assign(look.z)
     at.assign(corner.xy.mul(2))
     // A lump stays whole until it bursts.
@@ -62,14 +64,14 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     })
     // Powder is a veil without an edge, and a lump has corners.
     if(cleared)If(kind.greaterThan(6.5),()=>{
-      const torn=wisp(at.mul(1.4).add(own)).sub(.5).toVar()
-      r.addAssign(torn.mul(select(kind.greaterThan(7.5),.7,1.3)))
+      const whole=kind.greaterThan(7.5),torn=wisp(at.mul(select(whole,1.6,1.4)).add(own)).sub(select(whole,.3,.5)).toVar()
+      r.addAssign(torn.mul(select(whole,1.15,1.3)))
     })
     r.greaterThan(1).discard()
     const flies=(rest:()=>void)=>cleared?If(kind.greaterThan(6.5),()=>{
       // Fine grains drift in it, and it thins out before the edge of its square. A lump is dark below.
       const lump=kind.greaterThan(7.5),grains=wisp(at.mul(7).add(own.mul(5))).mul(wisp(at.mul(2.6).sub(own.yx))).mul(2.2).add(.12)
-      const white=vec3(...SNOW).mul(select(lump,at.y.mul(.3).add(.72),at.y.mul(.12).add(.94))).mul(mix(1,.3,u.night))
+      const white=vec3(...SNOW).mul(select(lump,at.y.mul(.3).add(.72),at.y.mul(.12).add(.94))).mul(mix(vec3(1),vec3(.25,.28,.34),u.night))
       look.assign(vec4(white,alpha.mul(select(lump,smoothstep(0,.12,round),round.mul(round).mul(grains)))))
     }).Else(rest):rest()
     flies(()=>{If(kind.greaterThan(5.5),()=>{

@@ -7,7 +7,7 @@ import {SNOW} from '../../render/materials.js'
 import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
-import {CLEAN,crustMaterial,heaped as broken,type Winter} from './crust.js'
+import {CLEAN,ROOT,SKIRT,crustMaterial,heaped as broken,type Winter} from './crust.js'
 import {KERB,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
 import {cleared} from '../../render/winter-day.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
@@ -348,7 +348,7 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
   const bed=profiles.get(tile)
   if(!bed)return y
   let top=y
-  const {from,to,form}=bed,shape=contour()
+  const {from,to,form}=bed,shape=contour(),[root,skirt]=initialLevel.compact?[.12,.1]:[ROOT,SKIRT]
   for(let i=0;i<from.length;i+=4){
     const u=x-from[i],v=z-from[i+2]
     if(Math.abs(u)>5||Math.abs(v)>5||Math.abs(y-from[i+1])>1)continue
@@ -363,7 +363,7 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
       const [left,low]=shape[n-1],h=low+(rise-low)*(across-left)/(right-left)
       const start=from[i+3],end=to[i+3]
       const crest=start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
-      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?upon(crest,across)-.02:(crest+.12)*h-.12-.1*(1-h)**2))
+      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?upon(crest,across)-.02:(crest+root)*h-root-skirt*(1-h)**2))
       break
     }
   }
