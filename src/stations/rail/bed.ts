@@ -1,15 +1,15 @@
 import {BoxGeometry,BufferGeometry,DataTexture,Float32BufferAttribute,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
-import {abs,attribute,float,instanceColor,mix,normalView,normalize,positionGeometry,positionWorld,smoothstep,varying,vec3} from 'three/tsl'
+import {abs,attribute,float,floor,fwidth,instanceColor,length,max,mix,normalView,normalize,positionGeometry,positionWorld,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
 import {sliced} from '../../core/works.js'
 import {hash,waves} from '../../core/trackbed.js'
 import {heap} from '../../render/broken-stone.js'
-import {ink} from '../../render/dress.js'
-import {grain} from '../../render/gpu/grain.js'
+import {ink,raised} from '../../render/dress.js'
+import {grain,speck} from '../../render/gpu/grain.js'
 import {ballast,wheelDust} from '../../render/gpu/ballast.js'
 import {lampLit} from '../../render/lamplight.js'
 import {SOAKS,dulled,streetWet} from '../../render/soak.js'
 import {xyz,type Batch,type LinePose} from '../../render/mesh.js'
-import {exposed,openCorner,SNOW,sleeperPlace,sleeperSky,snowOnTrack} from './exposure.js'
+import {cornerDepth,exposed,SNOW,sleeperDepth,sleeperPlace,snowOnTrack,unwashed} from './exposure.js'
 import type {Track} from './turnouts.js'
 
 /** From the middle of a track outwards: metres, and how high the stones lie there on average, below the head of the rail.
@@ -17,6 +17,8 @@ import type {Track} from './turnouts.js'
 export const HEAPED:readonly (readonly [offset:number,height:number])[]=[[0,-.19],[1.2,-.187],[1.47,-.135],[1.76,-.15],[2.34,-.46]]
 /** Where tracks part, one's heap would lie on the rails of the other. */
 const LEVEL:typeof HEAPED=[[0,-.19],[1.2,-.19],[1.47,-.19],[1.86,-.19],[2.34,-.46]]
+/** In the yard of a big station the stones reach from one track to the next. Beyond the last track they slope down. */
+export const FILLED:typeof HEAPED=[[0,-.19],[1.9,-.19],[2.42,-.24],[2.9,-.46]]
 /** Metres from a set of points within which the bed is level. */
 const POINTS=45
 
@@ -31,9 +33,9 @@ export function fresh(track:Track,s:number){
 export const levelled=(track:Track,x:number,z:number)=>track.joints.some(({at})=>Math.hypot(at[0]-x,at[2]-z)<POINTS)
 
 /** The stones of one length of track. */
-export function layStones(m:Batch,lay:Lay,a:LinePose,b:LinePose,track:Track,s:number,n:number,oil:(x:number,z:number)=>number){
-  const shape=levelled(track,(a.x+b.x)/2,(a.z+b.z)/2)?LEVEL:HEAPED,drop=-track.layer*.004
-  const from=[fresh(track,s),oil(a.x,a.z)],to=[fresh(track,s+n),oil(b.x,b.z)]
+export function layStones(m:Batch,lay:Lay,a:LinePose,b:LinePose,track:Track,s:number,n:number,oil:(x:number,z:number)=>number,yard=false){
+  const shape=yard?FILLED:levelled(track,(a.x+b.x)/2,(a.z+b.z)/2)?LEVEL:HEAPED,drop=-track.layer*.004
+  const from=[yard?0:fresh(track,s),oil(a.x,a.z)],to=[yard?0:fresh(track,s+n),oil(b.x,b.z)]
   for(const side of [-1,1])for(let i=1;i<shape.length;i++){
     const [u,h]=shape[i-1],[v,g]=shape[i]
     m.stripe(a,b,side*u,side*v,h+drop,0xffffff,g+drop)
@@ -44,8 +46,8 @@ export function layStones(m:Batch,lay:Lay,a:LinePose,b:LinePose,track:Track,s:nu
 /** Broken granite, brown beside the rails, black with oil where trains stand and pale where it is new. */
 export function stoneBed(){
   const mat=lampLit({vertexColors:false}),lay=varying(attribute<'vec3'>('lay','vec3')),at=attribute<'vec2'>('uv','vec2')
-  const share=exposed(openCorner()),wet=streetWet.mul(share),stones=ballast(positionWorld.xz,lay.x,{fresh:lay.y,stop:lay.z,wet},at)
-  const snow=snowOnTrack(lay.x,share,smoothstep(.2,.75,stones.height)).toVar()
+  const sky=exposed(cornerDepth()),wet=streetWet.mul(sky.rain),stones=ballast(positionWorld.xz,lay.x,{fresh:lay.y,stop:lay.z,wet,dust:unwashed(cornerDepth())},at)
+  const snow=snowOnTrack(lay.x,sky.snow,smoothstep(.2,.75,stones.height)).toVar()
   mat.colorNode=mix(stones.colour,SNOW,snow)
   mat.normalNode=normalize(mix(stones.normal,normalView,snow.mul(.8)))
   mat.roughnessNode=mix(.94,.42,wet.mul(smoothstep(.25,.8,stones.height)))
@@ -105,22 +107,44 @@ export function sleeperShape(){
   return g
 }
 
+/** Years outdoors take the yellow out of cement and timber. */
+const AGED=vec3(.93,1.02,1.16)
 /** Sleepers take the rust of the rails and the dust of the brakes. The colour of the copy tells concrete from wood. */
 export function sleeperPaint(){
-  const mat=lampLit({vertexColors:false}),at=positionWorld.xz,x=abs(positionGeometry.x)
-  const cloud=grain(at.mul(3.1)).toVar(),grit=grain(at.mul(61)).toVar(),spot=grain(at.mul(17).add(5)).toVar()
-  const dust=wheelDust(x).toVar(),share=exposed(sleeperSky()),wet=streetWet.mul(share)
-  const snow=snowOnTrack(x,share,float(.42)).mul(smoothstep(.02,.06,positionGeometry.y)).toVar()
+  const mat=lampLit({vertexColors:false}),x=abs(positionGeometry.x),up=positionGeometry.y
+  // Metres in the city are too coarse for sand and cracks, so these count from the middle of the sleeper. Its own colour moves them, so no two are alike.
+  const own=instanceColor.r.mul(391).toVar(),side=positionGeometry.z.add(up.mul(2.3)),lies=vec2(positionGeometry.x,side),at=lies.add(own).toVar(),point=length(fwidth(lies)).toVar()
+  const until=(a:number,b:number)=>smoothstep(a,b,point).oneMinus().toVar()
+  const fine=until(.001,.0032),near=until(.003,.01)
+  const sand=grain(at.mul(430)).sub(.5).mul(fine).toVar(),coarse=grain(at.mul(140)).sub(.5).mul(near).toVar(),lump=grain(at.mul(38)).toVar(),wide=grain(at.mul(vec2(2.3,6))).toVar()
+  const dust=wheelDust(x).toVar(),sky=exposed(sleeperDepth()),wet=streetWet.mul(sky.rain).toVar()
+  const snow=snowOnTrack(x,sky.snow,float(.42)).mul(smoothstep(.02,.06,up)).toVar(),snowless=snow.oneMinus()
   mat.positionNode=sleeperPlace()
-  // Rain has washed rust from the clips over the shoulders, more on one sleeper than on the next.
-  const run=smoothstep(.45,.85,cloud.mul(.6).add(dust.mul(.55))).mul(.7)
-  const dirt=mix(float(1),.52,smoothstep(.5,.85,spot.mul(.55).add(cloud.mul(.5))))
+  // Holes that air has left in the cast.
+  const cell=at.mul(70).toVar(),luck=speck(floor(cell)).toVar(),middle=vec2(luck.mul(57).fract(),luck.mul(131).fract()).mul(.5).add(.25)
+  const hole=smoothstep(.55,1,length(cell.fract().sub(middle)).div(luck.mul(17).fract().mul(.13).add(.07))).oneMinus().mul(step(.62,luck)).mul(fine).toVar()
+  // Tamping has broken chips off the edges, and paler stone shows there.
+  const rim=smoothstep(.034,.006,abs(up.sub(.052))).mul(smoothstep(.07,.1,abs(positionGeometry.z)))
+  const chip=smoothstep(.66,.72,lump.mul(.55).add(grain(at.mul(11)).mul(.45)).add(coarse.mul(.12))).mul(rim).toVar()
+  // Every third has a hairline crack or two across it, most of them near the clips.
+  const track=positionGeometry.x.add(grain(vec2(side.mul(19),own)).sub(.5).mul(.05)).add(grain(vec2(side.mul(83),own)).sub(.5).mul(.012)),odds=own.mul(7.3).fract().toVar()
+  const crack=[odds.mul(3.1).sub(.6),odds.mul(-2).add(.2)].map(c=>smoothstep(point.mul(.8).add(.0011),point.mul(.25),abs(track.sub(c)))).reduce((a,b)=>max(a,b)).mul(step(.62,own.mul(3.7).fract())).mul(until(.002,.007)).toVar()
+  // Rust runs from each clip over the shoulder, in tongues.
+  const tongue=grain(vec2(positionGeometry.x.mul(46),own)).mul(.6).add(grain(at.mul(29)).mul(.4)).toVar(),clip=smoothstep(.36,.1,abs(x.sub(.762)).add(abs(positionGeometry.z).mul(.7)).add(tongue.sub(.5).mul(.3))).toVar()
+  // Old grease and dust lie in the hollow, thinner on one than on the next, and break up at their edge.
+  const dirt=smoothstep(.5,.74,wide.mul(.6).add(lump.mul(.28)).add(coarse.mul(.3)).add(odds.mul(.22)).sub(smoothstep(.3,1.2,x).mul(.16))).toVar()
   // Its foot stands in dust.
-  const low=smoothstep(-.02,.055,positionGeometry.y).mul(.45).add(.55)
-  const bare=mix(vec3(1),vec3(.6,.43,.31),run.add(dust.mul(.25)).min(.85)).mul(dirt).mul(grit.mul(.3).add(.84)).mul(low).mul(dulled(wet.mul(SOAKS.concrete)))
+  const low=smoothstep(-.02,.055,up).mul(.45).add(.55)
+  mat.normalNode=raised(sand.mul(.0007).add(coarse.mul(.0009)).sub(hole.mul(.0016)).sub(chip.mul(.004).mul(near)).sub(crack.mul(.0008)).mul(snowless))
+  const cast=mix(vec3(1),vec3(.74,.6,.49),dust.mul(.34)).mul(mix(float(1),.66,dirt)).mul(lump.mul(.1).add(.95)).mul(sand.mul(.5).add(coarse.mul(.36)).add(1))
+  const chipped=mix(cast,vec3(1.12,1.1,1.06).mul(coarse.mul(1.2).add(1)),chip.mul(.6)),rusted=mix(chipped,vec3(.62,.33,.19).mul(coarse.mul(.5).add(1)),clip.mul(tongue.mul(.7).add(.3)).mul(.8))
+  const worn=rusted.mul(hole.mul(-.6).add(1)).mul(crack.mul(-.62).add(1))
+  // Water sinks into the coarse places first.
+  const soaked=wet.mul(smoothstep(0,.5,wet.add(lump.sub(.5).mul(.3)))).toVar()
+  const bare=worn.mul(AGED).mul(mix(vec3(1),vec3(.66,.58,.5),unwashed(sleeperDepth()).mul(lump.mul(.5).add(.6)))).mul(low).mul(dulled(soaked.mul(SOAKS.concrete)))
   // Three multiplies the colour of the sleeper in later, and snow must not take it on.
   mat.colorNode=mix(bare,SNOW.div(instanceColor.max(.05)),snow)
-  mat.roughnessNode=mix(.93,.4,wet.mul(cloud.mul(.5).add(.5)))
+  mat.roughnessNode=mix(.93,.42,soaked.mul(lump.mul(.5).add(.5)))
   return mat
 }
 
@@ -160,7 +184,7 @@ const at=(p:LinePose,along:number):LinePose=>({...p,x:p.x+p.tx*along,z:p.z+p.tz*
 export function railPaint(){
   const mat=lampLit({vertexColors:false}),place=positionWorld.xz,bright=smoothstep(.28,.5,ink.g).toVar()
   const rust=grain(place.mul(37)).mul(.5).add(grain(place.mul(6)).mul(.5)).toVar()
-  const wet=streetWet.mul(exposed(openCorner()))
+  const wet=streetWet.mul(exposed(cornerDepth()).rain)
   mat.colorNode=ink.mul(mix(rust.mul(.75).add(.62),rust.mul(.14).add(.93),bright)).mul(mix(dulled(wet.mul(SOAKS.wood)),1,bright))
   mat.metalnessNode=bright.mul(.72)
   mat.roughnessNode=mix(mix(.93,.5,wet),.27,bright)

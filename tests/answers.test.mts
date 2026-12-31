@@ -111,3 +111,17 @@ test('no birds between the rails at night or in grass',()=>{
   for(let x=-1900;x<1900;x+=5)flock.update(.4,{x,y:1.6,z:9},{x:1,z:0},[],(u,v)=>({...floor(u,v),kind:'meadow'}),1)
   assert.equal(flock.met,0)
 })
+test('a bird that somebody walked into keeps an eye on them, and the others go on picking',()=>{
+  const {flock,eye}=meet(),birds=flock.shown,faces=(n:number)=>{
+    const a=birds[n],way=Math.atan2(eye.x-a.x,eye.z-a.z)-a.yaw
+    return Math.abs(Math.atan2(Math.sin(way),Math.cos(way)))
+  }
+  const run=(seconds:number,at=eye)=>{for(let i=0;i<seconds*30;i++)flock.update(1/30,at,{x:1,z:0},[],floor,1)}
+  run(2)
+  assert.ok(birds.every(a=>a.state==='idle'))
+  run(1,{x:birds[0].x,y:1.6,z:birds[0].z})
+  assert.equal(birds[0].state,'fly')
+  run(20)
+  assert.equal(birds[0].state,'alert')
+  for(const [n,a] of birds.entries())assert.ok(a.state==='idle'||faces(n)<.01,'bird '+n+' looks away')
+})

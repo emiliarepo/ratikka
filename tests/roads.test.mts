@@ -139,7 +139,7 @@ test('tyres compress two paths per lane, leaving a ridge and no marks under a de
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   const depth=(x:number)=>ruts.image.data![rutDepth*(256*512+Math.floor(256+4*(x-at.x)))]
   finishTracks(tiles,at)
-  tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))
+  tiles.set('0_0',tile({streets:[row(6,0,2,1,50,320,320)]}))
   finishTracks(tiles,at)
   for(const centre of [88.4,91.6]){
     assert.equal(depth(centre),0)
@@ -147,10 +147,24 @@ test('tyres compress two paths per lane, leaving a ridge and no marks under a de
   }
   assert.equal(depth(90),0)
   // Both outer lanes get the through traffic even when the street is two-way.
-  assert.ok(depth(90.82)>165)
-  tiles.set('0_0',tile({streets:[row(4,32,2,1,50,320,320)]}))
+  assert.ok(depth(90.82)>140)
+  tiles.set('0_0',tile({streets:[row(6,32,2,1,50,320,320)]}))
   finishTracks(tiles,at)
   assert.ok(ruts.image.data!.every(v=>v===0))
+})
+
+test('few cars leave a faint and broken path on bare asphalt, and many a clear one',()=>{
+  const at={x:90,z:70}
+  const along=(kind:number)=>{
+    finishTracks(new Map([['0_0',tile({streets:[row(kind,0,2,1,40,320,320)]})]]),at)
+    return Array.from({length:80},(_,i)=>Math.max(...[-1,0,1].map(o=>ruts.image.data![rutDepth*((176+2*i)*512+Math.floor(256+4*.82)+o)])))
+  }
+  const mean=(v:readonly number[])=>v.reduce((a,b)=>a+b,0)/v.length,yard=along(0),home=along(2),second=along(5),main=along(6)
+  assert.ok(mean(yard)<mean(home)&&mean(home)<mean(second)&&mean(second)<mean(main)*.75,[yard,home,second,main].map(mean).join())
+  assert.ok(Math.max(...yard)<35)
+  // The path of a side street comes and goes, and that of a main road goes on.
+  assert.ok(Math.min(...home)<Math.max(...home)*.6)
+  assert.ok(Math.min(...main)>Math.max(...main)*.5)
 })
 
 test('all tracks are there in the first picture after a cut, and later ones appear in more than a second',()=>{

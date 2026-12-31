@@ -65,12 +65,23 @@ The track places every body of a car, as it does for doors, boarding, collision 
 - `tremble` and `lumps` in a `CarSpec` say how much and how coarsely a floor trembles. It belongs to the place on the rails and grows with the speed. An old tram trembles more than a new one, and a train least. Only what stands on a floor feels it. The body itself is not drawn with it.
 - `Fleet.jolts()` lists what the wheels of the player's car ran over in this picture: the kind, bogie, axle, force and place along the car.
 
-| | Tram | Train and Metro |
-| --- | --- | --- |
-| Lean for each m/s² to the side | 1.1° | 0.9°, and a third of the push |
-| Nod under full service braking | 0.4° | below 0.1° |
-| Slow waves of the body | 1.25 Hz up and down, 0.8 Hz from side to side | the same |
-| Share of a knock that shakes the body | 55% | 26% |
+| | Tram | Commuter train | Metro |
+| --- | --- | --- | --- |
+| Lean in a bend | outwards, 1.1° for each m/s² | inwards with the tilt of the track, up to 2° | the same, up to 1.7° |
+| Swings up and down, to the side, over | 1.25, 1.15 and 0.8 Hz | 1.0, 0.62 and 0.68 Hz. Old trains on steel springs 1.1, 0.68 and 0.68 | 1.5, 1.05 and 1.0 Hz |
+| Share of a knock that shakes the body | 55% | 40%, old trains 50% | 42% |
+| Sway of the body on straight track at 80 km/h, from one side to the other | 5 to 6 mm, though no tram goes so fast | 13 to 15 mm | 14 mm |
+
+The numbers are in `springs.ts`. They are chosen by eye and by what a passenger car is known to do, not measured on these trains. Rails in the game lie level, so `cant` leans the body and not the track, and not in bends sharper than 300 m, where points lie.
+
+Points of the railway come from the turnouts that the map has and `src/stations/rail/turnouts.ts` draws: the blades 17 m before the place where the tracks meet, and the crossing 13 m after it. Whoever makes the sound of wheels gets the same places from `Trackbed.visit` and `Fleet.jolts()`. The packed Metro has no turnouts, so its trains meet only welds and joints.
+
+These limits keep a ride from making people sick. `tests/springs.test.mts` holds the trains to them.
+
+- Nothing sways slower than half a swing a second. Around one swing in five seconds is the worst.
+- The horizon moves by at most 20 pixels of 1080 over points at any speed, and rolls by half a degree.
+- The desk moves by at most 20 pixels to the side on straight track, and by 40 for a moment over points. The driver's head leaves out 30% of the sway of a train (`aloof`), which is why the desk moves in the picture at all.
+- Points do not spill coffee.
 
 A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. At 1080 lines the horizon goes by about 6 pixels at a start, 7 under the full service brake and 12 the other way as the wheels stop, rolls by 0.3° into a bend of 25 m where the car leans 1.1°, and trembles by half a pixel at 40 km/h. More than twice that makes people sick. Judge it in a film with a real driver: a scripted ride at one speed has no start and no brake. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them.
 
@@ -79,6 +90,26 @@ A body leans up to 2° within the speed limits. The driver's head moves by one o
 `src/vehicles/shiver.ts` gives play to what is held loosely in the player's own vehicle: the leaves of the doors with their rubber in every tram and train, the arms of the wipers in the trams and the curtains of the pub tram. Mark a thing with `loosen(thing, kind)` and add `quiver(thing)` where the vehicle places it. The handles of the straps tremble at the same speed as the head. All of it stops with **Reduce camera motion**. While the shut doors of a new tram tremble, one more draw for each finish of a body has all of its leaves. A leaf that strikes its track is also the rattle that is heard: `Springs.rattled()` hands the blow to the ears, and the sound has no clock of its own. It sounds with reduced motion and on a phone as well.
 
 Check a change with `tests/springs.test.mts`.
+
+## How a car pulls and brakes
+
+Only the tram or train that somebody drives has motors and wheels of its own. Computer trams follow their timetable. `src/travel/traction.ts` gives each bogie its load, its grip and a slip control, `src/travel/drives.ts` has the numbers of each stock, and `src/travel/railhead.ts` says what lies on the rail. The sum of the bogies is `Cab.acceleration`, and everything that sways, spills or nods reads that one number.
+
+- **Grip.** Dry .36, wet .17, first drops .12, frost .12, snow .11, wet leaves .09, with waves of 10 to 30 m. Leaves lie where a tree that sheds them stands within ten metres. Sand doubles that, and gives no more than .24.
+- **A slip.** The wheels run up or drag, the control lets go after about half a second and takes hold again, and sand falls before that bogie for four seconds. With sand under it the control soon tries for full force again. A bogie that slips tells the others. Each slip lasts one or two seconds. A new tram with half a lever never slips.
+- **The brake.** Motors down to walking speed, then discs. The quick brake adds magnets, which need no grip.
+- **The lever.** No desk here has steps. The hand feels the middle and the two ends. On the Valmet the quick brake lies past a detent, as in its manual. Nothing is published about the levers of the Artic and the X34, so they have no more than that.
+- **Room.** `Cab.stopping()` looks at the rail and the slope ahead, and `drive()` in `src/travel/separation.ts` brakes early enough for the tram ahead. If the service brake cannot hold on a slope, it takes the magnets too.
+
+| From 45 km/h, full brake | Measured | In the game |
+| --- | --- | --- |
+| Valmet, dry | 45 m | 44 m |
+| Valmet, dry, quick brake | 29 m | 28 m |
+| Valmet, oil (measured) or wet leaves (game) | 88 to 107 m | 79 m |
+
+The measurements are of car 70 in [accident report B2/2008R](https://www.era.europa.eu/system/files/2023-07/B2_08R_Report-130608.pdf). No figures of the X54 and the X34 were found. Theirs are estimates from cars like them, and their quick brake is the one that the game had before.
+
+Check a change with `tests/lever.test.mts`.
 
 ## Cars on the street
 
@@ -126,6 +157,8 @@ In a tunnel the screens, the passing lamps and a small reading light over the dr
 The light in a cab comes from `light.ts`. The sun falls on the desk only where the street lets it through, so houses and trees shade the desk as the car passes them. `sunReaches` asks the sun's own map at a place 2 m outside, since the roof of the car throws a shadow too. At night the nearest street lamp counts most and its light sweeps over the desk, and the red of tail lights ahead comes in low. `pane.ts` is the inner face of the windscreen. It mirrors the top of the desk and the glow of the screens, and shows dust and the scratches of the wiper around a low sun or a lamp. It adds light and never hides the street. Phones do without it.
 
 On Ultra `shade.ts` draws two maps of what stands in the driver's cab: a fine one from the sun or the nearest street lamp, and a coarse one from the middle of the windscreen for the soft shade under a hand and between switches. `trim.ts` presses a grain into plastic, lays dust in the corners and gives back the lights in each finish. `film.ts` is the glass over the screens: it mirrors the ceiling, the driver and the side windows and shows a pale patch where the sun would be mirrored. The speed, the limit and the doors must stay easy to read through that patch, so look at a low sun when you change it. By day the plastic is a middle grey that `lying` in `trim.ts` takes from the light of the sky, and the screens are dimmer than the street. Name switches with `tape()`, only where the driver can read it. The small keys in rows are `small()` with a `pictogram`, and the articulated trams have about 60 switches there (`denseSwitches` in `artic/console.ts`). Those that the driver uses keep their places. `cabFrit` in `pane.ts` prints the black edge on the windscreen with dots that turn into an even shade before they could flicker.
+
+On Ultra daylight comes into a cab only through its glass. `openings.ts` sends rays from a grid of places, 10 cm apart, past everything solid in the cab, and keeps how much each place sees through the upper and the lower part of the windscreen and through the windows on the left and on the right. That takes half a second for a cab, so `Daylight` does 3 ms of it in each picture once somebody sits there, and then the light fades in over a second. Never do it before the first picture. The colour of the light is asked in every picture: `waiting` in `light.ts` reads what the city knows about the light outside in those four ways, so the desk gets dark under a bridge and warm beside a wall in the sun. Four numbers a corner carry it, and the arms hand on 15 of the 16 values that a card allows, so pack two into one before you add another. In the foot of the windscreen the top of the desk is mirrored in the same light, with the sleeves of the driver and the sheet of paper that `leftPaper` lays before the hood. Dust, finger marks and the trace of a sleeve show on the glass only against the light. They must never hide a signal or a person on the street.
 
 One driver sits in the cab that the player looks out of: `lookThrough` says which one, and nobody sits in any other. Both arms are one mesh and one draw. `arm.ts` has their shape and 19 bones each, `reach.ts` bends the shoulder, elbow, wrist and fingers to a goal, and `driver.ts` decides where the hands go. Give the lever of a new desk a `grip`, the middle of its handle, and a `girth`, half its thickness there. `around()` in `reach.ts` then lays the palm on the handle and bends every finger over the far side until it touches, and `tests/grip.test.mts` checks that no joint bends backwards. Draw `kit.rest` where the other hand lies: flat on the desk, around a rail, or on a wheel. Without one it lies in the lap.
 

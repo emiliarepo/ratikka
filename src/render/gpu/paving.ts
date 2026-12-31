@@ -62,7 +62,9 @@ export function paving(map:Texture,{across,down,bond,metres=1}:Laid,tint:V3,wet:
     c.assign(grit(c,p,pixel))
     water.assign(sunken(p).mul(joint.mul(.3).oneMinus()))
     // Wet stone is darker, most of all where water stands.
-    c.assign(deepened(c,rained.mul(SOAKS.concrete)).mul(water.mul(-.25).add(1)))
+    // Joints drink first, and slabs in patches.
+    const drunk=mix(rained.mul(smoothstep(.1,.9,rained.add(grain(p.mul(37)).sub(.5).mul(.5)))),smoothstep(0,.3,rained),joint)
+    c.assign(deepened(c,drunk.mul(SOAKS.concrete)).mul(water.mul(-.25).add(1)))
     tilt.assign(vec2(own.sub(.5),other.sub(.5)).mul(.022).mul(water.oneMinus()))
     return c
   })()

@@ -13,12 +13,8 @@ const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 const radial=(a:number,d:number,y:number)=>V(Math.sin(a)*d,y,Math.cos(a)*d)
 const up=V(0,1,0)
 
-export {evergreenOutline,outline,profiles} from './crowns.js'
+export {evergreenOutline,outline,profiles,species} from './crowns.js'
 
-export const species=['birch','linden','pine','spruce','bush','grass','flower',
-  'maple','oak','rowan','willow','cherry',
-  // Pruned for the traffic below: the crown starts higher and is slimmer.
-  'street birch','street linden','street maple','street oak'] as const
 // Atlas cell and card layout shared by each plant. New broadleaf species reuse
 // the birch or linden spray and differ in silhouette and seasonal tint.
 export const crown:readonly number[]=[0,1,2,3,4,5,6,1,1,0,0,1,0,1,1,1]

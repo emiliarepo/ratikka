@@ -112,7 +112,15 @@ the bridge. Raising the bank there can bury the lower path.
 A tile gets `enclosures`, rows of kind, height in cm, tone and line in cm. The game draws them (`src/town/streets/fences/`) and makes the collision from the same rows, so a fence that nobody sees cannot stop anybody. Rows of kind 0 are the first 0.6 m of a fence in the next tile. They only stop people. Old versions of the game do not know the field and leave the fences out.
 
 - **Shape.** The tags `fence_type`, `wall`, `material` and `height` come first. Most fences have none. Then the setting decides: wire 3 m high along the rim of a pitch, wire 2 m high round works and railway land, posts with netting between them before an old school or museum, an iron railing on a stone foot before other houses of up to 1932, rails by fields, pales by small houses, and wire elsewhere. A wall is stone by small houses, churches and fields, concrete round works and plaster elsewhere.
-- **Openings.** A fence opens where a mapped way, a gate, a door, a way of the people in the game or a dead end leads through it. When the fences and houses still close a yard of 12 m² or more, the step cuts one gate of 1.4 m into it, where a way or a door is nearest.
-- **Left out.** Ropes, chains, hedges, building sites, noise walls (drawn already), everything on another level or a bridge, and what would stand on a road, a cycle path, a track, a platform or a stair, in water, on a cliff, along a house wall, or beside a guard, a noise wall, a retaining wall or a hand-made place that is drawn already.
+- **Openings.** A fence opens where a mapped way, a gate, a door, a way of the people in the game or a dead end leads through it. When the fences and houses still close a yard of 12 m² or more, the step cuts one gate of 1.4 m into it, where a way or a door is nearest. A yard that no gate can open loses the fence that shuts it.
+- **Room.** A fence keeps 2.2 m from the middle of a tram line, 1.6 m from the line of any road that cars of the game drive, up to 2.6 m from the middle of a mapped way and 1.2 m from a bridge.
+- **Left out.** Ropes, chains, hedges, building sites, noise walls (drawn already), everything on another level or a bridge, and what would stand on a road, a cycle path, a track, a platform or a stair, in water, on a cliff, along a house wall, or beside a guard, a noise wall, a retaining wall or a hand-made place that is drawn already. Also what sticks out across a pavement, hangs over a dip in the ground, or remains as scraps of a fence that mostly had to go.
 
-The step prints how many kilometres each rule left out.
+The step prints how many kilometres each rule left out. It stops when `features.jsonl` covers less of the region than `fences.jsonl`, since a fence without its ways has no openings. Use the file that the map was built from.
+
+In the game a road ends at a fence, also where paving goes on behind it. Two checks look at a finished stage:
+
+```sh
+.venv/bin/python -m qa.stray_fences STAGE osm/features.jsonl --out .local/strays.json   # in tracks, roads, doors, water or the air, across pavements, closed yards
+node qa/lanes_beside_fences.mjs STAGE/city                                              # roads that cars lose because of a fence
+```
