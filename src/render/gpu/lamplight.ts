@@ -2,7 +2,7 @@ import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type 
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,fwidth,length,max,min,mix,mod,
   metalness,normalView,normalWorld,normalWorldGeometry,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
-import {BEAM,BESIDE,FILMED,GLINT,beamOf,beamSide,ofCar,packed,scattered,taken} from './beam.js'
+import {BEAM,BESIDE,FILMED,GLINT,LOOSE,beamOf,beamSide,lumps,ofCar,packed,scattered,taken} from './beam.js'
 import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
@@ -410,6 +410,7 @@ export class Lamplight {
     const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
     const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean;lampEdge?:F}},seesThrough=!!lightingModel?.seesThrough
+    const loose=!!(builder.material as {loose?:boolean}|null)?.loose
     Fn(()=>{
       const inside=this.inside(p)
       this.where(p,first=>{
@@ -424,7 +425,7 @@ export class Lamplight {
           If(left.greaterThan(0),()=>{
             const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
             // A lamp behind a surface adds nothing to it, unless light passes through.
-            const met=dot(normalView,lightDirection).toVar(),level=initialLevel.passes>1&&!seesThrough?dot(normalWorldGeometry,l).toVar():null,car=ofCar(reach)
+            const met=dot(normalView,lightDirection).toVar(),level=initialLevel.passes>1&&!seesThrough?(loose?lumps(dot(normalWorldGeometry,l)):dot(normalWorldGeometry,l)).toVar():null,car=ofCar(reach)
             // The small slopes of snow that lean away from a car are lit by those beside them.
             If(bool(seesThrough).or(met.greaterThan(lightingModel?.lampEdge??0)).or(level?level.greaterThan(0).and(car):bool(false)),()=>{
               const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
@@ -451,7 +452,7 @@ export class Lamplight {
               lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
               if(oldSum&&level)If(car,()=>{
                 const whole=diffuseColor.rgb.mul(light.rgb).mul(left.mul(left).mul(beamOf(l,light.w,reach,delta.y)).mul(taken(max(level,0))).mul(max(level,0)).div(d.add(near)).mul(POWER/Math.PI))
-                sum.assign(oldSum.add(mix(sum.sub(oldSum),whole,scattered(diffuseColor.rgb))))
+                sum.assign(oldSum.add(mix(sum.sub(oldSum),whole,loose?LOOSE:scattered(diffuseColor.rgb))))
               })
               if(oldSum)sum.assign(oldSum.add(underLamp(sum.sub(oldSum).toVar(),light.rgb)))
               if(gloss)shine.assign(mix(oldShine,shine,gloss))

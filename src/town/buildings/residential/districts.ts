@@ -378,5 +378,6 @@ export function coursed(b:Coursed){
   const spec=resolveFacadeSpec({x,z,kind,facade:typeof b.facade==='string'?b.facade:null,year,floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa})
   // Whole blocks, halls and the new quarters by the sea have a trim of their own.
   const own=['block','shop','hall','pavilion','outbuilding'].includes(String(b.type))||!!quarter({x,z,kind,year,floors,top:b.top,base:b.base,sompa:b.sompa,landmark:b.landmark})
-  return {course:spec.stringCourse,bands:spec.ribbonBands&&!own}
+  // A house of the twenties and thirties has cut stone up to the first floor, and a course on top of it.
+  return {course:spec.stringCourse||kind==='functional'&&!(b.facade==='brick'&&b.seed%6===0),bands:spec.ribbonBands&&!own}
 }

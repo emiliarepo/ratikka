@@ -57,6 +57,15 @@ const flat=(room:LitRoom,x:number,z:number)=>{
   const dx=x-room.x,dz=z-room.z
   return [dx*room.cos-dz*room.sin,dx*room.sin+dz*room.cos] as const
 }
+/** Metres to the nearest room whose lamps are known, and 0 inside. */
+export const metresToRoom=(eye:Triple)=>{
+  let far=Infinity
+  for(const [drawn,rooms] of known)if(drawn.visible&&drawn.parent)for(const r of rooms){
+    const [u,v]=flat(r,eye[0],eye[2])
+    far=Math.min(far,Math.hypot(Math.max(0,Math.abs(u)-r.u),Math.max(0,Math.abs(v)-r.v),Math.max(0,r.low-eye[1],eye[1]-r.high)))
+  }
+  return far
+}
 const bright=([r,g,b]:Triple)=>r*.2126+g*.7152+b*.0722
 const area=({a,b}:RoomSource)=>a&&b?4*Math.hypot(...a)*Math.hypot(...b):0
 /** Metres from a source to the box of a room. */
@@ -185,18 +194,9 @@ function plantRooms(){
     value.addUpdateRange(0,used*4)
     value.needsUpdate=true
   }
-  /** 1 in and beside a room, and 0 from where its light is not worth tracing. */
-  const metresTo=(eye:Vector3)=>{
-    let far=Infinity
-    for(const [drawn,rooms] of known)if(drawn.visible&&drawn.parent)for(const r of rooms){
-      const [u,v]=flat(r,eye.x,eye.z)
-      far=Math.min(far,Math.hypot(Math.max(0,Math.abs(u)-r.u),Math.max(0,Math.abs(v)-r.v),Math.max(0,r.low-eye.y,eye.y-r.high)))
-    }
-    return far
-  }
-  /** How much of the light in rooms is to be traced from here, and how far the eye is in one of them. */
+  /** How much of the light in rooms is to be traced from here: all in and beside a room, and none from where it is not worth it, and how far the eye is in one of them. */
   const nearness=(eye:Vector3)=>{
-    const far=metresTo(eye)
+    const far=metresToRoom([eye.x,eye.y,eye.z])
     return {near:Math.min(1,Math.max(0,(FADES-far)/20)),inside:Math.max(0,1-far/3)}
   }
   return {of,lampOn,mean,guess,count,update,nearness,store}

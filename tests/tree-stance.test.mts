@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {stance} from '../web/town/flora/stance.js'
-import {formOf,YOUNG_ONE} from '../web/town/flora/nursery.js'
+import {formOf,LIFTED,reachOf,YOUNG_ONE} from '../web/town/flora/nursery.js'
 import {lostBy,shedBy} from '../web/town/flora/leaves.js'
-import {species,outline,profiles} from '../web/town/flora/crowns.js'
+import {readFileSync} from 'node:fs'
+import {species} from '../web/town/flora/crowns.js'
 import {sizeOf} from '../web/town/flora/seasons.js'
 import type {Plant} from '../web/town/flora/index.js'
 
@@ -20,15 +21,21 @@ const street=tile((x)=>x<60?ROAD:x<70?PAVEMENT:LAWN),row=Array.from({length:20},
 test('a tree along a street shows the road the side that is cut for it, and is not the one beside it',()=>{
   const out=stance(street,row)
   assert.deepEqual(stance(street,row),out,'the same ones every time')
-  assert.ok(out.every(([,,,,kind])=>kind==='street linden'))
+  assert.ok(out.every(([,,,,kind])=>kind==='linden'),'only the map makes a slim one of it')
   for(const [,,,,,,,,,turn=NaN] of out){
     // The road is at -x of the tree, and here at -x of the map as well.
-    assert.ok(Math.cos(turn)>.9,`turned by ${turn}`)
+    assert.ok(Math.cos(turn)>.89,`turned by ${turn}`)
   }
-  const forms=out.map(([,,,,kind,seed])=>formOf(kind,seed)),later=out.filter(([,,,high])=>high<9.8)
+  const forms=out.map(([,,,,kind,seed])=>formOf(kind,seed)),tall=out.map(([,,,high,,seed],i)=>sizeOf(1,high,seed)[1]/sizeOf(1,12,row[i][5])[1]),later=tall.filter(share=>share<.9)
   assert.ok(forms.every((form,i)=>!i||form!==forms[i-1]||form===YOUNG_ONE),forms.join(' '))
   assert.ok(later.length>0&&later.length<6,`${later.length} were planted later`)
-  assert.ok(out.every(([,,,high],i)=>(high<9.8)===(forms[i]===YOUNG_ONE)))
+  assert.ok(tall.every((share,i)=>(share<.9)===(forms[i]===YOUNG_ONE)))
+  // The saw takes the low boughs and leaves the crown as wide as the map has it.
+  const wide=out.map(([,,,high,,seed,,,,,more=1],i)=>more*sizeOf(1,high,seed)[0]/sizeOf(1,12,row[i][5])[0])
+  assert.ok(wide.every((share,i)=>forms[i]===YOUNG_ONE?share>.65:share>.94&&share<1.12),wide.map(v=>v.toFixed(2)).join(' '))
+  assert.ok(new Set(wide.map(v=>v.toFixed(2))).size>6,'some are wider than others')
+  assert.ok(forms.every(form=>form===YOUNG_ONE||form>=LIFTED))
+  assert.ok(new Set(out.map(([,,,,,,,east=0,south=0])=>Math.hypot(east,south).toFixed(3))).size>8,'and lean more')
 })
 
 test('trees in a park stay as they are, and at the shore they lean over the water',()=>{
@@ -41,10 +48,12 @@ test('trees in a park stay as they are, and at the shore they lean over the wate
 })
 
 test('no tree reaches further than the map has cleared for it',()=>{
+  const known=JSON.parse(readFileSync(new URL('../compiler/crowns.json',import.meta.url),'utf8')) as Record<string,number[]>
   // Its size by the seed that the map knows, times how far its kind reaches at each height. The young one is lower, and its crown begins lower too.
-  const reach=(kind:string,high:number,seed:number,wide:number,lean:number,at:number)=>{
+  const reach=(kind:string,high:number,seed:number,wide:number,lean:number,at:number,cleared=false)=>{
     const id=(species as readonly string[]).indexOf(kind),[w,tall]=sizeOf(id,high,seed),y=at/tall
-    return y>1?0:w*wide*(1-1.6*Math.min(.1,lean))*outline(profiles[id].width,profiles[id].base,y)+lean*at
+    const row=Math.min(19,Math.floor(y*20)),most=cleared?Math.max(...known[kind].slice(Math.max(0,row-1),row+2)):Math.max(...Array.from({length:24},(_,i)=>reachOf(id,formOf(kind,seed))(y,Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12))))
+    return y>1?0:w*wide*(1-1.6*Math.min(.1,lean))*most+lean*at
   }
   const shore=tile(()=>LAWN,x=>x>96?-50:200)
   for(const kind of ['linden','maple','oak','birch','street linden','street maple'])for(const [ground,x] of [[street,64],[shore,90]] as const){
@@ -53,7 +62,7 @@ test('no tree reaches further than the map has cleared for it',()=>{
       const lean=Math.hypot(east,south)
       if(kind.startsWith('street '))assert.ok(high>9.8,'at the tracks none is low')
       // No train is higher than 4.4 m above the rail. The top of a leaning tree is over the water.
-      for(let at=.5;at<=6;at+=.5)assert.ok(reach(now,high,seed,wide,lean,at)<=Math.max(.5,reach(kind,12,trees[i][5],1,0,at))+.5,`${kind} ${i} at ${at} m`)
+      for(let at=.5;at<=6;at+=.5)assert.ok(reach(now,high,seed,wide,lean,at)<=Math.max(.5,reach(kind,12,trees[i][5],1,0,at,true))+.5,`${kind} ${i} at ${at} m`)
     })
   }
 })

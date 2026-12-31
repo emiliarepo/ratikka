@@ -399,7 +399,7 @@ export function createLow(u:FloraUniforms){
       // Only the youngest leaves at the end of a shoot are lighter, and those of a shoot that has just grown.
       const sere=step(SERE,ink.x).toVar(),toned=ink.x.sub(sere.mul(SERE)),age=other.mul(.75).add(third.mul(.25)).toVar()
       // Old shoots are dark and leathery, this year's are paler, and no two have the same green.
-      const aged=mix(vec3(.72,.7,.78),vec3(1.24,1.14,.9),smoothstep(.15,.95,age))
+      const aged=mix(vec3(.72,.7,.78),vec3(1.12,1.15,.94),smoothstep(.15,.95,age))
       const green=mix(leafTone(fresh.mul(aged).mul(mix(.84,1.16,smoothstep(.45,1,ink.z).max(long.mul(.8)))),third,ink.z),vec3(.2,.17,.035),sere.mul(step(.6,own)).mul(u.autumn.oneMinus())),petal=mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.72,fract(dot(floor(root.xz.div(60)),vec2(.37,.61)))))
       // Little light gets to the root of a shoot, and less to the foot of the hedge.
       tint.assign(vec4(mix(mix(green,vec3(.1,.078,.06),dead),petal,flower).mul(toned),way.w.mul(ink.z.mul(.5).add(.5)).max(long.mul(.9)).clamp(0,1)))
@@ -435,7 +435,8 @@ export function createLow(u:FloraUniforms){
       return vec4(ink.mul(mix(vec3(.25,.29,.16),vec3(1),smoothstep(-.15,.68,tint.w))),1)
     })()
     m.normalNode=normalize(mix(normalFlat,normalize(out),far.mul(.2).add(.65)))
-    m.roughnessNode=mix(.92,mix(gloss,.9,max(step(seenSide,0),far)),max(bark,bloom).oneMinus())
+    // The shine of a leaf that is only a few points long would be a white point.
+    m.roughnessNode=mix(.92,mix(gloss,.9,max(step(seenSide,0),far).max(smoothstep(.04,.2,fwidth(lay.x)))),max(bark,bloom).oneMinus())
     return steady(m,map)
   }
   const shoots=shrubs(false),single=shrubs(true),weeds=herbage()

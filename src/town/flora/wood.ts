@@ -1,7 +1,7 @@
 import {standing} from '../../render/standing.js'
 import {DoubleSide} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
+import {Fn,If,atan,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
   output,positionGeometry,positionView,property,referenceAttribute,round,select,sign,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {raised} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
@@ -21,7 +21,7 @@ import {BARE_TOP} from './seasons.js'
 import {boughOf,freshOf,keptOf,leafTone,seasonOf,sheerOf} from './leaves.js'
 import {FAR_FULL} from './portrait.js'
 import {NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
-import {BESIDE,BROADEN,CAST,CASTS,CAST_FAR,COARSE,GRAIN,LEAF,LINE,PIXEL,RINGS,SMALL,SPREAD} from './timber.js'
+import {BESIDE,BROADEN,CAST,CASTS,CAST_FAR,COARSE,FINER,GRAIN,LEAF,LINE,PIXEL,RINGS,SMALL,SPREAD} from './timber.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -85,7 +85,7 @@ export class WoodMaterial extends SheenMaterial {
       const shape=floor(which.div(LEAF.tones).add(.0001)).toVar(),tone=which.sub(shape.mul(LEAF.tones)).toVar()
       const own2=fract(grain.y.mul(57.3)).toVar(),bough=boughOf(place,phase).toVar(),share=u.leaves.mul(mix(1,mix(BARE_TOP.low,BARE_TOP.high,smoothstep(BARE_TOP.from,BARE_TOP.to,place.y)),u.autumn)).mul(mix(1,keptOf(kept,phase,bough),u.autumn))
       // The shadow has larger leaves and fewer of them, and is as full.
-      const big=mix(range.mul(SPREAD),range.sub(RINGS[1]).max(0).mul(BROADEN),mix(step(-.5,own.z),1,glimpsed)).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still).toVar()
+      const big=mix(range.mul(SPREAD),range.sub(RINGS[1]).max(0).mul(initialLevel.deep?FINER:BROADEN),mix(step(-.5,own.z),1,glimpsed)).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still).toVar()
       // No light finds its way through many layers, but one layer of small leaves would let the boughs through. The shadow keeps its gaps.
       big.mulAssign(mix(smoothstep(18,45,away).mul(step(-.5,own.z)),1,glimpsed).mul(FAR_FULL-1).add(1))
       const c=matrix.mul(vec4(normalGeometry.mul(grain.x.mul(big).mul(stays).mul(u.leafSize).mul(leaf)),0)).xyz.toVar()
@@ -94,10 +94,14 @@ export class WoodMaterial extends SheenMaterial {
       const axis=vec3(wind.way.y.negate(),0,wind.way.x),cosine=cos(lift).toVar()
       p.addAssign(c.mul(cosine).add(cross(axis,c).mul(sin(lift))).add(axis.mul(dot(axis,c)).mul(cosine.oneMinus())))
 
+      // Snow lies around the foot of a trunk as a low round heap that ends in the ground, and the roots are below it. The copy that throws the shadow has neither roots nor heap, or it would speckle the snow.
+      const plain=attribute<'vec4'>('position','vec4').w.toVar(),rises=place.y.mul(tall).toVar(),drift=sin(atan(normalGeometry.z,normalGeometry.x).add(phase.mul(9))).mul(.025).add(.105).toVar()
+      const snowed=step(.01,plain).mul(step(.04,grain.x.mul(wide))).mul(u.broadleaf.oneMinus()).toVar(),mound=snowed.mul(smoothstep(drift.add(.5),drift.add(.03),rises)).toVar()
+
       const flat=step(.95,grain.w.abs()),needles=step(1.5,grain.w.abs()).sub(leaf).toVar(),side=clamp(grain.w,-1,1),way=normalize(matrix.mul(vec4(normalGeometry.add(vec3(0,leaf.mul(.01),0)),0)).xyz).toVar()
       // A twig never gets thinner than a line that the picture can hold. So that the crown stays as open as it is, the
       // fewer of them are there the further away it stands.
-      const radius=grain.x.mul(wide).add(frosts()?rime.mul(flat.sub(needles).sub(leaf)).mul(.0032):0).toVar(),least=range.mul(range.mul(LINE[1]).add(LINE[0])).mul(PIXEL).mul(needles.mul(range).mul(COARSE).add(1)).toVar()
+      const radius=grain.x.mul(wide).mul(mix(1,plain,mound)).add(drift.sub(rises).clamp(0,.4).mul(1.7).mul(mound).mul(max(step(-.5,own.z),glimpsed))).add(frosts()?rime.mul(flat.sub(needles).sub(leaf)).mul(.0032):0).toVar(),least=range.mul(range.mul(LINE[1]).add(LINE[0])).mul(PIXEL).mul(needles.mul(range).mul(COARSE).add(1)).toVar()
       const there=smoothstep(grain.y.mul(.8).sub(.01),grain.y.add(.01),radius.div(least)).mul(still)
       // A needle ends in a point.
       // From afar it stands for those beside it, so that the cushions close as they do in the picture. It gets longer more than wider: short wide ones are dots.
@@ -110,6 +114,7 @@ export class WoodMaterial extends SheenMaterial {
       const height=place.y.mul(tall).toVar()
       // Roots run out over the ground, so their backs look up.
       n.assign(normalize(n.add(vec3(0,exp(height.max(0).mul(-5)).mul(.8).mul(step(.02,radius)).mul(flat.oneMinus()),0))))
+      n.assign(normalize(mix(n,n.mul(rises.div(drift).clamp(0,1).mul(.5)).add(vec3(0,1,0)),smoothstep(drift.add(.05),drift.sub(.04),rises).mul(mound))))
       // A leaf far away looks where the light of its place comes from.
       const lit=attribute<'vec4'>('shade','vec4').mul(2).toVar(),from=matrix.mul(vec4(lit.xyz,0)).xyz.div(tall).toVar()
       n.assign(mix(n,normalize(from.add(vec3(0,.05,0))),leaf))
@@ -132,7 +137,8 @@ export class WoodMaterial extends SheenMaterial {
       // Far off the side of a leaf cannot be told. In a hard gust many of them are pale there too.
       const turnedOver=smoothstep(.85,1.6,blows).mul(smoothstep(12,42,range)).mul(smoothstep(.25,.6,own2)).mul(leaf).mul(.6)
       fresh.assign(mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))).mul(vec3(1.75,1.95,1.6)),turnedOver))
-      blade.assign(vec4(leafTone(fresh,tone.div(LEAF.tones-1),grain.z),smoothstep(12,42,range)))
+      // On needles red says which tuft they are in, from -1 to 1.
+      blade.assign(vec4(mix(leafTone(fresh,tone.div(LEAF.tones-1),grain.z),vec3(sin(place.y.mul(210).add(place.x.mul(130))).mul(sin(place.z.mul(170).add(place.y.mul(90)).add(phase.mul(6))))),needles),smoothstep(12,42,range)))
       return select(trade.greaterThanEqual(1),origin,p)
     })()
     const seen=faceDirection as unknown as F
@@ -215,10 +221,12 @@ export class WoodMaterial extends SheenMaterial {
         const lies=smoothstep(.36,.56,cleared?up.sub(fine.mul(mix(.34,.02,piled))).add(piled.mul(.1)):up.sub(fine.mul(.34)))
         colour.assign(mix(colour,vec3(.8,.85,.92),lies.mul(step(.12,lay.y)).mul(foot(height)).mul(u.broadleaf.oneMinus())))
         // Snow is blown against one side of the trunk, unevenly, and melts back from the bark elsewhere.
-        const heaped=height.sub(south.negate().max(0).mul(.24)).add(rough.mul(.022)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.035)).add(sin(lay.z.mul(17).add(kind.y.mul(40))).mul(.012)).sub(.115).toVar(),blown=smoothstep(.014,-.012,heaped).toVar()
+        const heaped=height.sub(south.negate().max(0).mul(.05)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.014)).add(sin(lay.z.mul(17).add(kind.y.mul(40))).mul(.006)).sub(.09).toVar(),blown=smoothstep(.02,-.02,heaped).toVar()
         // Along its edge the trunk has melted a narrow hollow, where the bark is wet.
-        colour.mulAssign(smoothstep(.11,.01,heaped).mul(thick).mul(u.broadleaf.oneMinus()).mul(-.5).add(1))
-        colour.assign(mix(colour,vec3(.68,.72,.78),blown.mul(thick).mul(u.broadleaf.oneMinus())))
+        colour.mulAssign(smoothstep(.09,.01,heaped).mul(thick).mul(u.broadleaf.oneMinus()).mul(-.4).add(1))
+        colour.assign(mix(colour,vec3(.76,.79,.83),blown.mul(thick).mul(u.broadleaf.oneMinus())))
+        // The furrows of the bark throw no shade on it.
+        sunk.assign(mix(sunk,1,blown.mul(thick).mul(u.broadleaf.oneMinus())))
         // It is a heap and shows none of the bark below it.
         relief.assign(mix(relief,smoothstep(0,-.05,heaped).mul(.03),blown.mul(thick).mul(u.broadleaf.oneMinus())))
         if(cleared){
@@ -241,7 +249,9 @@ export class WoodMaterial extends SheenMaterial {
         colour.assign(mix(colour,mix(grass,litter,u.autumn.mul(step(.45,tuft))),smoothstep(-.004,.004,reach.sub(height)).mul(smoothstep(.05,.09,radius)).mul(u.broadleaf)))
         // Needles are dark inside the crown. Snow lies on those that see the sky.
         // Far needles are drawn wide, and a white one among dark ones would look like a petal. There the snow lies on whole tufts.
-        const facesSky=mix(lay.x.mul(.55),SNOWY,blade.w).add(sky),snow=smoothstep(.74,1,cleared?facesSky.add(piled.mul(.16)):facesSky).mul(u.broadleaf.oneMinus())
+        const facesSky=mix(lay.x.mul(.55),SNOWY,blade.w).add(sky),holds=smoothstep(-.12,.2,blade.x.add(cleared?piled.mul(.5):0)).mul(.8).add(.12)
+        // Wind has bared more than half of them, most of all at the top, and there a conifer is green.
+        const snow=smoothstep(.74,1,cleared?facesSky.add(piled.mul(.16)):facesSky).mul(holds).mul(u.broadleaf.oneMinus())
         const green=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x)).mul(sky.mul(.25).add(.75)).mul(kind.y)
         needled.assign(snow.oneMinus())
         colour.assign(mix(colour,mix(green,vec3(.74,.8,.88),snow),leafy))
