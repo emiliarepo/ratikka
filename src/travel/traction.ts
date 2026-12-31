@@ -77,6 +77,11 @@ export class Bogie{
   private late=0
   constructor(readonly at:number,readonly driven:boolean){}
   rest(v=0,force=0){this.rim=v;this.slides=false;this.force=this.felt=this.wanted=force;this.sand=this.late=this.slipped=0;this.passes=this.dares=1;this.strip=undefined}
+  save(){return [this.rim,this.force,this.felt,this.wanted,this.passes,this.dares,this.sand,this.slipped,this.flat,this.late,Number(this.slides)]}
+  load([rim,force,felt,wanted,passes,dares,sand,slipped,flat,late,slides]:readonly number[]){
+    Object.assign(this,{rim,force,felt,wanted,passes,dares,sand,slipped,flat,slides:slides===1})
+    this.late=late
+  }
   /** How far the wheels are from rolling, in m/s. More than 0 if they spin, less if they drag. */
   off(v:number){return this.slides?this.rim-v:0}
   step(dt:number,v:number,wish:number,grip:number,turns:number,{lets,takes,forgets}:Drive){
@@ -159,6 +164,17 @@ export class Traction{
     this.heard=clamp(part,-1,1)
     for(const b of this.bogies)b.rest(v,b.driven?force/this.drivers:0)
     this.weigh(0)
+  }
+  /** All that works at this moment, so that a ride goes on as it was left. */
+  save(){return [this.heard,this.effort,this.discs,this.magnets,this.force,Number(this.electric),...this.bogies.flatMap(b=>b.save())]}
+  load(saved:readonly number[]){
+    const own=6,each=(saved.length-own)/this.bogies.length
+    // Another vehicle has other bogies.
+    if(saved.length!==this.save().length)return
+    const [heard,effort,discs,magnets,force,electric]=saved
+    Object.assign(this,{heard,effort,discs,magnets,force})
+    this.electric=electric===1
+    for(const [i,b] of this.bogies.entries())b.load(saved.slice(own+i*each,own+(i+1)*each))
   }
   /** The weight moves to the front when the tram brakes, and to the back when it starts. */
   private weigh(push:number){

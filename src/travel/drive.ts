@@ -38,6 +38,8 @@ export const resistance=(speed:number,curvature:number)=>
 export interface CabSave extends Coupled {
   score?: SavedScore
   coffee?: CoffeeLeft
+  /** What motors, brakes and wheels were doing. */
+  drive?: number[]
   approach: number
   flip?: boolean
   s: number
@@ -123,11 +125,12 @@ export class Cab implements CabState {
     this.holding=true
     this.slip=0
     this.sand=0
-    const {score,coffee,...state}=initial
+    const {score,coffee,drive,...state}=initial
     Object.assign(this,state)
     // Whoever takes over a moving tram finds its brake as it was.
     const v=Math.abs(this.speed)
     this.wheels.rest(v,v?this.acceleration+resistance(v,0):0)
+    if(drive)this.wheels.load(drive)
     this.scorecard=new ShiftTracker(route,score)
     this.coffee=new Coffee(coffee)
   }
@@ -232,6 +235,6 @@ export class Cab implements CabState {
   }
   save():CabSave{
     const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,units,mirrored}=this
-    return {score:this.scorecard.save(),coffee:this.coffee.save(),approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
+    return {score:this.scorecard.save(),coffee:this.coffee.save(),drive:this.wheels.save(),approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
   }
 }
