@@ -550,7 +550,7 @@ export function linePicture(tile:LineTile){
   const data=new Uint32Array(side*side*2),nearest=new Float32Array(side*side)
   const sample=(x:number,z:number)=>Math.min(n-1,Math.max(0,Math.floor(x*factor)+1))+n*Math.min(n-1,Math.max(0,Math.floor(z*factor)+1))
   const code=(id:number)=>id===255?POND+1:id===254?0:id+1
-  const lay=(layer:number,line:Line,along:boolean,tag:(i:number,t:number,s:number,texel:number,x:number,z:number,wx:number,wz:number)=>number)=>{
+  const lay=(layer:number,line:Line,along:boolean,tag:(i:number,t:number,s:number,texel:number,x:number,z:number,wx:number,wz:number)=>number|undefined)=>{
     let length=0
     const {x,z}=line
     for(let i=0;i<x.length-1;i++){
@@ -562,13 +562,14 @@ export function linePicture(tile:LineTile){
         const px=(u-.5)/LINE_SCALE-x[i],pz=(v-.5)/LINE_SCALE-z[i],t=Math.min(1,Math.max(0,(px*dx+pz*dz)/(long*long)))
         const ax=px-dx*t,az=pz-dz*t,away=Math.hypot(ax,az),texel=v*side+u
         if(away>=LINE_REACH||away>=nearest[texel])continue
+        const own=tag(i,t,length+t*long,texel,x[i]+dx*t,z[i]+dz*t,-dz/long,dx/long)
+        if(own===undefined)continue
         nearest[texel]=away
         // Across, towards the right of the line. Past the end of a piece it points from that end, so round corners stay round.
         const right=(px*-dz+pz*dx)/long,sign=right<0?-1:1
         let wx=-dz/long,wz=dx/long
         if(away>.02&&(t>0&&t<1||(i>0||t>0)&&(i<x.length-2||t<1))){wx=ax/away*sign;wz=az/away*sign}
         const d=Math.round((away*sign/LINE_REACH*.5+.5)*1023)&1022,turn=Math.round(Math.atan2(wz,wx)/(2*Math.PI)*1024)&1023
-        const own=tag(i,t,length+t*long,texel,x[i]+dx*t,z[i]+dz*t,-dz/long,dx/long)
         data[2*texel+layer]=(d|own>>12|turn<<10|(own&4095)<<20)>>>0
       }
       if(along)length+=long
@@ -596,8 +597,15 @@ export function linePicture(tile:LineTile){
   const kerbed=nearest.map(away=>away<LINE_REACH?1:0)
   nearest.fill(9)
   for(const line of seams)lay(1,line,false,(i,t,s,_,x,z,wx,wz)=>{
-    const step=.72/factor
-    return code(rest[sample(x-wx*step,z-wz*step)])|code(rest[sample(x+wx*step,z+wz*step)])<<6
+    // Smoothing cuts a corner by up to half a metre, and both sides of the line lie in one material there. Look further out until they differ,
+    // with the higher one on the right as in the trace. Else a lawn or a bed was painted 90 cm out over the paving, in squares.
+    for(const step of [.72/factor,.4,.6,.8]){
+      const before=code(rest[sample(x-wx*step,z-wz*step)]),after=code(rest[sample(x+wx*step,z+wz*step)])
+      // Far out on a road a side has no name, and the line says nothing.
+      if(after>before||!before||!after)return before|after<<6
+    }
+    // The map alone knows better.
+    return undefined
   })
   // Beside a kerb the material of the pavement has to be known even where no seam is near.
   for(let v=0,texel=0;v<side;v++)for(let u=0;u<side;u++,texel++)if(kerbed[texel]&&!data[2*texel+1]){
