@@ -10,6 +10,7 @@ import type {Session,SessionTraffic} from '../../travel/session.js'
 import type {Pose} from '../../core/route.js'
 import type {Puffs} from '../../life/winter/puffs.js'
 import type {WorkCar} from './models.js'
+import {initialLevel} from '../../render/levels.js'
 import {headlight,type Lamp} from '../../render/optics/lamps.js'
 
 export interface Frame {
@@ -106,8 +107,10 @@ export function createYard(puffs:Puffs){
     },
     /** Headlights, tail lamps, the beacon and the glow of the grinding stones. */
     lamps(list:Lamp[],beam:number,clock:number){
+      // The windows of other trams are in the list already. On Ultra they are so many that a limit on all of it left the work cars dark.
+      const from=list.length,most=from+Math.max(0,initialLevel.passes===3?12:11-from)
       for(const {entry,run,pos,dist} of visible){
-        if(dist>90**2||list.length>10)continue
+        if(dist>90**2||list.length>=most)continue
         const {x,y,z,tx,tz}=pos,half=run.work.stock==='harja'?4:run.work.stock==='sf50'?6.3:10
         list.push(headlight(x+tx*half,y+1.1,z+tz*half,tx,tz,beam),
           [x-tx*(half+2),y+1.1,z-tz*(half+2),7,beam*1.8,1,.14,.08],

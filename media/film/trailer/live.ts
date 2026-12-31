@@ -28,6 +28,8 @@ type TrailerShot=FilmShot & {
   scene?:'plough'|'work'|'person'
   /** A street scene from src/life/sketches to call up. `warm` runs it to the moment the shot needs. */
   play?:string
+  /** A background story by name, such as the sauna raft, which otherwise waits for its turn. */
+  story?:string
   /** For `person`, the walker to follow: with a pram, in a wheelchair, or anybody. */
   aid?:'pram'|'chair'|'stick'|''
   /** Keep a passing tram behind one pedestrian, whichever side of the tracks they take. */
@@ -74,6 +76,7 @@ type TrailerApp=RecorderApp & {
     waitForScans():Promise<void>
     act:{play?(dt:number,ctx:TrailerContext):void}
     hold:{begin():void;end():void}; scenes:{summon(id:string):void}
+    stories:{wants(id?:string):boolean;show(id:string,p:{x:number;y:number;z:number}):boolean}
     camera:TrailerCamera; city:TrailerCity; life:{cars:TrailerCar[];people:TrailerWalker[]}
     layers:Record<string,{visible:boolean}>
     table:{at(time:number):{key:string;s:number;speed:number}[]}
@@ -215,6 +218,9 @@ async () => {
     }
     return night
   }
+  const {stories}=stage,wants=stories.wants.bind(stories),show=stories.show.bind(stories)
+  stories.wants=id=>shot?.story?!id||id===shot.story:wants(id)
+  stories.show=(id,p)=>shot?.story?id===shot.story:show(id,p)
   const inner=stage.act.play
   stage.act.play=(dt,ctx)=>{
     inner?.(dt,ctx)

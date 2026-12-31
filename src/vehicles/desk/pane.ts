@@ -92,7 +92,7 @@ function worn(view:V3):V3{
   const night=skyLight.mul(openSky).oneMinus().toVar()
   If(night.greaterThan(.02),()=>{
     const n=normalize(vec3(pane.y.mul(p.x).mul(-2),pane.x.negate(),1)).toVar(),ray=reflect(view,n).toVar()
-    const gives=one.sub(abs(dot(view,n))).pow(5).mul(.92).add(.08).mul(night).toVar()
+    const gives=one.sub(abs(dot(view,n)).min(1)).pow(5).mul(.92).add(.08).mul(night).toVar()
     const driver=driverSeen(p,ray).toVar()
     light.addAssign(saloonSeen(p,ray).mul(driver.x.oneMinus()).mul(.9).add(driver.yzw).mul(gives))
     light.addAssign(vec3(.5,.42,.36).mul(smoothstep(.062,.034,pastArm(p,ray))).mul(gives).mul(.4))

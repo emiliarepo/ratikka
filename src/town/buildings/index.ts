@@ -1040,9 +1040,11 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   // construction period. Zero keeps an undated elevation unclassified.
   const era=!b.year?0:b.year<1960?1:b.year<1990?2:3
   // Windows that have models close by are painted as those are. The part of the style after the point says how old they look.
-  const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,belt=deep&&modelled()&&!roof&&!b.landmark&&levels>1&&b.top-base>=6&&coursed(b)
+  const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,belt=deep&&modelled()&&!roof&&!b.landmark&&levels>1&&b.top-base>=6?coursed(b):undefined
   // The ledge above the street floor is a model on some houses. The half step after the age says so, and then the wall does not paint one too.
-  const look=typ+(age?AGES.indexOf(age)+1:0)/8+(belt?1/16:0)
+  // The quarter step says that every floor has a band, whose shade the wall paints, and an eighth that shops
+  // leave no room for the lowest one.
+  const look=typ+(age?AGES.indexOf(age)+1:0)/8+(belt?.course?1/16:0)+(belt?.bands?1/32+(shops?.some(r=>r.shops.length)?1/64:0):0)
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const lane=plane?plane.lane:ny<-.999?lanes.find(l=>Math.abs(a[q+1]*.01-l.ceiling)<.005):undefined

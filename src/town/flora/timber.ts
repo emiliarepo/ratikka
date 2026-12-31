@@ -11,6 +11,8 @@ export const LINE=[.42,.0035] as const
  * only throws shadows, and always looks as if it stood that far away. */
 export const RINGS=[0,14,30,55,56] as const
 export const PIXEL=.00062
+/** Metres around the eye in which a dense wood spares nothing. */
+export const BESIDE=8
 const TALL=15
 /** What one stands for in each part of `grain`, which is packed like the rest: 20 bytes for a point. */
 export const GRAIN=[.07,1,2,6] as const
