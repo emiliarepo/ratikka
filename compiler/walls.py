@@ -26,6 +26,11 @@ def footprint(b, i, k, height):
     if not low.any():
         return []
     shape = sh.union_all(sh.polygons(floors[low][:, :, [0, 2]]), grid_size=.01)
+    if b.get('id') == 'b739707' and b.get('refined'):
+        # At Kasarmikatu 13 the basement extends under the paved courtyard.
+        # Its floor also supports the east wing, so open only the path beside it.
+        path = sh.Polygon([(203.57, 891.36), (206.56, 891.18), (207.96, 914.18), (203.57, 914.51)])
+        shape = sh.difference(shape, path, grid_size=.01)
     return outlines(shape)
 
 
