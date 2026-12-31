@@ -121,12 +121,13 @@ export function weatheredWall(wall:V3,{p,steps,pixel,grains,n,sun,worn,foot,down
     old.mulAssign(wet.mul(.45).add(1))
     const tint=(tone:V3,by:F)=>out.mulAssign(mix(vec3(1),tone,by.min(1)))
     If(sill.greaterThan(.5).and(down.lessThan(2.4)),()=>{
-      const run=stained(SILL,aside,down,steps,lot).toVar()
-      tint(vec3(.27,.255,.235),run.x.mul(gush).mul(old).mul(.95))
-      tint(vec3(.71,.42,.23),run.w.mul(old))
+      // Two ends in five are bent up and shed next to nothing, and few leak badly. The same mark under every window is a pattern and not a trace.
+      const run=stained(SILL,aside,down,steps,lot).toVar(),leaks=smoothstep(.3,.95,lot.mul(8.7).fract()).mul(.9).add(.12).toVar()
+      tint(vec3(.27,.255,.235),run.x.mul(gush).mul(old).mul(leaks))
+      tint(vec3(.71,.42,.23),run.w.mul(old).mul(leaks))
       // Each run dries up on its way, some below the next window and some at once. None ends in a straight line.
       const ends=lot.mul(5.3).fract().mul(1.5).add(.8).toVar()
-      path.assign(run.y.mul(gush.min(1)).mul(smoothstep(ends.mul(.25),ends,down.add(run.x.mul(.35))).oneMinus()))
+      path.assign(run.y.mul(gush.min(1)).mul(leaks.mul(.6).add(.4)).mul(smoothstep(ends.mul(.25),ends,down.add(run.x.mul(.35))).oneMinus()))
     }).ElseIf(sill.lessThan(.5).and(down.lessThan(4)),()=>{
       const run=stained(LEDGE,p.x,down,steps,lot).toVar(),left=smoothstep(2.2,4,down).oneMinus(),much=gush.mul(left).toVar()
       tint(vec3(.27,.255,.235),run.x.mul(much).mul(old).mul(.95))
