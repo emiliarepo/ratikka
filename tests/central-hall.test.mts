@@ -1,4 +1,5 @@
 import './fixtures/quick-rays.mjs'
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
@@ -264,3 +265,10 @@ test('the landing before the doors to Asema-aukio carries people from the square
   assert.equal(walk(hall,[[u0+.4,v0+.4],[u0+.4,v1-.4]],floor,15),floor)
   assert.ok(outdoors((u0+u1)/2,-44.8)&&!sheltered(...Object.values(hallWorld(u0+.4,-44.8)) as [number,number],floor))
 }))
+
+test('the stage remembers from frame to frame that the eye is in a hall',()=>{
+  // `conditions` makes a new `ctx` for every frame. What eased from its own last value there stayed at nothing, and the light of the street lay on the walls.
+  const stage=readFileSync(new URL('../src/scene/stage.ts',import.meta.url),'utf8')
+  assert.match(stage,/ctx\.inHall=hallward\b/)
+  assert.doesNotMatch(stage,/ctx\.(\w+)=\(?ctx\.\1\b[^\n]*Math\.exp/)
+})
