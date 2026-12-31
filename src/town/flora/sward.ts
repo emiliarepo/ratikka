@@ -79,7 +79,7 @@ const OPEN=1.8,WAX=.015
  * nearly black. Blades also have a coat of wax, and that gives back the sky as it is. Below a closed sky only Ultra needs it: there the light
  * between the blades is measured, and a lawn on a grey day was half as bright as in a photograph. With all of it, it was brighter than there. `share` is how much of the ground is grass. */
 export function skyOnGrass({directDiffuse,indirectDiffuse}:Light,share:F,{cloud,night,snow}:{cloud:F;night:F;snow:F}){
-  const own=max(diffuseColor.rgb,.004),shade=float(1).sub(smoothstep(.04,.3,luminance(directDiffuse.div(own)))).mul(share).mul(smoothstep(.5,.93,cloud).mul(initialLevel.passes===3?.5:1).oneMinus()).mul(night.oneMinus()).mul(snow.oneMinus())
+  const own=max(diffuseColor.rgb,.004),shade=float(1).sub(smoothstep(.04,.3,luminance(directDiffuse.div(own)))).mul(share).mul(smoothstep(.5,.93,cloud).mul(initialLevel.passes===3?.75:1).oneMinus()).mul(night.oneMinus()).mul(snow.oneMinus())
   indirectDiffuse.assign(mix(indirectDiffuse,indirectDiffuse.div(own).mul(diffuseColor.rgb.mul(OPEN).add(WAX)),shade))
 }
 
