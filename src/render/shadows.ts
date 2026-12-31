@@ -11,6 +11,8 @@ import {isNoShadowSubtree} from './gpu/still.js'
 
 /** Shapes on this layer are never in the picture and only throw the sun's shadow. */
 export const SHADE=1
+/** Shapes on this layer are only in what panes and puddles mirror. */
+export const GLIMPSED=2
 
 /** The corners of a part whose places lie within the same cube of `grain` metres become one, and triangles without a surface go.
  * A rounded edge has many that no map can show. */

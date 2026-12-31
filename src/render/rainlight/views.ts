@@ -3,6 +3,7 @@ import {uniform,vec4} from 'three/tsl'
 import {Pass,depthOf,metresOf,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Display} from '../gpu/display.js'
 import {ultraShare} from '../levels.js'
+import {GLIMPSED} from '../shadows.js'
 import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
 import {skyIn,street} from './shaders.js'
 import {last} from './trace.js'
@@ -41,6 +42,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       const camera=new T.PerspectiveCamera(2*Math.atan(MARGIN)*T.MathUtils.RAD2DEG,1,.1,FAR)
       if(axis===1)camera.up.set(0,0,1)
       camera.lookAt(aim)
+      camera.layers.enable(GLIMPSED)
       camera.setViewOffset(2,2,half,0,1,2)
       return camera
     })

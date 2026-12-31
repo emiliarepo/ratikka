@@ -44,6 +44,8 @@ export class WoodMaterial extends SheenMaterial {
       const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,own=referenceAttribute('instanceColor','vec3') as unknown as V3
       const grain=attribute<'vec4'>('grain','vec4').mul(vec4(...GRAIN)).toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar()
       instanceColor.assign(vec3(1))
+      // A copy that only throws a shadow has -1 for its green. One for panes has its green taken from that, and both look as if they stood far away.
+      const glimpsed=step(own.z,-1.001).toVar()
       const kept=floor(own.x),light=fract(own.x).mul(2),leaf=step(3.5,grain.w).toVar(),place=positionGeometry
       const wide=length(matrix.mul(vec4(1,0,0,0)).xyz).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
       const away=distance(origin.xz,u.eye.xz).toVar(),range=max(length(vec2(away,tall.mul(.4))).mul(mix(1,u.sparing,initialLevel.deep?smoothstep(BESIDE/2,BESIDE,away):1)),step(own.z,-.5).mul(RINGS[RINGS.length-1])).toVar()
@@ -74,7 +76,7 @@ export class WoodMaterial extends SheenMaterial {
       // Far leaves are larger and fewer, so that the crown stays as full.
       const big=range.mul(SPREAD).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still).toVar()
       // No light finds its way through many layers, but one layer of small leaves would let the boughs through. The shadow keeps its gaps.
-      big.mulAssign(smoothstep(18,45,away).mul(step(-.5,own.z)).mul(FAR_FULL-1).add(1))
+      big.mulAssign(mix(smoothstep(18,45,away).mul(step(-.5,own.z)),1,glimpsed).mul(FAR_FULL-1).add(1))
       const c=matrix.mul(vec4(normalGeometry.mul(grain.x.mul(big).mul(stays).mul(u.leafSize).mul(leaf)),0)).xyz.toVar()
       // Wind lifts a leaf about its stalk, away from where it comes from, and lets it tremble. In a gust the whole crown shows its pale side.
       const lift=min(blows.mul(blows).mul(own2.add(.35)).mul(.6).add(sin(u.time.mul(own2.mul(5).add(5.5)).add(own2.mul(60))).mul(blows).mul(.42)),1.9).toVar()
@@ -114,7 +116,7 @@ export class WoodMaterial extends SheenMaterial {
       body.assign(vec4(radius,height,place.y,n.z))
 
       // No two leaves have the same green. Those inside see others and little of the sky.
-      const tree=vec3(floor(own.y).div(255),own.z,fract(own.y)).toVar(),fresh=seasonOf(u,tree,kept,phase,grain.z,place.y,own2).toVar()
+      const tree=vec3(floor(own.y).div(255),select(own.z.lessThan(-.5),own.z.negate().sub(1),own.z),fract(own.y)).toVar(),fresh=seasonOf(u,tree,kept,phase,grain.z,place.y,own2).toVar()
       // Far off the side of a leaf cannot be told. In a hard gust many of them are pale there too.
       const turnedOver=smoothstep(.85,1.6,blows).mul(smoothstep(12,42,range)).mul(smoothstep(.25,.6,own2)).mul(leaf).mul(.6)
       fresh.assign(mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))).mul(vec3(1.75,1.95,1.6)),turnedOver))
