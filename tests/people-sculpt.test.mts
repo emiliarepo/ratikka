@@ -638,6 +638,37 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
   }
 })
 
+test('resting fingers touch the trouser legs without sinking into them',()=>{
+  const ray=new Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3()
+  for(const id of [108,111,1486,107,44755,67]){
+    const look=lookOf(id,'autumn',{proportions:true})
+    look.bag='none'
+    const body=sculpt(model,look,true)!
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',hands:{},windowSide:1},look,20,0,b,0,undefined,undefined,body.fit)
+    for(const side of [-1,1]){
+      const fingers:Vector3[]=[],leg=new Map<number,Vector3>()
+      for(let v=0;v<body.vertices;v++){
+        const bone=body.skin[v*4]
+        if(bone===limb(side,'fingers'))fingers.push(posedPoint(body,b,v))
+        if(bone===limb(side,'thigh')||bone===limb(side,'knee'))leg.set(v,posedPoint(body,b,v))
+      }
+      // Measure from above the thigh. Closest-point distance alone
+      // would pass even with the whole first joint below the cloth.
+      let gap=Infinity
+      for(let i=0;i<body.index.length;i+=3){
+        const a=leg.get(body.index[i]),b=leg.get(body.index[i+1]),c=leg.get(body.index[i+2])
+        if(!a||!b||!c)continue
+        for(const p of fingers){
+          ray.origin.set(p.x,1,p.z)
+          if(ray.intersectTriangle(a,b,c,false,hit))gap=Math.min(gap,p.y-hit.y)
+        }
+      }
+      assert.ok(gap>=-.005&&gap<=.01,`hand ${side} on rider ${id} clears the thigh by ${gap} m`)
+    }
+  }
+})
+
 test('the whites have shade near both corners and under the upper lid',()=>{
   for(const id of [693,1486,434,206]){
     const {color}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
