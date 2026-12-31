@@ -1,0 +1,68 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Color,PerspectiveCamera,Scene,Vector2} from 'three'
+import {uniform} from 'three/tsl'
+import {FILM} from '../web/render/year.js'
+import {levels} from '../web/render/levels.js'
+import type {YearPlayer} from '../web/scene/year/index.js'
+
+const noop=()=>{}
+class Page {
+  classList={add:noop,remove:noop}
+  hidden=false
+  style={}
+  append(){}
+  remove(){}
+  focus(){}
+  setAttribute(){}
+  querySelector(){return null}
+}
+class Canvas extends Page {}
+Object.assign(globalThis,{HTMLElement:Page,HTMLCanvasElement:Canvas,Element:Page,addEventListener:noop,
+  document:{hidden:false,body:new Page(),createElement:()=>new Page(),getElementById:()=>new Canvas(),querySelector:()=>new Page(),addEventListener:noop,removeEventListener:noop}})
+const {YearFilm}=await import('../web/scene/year/index.js')
+
+/** A tram on its way, with a stop of this width and an avenue near it. */
+function journey(width:number){
+  const pose=(s:number,q=0)=>({x:q,y:4,z:-s,tx:0,tz:-1,yaw:0,curvature:0,grade:0})
+  const route={line:'4',length:4000,pose,stops:[{s:300}],nearest:(x:number,z:number)=>({...pose(-z),s:-z,distance:Math.abs(x)}),beyond:(s:number,_:number,z:number,far:number)=>Math.abs(s+z)>far}
+  const game={pose:pose(245),paused:false,clock:86400+9*3600,walking:false,view:'cab',mode:'drive',key:'4-0',route,train:{s:245,speed:7,doors:0,direction:1},car:{s:245},traffic:[{uid:'a',key:'4-0',s:600,speed:4,doors:0}]}
+  const camera=new PerspectiveCamera(62,16/9,.1,9000)
+  camera.position.set(0,6.1,-245)
+  camera.updateMatrixWorld()
+  const plants=Array.from({length:20},(_,i)=>[i%2?7:-7,4,-200-i*5,12,'linden',i]),ground={meta:{bounds:[-1e5,-1e5,1e5,1e5],sea:0},tiles:new Map([['0_-2',{plants,buildings:[],props:[]}]]),surface:()=>({y:4.3,blocked:false})}
+  const lens={bird:null as InstanceType<typeof YearFilm>|null,cut:false,clearance:{crossed:()=>0},eye:camera,frame(fov:number,_x:number,_y:number,near:number){Object.assign(camera,{fov,near});camera.updateProjectionMatrix();camera.updateMatrixWorld()}}
+  const u={cloudPhase:uniform(12.5),sunlight:uniform(new Color())},life={blur:undefined}
+  const stage={camera,lens,relief:()=>4,scene:new Scene(),sky:{u},routes:{'4-0':route},life,level:levels[levels.length-1],ctx:{season:'winter',weather:'snow',time:33,hour:9},
+    track:{furniture:[{origin:pose(300,1.35),sign:{width,side:1,code:'H1'}}]},table:{at:(clock:number)=>[{uid:'b',key:'4-0',s:(clock*8)%4000,speed:8,doors:0}]},
+    city:{ground,changingStreets:false,flora:{passes:true}},display:{domElement:new Canvas(),missed:false,getDrawingBufferSize:(size:Vector2)=>size.set(1280,720)},sound:{suspend:noop,resume:noop,context:noop}}
+  const settings={touch:false,fov:62,season:'winter',weather:'snow',volume:0,muted:true,reduced:false} as const
+  const player={game,settings,stage,input:{clear:noop,draw:noop},pages:{hide:noop},hud:{refresh:noop},hidden:false,loading:false,playing:true,stale:false,last:0,save:noop,open:noop}
+  return {game,camera,lens,u,stage,settings,player:player as unknown as YearPlayer}
+}
+
+test('a year at a stop, whole or cut short, leaves the journey as it was',async()=>{
+  for(const [width,step,until] of [[3.6,1/15,99],[1.95,1/60,99],[3.6,1/30,7]] as const){
+    const {game,camera,lens,u,stage,player}=journey(width),before=structuredClone({traffic:game.traffic,train:game.train,clock:game.clock})
+    const film=YearFilm.at(player)
+    assert.ok(film,`a view from a platform of ${width} m`)
+    assert.equal(lens.bird,film)
+    assert.equal(stage.scene.children.length,1,'icicles')
+    let seen=0,n=0
+    const eye:number[][]=[]
+    while(lens.bird&&n++<4000){
+      if(film.t>until)await film.action('escape')
+      if(!lens.bird)break
+      film.update(lens as never,step)
+      film.hours.drawn()
+      if(film.t>0)eye.push(camera.position.toArray())
+      seen=Math.max(seen,film.t)
+      assert.equal(film.hours.shown.traffic.length,1)
+    }
+    assert.ok(seen>Math.min(until,FILM),`${seen} s seen`)
+    assert.ok(eye.every(p=>p.every((v,i)=>v===eye[0][i])),'the eye never moves')
+    assert.deepEqual({traffic:game.traffic,train:game.train,clock:game.clock},before)
+    assert.equal(u.cloudPhase.value,12.5)
+    assert.equal(stage.scene.children.length,0)
+  }
+})
