@@ -48,6 +48,11 @@ test('the bed stays below the heads of the rails, and is dry below the glass onl
   rail.update({},new Vector3(ex,5.75,ez))
   rail.update({},new Vector3(ex+1,5.75,ez))
   assert.deepEqual(stuck(),[])
+  const all=rail.group.children.length
+  for(let i=1;i<9;i++)rail.update({},new Vector3(ex+1+i*2,5.75,ez))
+  assert.equal(rail.group.children.length,all,'a stretch without wires and weeds is laid once')
+  const [clips]=at(rail.group,'Kiskonkiinnitykset')
+  assert.ok(clips instanceof InstancedMesh&&clips.visible&&clips.count>50)
   let dry=0,open=0
   for(const mesh of [...at(rail.group,'Sepeli'),...at(rail.group,'Ratapihan sepeli'),...at(rail.group,'Kiskoteräs')]){
     const {position:p,deep}=mesh.geometry.attributes

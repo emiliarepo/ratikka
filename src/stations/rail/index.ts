@@ -88,7 +88,9 @@ type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>
 type Run=Pick<Segment,'track'|'next'|'depot'|'electrified'|'yard'>&{from:number,to:number}
 type Section={runs:Run[],joints:Joint[],portals:Portal[],marks:(RailMark&{pose:LinePose})[],lengths?:Length[],steel?:Mesh<BufferGeometry,Material>&{userData:{dispose:()=>void}}|null,
   x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,deep?:boolean,approx?:{center:Eye,radius:number},
-  bed?:Mesh<BufferGeometry,Material>&{userData:{dispose:()=>void}}|null,distant?:RailMesh|null,near?:RailMesh|null,work?:Work<void>,sleepers?:ReturnType<typeof sleepers>|null}
+  bed?:Mesh<BufferGeometry,Material>&{userData:{dispose:()=>void}}|null,distant?:RailMesh|null,near?:RailMesh|null,
+  /** Its sleepers and close rails lie there. `near` can be empty even then, as in a yard without weeds and wires of its own. */
+  laid?:boolean,work?:Work<void>,sleepers?:ReturnType<typeof sleepers>|null}
 
 function rows<T>(value:unknown,read:(row:unknown)=>row is T,min=0):value is T[]{
   if(!list(value)||value.length<min)return false
@@ -279,6 +281,7 @@ function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:Bu
   }
   row.sleepers=sleepers(ties,tieShape,tiePaint,depth)
   root.add(row.sleepers)
+  row.laid=true
 }
 
 function release(row:Section,key:'bed'|'distant'|'near'|'sleepers'|'steel'){
@@ -1155,7 +1158,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function closeUp(eye:Eye&{y?:number}){
     nearTrack?.update(eye,function*(reach){
       for(const row of parts.values()){
-        if(!row.near?.visible||eye.x<row.x0-reach||eye.x>row.x1+reach||eye.z<row.z0-reach||eye.z>row.z1+reach)continue
+        if(!row.laid||!row.sleepers?.visible||eye.x<row.x0-reach||eye.x>row.x1+reach||eye.z<row.z0-reach||eye.z>row.z1+reach)continue
         for(const length of row.lengths??=[...segments(row)]){
           const {a,b}=length
           if(eye.x>Math.min(a.x,b.x)-reach&&eye.x<Math.max(a.x,b.x)+reach&&eye.z>Math.min(a.z,b.z)-reach&&eye.z<Math.max(a.z,b.z)+reach)yield length
@@ -1235,7 +1238,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       if(!bounds)continue
       const {center,radius}=bounds
       const d=Math.hypot(eye.x-center.x,eye.z-center.z)-radius
-      if(stream&&d>408&&row.near){
+      if(stream&&d>408&&row.laid){
+        row.laid=false
         release(row,'near')
         release(row,'steel')
         release(row,'sleepers')
@@ -1248,7 +1252,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         if(d>SEEN||waits(d))continue
         ballast(row,root,gravel,mat,oil,depth)
       }
-      if(d<255&&!row.near){
+      if(d<255&&!row.laid){
         // Drawn from 185 m, so there is time to build it over several frames.
         const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint,steel,free,depth)
         while(row.work&&(d<195||performance.now()<end))if(work.next().done)row.work=undefined
@@ -1258,8 +1262,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       const seen=inside||!(row.deep??=deepDown(row,sight))
       if(row.bed)row.bed.visible=seen&&d<DRAWN
       if(row.distant)row.distant.visible=seen&&d<DRAWN&&d>=185
-      if(row.near){
-        row.near.visible=seen&&d<185
+      if(row.laid){
+        if(row.near)row.near.visible=seen&&d<185
         if(row.steel)row.steel.visible=seen&&d<185
         if(row.sleepers)row.sleepers.visible=seen&&d<116
       }
