@@ -27,7 +27,7 @@ const lightOf=(seed:number)=>.43+(Math.imul(seed,2654435761)>>>24)/255*.14
 /** Ultra grows several different trees of each kind. */
 const formOf=(id:number,seed:number)=>(Math.imul(seed^0x2545f491,2246822519)>>>16)%formsOf(id,initialLevel.deep?4:1)
 /** The order in which they grow. Those that stand along the streets come first, and other trees of the same kinds last. */
-const nursery=()=>{
+export const nursery=()=>{
   const ids=Object.keys(habits).map(Number).sort((a,b)=>b-a),deep=initialLevel.deep?4:1
   return [0,1,2,3].flatMap(form=>ids.filter(id=>form<formsOf(id,deep)).map(id=>[id,form] as const))
 }
@@ -180,11 +180,11 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   let turning:{pictures:readonly [PortraitMaterial,PortraitMaterial];album:ReturnType<typeof createAlbum>;left:number;whole:boolean}|undefined
   const wearing=(trades:boolean)=>(turning?.whole?turning.pictures:pictures)[trades?1:0]
   function undress(){
-    const count=places.size,wide=createAlbum(count*2),own:NonNullable<typeof turning>={album:wide,pictures:[new PortraitMaterial(u,wide,false,count),new PortraitMaterial(u,wide,true,count)],left:count,whole:false}
+    const count=places.size,wide=createAlbum(count,true),own:NonNullable<typeof turning>={album:wide,pictures:[new PortraitMaterial(u,wide,false,true),new PortraitMaterial(u,wide,true,true)],left:count,whole:false}
     turning=own
     growAll(nursery(),'winter',(id,form,picture)=>{
       if(turning!==own)return
-      wide.put((places.get(id+':'+form)??0)+count,picture)
+      wide.put(places.get(id+':'+form)??0,picture,true)
       own.left--
       join()
     })

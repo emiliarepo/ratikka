@@ -1649,7 +1649,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     ctx.hours=!!lapse
-    ctx.exposed=lapse?.exposed?{seconds:lapse.exposed,step}:undefined
+    ctx.exposed=lapse?.exposed
     if(!menu&&life.group.visible)ctx.glows=life.signalled
     ctx.road=passes===3?life.roadUsers:undefined
     ctx.people=passes===3&&!inMetro?life.people:undefined

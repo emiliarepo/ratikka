@@ -46,7 +46,7 @@ export class YearFilm extends Bird {
   private sound?:ReturnType<typeof createYearSound>
   private whole=false
   private over=0
-  override hours:{shown:Session;aboard:boolean;street:number;exposed:number;drawn():void}
+  override hours:{shown:Session;aboard:boolean;street:number;exposed:{seconds:number;step:number};drawn():void}
 
   /** Undefined if no stop is near the player. */
   static at(player:YearPlayer,before?:Bird){
@@ -74,7 +74,7 @@ export class YearFilm extends Bird {
     this.lit(0)
     ;[this.x,this.y,this.z]=[stand.x,stand.y,stand.z]
     const shown:Session=Object.create(game)
-    this.hours={shown,aboard:false,street:.3,exposed:EXPOSED,drawn:()=>this.expose()}
+    this.hours={shown,aboard:false,street:.3,exposed:{seconds:EXPOSED,step:0},drawn:()=>this.expose()}
     void this.listen().then(sound=>{
       if(films()&&stage.lens.bird===this&&this.t<0)this.reel=new Film(stage.display.domElement,['A year'],1920,sound)
     })
@@ -93,6 +93,7 @@ export class YearFilm extends Bird {
     const {stage}=this.player,{shown}=this.hours,{x,y,z,yaw,pitch,fov}=this.stand
     this.t=this.t<0&&!this.whole?Math.min(-1e-6,this.t+dt):this.t+dt
     const t=Math.max(0,Math.min(FILM,this.t))
+    this.hours.exposed.step=dt
     this.lit(t)
     this.hear(t)
     // The timetable runs on, so trams come, stand for a moment and go.

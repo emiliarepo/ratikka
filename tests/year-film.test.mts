@@ -55,6 +55,7 @@ test('a year at a stop, whole or cut short, leaves the journey as it was',async(
       if(!lens.bird)break
       film.update(lens as never,step)
       film.hours.drawn()
+      assert.equal(film.hours.exposed.step,step,'the film goes on while the journey waits')
       if(film.t>0)eye.push(camera.position.toArray())
       seen=Math.max(seen,film.t)
       assert.equal(film.hours.shown.traffic.length,1)
