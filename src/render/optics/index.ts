@@ -70,6 +70,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const range=numberPicture({type:T.FloatType,format:T.RedFormat})
   const disc=passPicture(),raw=passPicture(),lighting=passPicture(),bright=passPicture(),wide=passPicture(),glow=passPicture()
   const near=passPicture(),indirect=passPicture(),spread=passPicture(),halo=passPicture(),lit=passPicture(),hanging=passPicture()
+  lit.texture.name='Light on the city'
   // At half precision metres draw rings on the walls, and light at full precision takes twice the time to read.
   const small=numberPicture({}),smallRange=numberPicture({type:T.FloatType,format:T.RedFormat})
   // Rain and snow, on their own at the size of the screen.
@@ -336,8 +337,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const ice=frost.value*sky.u.sunBright.value*fade
       u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)*(1+(DRY-1)*dry)
       u.soft.value=1+SOFT*closed
-      u.deepLift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
-      u.lift.value=1+(u.deepLift.value-1)*(1-HIGH*noon.value*(1-lid.value))
+      u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)*(1-HIGH*noon.value*(1-lid.value))
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
       metered.value=u.exposure.value*(sky.u.film.value||1)

@@ -60,8 +60,8 @@ export const walkedAt=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
       If(metres.greaterThan(.05),()=>{
         const q=p.add(r.mul(metres)).toVar(),away=length(q.sub(aroundEye)).toVar(),view=viewOf(q).toVar(),nearness=smooth(map,view.xy).a.toVar()
         const loose=select(met.w.lessThan(0),CROWN,ALIKE).add(away.mul(.01)).toVar(),off=abs(away.sub(away.div(view.z.mul(nearness).max(1e-4))))
-        // Past the last triangles stand houses that the views show, and above them the sky.
-        const seen=select(metres.greaterThan(LONGEST*.99),smoothstep(1/LONGEST*.8,1/LONGEST*1.4,nearness).mul(smoothstep(.2,.3,r.y).oneMinus()),smoothstep(loose,loose.mul(2),off).oneMinus()).toVar()
+        // Past the last triangles stand houses that the views show, and above them the sky. A view that shows something nearer there looks at another place.
+        const seen=select(metres.greaterThan(LONGEST*.99),smoothstep(1/LONGEST*.8,1/LONGEST*1.4,nearness).oneMinus().mul(smoothstep(.2,.3,r.y).oneMinus()),smoothstep(loose,loose.mul(2),off).oneMinus()).toVar()
         If(seen.greaterThan(0),()=>{light.assign(mix(light,curvedAt(map,q,spread(q,p,wide).max(1.4)),seen))})
       })
       out.assign(vec4(light,smoothstep(NEARBY*.85,NEARBY,far).oneMinus()))

@@ -1,4 +1,5 @@
 import {smooth} from './route.js'
+import type {SeasonOfDay} from './season.js'
 
 /* The one place that knows which day it is. Whatever stands outside for a part of the year, or only in some weather, asks here and nowhere
  * else, so that no city bike stands in the snow. All rules hold in the whole region. */
@@ -15,7 +16,6 @@ export interface Day {
   /** False for the typical day of a season, which checks use. Things of a single week do not ask for more than the season then. */
   readonly known:boolean
 }
-export type SeasonOfDay='spring'|'summer'|'autumn'|'winter'
 
 const LENGTHS=[31,28,31,30,31,30,31,31,30,31,30,31] as const
 /** The number of a day, with January as 1. */
@@ -31,8 +31,6 @@ export function usualOn(yday:number){
   return MONTHS[i]+(MONTHS[(i+1)%12]-MONTHS[i])*(x-i)
 }
 
-/** March is still winter in Helsinki: the trees are bare and the banks of snow are grey. */
-export const seasonOfMonth=(month:number):SeasonOfDay=>month<4||month===12?'winter':month<6?'spring':month<9?'summer':'autumn'
 /** The day that stands for each season where nobody knows a better one. */
 export const TYPICAL:Readonly<Record<SeasonOfDay,number>>={spring:on(4,13),summer:on(7,1),autumn:on(10,2),winter:on(1,2)}
 export const typical=(season:SeasonOfDay):Day=>{

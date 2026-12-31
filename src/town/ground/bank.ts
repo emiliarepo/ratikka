@@ -95,10 +95,20 @@ export function waterline(tile:Bank,snow:Node<'float'>,autumn:Node<'float'>){
     const id=kind(x,z)
     // Where the waves washed the granite bare, stones lie as on mapped rock.
     const rock=id===4||rockAt(tile,tile.x+x,tile.z+z)>.5
-    if(id<1||id>4||!rock&&y>(fine?110:65))continue
+    const laid=fine&&rock&&(id<1||id>4)&&id!==5
+    if(!laid&&(id<1||id>4||!rock&&y>(fine?110:65)))continue
     const dx=h[p-3]<0?-1:h[p+3]<0?1:0
     const dz=h[p-3*stride]<0?-1:h[p+3*stride]<0?1:0
     if(!dx&&!dz)continue
+    if(laid){
+      // Loose blocks lie along the foot of a bank below paving.
+      const lot=random(Math.imul(tile.x+x,374761393)^Math.imul(tile.z+z,668265263))
+      if(!blocked||!(blocked[p>>3]&1<<(p&7)))for(let j=0;j<5;j++){
+        const out=1.1+lot()*1.9,along=(lot()-.5)*3.4,r=.28+lot()**2*.6
+        stones.push([tile.x+x+dx*out+(dx?0:along),.5-out*.17,tile.z+z+dz*out+(dx?along:0),r,lot()])
+      }
+      continue
+    }
     let clear=true
     for(let b=-2;b<=2&&clear;b++)for(let a=-2;a<=2;a++){
       const q=p+a+b*stride

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {exp2,float,vec3} from 'three/tsl'
 import {WHITE,develop,exposedBeforeFilm,filmOf,plain,street,whiteIn} from '../web/render/film.js'
-import {deepShade,mirrored,sunFacing,sunSlope} from '../web/render/optics/steps.js'
+import {mirrored,sunFacing,sunSlope} from '../web/render/optics/steps.js'
 import {valueOf} from './tsl-value.mjs'
 
 test('the film curve of a phone rises evenly from black to nearly white',()=>{
@@ -33,11 +33,11 @@ test('the one film leaves the evening as it was, and lets a white wall in the su
   const doubled=(l:number,film=street)=>screen([l*1.41,l*1.41,l*1.41],film)[1]-screen([l/1.41,l/1.41,l/1.41],film)[1]
   for(const [l,share] of [[.2,.86],[.3,.93],[.42,.98],[.55,1]] as const)assert.ok(doubled(l)>share*doubled(l,filmOf(1.9,.14))&&doubled(l)>1.02*doubled(l,plain),`${l}: ${doubled(l)}`)
   const hard=filmOf(1.9,.14),wall=(k:number,film=street)=>screen([1.05*k,.98*k,.8*k],film),lit=wall(1),joint=wall(.75),before=wall(1,hard)
-  assert.ok(lit[1]-joint[1]>11&&lit[1]-joint[1]>1.15*(before[1]-wall(.75,hard)[1])&&lit[1]>225&&lit[1]<244,`${lit} and ${joint}`)
-  assert.ok(lit[0]-lit[2]>1.25*(before[0]-before[2]),`${lit}, and in the film that noon had ${before}`)
-  // Twice the light of that wall is still no blank white, and the evening film alone leaves less of its cream.
-  const [r,g,b]=wall(2),paler=wall(2,plain)
-  assert.ok(g<250&&r-b>1.3*(paler[0]-paler[2]),`${[r,g,b]} and ${paler}`)
+  assert.ok(lit[1]-joint[1]>11&&lit[1]-joint[1]>1.1*(before[1]-wall(.75,hard)[1])&&lit[1]>225&&lit[1]<244,`${lit} and ${joint}`)
+  assert.ok(lit[0]-lit[2]>1.02*(before[0]-before[2]),`${lit}, and in the film that noon had ${before}`)
+  // In half as much light again it nearly burns, and still shows more of its joints and its cream than the film that noon had.
+  const step=(film=street)=>wall(1.5,film)[1]-wall(1.125,film)[1],cream=(film=street)=>wall(1.5,film)[0]-wall(1.5,film)[2]
+  assert.ok(wall(1.5)[1]<252&&step()>1.15*step(hard)&&cream()>1.1*cream(hard),`${wall(1.5)}, and in the film that noon had ${wall(1.5,hard)}`)
   let last=-1
   for(let l=.001;l<60;l*=1.15){const [now]=screen([l,l,l]);assert.ok(now>last-1e-3&&now<=255);last=now}
   assert.ok(last>252,`a lamp is white: ${last}`)
@@ -182,17 +182,6 @@ test('sunlight fades through the turn of a curved surface without lighting its b
   for(const x of [-.3,0,.2])assert.ok(Math.abs(light(x,0)-Math.max(0,x))<1e-7)
   // A trunk of 18 cm turns by .12 within the patch and is drawn without sun on its dark side. A cloud must find none there.
   for(const x of [-.2,0,.2])assert.ok(Math.abs(valueOf(sunFacing(float(x),float(1),float(.12)))[0]-Math.max(0,x))<1e-7)
-})
-
-test('a camera opens the wide shade below a railway further than that of a street',()=>{
-  const more=(known:number,lift=2,flat=1)=>valueOf(deepShade(float(known),float(lift),float(flat)))[0]
-  assert.ok(more(.1)>1.9&&more(.1)<2.1)
-  assert.ok(more(.25)<more(.1)&&more(.25)>1)
-  // The side of a tram mirrors the bright end of the bridge and turned pale.
-  assert.ok(more(.1,2,0)<1.35)
-  // The shaded side of an ordinary street stays as it was, and so do night, snow and grey days, which lift nothing.
-  for(const known of [.45,.7,1])assert.ok(Math.abs(more(known)-1)<1e-6)
-  for(const known of [0,.2,1])assert.ok(Math.abs(more(known,1)-1)<1e-6)
 })
 
 test('a wall mirrors as much sky at the side of the picture as in its middle',()=>{

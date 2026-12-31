@@ -28,7 +28,7 @@ type V4=Node<'vec4'>
 /** The desk of the driver, in metres from the eye. */
 const ABOARD=2.4
 export const opticsUniforms=()=>({
-  spill:number(),exposure:number(1),/** How many times more light from the sky and the walls around the eye finds on a clear day than there is. */lift:number(1),/** The same for shade as wide as a street, which a high sun leaves as it is. */deepLift:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
+  spill:number(),exposure:number(1),/** How many times more light from the sky and the walls around the eye finds on a clear day than there is. */lift:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),/** How many texels of the map of the sun its soft edge is wide. */sunRing:number(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),distantEnd:number(900),
@@ -71,11 +71,6 @@ export function sunFacing(cosine:F,close:F,bend:F=float(.36)){
 /** The share of the light that a rough surface mirrors, for its normal and the way from the eye to it: the more, the flatter one looks
  * along it. */
 export const mirrored=(n:V3,p:V3)=>one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)).pow(5).mul(.96).add(.04)
-
-/** How much further a camera develops shade as wide as a street, such as that below a railway, on a day that opens other shade by `lift`. `known` is
- * the share of the open sky's light that the rays find there. Below a deck of 30 m that is a tenth, and the film made it black. `flat` is 1 for
- * roads and ceilings and 0 for what stands upright: the paint of a tram and a car mirrors the bright end of the bridge, which is no shade. */
-export const deepShade=(known:F,lift:F,flat:F)=>smoothstep(.1,.45,known).oneMinus().mul(lift.sub(1)).mul(mix(.3,1,flat)).add(1)
 
 /** How white the shade of a cloud is, from 0 for the blue of the sky to 1 for grey. The cloud itself is bright and white and lights the street too.
  * The eye of Ultra takes the shade for white already, so it needs less. */
@@ -356,8 +351,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           // The boxes of cars and trams are exact and have it in full. Between blades of grass and leaves the picture sees hollows everywhere, and a lawn turned black.
           // A car hides the sky in the picture and again as a box. That is one shade, so the darker of the two counts.
           const known=traced.rgb.div(traced.w).toVar(),hidden=min(1,luminance(known).div(max(luminance(even),.001))).max(.02)
-          const wide=deepShade(luminance(known).div(max(luminance(even),.001)),u.deepLift,smoothstep(.6,.9,abs(dot(n,u.vertical))))
-          light.assign(mix(light,min(known.div(all),vec3(4)).mul(wide).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)).mul(pow(hidden,sky.lid.mul(.12))),traced.w))
+          light.assign(mix(light,min(known.div(all),vec3(4)).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)).mul(pow(hidden,sky.lid.mul(.12))),traced.w))
           open.assign(mix(open,0,traced.w))
         })
       }

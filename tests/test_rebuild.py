@@ -80,7 +80,9 @@ def test_cached_build_skips_acquisition(monkeypatch):
     monkeypatch.setattr(build.shutil, 'which', lambda _: None)
     build.main()
     assert ('npm','run','build') in calls
-    assert [task[-1] for task in calls[2:]] == ['compiler.bake','extras','web/city','web/city','compiler.validate','scripts/receipt.py']
+    assert [task[-1] for task in calls[2:]] == ['compiler.bake','extras','web/city','web/city','web/city','compiler.validate','web/city','scripts/receipt.py']
+    # The list of far houses is made from the far squares, and checked before the receipt.
+    assert [task[-2] for task in calls if task[-1]=='web/city'] == ['compiler.far_view','compiler.far_houses','compiler.short_paths','qa.far_houses']
 
 
 def test_optional_mark_preserves_local_file(tmp_path, monkeypatch):

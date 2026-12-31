@@ -7,13 +7,29 @@ type Place=readonly [x:number,y:number,z:number,...rest:number[]]
 export interface Railway {lines:readonly {points:readonly Place[]}[];points:readonly Place[]}
 /** Metres from the place where two mapped tracks meet back to the blades, and on to where their rails cross, in a Finnish 1:9 turnout. */
 const BLADES=16.7,FROG=12.8
+/** Metres between two tracks where a rail of one crosses a rail of the other. */
+const GAUGE=1.5
 const CELL=4,cellOf=(x:number,z:number)=>Math.floor(x/CELL)*65536+Math.floor(z/CELL)
-/** The turnouts of the railway that a route runs over, as its trains meet them. */
+/** Where two mapped tracks cross, so that four lead away. The map lists only the places where one leaves the other. */
+function crossed(lines:Railway['lines'],points:readonly Place[]){
+  const X=(at:Place)=>Math.round(at[0]*20),Z=(at:Place)=>Math.round(at[2]*20),spot=(at:Place)=>X(at)*0x400000+Z(at)
+  const known=new Set(points.map(spot)),legs=new Map<number,number>(),found=new Map<number,Place>()
+  // Nearly every place belongs to one track. Rough counts leave few of them to look at closely.
+  const met=new Uint8Array(1<<20),slot=(at:Place)=>(Math.imul(X(at),0x9e3779b1)^Math.imul(Z(at),0x85ebca6b))>>>12
+  for(const {points:p} of lines)for(const at of p)met[slot(at)]++
+  for(const {points:p} of lines)for(let i=0;i<p.length;i++)if(met[slot(p[i])]>1){
+    const key=spot(p[i]),n=(legs.get(key)??0)+(i?1:0)+(i<p.length-1?1:0)
+    legs.set(key,n)
+    if(n>3&&!known.has(key))found.set(key,p[i])
+  }
+  return found.values()
+}
+/** The turnouts and level crossings of the railway that a route runs over, as its trains meet them. */
 function turnoutsOf({lines,points}:Railway){
-  const near=new Map<number,{at:Place;legs:Place[]}[]>()
+  const near=new Map<number,{at:Place;legs:Place[];cross:boolean}[]>()
   // Each lies in the cells around it too, so whoever asks looks into one.
-  for(const at of points){
-    const one={at,legs:[]}
+  for(const [all,cross] of [[points,false],[crossed(lines,points),true]] as const)for(const at of all){
+    const one={at,legs:[],cross}
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const cell=cellOf(at[0]+i*CELL,at[2]+j*CELL)
       near.set(cell,[...near.get(cell)??[],one])
@@ -31,13 +47,18 @@ function turnoutsOf({lines,points}:Railway){
   }
   return (route:Route)=>{
     const met:Meeting[]=[],step=route.length/(route.points.length-1),seen=new Set<Place>()
-    for(let i=0;i<route.points.length;i++)for(const {at,legs} of found(route.points.x(i),route.points.z(i),Math.max(1.5,step))){
+    for(let i=0;i<route.points.length;i++)for(const {at,legs,cross} of found(route.points.x(i),route.points.z(i),Math.max(1.5,step))){
       if(seen.has(at)||Math.abs(at[1]-route.points.y(i))>2)continue
       const s=route.nearest(at[0],at[2],i*step-4,i*step+4)
       if(s.distance>.6)continue
       seen.add(at)
       // The other track is the one that has left ours by there.
-      const [aside]=legs.map(leg=>route.nearest(leg[0],leg[2],s.s-60,s.s+60)).filter(leg=>leg.distance>.5).sort((a,b)=>b.distance-a.distance)
+      const left=legs.map(leg=>route.nearest(leg[0],leg[2],s.s-60,s.s+60)).filter(leg=>leg.distance>.5).sort((a,b)=>b.distance-a.distance),[aside]=left
+      if(cross){
+        // Its rails cut ours on both sides, the further away the flatter they cross.
+        for(const leg of left)met.push({s:s.s+(leg.s-s.s)*GAUGE/leg.distance,kind:'crossing'})
+        continue
+      }
       const way=Math.sign((aside?.s??s.s)-s.s)||1
       for(const there of [s.s-way*BLADES,s.s+way*FROG])if(there>0&&there<route.length)met.push({s:there,kind:'points'})
     }
