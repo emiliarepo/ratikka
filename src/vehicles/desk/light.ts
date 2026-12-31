@@ -1,10 +1,12 @@
 import {DoubleSide,Vector3} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,texture3D,varying,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
 import {cabGlow,cabRed} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {ownTriple,triple} from '../../render/gpu/nodes.js'
+import {lightFrom} from '../../render/gpu/surroundings.js'
+import {nothingSeen,reader} from './openings.js'
 import {skyIn,wideEye,sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
 
 export type F=Node<'float'>
@@ -34,6 +36,8 @@ export class CabMaterial extends MeshBasicNodeMaterial {
   readonly hood:Vector3
   readonly pivot:Vector3
   readonly sweep:Vector3
+  /** How much of the outside each place in the cab sees, from openings.ts. Only Ultra has it. */
+  outside=nothingSeen
   constructor({rake,bow,width,foot,top,side,hood,aside=0,aged=false,blade}:Opening){
     super()
     this.pane=new Vector3(rake,bow,width)
@@ -109,6 +113,33 @@ export function daylight(from:V3,n:V3){
   const day=initialLevel.compact?float(0):skyLight,around=mix(.1,.3,day)
   return mix(street.mul(mix(1,2.2,day)),above.mul(mix(1,1.4,day)),up).mul(front.mul(3.9).add(sides.mul(2.1)).add(around)).mul(mix(.05,1,openSky)).add(glow.mul(front).mul(dusk))
 }
+// The material of each cab brings its own grid.
+const outside=texture3D(nothingSeen)
+Object.assign(outside.onObjectUpdate(({material}:{material?:unknown})=>material instanceof CabMaterial?material.outside:nothingSeen),{mergeable:false})
+const seenAt=reader(outside)
+/** Tinted glass that needs a wash. */
+const THROUGH=.72
+/** What the lining, the seat and the driver throw back of the light that has come in. */
+const WITHIN=.3,/** What finds its way below the desk after many turns. */FLOOR=.004
+/** The light that waits outside: above the bonnet, on the street ahead, on the left and on the right. The city knows it at points in the air, so it is blue under the sky,
+ * warm beside a wall in the sun and dark under a bridge or a tree. The same for the whole cab, so each corner of a mesh may ask. */
+export const waiting=([[0,.62,-.78],[0,-.3,-.95],[-.96,.28,0],[.96,.28,0]] as const).map(way=>varying(Fn(()=>{
+  const ray=normalize(modelWorldMatrix.mul(vec4(...way,0)).xyz).toVar(),from=modelWorldMatrix.mul(vec4(way[0]*2.6,2.1+way[1],.6+way[2]*2.4,1)).xyz
+  const known=lightFrom(from,ray).toVar(),up=smoothstep(-.3,.6,float(way[1]))
+  // Where the city has no points yet, as in the first pictures of a ride.
+  const guess=mix(vec3(skyIn).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)),vec3(tones.skyMid).mul(.25).add(vec3(skyIn).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)),up)
+  return mix(guess,known.rgb,known.w.clamp(0,1)).mul(THROUGH).mul(mix(.05,1,openSky))
+})()))
+/** The light of the day on a face at `from` that looks along `n`: what comes straight from outside through the windows that it sees, and the little that the cab hands on. */
+export const dayInside=Fn(([from,n]:[V3,V3])=>{
+  // A little off the face, or a place right on a panel would mix with what lies behind it.
+  const sum=waiting[0].add(waiting[1]).mul(FLOOR).toVar(),off=from.add(n.mul(.075)).toVar()
+  for(const [i,seen] of seenAt(off).entries()){
+    const share=seen.toVar()
+    sum.addAssign(waiting[i].mul(share.xyz.dot(n).max(0).add(share.w.mul(WITHIN))))
+  }
+  return sum
+})
 /** The screens light what is near them, most of all at night. */
 export function screenLight(from:V3,n:V3){
   const way=vec3(from.x.clamp(aside.sub(hood.x),aside.add(hood.x)),1.47,.79).sub(from).toVar(),far=dot(way,way).toVar(),ray=way.div(far.sqrt()).toVar()

@@ -1,6 +1,7 @@
-import {AddEquation,BufferGeometry,CustomBlending,DoubleSide,Float32BufferAttribute,Mesh,OneFactor,ZeroFactor} from 'three'
+import {AddEquation,BufferGeometry,CustomBlending,DoubleSide,type Data3DTexture,Float32BufferAttribute,Mesh,OneFactor,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,acos,atan,dot,exp,float,floor,fwidth,length,max,min,mix,normalize,pow,reflect,select,sin,smoothstep,step,uv,vec2,vec3} from 'three/tsl'
+import {initialLevel} from '../../render/levels.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {frost} from '../../render/frost.js'
 import {grain,speck} from '../../render/gpu/grain.js'
@@ -8,7 +9,7 @@ import {ownTriple,steady} from '../../render/gpu/nodes.js'
 import {skyIn,streetSun,windowSun} from '../../render/rainlight/shaders.js'
 import {driverSeen,saloonSeen} from './behind.js'
 import type {Nose} from './console.js'
-import {CabMaterial,aged,aside,eye,hood,lamp,lampLight,pane,pastArm,place as p,skyLight,streetShade,sun,sunLight,type F,type Opening,type V3} from './light.js'
+import {CabMaterial,aged,aside,dayInside,eye,hood,lamp,lampLight,pane,pastArm,place as p,skyLight,streetShade,sun,sunLight,type F,type Opening,type V3} from './light.js'
 
 const one=float(1)
 const pivot=ownTriple<CabMaterial>(m=>m.pivot),sweep=ownTriple<CabMaterial>(m=>m.sweep)
@@ -58,6 +59,8 @@ function against(way:V3,view:V3){
   return sum
 }
 
+/** Dust and old polish make the top of a desk paler than its plastic when the sky lies on it. */
+const DUSTY=2.2
 /** The top of the desk, mirrored in the foot of the windscreen, and the glow of the screens above it at night. */
 function mirrored(view:V3):V3{
   const n=normalize(vec3(pane.y.mul(p.x).mul(-2),pane.x.negate(),1)).toVar(),ray=reflect(view,n).toVar(),light=vec3(0).toVar()
@@ -71,12 +74,18 @@ function mirrored(view:V3):V3{
       const sky=(skyIn as unknown as V3).mul(.6).add(vec3(.3,.24,.17).mul(windowSun)).add(vec3(.2,.14,.08).mul(skyLight.oneMinus()))
       const direct=sun.y.max(0).mul(windowSun).toVar()
       If(direct.greaterThan(.01),()=>{direct.mulAssign(streetShade(at))})
-      light.addAssign(vec3(.05,.052,.055).mul(sky.add(sunLight().mul(direct).mul(.5)).add(lampLight().mul(lamp.y.max(0)).mul(.4))).mul(openSky).mul(on).mul(glass))
+      const {deep}=initialLevel,shade=deep?mix(sky,dayInside(at,vec3(0,1,0)).mul(DUSTY),skyLight):sky
+      light.addAssign(vec3(.05,.052,.055).mul(shade.add(sunLight().mul(direct).mul(.5)).add(lampLight().mul(lamp.y.max(0)).mul(.4))).mul(openSky).mul(on).mul(glass))
     })
     const up=hood.z.sub(p.z).div(ray.z),over=p.y.add(ray.y.mul(up)).sub(hood.y).toVar(),beside=abs(p.x.add(ray.x.mul(up)).sub(aside)).toVar()
     const each=abs(beside.sub(hood.x.mul(.69).mul(step(hood.x.mul(.34),beside))))
     const glow=smoothstep(0,.03,over).mul(exp(over.mul(-9))).mul(smoothstep(hood.x.mul(.36),hood.x.mul(.24),each))
     // The dials of an old desk look away from the glass and only light the driver.
+    // The sleeves and hands of the driver over the desk, where no hood hides them.
+    if(initialLevel.deep)If(skyLight.greaterThan(.02),()=>{
+      const arm=smoothstep(.058,.036,pastArm(p,ray)).mul(max(smoothstep(-.01,.03,over),screens.oneMinus())).toVar()
+      If(arm.greaterThan(.01),()=>{light.addAssign(vec3(.2,.155,.13).mul(dayInside(vec3(p.x,1.5,.8),vec3(0,.8,-.6))).mul(arm).mul(glass).mul(skyLight))})
+    })
     light.addAssign(vec3(.05,.066,.074).mul(glow).mul(glass).mul(mix(one,.25,skyLight)).mul(step(aged,.5)))
   })
   return light
@@ -117,7 +126,7 @@ const glass=Fn(()=>{
 })
 
 /** The inner face of the windscreen. It adds its light to the street behind it and is only shown to an eye in the cab. */
-export function cabPane(opening:Opening){
+export function cabPane(opening:Opening,outside?:Data3DTexture){
   const {rake,bow,width,foot,top}=opening,n=10,geometry=new BufferGeometry(),corners:number[]=[],index:number[]=[]
   for(let i=0;i<=n;i++)for(const y of [foot,top]){
     const x=(i/n*2-1)*width
@@ -126,7 +135,7 @@ export function cabPane(opening:Opening){
   }
   geometry.setAttribute('position',new Float32BufferAttribute(corners,3))
   geometry.setIndex(index)
-  const material=new CabMaterial(opening)
+  const material=Object.assign(new CabMaterial(opening),outside&&{outside})
   material.colorNode=glass()
   Object.assign(material,{transparent:true,depthWrite:false,fog:false,toneMapped:false,blending:CustomBlending,blendEquation:AddEquation,
     blendSrc:OneFactor,blendDst:OneFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor})
