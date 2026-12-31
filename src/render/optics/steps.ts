@@ -751,8 +751,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.mulAssign(one.sub(dot(vig,vig).mul(.065)))
     })
     // By starlight an eye sees hardly any colour, and what is left leans to blue. Lamps, and whatever they light, keep theirs.
-    if(initialLevel.detail===2)If(mains.gone.greaterThan(0),()=>{
-      const l=luminance(c).toVar(),blind=smoothstep(.02,STARLIT,l.mul(u.exposure).mul(select(film.greaterThan(0),film,1)).mul(open)).oneMinus().mul(mains.gone).mul(.85)
+    if(initialLevel.detail===2)If(mains.eyes.greaterThan(0),()=>{
+      const l=luminance(c).toVar(),blind=smoothstep(.02,STARLIT,l.mul(u.exposure).mul(select(film.greaterThan(0),film,1)).mul(open)).oneMinus().mul(mains.eyes).mul(.85)
       c.assign(mix(c,vec3(.85,1,1.34).mul(l),blind))
     })
     const shown=vec3(0).toVar()
