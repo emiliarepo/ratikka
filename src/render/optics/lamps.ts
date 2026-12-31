@@ -340,11 +340,18 @@ export function nearServiceLights(city:LightCity,eye:T.Vector3){
 /** Shop windows follow the same closing hours as the glass in the facade. */
 export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...lamp:Lamp)=>void){
   if(!city.layers.buildings.visible||ctx.night<=.005||(ctx.below??0)>.99)return
-  for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops]){
-    for(const [[x,y,z,reach,watt,r,g,b,ahead,pane],plan] of shops??[]){
-      const far=1-T.MathUtils.smoothstep(Math.hypot(x-eye.x,z-eye.z),60,95)
-      if(far>0)visit(x,y,z,reach,watt*far*(ctx.mains?.(x,z)??1)*ctx.night*spills(plan,ctx.hour),r,g,b,ahead,pane)
-    }
+  for(const row of city.active.values()){
+    openShops(row.house?.userData.shops,ctx,eye,visit)
+    openShops(row.props?.userData.shops,ctx,eye,visit)
+  }
+}
+/** This passes over every window of the city in every frame. Most are far away, so it looks at the place first and takes nothing apart. */
+function openShops(shops:readonly ShopLight[]|undefined,ctx:LightTime,eye:T.Vector3,visit:(...lamp:Lamp)=>void){
+  if(shops)for(let i=0;i<shops.length;i++){
+    const lamp=shops[i][0],x=lamp[0],z=lamp[2],dx=x-eye.x,dz=z-eye.z
+    if(dx>95||dx< -95||dz>95||dz< -95)continue
+    const far=1-T.MathUtils.smoothstep(Math.hypot(dx,dz),60,95)
+    if(far>0)visit(x,lamp[1],z,lamp[3],lamp[4]*far*(ctx.mains?.(x,z)??1)*ctx.night*spills(shops[i][1],ctx.hour),lamp[5],lamp[6],lamp[7],lamp[8],lamp[9])
   }
 }
 /** Lamps are lit before the last daylight is gone. On Ultra shops and trams burn in full by then. */
@@ -382,7 +389,7 @@ export function wayAt(city:Pick<LightCity,'places'|'poles'>,lamp:Lamp){
 /** Every lamp that is lit around the eye, with its power now. The lanterns of streets go to `street`, with the way of their street. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void,street?:(way:number,...lamp:Lamp)=>void){
   const post=(lamp:Lamp,x:number,z:number)=>{
-    const [,y,,range,watt,r,g,b]=lamp,reach=range*streetPool.reach,power=watt*(ctx.mains?.(x,z)??1)*ctx.night*streetPool.power
+    const y=lamp[1],r=lamp[5],g=lamp[6],b=lamp[7],reach=lamp[3]*streetPool.reach,power=lamp[4]*(ctx.mains?.(x,z)??1)*ctx.night*streetPool.power
     if(street)street(wayAt(city,lamp),x,y,z,reach,power,r,g,b)
     else visit(x,y,z,reach,power,r,g,b)
   }
