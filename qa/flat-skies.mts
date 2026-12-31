@@ -95,7 +95,7 @@ function png(w:number,h:number,pixels:Uint8Array){
 const eye=new Vector3(0,3,0),ahead=new Vector3(0,0,-1),light={post:true,eye:true,cover:0,adaptation:0}
 for(const {name,time,air,look=200,seconds=4000} of jobs){
   const start=performance.now(),state:SkyTime={time:100,hour:13,season:'summer',weather:'clear',wind:.5,...time,...time.date&&{date:new Date(time.date)}}
-  if(air)state.heaven=skyOf(air,{height:sunPosition(state.hour,state.season,undefined,state.date).y,warm:WARM[state.season]},state.weather)
+  if(air)state.heaven=skyOf(air,{height:sunPosition(state.hour,state.season,undefined,state.date).y,warm:WARM[state.season]},state.weather==='clear'||state.weather==='clouds'?state.weather:'overcast')
   // Every ride has another part of all clouds overhead.
   if(state.heaven)state.heaven.field=[...name].reduce((sum,c)=>sum*31+c.charCodeAt(0)|0,7)&255
   sky.u.cloudPhase.value=u.cloudPhase.value=0
