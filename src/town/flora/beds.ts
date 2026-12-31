@@ -1,6 +1,6 @@
 import {Group,InstancedBufferAttribute,InstancedBufferGeometry,Mesh,Sphere,type Camera} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cos,distance,faceDirection,float,fract,min,mix,positionGeometry,sin,smoothstep,step,vec3,vec4,varyingProperty} from 'three/tsl'
+import {Fn,attribute,cameraViewMatrix,cos,distance,faceDirection,float,fract,min,mix,normalFlat,normalize,positionGeometry,positionWorld,sin,smoothstep,step,uniform,vec3,vec4,varyingProperty} from 'three/tsl'
 import {random} from '../../core/random.js'
 import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
@@ -22,7 +22,7 @@ export const BED=14
 /** Metres along the side of the squares in which beds are planted, and between two plants. */
 const CELL=12,SPACE=.26
 /** Metres from the edge of a bed at which its depth is looked up, and the depth where low plants end and tall ones may begin. */
-const RINGS=[.16,.34,.62,.95,1.4] as const,EDGE=.34,TALL=.95
+const RINGS=[.26,.42,.62,.95,1.4] as const,EDGE=.62,TALL=.95
 
 export const summer=['tagetes','petunia','salvia','begonia','cosmos','lobelia','plume'] as const
 export const flowers=[...summer,'tulip','daffodil','heather','cabbage','twig','bush'] as const
@@ -39,8 +39,8 @@ const colours:Record<Flower,{share:number;dyes:readonly Colour[]}>={
   plume:{share:.3,dyes:[[.4,.3,.2],[.3,.17,.15]]},
   tulip:{share:.9,dyes:[[.6,.02,.018],[.78,.46,.02],[.68,.2,.32],[.7,.67,.6],[.2,.03,.14]]},
   daffodil:{share:.75,dyes:[[.8,.56,.03],[.7,.68,.52]]},
-  heather:{share:.8,dyes:[[.36,.08,.24],[.5,.24,.38],[.6,.57,.53]]},
-  cabbage:{share:.55,dyes:[[.34,.06,.24],[.56,.53,.36],[.42,.16,.32]]},
+  heather:{share:.85,dyes:[[.27,.075,.18],[.42,.21,.32],[.6,.57,.53]]},
+  cabbage:{share:.88,dyes:[[.2,.045,.13],[.4,.4,.25],[.27,.11,.2]]},
   twig:{share:.5,dyes:[[1,1,1]]},
   bush:{share:1,dyes:[[.62,.22,.36]]}
 }
@@ -51,11 +51,11 @@ const bloom=(tone:number)=>[tone,tone,tone,1],EYE=[.75,.42,.02,0]
 /** Down between the plants it is dark. */
 const deep=(ink:readonly number[],t:number)=>[ink[0]*t,ink[1]*t,ink[2]*t,ink[3]]
 
-type Kit=ReturnType<typeof pieces>&{r:()=>number;/** A round of petals that leans by `lean` away from level, towards `turn`. */
-  head:(at:Point,petals:number,size:number,cup:number,wide:number,ink:readonly number[],lean?:number,turn?:number)=>void}
+type Kit=ReturnType<typeof pieces>&{r:()=>number;/** A round of petals that leans by `lean` away from level, towards `turn`. `tip` below 1 closes it. */
+  head:(at:Point,petals:number,size:number,cup:number,wide:number,ink:readonly number[],lean?:number,turn?:number,tip?:number)=>void}
 function kit(seed:number):Kit{
   const all=pieces()
-  return {...all,r:random(seed),head([x,y,z],petals,size,cup,wide,ink,lean=0,turn=0){
+  return {...all,r:random(seed),head([x,y,z],petals,size,cup,wide,ink,lean=0,turn=0,tip=1){
     const c=Math.cos(lean),s=Math.sin(lean),spot=(a:number,far:number,up:number):Point=>{
       const u=Math.cos(a)*far,v=Math.sin(a)*far,ahead=u*c+up*s
       return [x+Math.cos(turn)*ahead-Math.sin(turn)*v,y-u*s+up*c,z+Math.sin(turn)*ahead+Math.cos(turn)*v]
@@ -64,7 +64,7 @@ function kit(seed:number):Kit{
       const a=i/petals*tau,w=wide*Math.PI/petals
       // A petal is widest before its end. Its foot is darker.
       all.tri(spot(a,0,0),spot(a+w,size*.72,cup*.6),spot(a-w,size*.72,cup*.6),deep(ink,i%2?.72:.82))
-      all.tri(spot(a-w,size*.72,cup*.6),spot(a+w,size*.72,cup*.6),spot(a,size,cup),deep(ink,i%2?1:.9))
+      all.tri(spot(a-w,size*.72,cup*.6),spot(a+w,size*.72,cup*.6),spot(a,size*tip,cup),deep(ink,i%2?1:.9))
     }
   }}
 }
@@ -177,8 +177,8 @@ export const built:Record<Flower,()=>InstancedBufferGeometry>={
       for(let i=0;i<3;i++)leaf([x,0,z],i*2.1+n+r(),.2+.07*r(),.02,1.2-.2*i,.25,deep(GREY,.8+.3*r()),3)
       stalk([x,0,z],[x,h,z],.0034,FRESH)
       // Three petals close to a cup, and three stand around them.
-      head([x,h,z],3,.021,.058,1.95,bloom(.85),.08,n)
-      head([x,h,z],3,.026,.053,1.95,bloom(1),.08,n+Math.PI)
+      head([x,h,z],3,.03,.056,1.5,bloom(.8),.08,n,.42)
+      head([x,h,z],3,.034,.054,1.5,bloom(1),.08,n+Math.PI,.5)
     }
     return build()
   },
@@ -208,10 +208,10 @@ export const built:Record<Flower,()=>InstancedBufferGeometry>={
   },
   cabbage(){
     const {r,leaf,build}=kit(47)
-    for(let i=0;i<24;i++){
-      const t=i/24
-      // Green outside, coloured in the heart, and every leaf broad and curled.
-      leaf([0,.03+.07*t,0],i*2.4+.2*r(),.17-.1*t,.055-.028*t,.25+.95*t,.12,t<.38?deep(GREY,.8+.4*r()):bloom(.6+.55*t),3)
+    for(let i=0;i<38;i++){
+      const t=i/38
+      // Green outside, coloured in the heart, and every leaf broad, curled and a little out of line.
+      leaf([0,.03+.08*t,0],i*2.4+.5*r(),.19-.12*t+.03*r(),.056-.03*t,.2+.95*t+.3*r(),.12,t<.45?deep(GREY,.7+.5*r()):bloom(.45+.6*t+.2*r()),3)
     }
     return build()
   },
@@ -251,15 +251,18 @@ export type Spot=readonly [x:number,y:number,z:number,kind:Flower,size:number]
 type Ground=Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'|'shift'>
 
 const AROUND=[[1,0],[0,1],[-1,0],[0,-1],[.71,.71],[-.71,.71],[-.71,-.71],[.71,-.71]] as const
-/** Metres from a place in a bed to its edge, rounded down to a ring. */
+/** Metres from a place in a bed to its edge, rounded down to a ring. Below zero it is too close to the rim to plant. */
 function depth(tile:Ground,x:number,z:number){
+  // The next tile is another file, and a bed goes on there more often than it ends.
+  const ends=(n:number,ring:number)=>{
+    const a=x+AROUND[n][0]*ring,b=z+AROUND[n][1]*ring
+    return a>=tile.x&&b>=tile.z&&a<tile.x+192&&b<tile.z+192&&surfaceId(tile,a,b)!==BED
+  }
   let d=0
   for(const ring of RINGS){
-    for(const [u,v] of AROUND){
-      // The next tile is another file, and a bed goes on there more often than it ends.
-      const a=x+u*ring,b=z+v*ring
-      if(a>=tile.x&&b>=tile.z&&a<tile.x+192&&b<tile.z+192&&surfaceId(tile,a,b)!==BED)return d
-    }
+    for(let n=0;n<8;n++)if(ends(n,ring))
+      // A bed as narrow as one plant has its edge on both sides, and is planted down its middle.
+      return d||([0,1,4,5].some(m=>ends(m,ring)&&ends(m+2,ring))?0:-1)
     d=ring
   }
   return d
@@ -269,7 +272,7 @@ export function setting(x:number,z:number,deep:number,season:Season):readonly [k
   const block=lot(Math.floor(x/38),Math.floor(z/38),71),pick=<T>(list:readonly T[],by:number)=>list[Math.min(list.length-1,Math.floor(by*list.length))]
   // Drifts of two or three metres with a soft outline.
   const u=Math.floor(x/2.3+vary(x/1.4,z/1.4,72)*1.1),v=Math.floor(z/2.3+vary(x/1.4,z/1.4,73)*1.1),drift=lot(u,v,74),dye=lot(u,v,75)
-  if(vary(x/.62,z/.62,76)*.6+vary(x/2.1,z/2.1,77)*.4>.71)return
+  if(vary(x/.62,z/.62,76)*.6+vary(x/2.1,z/2.1,77)*.4>.75)return
   if(season==='winter')return block<.55?['twig',0]:undefined
   if(season==='spring')return deep<EDGE?['daffodil',Math.floor(block*2)]:drift<.3?['daffodil',Math.floor(dye*2)]:['tulip',Math.floor(dye*5)]
   if(season==='autumn')return deep<EDGE||drift<.55?['heather',Math.floor(dye*3)]:drift<.86?['cabbage',Math.floor(dye*3)]:deep<TALL?['heather',0]:['plume',0]
@@ -290,11 +293,11 @@ export function* bedSteps(tile:Ground,i:number,k:number,season:Season,gone:(x:nu
   for(let row=Math.ceil(z0/deepRow);row*deepRow<z0+CELL;row++){
     if(row%6===0)yield
     for(let n=Math.ceil(x0/SPACE);n*SPACE<x0+CELL;n++){
-      // The rows are straight, but no hand sets two plants alike.
-      const x=(n+(row&1)*.5+(r()-.5)*.36)*SPACE,z=(row+(r()-.5)*.36)*deepRow,keep=r(),size=.8+.4*r()
+      // Evenly apart, but in no rows that one could look along.
+      const x=(n+(row&1)*.5+(r()-.5)*.8)*SPACE,z=(row+(r()-.5)*.8)*deepRow,keep=r(),size=.8+.4*r()
       if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192||surfaceId(tile,x,z)!==BED)continue
-      const found=setting(x,z,depth(tile,x,z),season)
-      if(!found||keep>colours[found[0]].share)continue
+      const inside=depth(tile,x,z),found=inside<0?undefined:setting(x,z,inside,season)
+      if(!found||keep>colours[found[0]].share||found[0]==='twig'&&inside<EDGE)continue
       const {y}=localSurface(tile,x,z)
       if(!gone(x,y,z))stand(found[0],x,y,z,size,found[1])
     }
@@ -317,9 +320,9 @@ export function createBeds(u:FloraUniforms,removed:(tile:Tile)=>(x:number,y:numb
   const group=new Group(),shapes=new Map<Flower,InstancedBufferGeometry>(),cells=new Map<string,Cell>()
   group.name='flower beds'
   // Plants farther away than `FULL` metres stand thinner and grow larger instead. Beyond `REACH` the ground has the colour of the bed.
-  const [FULL,REACH]=initialLevel.deep?[17,80]:[9,50],thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.15)
+  const [FULL,REACH]=initialLevel.deep?[17,80]:[13,50],thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.15)
   const eyes=u.eye.xz as unknown as Node<'vec2'>,tint=varyingProperty('vec3','bedTint'),far=varyingProperty('float','lowFar')
-  const material=new LowMaterial(u,float(0),true)
+  const material=new LowMaterial(u,float(0),true),white=uniform(0)
   material.positionNode=Fn(()=>{
     const root=attribute<'vec4'>('root','vec4'),dye=attribute<'vec4'>('dye','vec4'),ink=attribute<'vec4'>('ink','vec4'),p=positionGeometry
     const own=fract(root.w.mul(7919.3)).toVar(),away=distance(root.xz,eyes).toVar(),share=min(1,float(FULL).div(away.max(.1)).pow(1.15)).toVar()
@@ -339,8 +342,13 @@ export function createBeds(u:FloraUniforms,removed:(tile:Tile)=>(x:number,y:numb
     sunk.assign(1)
     spray.assign(.05)
     // The back of a leaf or a petal is paler.
-    return vec4(tint.mul(step(faceDirection as unknown as F,0).mul(.12).add(1)),1)
+    const ink=tint.mul(step(faceDirection as unknown as F,0).mul(.12).add(1)),at=positionWorld
+    // Snow stays in patches on the twigs of winter.
+    const snowy=sin(at.x.mul(9).add(sin(at.z.mul(13)).mul(1.4))).add(sin(at.z.mul(11).add(at.x.mul(4)))).add(sin(at.x.mul(61).add(at.z.mul(47))).mul(.5))
+    return vec4(mix(ink,vec3(.66,.7,.76),smoothstep(.2,.7,snowy).mul(.85).mul(white)),1)
   })()
+  // The shapes carry no normals. A leaf shows its own side to the light of the houses, as the weeds of `low.ts` do.
+  material.normalNode=initialLevel.passes===3?normalFlat:normalize(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
   material.roughnessNode=mix(.62,.9,far)
   steady(material)
 
@@ -382,7 +390,7 @@ export function createBeds(u:FloraUniforms,removed:(tile:Tile)=>(x:number,y:numb
   let planted:Season|undefined,job:{key:string;tile:Tile;work:Work<Cell>}|undefined
   function clear(){job=undefined;for(const [key,cell] of cells)drop(key,cell)}
   function update(camera:Camera,active:ReadonlyMap<string,{tile:Tile}>,season:Season){
-    if(planted!==season){clear();planted=season}
+    if(planted!==season){clear();planted=season;white.value=season==='winter'?1:0}
     const {x,y,z}=camera.position,ci=Math.floor(x/CELL),ck=Math.floor(z/CELL),n=Math.ceil(REACH/CELL),apart=(a:number,b:number)=>Math.hypot(Math.max(0,Math.abs(a-x)-CELL/2),Math.max(0,Math.abs(b-z)-CELL/2))
     group.visible=y<400
     if(!group.visible)return
