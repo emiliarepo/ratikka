@@ -245,7 +245,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},
-    lines&&packed?traced({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props,kerbRuns:(tile as {kerbRuns?:unknown}).kerbRuns}):{})
+    lines&&packed?traced({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props,tracks:trams?.tracks,kerbRuns:(tile as {kerbRuns?:unknown}).kerbRuns}):{})
   const beside=roadside(hydrated,localSurface,trams),posts=new Map<string,Prop>()
   const post=(kind:string,{x,y,z}:{x:number;y:number;z:number})=>{
     const id=kind+' '+x.toFixed(1)+' '+z.toFixed(1)
@@ -764,9 +764,10 @@ export class Ground{
       if(authored!==undefined){x+=dx;y=authored;z+=dz;continue}
       const tile=this.tileAt(Math.floor(x/SIZE),Math.floor(z/SIZE))
       let target=this.surface(x+dx,z+dz,y)
-      // Independent decks and piers own their barriers on the selected level.
-      if(tile?.walls&&!target.object&&target.kind!=='pier'){
-        const q=sweep(tile,x,z,dx,dz,slide,y)
+      // Independent decks and piers own their barriers on the selected level. Only what stands on the ground beside a house counts there too.
+      const solid=target.object||target.kind==='pier'?tile?.fences:tile
+      if(solid?.walls){
+        const q=sweep(solid,x,z,dx,dz,slide,y)
         if(!q)return false
         if(q.x!==target.x||q.z!==target.z)target=this.surface(q.x,q.z,y)
       }

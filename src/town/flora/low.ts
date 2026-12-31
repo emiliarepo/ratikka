@@ -28,7 +28,7 @@ const AUTUMN:readonly Row[]=[[.17,.085,.022],[.23,.16,.032],[.2,.11,.032],[.17,.
 const SHAPE:readonly Row[]=[[.15,0,0],[.19,0,0],[.15,1,0],[.12,0,0],[.25,0,0]]
 
 /** Collects flat pieces with a colour of their own. */
-function pieces(){
+export function pieces(){
   const position:number[]=[],ink:number[]=[]
   const tri=(a:readonly number[],b:readonly number[],c:readonly number[],shade:readonly number[])=>{
     position.push(...a,...b,...c)
@@ -215,7 +215,7 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
   }
 }
 
-class LowMaterial extends SheenMaterial {
+export class LowMaterial extends SheenMaterial {
   constructor(private readonly _u:FloraUniforms,private readonly _bark:F,private readonly _weed:boolean){super();this.side=DoubleSide}
   override setupLightingModel(){
     const seen=faceDirection as unknown as F

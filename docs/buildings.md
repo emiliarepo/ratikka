@@ -143,7 +143,7 @@ Most shells and all extruded outlines are solid, so [`house_passages.py`](../scr
 
 [`passage_floors.py`](../compiler/passage_floors.py) paves a `building_passage` with its mapped surface, or with the hardest one that it meets at its ends.
 
-The old occupancy bitset still decides where scenery can stand. Decks and piers have their own barriers. The side walls of a balcony tower that reaches the ground stop a walker too, and so does the whole plot where the first floor hangs under 2.2 m.
+The old occupancy bitset still decides where scenery can stand. Decks and piers have their own barriers. The side walls of a balcony tower that reaches the ground stop a walker too, also on a street deck that passes the house, and so does the whole plot where the first floor hangs under 2.2 m.
 
 ## Sources
 

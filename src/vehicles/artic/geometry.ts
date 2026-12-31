@@ -4,6 +4,7 @@ import { complete, type Work } from '../../core/works.js';
 import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
 import { PANE, WINDSCREEN } from '../saloon/glass.js';
+import { PANEL, PANELS } from './polish.js';
 
 export type Batch = ReturnType<typeof batch>;
 export type Finish = keyof Materials | 'windscreen';
@@ -47,7 +48,8 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   const surface: number[] = [];
   // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 moulded plastic, 4 metal, 5 lining, 6 saloon glass, 7 cab glass.
   let finishId: Surface = 0,
-    pane: Surface = 0;
+    pane: Surface = 0,
+    sheet = 0;
   function buffer(color: number, type: Finish) {
     const plain = finishes.glass === finishes.paint;
     pane = plain ? (type === 'windscreen' ? WINDSCREEN : type === 'glass' ? PANE : 0) : 0;
@@ -65,7 +67,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
     b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
     if (b === buffers.get('print') || b === buffers.get('chart')) b.uv.push(u, v);
-    if (b === buffers.get('paint')) surface.push(pane || (b.hasLivery ? 1 : finishId));
+    if (b === buffers.get('paint')) surface.push((pane || (b.hasLivery ? 1 : finishId)) + sheet);
   }
   function solid(g: THREE.BufferGeometry, color: number, type: Finish) {
     if (!g.index) throw Error('Tram solids require indexed geometry');
@@ -88,7 +90,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       .scale(vertex.set(w, h, d))
       .setPosition(x, y, z);
     const end = solid(cube, color, type);
-    if (type === 'paint' && surface.at(-1) !== 1) {
+    if (type === 'paint' && (surface.at(-1) ?? 0) % PANEL !== 1) {
       for (let j = end - 36; j < end; j += 6) panels.push(j);
     }
   }
@@ -196,6 +198,10 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     finishing,
     surface(id: Surface) {
       finishId = id;
+    },
+    /** What follows belongs to the sheet with this number, which hangs a little askew. 0 ends that. */
+    sheet(number: number) {
+      sheet = number && PANEL * (1 + number % PANELS);
     },
     livery(active: boolean) {
       buffer(0, 'paint').hasLivery = active;

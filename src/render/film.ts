@@ -31,7 +31,7 @@ export interface Film<V=Share>{
    * goes from 201 9 0 to 201 71 34, as in a photograph. Up to it the paint lost its folds and dirt. */
   soft:V
 }
-const part=.21,KNEE=.3
+const part=.21,KNEE=.3,LEAN=24
 export const filmOf=(contrast:number,meet=.27,bend=0,toe=0,soft=0):Film<number>=>({contrast,half:grey/unlifted(grey/(white-grey))**(1/contrast),meet,bend,toe,soft})
 /** How far the white of the picture goes to that of the shade: where the view lies in the shade, and where it lies in the sun. All the way would turn
  * granite yellow, as a film multiplies what is left. In photographs paving in the sun is warm, so there is no white for the sun. */
@@ -82,31 +82,51 @@ const unfooted=(c:V3,toe:Share)=>{
   const l=max(dot(c,weights),1e-6).toVar(),more=node(toe).div(grey).add(1).toVar()
   return c.mul(l.add(sqrt(l.mul(l).add(l.mul(node(toe)).mul(more).mul(4)))).div(more.mul(2).mul(l)))
 }
-/** From which distance to grey on a channel is pressed together, and where the edge of the screen comes to lie. Blue may go further, so that red pales towards
- * orange and leaves stay green. */
-const FREE=vec3(.72,.72,.86),EDGE=vec3(.895,.895,.965)
-const PRESSED=one.div(one.div(EDGE.sub(FREE)).sub(one.div(one.sub(FREE))))
+/** From which distance to grey on a channel is pressed together, and where the edge of the screen comes to lie. Blue may go further, so that the orange red of
+ * a metro train pales towards orange and leaves stay green. A red that leans to no side keeps its hue: green then stops where blue does, or the wine red of a
+ * pub tram would turn into brick. `lean` is how much further blue lies from the strongest channel than green does. */
+const presses=(lean:Node<'float'>)=>{
+  const orange=clamp(lean.mul(LEAN),0,1).toVar(),free=vec3(.72,mix(.86,.72,orange),.86).toVar(),edge=vec3(.895,mix(.965,.895,orange),.965).toVar()
+  return {free,edge,pressed:one.div(one.div(edge.sub(free)).sub(one.div(one.sub(free)))).toVar()}
+}
 /** The sky and blue paint keep their colour. */
 const warm=(c:V3,most:Node<'float'>)=>clamp(one.sub(c.z.sub(c.y).div(most).mul(4)),0,1)
 const eased=(c:V3,soft:Share)=>{
   if(soft===0)return c
-  const most=max(max(c.x,max(c.y,c.z)),1e-5).toVar(),off=min(one.sub(c.div(most)),1).toVar(),over=max(off.sub(FREE),0).toVar()
-  return mix(c,most.mul(one.sub(min(off,FREE).add(over.div(over.div(PRESSED).add(1))))),warm(c,most).mul(node(soft)))
+  const most=max(max(c.x,max(c.y,c.z)),1e-5).toVar(),{free,pressed}=presses(c.y.sub(c.z).div(most)),off=min(one.sub(c.div(most)),1).toVar(),over=max(off.sub(free),0).toVar()
+  return mix(c,most.mul(one.sub(min(off,free).add(over.div(over.div(pressed).add(1))))),warm(c,most).mul(node(soft)))
 }
 /** The colour that `eased` turns into `c`. Beyond the edge there is none. */
 const uneased=(c:V3,soft:Share)=>{
   if(soft===0)return c
-  const most=max(max(c.x,max(c.y,c.z)),1e-5).toVar(),off=min(one.sub(c.div(most)),EDGE).toVar(),over=max(off.sub(FREE),0).toVar()
-  return mix(c,most.mul(one.sub(min(off,FREE).add(over.div(one.sub(over.div(PRESSED)))))),warm(c,most).mul(node(soft)))
+  const most=max(max(c.x,max(c.y,c.z)),1e-5).toVar(),{free,edge,pressed}=presses(c.y.sub(c.z).div(most)),off=min(one.sub(c.div(most)),edge).toVar(),over=max(off.sub(free),0).toVar()
+  return mix(c,most.mul(one.sub(min(off,free).add(over.div(one.sub(over.div(pressed)))))),warm(c,most).mul(node(soft)))
+}
+/** Sunlit violet loses a part of its colour and none of its light. The film drives green out of it and leaves red, so that the violet of a commuter train came out as
+ * candy pink. In photographs of that train in the sun green is half as strong as red, and red two thirds of the white beside it. Shade is right without this. */
+const VIOLET=.4,DIM=.08,FULL=.2
+const violet=(l:Node<'float'>,soft:Share)=>clamp(l.sub(DIM).div(FULL-DIM),0,1).mul(node(soft)).mul(VIOLET)
+/** How far green lies below red and blue, as a share of the light. It is below 0 for the sky, leaves, skin and orange, and they stay. */
+const greenless=(c:V3,l:Node<'float'>)=>max(min(c.x,c.z).sub(c.y),0).div(l)
+const calmed=(c:V3,soft:Share)=>{
+  if(soft===0)return c
+  const l=max(dot(c,weights),1e-5).toVar()
+  return mix(vec3(l),c,one.div(greenless(c,l).mul(violet(l,soft)).add(1)))
+}
+/** The colour that `calmed` turns into `c`. */
+const uncalmed=(c:V3,soft:Share)=>{
+  if(soft===0)return c
+  const l=max(dot(c,weights),1e-5).toVar()
+  return max(mix(vec3(l),c,one.div(max(one.sub(greenless(c,l).mul(violet(l,soft))),.2))),0)
 }
 export const develop=(light:V3,{contrast,half,meet,bend,toe,soft}:Film=inside())=>{
   const plain=pow(together(footed(bent(light,bend),toe),meet).div(node(half)).toVar(),vec3(node(contrast))).toVar(),lit=plain.mul(plain.mul(lift).add(1)).toVar()
-  return clamp(eased(apart(lit.mul(white).div(lit.add(1)).toVar(),part).toVar(),soft),0,1)
+  return clamp(calmed(eased(apart(lit.mul(white).div(lit.add(1)).toVar(),part).toVar(),soft).toVar(),soft),0,1)
 }
 const film=Fn(([colour,exposure]:[V3,Node<'float'>])=>develop(max(colour,0).mul(exposure).toVar()))
 /** The colour that the film turns into `wanted`, for signs that keep their own. */
 export const exposedBeforeFilm=(wanted:V3,{contrast,half,meet,bend,toe,soft}:Film=inside())=>{
-  const shown=together(uneased(clamp(wanted,0,.97).toVar(),soft).toVar(),part).toVar()
+  const shown=together(uneased(uncalmed(clamp(wanted,0,.97).toVar(),soft).toVar(),soft).toVar(),part).toVar()
   const plain=sqrt(shown.div(vec3(white).sub(shown)).mul(4*lift).add(1)).sub(1).div(2*lift)
   return straight(unfooted(max(0,apart(pow(plain,vec3(one.div(contrast))).mul(node(half)).toVar(),meet)).toVar(),toe).toVar(),bend)
 }
