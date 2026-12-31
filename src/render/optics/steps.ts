@@ -325,7 +325,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const fade=one.sub(smoothstep(100,170,z)).toVar()
       open.assign(mix(1,open.div(total),fade))
       light.mulAssign(fade.mul(Math.PI).div(total))
-      const close=open.toVar(),beside=float(1).toVar()
+      const close=open.toVar(),beside=float(1).toVar(),sent=light.toVar()
       // By day both count for more than the picture can measure. It misses what lies behind and beside, and the finest joints.
       const contrast=mix(1.9,1.2,night).toVar()
       open.assign(pow(open,contrast))
@@ -352,8 +352,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         If(traced.w.greaterThan(0),()=>{
           // The boxes of cars and trams are exact and have it in full. Between blades of grass and leaves the picture sees hollows everywhere, and a lawn turned black.
           // A car hides the sky in the picture and again as a box. That is one shade, so the darker of the two counts.
-          const known=traced.rgb.div(traced.w).toVar()
-          light.assign(mix(light,min(known.div(all),vec3(4)).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)),traced.w))
+          // What takes light from a joint or a reveal sends some of its own there, or every wall with relief is too dark. The picture has that light, as bright
+          // as the grid makes it. Under a closed sky the picture's shade counts for half, which stands for the same.
+          const known=min(traced.rgb.div(traced.w).div(all),vec3(4)).toVar(),back=sent.div(all).mul(min(known,vec3(1))).mul(sky.lid.oneMinus())
+          light.assign(mix(light,min(known.mul(pow(close.max(.001),sky.lid.mul(-.5).add(1))).add(back),known.mul(beside)),traced.w))
           open.assign(mix(open,0,traced.w))
         })
       }
