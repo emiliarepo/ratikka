@@ -41,6 +41,9 @@ export function keepMarks(backend:Mixing){
  * a fine mesh. Ultra evens the two out by this share. Three lets no mark below 0 through the steps in between. */
 export const withSwap=(share:F,rest:Node<'vec4'>=output)=>vec4(rest.rgb,select(outputMode.lessThan(-1.5).and(share.greaterThan(0)).and(share.lessThan(.999)),share.add(4),rest.a))
 export const swapping=(mark:F)=>mark.greaterThan(3)
+/** The mark of paint in a room whose light is traced. Signs have 2, so this is clear of them. */
+export const ROOMY=2.6
+export const roomy=(mark:F)=>mark.greaterThan(2.3).and(mark.lessThan(3))
 
 const standIns=new WeakSet<Texture>()
 /** This picture only stands in for one that the page draws. */
@@ -52,7 +55,7 @@ export const drawnKey=(material:object)=>initialLevel.passes===3&&Object.values(
 /** So far above 1 that the wires before such a surface have room for their marks, clear of an edge that holds three samples of it and one of a wall. */
 export const DRAWN=1.28
 /** Does a surface with a drawn picture stand here? Ultra builds such a place anew where the picture has just changed. */
-export const mayChange=(mark:F)=>mark.greaterThan(1.1).and(swapping(mark).not())
+export const mayChange=(mark:F)=>mark.greaterThan(1.1).and(mark.lessThan(2.3))
 /** The colour of a surface, with that mark if its shader has read a drawn picture. By now all of the shader is written but its last line. */
 class Marked extends Node<'vec4'> {
   constructor(readonly plain:Node<'vec4'>,readonly marked:Node<'vec4'>){super('vec4')}
@@ -151,7 +154,7 @@ all.setupOutput=function(builder,colour){
 function marked(this:NodeMaterial,...[builder,colour]:Parameters<typeof setupOutput>):Node<'vec4'>{
   const lit=setupOutput.call(this,builder,colour) as Node<'vec4'>
   if(initialLevel.passes<3||this.fragmentNode||this.transparent||this.alphaTest>0||this.alphaToCoverage)return lit
-  return new Marked(lit,vec4(lit.rgb,select(outputMode.lessThan(-1.5),lit.a.mul(DRAWN),lit.a))) as unknown as Node<'vec4'>
+  return new Marked(lit,vec4(lit.rgb,select(outputMode.lessThan(-1.5).and(lit.a.lessThan(1.5)),lit.a.mul(DRAWN),lit.a))) as unknown as Node<'vec4'>
 }
 /** So much of the mark behind it does a wire leave. Most of what lies behind shows through a wire, but the depth is that of the wire. */
 export const THIN=.99
