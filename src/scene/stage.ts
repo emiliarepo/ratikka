@@ -785,6 +785,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const answers=createAnswers(display,routes,sky,optics.over)
+  if(answers)life.wildlife.guests.birds=answers.birds
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
   const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover,(x,z)=>{const tile=city.ground.tiles.get(cellKey(x,z));return tile?holds(tile,x,z):1}):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
   const whistle=()=>sound.antic('whistle')
@@ -1543,7 +1544,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
       const ownTram=game.walking||isTrain(game.stock)?undefined:{entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player}
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,ownTram)
-      if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera.position,life.cars,ownTram?[...fleet.visible,ownTram]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y).y,level.passes===3)
+      if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera,life.cars,ownTram?[...fleet.visible,ownTram]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y),level.passes===3)
       litter?.update(ctx.time,(ctx.year?ctx.year.fallen>0:ctx.season==='autumn')&&!covered&&level.detail===2,camera.position,wake.near,wetness(ctx),level.passes===3,ctx.year)
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
