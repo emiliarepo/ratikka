@@ -62,5 +62,13 @@
     "to": "a.reason === 'grant'",
     "check": "tests/gridlock-protocol.test.mjs",
     "fails": "a passing tram"
+  },
+  {
+    "name": "a cyclist waits for a tram that a longer queue holds back for them",
+    "file": "life/traffic/index.js",
+    "from": "cars = true;",
+    "to": "break;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets a cyclist pass whom the queue in front of it waits for"
   }
 ]

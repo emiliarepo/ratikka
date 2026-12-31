@@ -8,13 +8,16 @@ import type {Neighbours} from '../street.js'
 import type {PassingSound} from '../../vehicles/long-distance/index.js'
 import type {WorkSound} from '../../vehicles/workcars/index.js'
 import type {Bed} from '../../audio/axles.js'
-import type {Call,Floor,Placed,SoundFrame} from '../../audio/index.js'
+import type {Call,Floor,Placed,Sole,SoundFrame} from '../../audio/index.js'
 import {initialLevel} from '../../render/levels.js'
 import {SANDING} from '../../travel/drive.js'
 import {kinds} from '../../audio/engine/packet.js'
 import {shellOf} from '../../audio/pack.js'
 import {clearsSnow} from '../../life/winter/plough.js'
+import {puddle} from '../../life/winter/puddle.js'
+import {lookOf} from '../../life/people/body/look.js'
 import {createEvents} from './events.js'
+import {createDoors,type Fixture} from './fixtures.js'
 import {Happenings} from './happenings.js'
 import {createMidnightEars,type MidnightMoment} from './midnight.js'
 import {createThunderEars,type ThunderMoment} from './thunder.js'
@@ -22,7 +25,7 @@ import {createRush,type Hull} from './rush.js'
 import {Echoes} from './echoes.js'
 import {Outlines} from './outlines.js'
 import {createOverhead} from './overhead.js'
-import {bend,createRoofs,round,shade,Survey,type Spot} from './survey.js'
+import {bend,createRoofs,roll,round,shade,Survey,type Spot} from './survey.js'
 import {awayFrom,COMES,createTrams,type Heard} from './trams.js'
 
 /** Places something in the world. `hidden` says whether houses can stand in its way. */
@@ -43,6 +46,8 @@ interface Sources {
   /** The bed under each route, whose joints the wheels meet. */
   bed?:(key:string)=>Bed
   happenings?:Happenings
+  /** What hangs on the houses beside a place, as it is drawn there. */
+  fixtures?:(eye:Spot)=>readonly Fixture[]
   /** Masts, signs and shelters beside the tracks. */
   stands?:()=>Iterable<Slim>
 }
@@ -58,6 +63,8 @@ export interface Hearing {
   wind?:number
   /** Rain that falls, from 0 to 1. */
   fall:number
+  /** How wet the street is, from 0 to 1. Without it, it is wet while it rains. */
+  wet?:number
   density:number
   watery:number
   water?:Spot
@@ -72,7 +79,7 @@ export interface Hearing {
   thunder?:Pick<ThunderMoment,'plan'|'t'>
 }
 /** What was found out about one source, and when to look again. */
-interface Known {gain:number;cut:number;/** How much of that has got through by now, for a sound does not step out of a side street. */open:number;bright:number;due:number;way:number;ring:number;paved:number;setts:number;feet?:number;still:number;stick?:boolean
+interface Known {gain:number;cut:number;/** How much of that has got through by now, for a sound does not step out of a side street. */open:number;bright:number;due:number;way:number;ring:number;paved:number;setts:number;feet?:number;still:number;stick?:boolean;floor?:Floor;sole?:Sole
   /** Whether it comes round a corner, the way to that one, and how far the ear has already turned there. */
   bent:boolean;wx:number;wz:number;ox:number;oz:number;turned:number
   /** Whether a cyclist is on the brake, and when it may squeal again. */
@@ -80,7 +87,13 @@ interface Known {gain:number;cut:number;/** How much of that has got through by 
 
 const calls:Partial<Record<string,Call>>={pigeon:'pigeon',seagull:'gull',duck:'duck',mallard_hen:'duck',jackdaw:'crow',crow:'crow',goose:'goose',magpie:'magpie',great_tit:'tit'}
 /** Metres within which cars, feet, voices and animals are looked for, and how many of each are followed. */
-const ROAD=95,FEET=initialLevel.compact?13:18,TALK=17,WILD=55,CARS=9,PEOPLE=initialLevel.compact?4:6,ANIMALS=3
+const ROAD=95,FEET=initialLevel.compact?13:25,TALK=17,WILD=55,CARS=initialLevel.compact?4:6,PEOPLE=initialLevel.compact?4:6,ANIMALS=3
+/** Metres within which those who are not followed are still counted, and how many walkers make a street so quiet that one hears each of them from there. */
+const STREET=70,LONELY=2
+/** Metres within which a rain pipe and a drain are heard, and how many pipes. */
+/** How hard the wind blows before a flag beats, and what the tyres of one car leave at a metre, with the houses that hide it. */
+const FLIES=.12,TYRES=10**((93-100)/20)
+const PIPES=16,DRAIN=11,DRIPPING=initialLevel.compact?1:2
 /** Metres within which corners are looked for, and seconds in which a sound moves over to one. */
 const CORNERS=140,TURNS=.35
 /** Seconds in which a sound opens up as it comes round a corner, milliseconds of a step for the walls around the ears, how many fronts answer, and rays in a step. */
@@ -102,6 +115,8 @@ const HULLS:Partial<Record<string,readonly [half:number,wide:number,big:number]>
 const POURS=2.4,DRIPS=.12
 /** Metres from one foot to the next. */
 const STRIDE=.72
+/** Seconds for which two are side by side before they are heard to talk. */
+const TOGETHER=2.5
 /** Half the length of a tram and of the width of its floor, in metres, how far its passengers are heard through open doors, and their number among the crowds. */
 const HALF=12,ON=1.3,THROUGH=30,ABOARD=7e7
 /** Metres within which the bell of a tram is looked for, how near to its middle somebody walks in its way, how far ahead, and seconds until it warns again and until the bell has rung out. A stroke needs a place among the sounds first, so none comes at once. */
@@ -122,7 +137,7 @@ const floorOf=(kind:string|undefined):Floor=>{
 }
 
 /** Finds everything around the ears that makes a sound, and how the street answers. The same few objects are filled again in every step. */
-export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},happenings=new Happenings(),stands=()=>[]}:Sources){
+export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},happenings=new Happenings(),stands=()=>[],fixtures=()=>[]}:Sources){
   const pool:Placed[]=[],placed:Placed[]=[],known=new Map<number,Known>()
   const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs),overhead=createOverhead({tiles:city.ground.tiles,stops,fronts,stations})
   // A phone keeps to the squares of the renderer.
@@ -175,15 +190,17 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     sound.x=dx*right.x+dy*right.y+dz*right.z
     sound.y=dx*up.x+dy*up.y+dz*up.z
     sound.z=dx*ahead.x+dy*ahead.y+dz*ahead.z
-    sound.type=sound.machine=sound.part=sound.speed=sound.power=sound.brake=sound.bend=sound.doors=sound.setts=sound.amount=sound.knocks=sound.foot=sound.long=sound.pace=sound.sand=sound.slip=sound.rough=sound.ground=sound.rattle=undefined
+    sound.type=sound.machine=sound.part=sound.speed=sound.power=sound.brake=sound.bend=sound.doors=sound.setts=sound.amount=sound.knocks=sound.foot=sound.sole=sound.deep=sound.long=sound.pace=sound.sand=sound.slip=sound.rough=sound.ground=sound.rattle=undefined
     sound.indoor=sound.other=sound.ring=false
     sound.seed=0
     return sound
   }
   const rush=createRush(city.ground.tiles,happenings.add,stands,city.layers?.bridges)
-  const trams=createTrams(bed,put,(x,y,z)=>city.ground.surface(x,z,y).kind),events=createEvents(put,survey)
+  const trams=createTrams(bed,put,(x,y,z)=>city.ground.surface(x,z,y).kind),events=createEvents(put,survey,createDoors(city.ground.tiles,fronts))
   let midnight:ReturnType<typeof createMidnightEars>|undefined,claps:ReturnType<typeof createThunderEars>|undefined
-  const cars:Traffic[]=[],near:Walker[]=[],cast:Heard[]=[]
+  const cars:Traffic[]=[],near:Walker[]=[],walkers:Walker[]=[],rest={walk:0,near:0,tyres:0}
+  let hung:readonly Fixture[]=[],sought=-1,wetness=0
+  const cast:Heard[]=[]
 
   /** How rough the ground is where somebody rolls, looked up a few times in a second. */
   function rough(row:Known,{id,x,y,z}:Spot&{id:number}){
@@ -197,6 +214,14 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
   function traffic({dt,season,weather}:Hearing){
     const wet=weather==='rain'
     nearest(life.roadUsers??[],ROAD,CARS,cars)
+    rest.tyres=0
+    let rolls=0
+    for(const a of life.roadUsers??[]){
+      const d2=(a.x-eye.x)**2+(a.z-eye.z)**2
+      if(a.kind!=='cycle'&&d2<(2*ROAD)**2&&!cars.includes(a))rolls+=(a.speed/11)**3/d2
+    }
+    // Houses hide most of them.
+    rest.tyres=TYRES*Math.sqrt(rolls)
     for(const a of cars){
       const sound=put('road',a.id,a.x,a.y+.5,a.z),cycle=a.kind==='cycle'
       sound.type=cycle?'cycle':season==='winter'&&clearsSnow(a)?'plough':a.type
@@ -206,6 +231,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       sound.seed=a.id
       const row=remember(sound.id)
       sound.setts=rough(row,a)
+      if(!cycle&&wetness>.1&&Math.hypot(sound.x,sound.z)<45)sound.deep=puddle(a.x-Math.sin(a.yaw)*1.3+Math.cos(a.yaw)*.75,a.z-Math.cos(a.yaw)*1.3-Math.sin(a.yaw)*.75,wetness)
       // Two cars of three have studs in their tyres. Buses and lorries have none.
       if(season==='winter'&&(a.type==='car'||a.type==='van'))sound.amount=a.id%3?1:0
       if(!cycle)continue
@@ -234,23 +260,44 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     if(drawn===undefined||row.still>UNSEEN)return Math.floor(row.way/STRIDE)!==before
     return was!==undefined&&drawn===was+1
   }
-  function people({dt}:Hearing){
-    nearest(life.people??[],TALK,10,near)
-    let feet=0,talks=0
-    for(const [i,a] of near.entries()){
+  /** What lies under somebody, looked up a few times in a second. */
+  function under(row:Known,{id,x,y,z}:Spot&{id:number}){
+    if(!row.floor||row.paved<time){
+      row.floor=floorOf(city.ground.surface(x,z,y).kind)
+      row.paved=time+AGAIN*(1+.5*(id%5)/5)
+    }
+    return row.floor
+  }
+  /** What the drawn shoes of a walker have under them. */
+  function soleOf(row:Known,{id,officer,robe}:Walker,{season,weather}:Hearing):Sole{
+    if(row.sole)return row.sole
+    const {shoes,form,bottom}=lookOf(id,season,{proportions:true,rain:weather==='rain',officer,robe})
+    // Of the low shoes of women every other pair has a heel that one hears.
+    return row.sole=shoes==='shoes'?form>.5&&(id%2===0||bottom==='midi'||bottom==='skirt')?'heel':'leather':shoes==='boots'?'boot':shoes==='sneakers'?'rubber':'bare'
+  }
+  /** Everybody who walks: the nearest one by one, and how many more there are. In an empty street one hears a single pair of shoes from far away. */
+  function feet(now:Hearing){
+    const {dt}=now,all=life.people??[]
+    walkers.length=0
+    for(const a of all)if(a.speed>.3&&a.pose!=='cycle'&&!a.aboard&&Math.abs(a.y-eye.y)<9&&(a.x-eye.x)**2+(a.z-eye.z)**2<STREET**2)walkers.push(a)
+    walkers.sort((a,b)=>(a.x-eye.x)**2+(a.z-eye.z)**2-(b.x-eye.x)**2-(b.z-eye.z)**2)
+    const reach=walkers.length<=LONELY&&!initialLevel.compact?STREET:FEET
+    let steps=0,walk=0,energy=0
+    for(const a of walkers){
       const d=Math.hypot(a.x-eye.x,a.z-eye.z)
-      if(d<.6||a.pose==='cycle'||a.aboard)continue
-      if(a.speed>.3&&d<FEET&&feet<PEOPLE){
-        const sound=put('steps',a.id,a.x,a.y,a.z,false),row=remember(sound.id)
-        feet++
-        const step=onStep(a)
-        sound.type=step?'wood':floor
+      if(d<.6)continue
+      if(d<reach&&steps<PEOPLE){
+        const sound=put('steps',a.id,a.x,a.y,a.z,reach===STREET),row=remember(sound.id)
+        steps++
+        sound.type=onStep(a)?'wood':under(row,a)
         // Nobody walks in a wheelchair.
         if(a.aid!=='chair'&&lands(row,a,dt)){
           sound.foot=a.speed>2.2?1:0
+          sound.deep=wetness>.1&&sound.type!=='hall'?puddle(a.x,a.z,wetness):0
           // The stick comes down with every other foot.
           if(a.aid==='stick'&&(row.stick=!row.stick))happenings.add('stick',a,.8)
         }
+        sound.sole=soleOf(row,a,now)
         if(a.aid==='pram'||a.aid==='chair'||a.cityBike==='pushing'){
           const wheels=put('road',PUSHED+a.id,a.x-Math.sin(a.yaw)*.6,a.y+.2,a.z-Math.cos(a.yaw)*.6,false)
           wheels.type=a.aid==='pram'||a.aid==='chair'?a.aid:'cycle'
@@ -258,10 +305,25 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
           wheels.seed=3*a.id
           wheels.setts=rough(remember(wheels.id),a)
         }
-      }
+      }else{walk++;energy+=1/Math.max(9,d*d)}
+    }
+    rest.walk=walk
+    rest.near=walk?Math.sqrt(energy/walk):0
+  }
+  function people(){
+    nearest(life.people??[],TALK,10,near)
+    let talks=0
+    for(const [i,a] of near.entries()){
+      const d=Math.hypot(a.x-eye.x,a.z-eye.z)
+      if(d<.6||a.pose==='cycle'||a.aboard)continue
       // Two who stand or walk together have something to say to each other, or they are silent in good company.
       const other=near.find((b,j)=>j>i&&(b.x-a.x)**2+(b.z-a.z)**2<2.2&&Math.abs(b.speed-a.speed)<.4)
       if(!other||talks>1||(a.id+other.id)%5>2)continue
+      // Whoever only passes somebody has nothing to say.
+      const key=Math.min(a.id,other.id)*4096+Math.max(a.id,other.id)%4096,known=company.get(key),pair=known&&known.last>time-1?known:{from:time,last:time}
+      pair.last=time
+      company.set(key,pair)
+      if(time-pair.from<TOGETHER&&time>TOGETHER)continue
       talks++
       for(const [k,who] of [a,other].entries()){
         const sound=put('talk',who.id,who.x,who.y+1.5,who.z)
@@ -363,6 +425,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     sound.gain*=hour<6.5||hour>=22?.45:1
   }
   const rung=new Map<string,number>()
+  /** Who has been beside whom, and since when. */
+  const company=new Map<number,{from:number;last:number}>()
   /** A driver rings for whoever walks in the way. */
   function warned(own:string|undefined){
     for(const [uid,at] of rung)if(at<time-PATIENT)rung.delete(uid)
@@ -410,7 +474,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(inside&&!aboard)enclose(sound,own?FLOOR:shell)
     }
   }
-  function nature({season,watery,water,weather,fall,thunder}:Hearing){
+  function nature({season,watery,water,weather,fall,thunder,wind=0}:Hearing){
     // Before a thunderstorm no bird sings.
     if(thunder&&thunder.plan.hushed(thunder.t,eye.x,eye.z))animals.length=0
     else nearest(life.wildlife.visible,WILD,ANIMALS,animals)
@@ -427,18 +491,45 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       // The nearest square of water is 12 m wide, and the waves break at its edge.
       if(d<70)put('shore',1,water.x+dx/Math.max(d,1)*6,water.y,water.z+dz/Math.max(d,1)*6,false)
     }
-    let vents=0,pipes=0
-    for(const {x,y,z,id,roll} of survey.spots){
-      if(roll<.035&&vents<2){
-        vents++
-        const sound=put('vent',id,x,y+1.6,z,false)
-        sound.seed=id
-      }else if(roll>.8&&pipes<2&&(weather==='rain'||season==='spring'&&roll>.95)){
-        pipes++
-        const sound=put('gutter',id,x,y-1.3,z,false)
-        sound.seed=id
-        sound.amount=weather==='rain'?.35+.65*fall:.12
+    if(time-sought>LOOK){
+      sought=time
+      hung=fixtures(eye)
+    }
+    let vents=0,pipes=0,poles=0,well:Fixture|undefined,near=DRAIN**2
+    for(const {x,y,z,id,roll} of survey.spots)if(roll<.035&&vents<1){
+      vents++
+      put('vent',id,x,y+1.6,z,false).seed=id
+    }
+    // Water runs for as long as it rains, and drips from the roofs while the street is wet or the snow on them melts.
+    const flow=weather==='rain'?.35+.65*fall:season==='winter'?0:.09*wetness
+    if(flow>.01)for(const one of hung){
+      const {kind,x,y,z}=one
+      if(kind==='drain'){
+        const d=(x-eye.x)**2+(z-eye.z)**2
+        if(d<near){near=d;well=one}
+        continue
       }
+      if(kind!=='pipe'||pipes>=DRIPPING||(x-eye.x)**2+(z-eye.z)**2>PIPES**2)continue
+      const id=roll(x*10,z*10,6)*1e6|0
+      // Not every pipe has something left after the rain.
+      if(weather!=='rain'&&id%3===0)continue
+      pipes++
+      const sound=put('gutter',id,x,y,z,false)
+      sound.type='pipe'
+      sound.seed=id%997
+      sound.amount=flow
+    }
+    if(well){
+      const {x,y,z}=well,id=roll(x*10,z*10,8)*1e6|0,sound=put('gutter',1e7+id,x,y-.3,z,false)
+      sound.type='drain'
+      sound.seed=id%997
+      sound.amount=flow
+    }
+    if(wind>FLIES)for(const {kind,flies,x,y,z} of hung)if(kind==='pole'&&flies&&!poles&&(x-eye.x)**2+(z-eye.z)**2<PIPES**2){
+      poles++
+      const sound=put('thing',roll(x*10,z*10,7)*1e6|0,x,y,z,false)
+      sound.type='pole'
+      sound.pace=wind
     }
   }
   const animals:Animals[number][]=[]
@@ -452,7 +543,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
 
   return {
     /** Everything that there is to hear now. Only until the next call. */
-    listen(now:Hearing):Pick<SoundFrame,'placed'|'room'|'floor'|'wind'|'rockets'>{
+    listen(now:Hearing):Pick<SoundFrame,'placed'|'room'|'floor'|'wind'|'rockets'|'rest'>{
       const {game,camera:{matrixWorld:{elements:e}},dt,view,doors,below,hall,season,hour,weather,density,watery,work,train}=now
       Object.assign(eye,{x:e[12],y:e[13],z:e[14]})
       Object.assign(right,{x:e[0],y:e[1],z:e[2]})
@@ -461,6 +552,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       time+=dt
       pace=dt
       placed.length=0
+      rest.walk=rest.near=rest.tyres=0
+      wetness=now.wet??Number(weather==='rain')
       roofs.renew()
       const leafy=season==='winter'?.12:season==='autumn'?.6:1,inside=view==='cab'||view==='saloon',deep=below>.5,moved=Math.hypot(eye.x-from.x,eye.y-from.y,eye.z-from.z)
       shell=shellOf(view,doors)
@@ -502,6 +595,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       }
       if(time-swept>10){
         swept=time
+        for(const [key,{last}] of company)if(last<time-10)company.delete(key)
         for(const [id,{due,ring}] of known)if(due<time-10&&ring<time)known.delete(id)
       }
       cast.length=0
@@ -528,7 +622,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(!deep)riders(now)
       if(!deep){
         traffic(now)
-        people(now)
+        feet(now)
+        people()
         crowds(dt)
         cases()
         if(!inside||doors>.3)nature(now)
@@ -537,7 +632,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
           takeOffs()
           crossings(now)
         }
-        if(!hall)events({eye,dt,hour,season,wet:weather==='rain'||weather==='snow',density,watery,clock:game.clock})
+        if(!hall)events({eye,dt,hour,season,wet:weather==='rain'||weather==='snow',density,watery,clock:game.clock,wind:now.wind??0,ahead,fixtures:hung})
         for(const {x,y,z,id,roll} of survey.parked)if((roll*97+game.clock/240)%1<.04){
           // Somebody only wants to carry something in.
           const sound=put('road',5e6+id,x,y,z)
@@ -572,7 +667,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       }
       happened(inside)
       // Houses all around take half of the wind.
-      return {rockets,placed,room:survey.room,floor,wind:(now.wind??0)*(1-.5*survey.closed)}
+      return {rockets,placed,rest,room:survey.room,floor,wind:(now.wind??0)*(1-.5*survey.closed)}
     },
   }
   type Animals=Neighbours['wildlife']['visible']
