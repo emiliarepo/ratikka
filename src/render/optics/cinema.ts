@@ -44,7 +44,7 @@ export const HUB=1.32
 export const cinemaUniforms=()=>({
   motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
   // Blade: seconds into its round, seconds from side to side and back, middle angle, kind. Pane: foot, slope, half width, eye height.
-  blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),beside:number(),/** 1 in a car that works out all of its own light. */housed:number(),/** How far a roof covers a stop of the Metro at the eye. Its lamps are in its paint. */roofed:number(),/** The same, but nothing deep down, where the eye is used to lamps. */shallow:number(),wetGlass:number(),seconds:number(),aspect:number(1),
+  blade:four(),pane:four(),/** How far the end of its arm has to go back to the last picture, the distance of the blade from the middle, and 1 over the height of the arm. For a blade that turns, only the angle. */went:four(),bladeArm:four(),lastClip:matrix(),smear:number(),beside:number(),/** 1 in a car that works out all of its own light. */housed:number(),/** How far a roof covers a stop of the Metro at the eye. Its lamps are in its paint. */roofed:number(),/** The same, but nothing deep down, where the eye is used to lamps. */shallow:number(),wetGlass:number(),seconds:number(),aspect:number(1),
   // Seconds from one round of the blade to the next, and how many there have been.
   rounds:pair(1),
   // How far water has run down the windscreen and the windows, in steps of a runner, and how fast the car goes.
@@ -247,9 +247,29 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
   return raindrops
 }
 
+/** The angle of the arms at so many seconds into a round, for a blade that stays upright. */
+export const swing=(kind:number,now:number)=>{
+  if(kind===2)return .76*Math.cos(Math.min(1,now/1.6)*TURN)
+  const {middle,turn}=pairOfBlades()
+  return middle+turn*Math.cos(Math.min(1,now/1.52)*TURN)
+}
+/** Where this place on a wiper was in the last picture, as seen from the eye now. The car stands still in this, and only the wiper has moved. */
+export const wiperBefore=(p:V3,{blade,pane,bladeArm,went,carLocal}:CinemaUniforms)=>{
+  const q=carLocal.mul(vec4(p,1)).xyz.toVar(),back=vec3(0).toVar()
+  If(blade.w.greaterThan(2.5).and(blade.w.lessThan(3.5)),()=>{
+    const d=q.xy.sub(bladeArm.xy).toVar(),c=cos(went.x),s=sin(went.x)
+    back.assign(vec3(d.x.mul(c).sub(d.y.mul(s)).sub(d.x),d.x.mul(s).add(d.y.mul(c)).sub(d.y),0))
+  }).Else(()=>{
+    const pair=blade.w.lessThan(1.5),single=blade.w.lessThan(2.5),side=select(pair,sign(q.x),1).toVar(),bulge=select(pair,.196,select(single,.156,0))
+    // The whole blade goes as far as the end of its arm, and the foot of the arm stays.
+    const share=select(abs(q.x.mul(side).sub(went.z)).lessThan(.02),1,clamp(q.y.sub(select(pair,HUB+.02,select(single,1.375,bladeArm.y))).mul(went.w),0,1)).toVar()
+    const x=went.x.mul(side).mul(share).toVar(),y=went.y.mul(share).toVar()
+    back.assign(vec3(x,y,pane.y.mul(y).add(bulge.mul(x).mul(q.x.mul(2).add(x)))))
+  })
+  // A row before the matrix turns it the other way round, from the car to the eye.
+  return p.add((vec4(back,0).mul(carLocal) as unknown as Node<'vec4'>).xyz)
+}
 /** Is this the wiper before the driver? `p` is seen from the eye. It lies close before the glass, which bulges towards the street, and between the pillars. */
-export const onWiper=(p:V3,cinema:CinemaUniforms)=>cinema.blade.x.lessThan(cinema.blade.y).and(wiperAt(p,cinema))
-/** Is it part of a wiper, moving or not? */
 export const wiperAt=(p:V3,{blade,pane,carLocal}:CinemaUniforms)=>{
   const q=carLocal.mul(vec4(p,1)).xyz.toVar(),before=pane.x.add(pane.y.mul(q.y.sub(.97))).sub(q.z).toVar()
   return blade.w.greaterThan(.5).and(p.z.greaterThan(-3)).and(abs(q.x).lessThan(1)).and(before.lessThan(.09)).and(before.greaterThan(q.x.mul(q.x).mul(-.22).sub(.01)))
@@ -433,6 +453,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
 
   /** The blade before the driver is on its way over the glass. */
   let wipes=false
+  /** Where its arm stood in the last picture. */
+  let stood=0,whose:T.Object3D|undefined
   // Follow the wiper the vehicle already draws.
   function follow(c:Cabin){
     if(c.car!==car){
@@ -445,12 +467,19 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     // The car may have moved since the last picture.
     arm.parent.updateWorldMatrix(true,false)
     carLocal.copy(arm.parent.matrixWorld).invert().multiply(cameraWorld)
-    const {since,every,gap,count}=turns
+    const {since,every,gap,count}=turns,blades=arm
     /** `sweep` is how many seconds of a round the blade moves. */
     const round=(sweep:number,middle:number,kind:number)=>{
       // A blade at rest crossed the glass in its last round, a moving one also in the round before.
       const now=Math.min(since,LONG)
       blade.set(now,sweep,middle,kind)
+      const angle=kind===3?blades.rotation.z:swing(kind,now),old=whose===blades?stood:angle,long=kind===2?.96:pairOfBlades().arm
+      stood=angle
+      whose=blades
+      const upright:unknown=blades.userData.upright
+      if(typeof upright==='number')u.went.value.set(upright*(Math.sin(angle)-Math.sin(old)),upright*(Math.cos(old)-Math.cos(angle)),blades.position.x-upright*Math.sin(angle),1/(upright*Math.cos(angle)))
+      else if(kind===3)u.went.value.set(old-angle,0,0,0)
+      else u.went.value.set(long*(Math.sin(old)-Math.sin(angle)),long*(Math.cos(old)-Math.cos(angle)),(kind===2?0:hubs())+long*Math.sin(angle),1/(long*Math.cos(angle)))
       wipes=since<sweep
       rounds.set(since<sweep?Math.min(gap,LONG):now+1,count%128)
     }
