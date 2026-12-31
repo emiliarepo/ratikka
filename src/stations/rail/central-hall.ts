@@ -1,43 +1,43 @@
 import {BufferAttribute,CanvasTexture,Color,DoubleSide,MeshBasicMaterial,SRGBColorSpace,type Group,type Material,type MeshBasicMaterial as Lit} from 'three'
 import type {Lamp} from '../../render/optics/lamps.js'
-import {Batch,group,paint,xyz,type Ink,type Point} from '../../render/mesh.js'
+import {Batch,group,paint,type Ink,type Point} from '../../render/mesh.js'
 import {doorRow} from '../../town/landmarks/asema/door-leaf.js'
 import {doorBays,openBays,railFrontage} from '../../town/landmarks/asema/hall-frontage.js'
 import type {Deck} from '../../town/ground/spatial.js'
-import {departureBoard as board,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,lobbies,lobby,outdoors,rooms,screens,sheltered,stalls,well,
+import {departureBoard as board,dining,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,hallShops,hallWorld,lobbies,lobby,outdoors,rooms,screens,sheltered,stalls,well,westWay,westWays,
   type Area,type Stall} from '../../town/landmarks/asema/hall-plan.js'
+import {inWing,overUnderpass} from '../../town/landmarks/asema/wing-plan.js'
+import {shopRooms,type Trade} from '../parts/passage/shops.js'
+import {Batch as Panels} from '../parts/platforms/frame.js'
+import type {Steps} from '../../core/works.js'
 import {terminalPlatforms} from './berths.js'
 import {HALL_HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departures} from './departures.js'
-import type {Work} from './ground-cuts.js'
-import {finish} from './ground-cuts.js'
 import {initialLevel} from '../../render/levels.js'
 import {roomLight} from '../../render/room-light.js'
 import {stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
 import {wideShow} from '../../town/adverts/wide-show.js'
 import {slabs,stationPrint} from './slabs.js'
+import * as has from './hall-furniture.js'
+import {Printed,at,fit,yard,type Box,type Facing} from './hall-kit.js'
+import {westWing} from './west-wing.js'
 import {StationBatch,glowing} from './station-batch.js'
-
-const yard={x:-200,y:0,z:-100,tx:-Math.sin(.052),tz:-Math.cos(.052)}
-const at=(u:number,v:number,h:number):Point=>xyz(yard,u,h,-v)
 
 const plaster=0xe7dabe,moulding=0xefe0b8,rib=0xcdb886,tile=0x2d342d,brick=0x58402f,beam=0xd9caa2,wood=0x4a2f1f,oak=0x7a4f2e
 const brass=0xb08a4c,bronze=0x3f352b,steel=0x2b3033,granite=0x7c4338,mat=0x2f3131,blue=0x14305c
 const amber=0xf0c877,warm=0xf5dcae
 /** Metres between the walls and under the roofs of the halls. */
-const SPRING=12.6,RISE=10,LONG=14.2,WEST=17.5,EAST=9.2,ARCH=9,PASSAGE=7.2,LOBBY=7.6,TILE=9.6
+const SPRING=12.6,RISE=10,LONG=14.2,WEST=17.5,EAST=9.2,ARCH=9,LOBBY=7.6,TILE=9.6
 
-type Box=readonly [x:number,y:number,width:number,height:number]
-type Facing='north'|'south'|'east'|'west'
 // Trades are ours. The real shops change, and their names are trademarks.
-const shops:readonly (readonly [name:string,ink:string,goods:number])[]=[
-  ['KUKAT · BLOMMOR','#b9e0a5',0x6b9c5c],['LEHDET · TIDNINGAR','#f6d85c',0xc9a83e],['KAHVILA · KAFÉ','#f0cf8c',0x8c5b36],
-  ['LEIPOMO · BAGERI','#f6e4bd',0xbb7d4c],['KIRJAT · BÖCKER','#a9cfee',0x3f688c],['EVÄÄT · MATSÄCK','#ffb387',0xb35a38],
-  ['LOUNASBAARI · LUNCHBAR','#f0cf8c',0x7b4a2c],['KIOSKI · KIOSK','#f6d85c',0x4d6f55]
-]
-const signs=['↑  Junat · Tåg · Trains  1–19','↑  Raiteet · Spår  10–19','↑  Raiteet · Spår  5–9','↑  Raiteet · Spår  1–4',
+const counters=[['LOUNASBAARI · LUNCHBAR','#f0cf8c',0x7b4a2c],['KIOSKI · KIOSK','#f6d85c',0x4d6f55]] as const
+const NORTH:readonly (readonly [string,Trade,number])[]=[['Kukka ennen lähtöä','flowers',0x4d7a52],['Lehti ja evästauko','kiosk',0xb8382f],['Kahvila Lähtölaituri','cafe',0x5a3b2a],
+  ['Pullapysäkki','bakery',0xa8662f],['Matkalukemista','phones',0x35577d],['Eväskori','grocer',0x3f7a48]]
+const SOUTH:Record<number,readonly [string,Trade,number]>={0:['Mehuasema','juice',0xc97a26],1:['Karkkivaunu','sweets',0x8a3560],2:['Lämmin sämpylä','bakery',0x7a4a2c],
+  3:['Nuudeliraide','sushi',0x8c3a2c],4:['Hajuvesi ja huivi','beauty',0x5c4a63],5:['Kahvi mukaan','cafe',0x3d5a4c]}
+const signs=['←  WC · Lokerot · Lockers      ↑  Trains  1–19','↑  Raiteet · Spår  10–19','↑  Raiteet · Spår  5–9','↑  Raiteet · Spår  1–4',
   '←  Asema-aukio · Stationsplatsen','Rautatientori · Järnvägstorget  →','↑  Kaivokatu · Brunnsgatan   Metro  ↓','Kauppakuja · Butiksgränden',
-  'Ravintola · Restaurang','Lipunmyynti · Biljetter'] as const
-const SIGN=48,NAMES=HALL_HIGH+ROW,SIGNS=NAMES+SIGN*4,HEIGHT=SIGNS+SIGN*5
+  'Ravintola Hidas Juna','Ravintola Vaaran Laella'] as const
+const SIGN=48,NAMES=HALL_HIGH+ROW,SIGNS=NAMES+SIGN,HEIGHT=SIGNS+SIGN*5
 const signCell=(i:number):Box=>[i%2*WIDE/2,SIGNS+Math.floor(i/2)*SIGN,WIDE/2,SIGN]
 const shopCell=(i:number):Box=>[i%2*WIDE/2,NAMES+Math.floor(i/2)*SIGN,WIDE/2,SIGN]
 
@@ -52,7 +52,7 @@ function writing(){
     c.fillStyle=ink;c.font='600 '+size+'px Arial';c.textAlign='center'
     c.fillText(text,x+w/2,y+h/2+size*.36,w-20)
   }
-  shops.forEach(([name,ink],i)=>line(name,shopCell(i),'#1b1512',ink))
+  counters.forEach(([name,ink],i)=>line(name,shopCell(i),'#1b1512',ink))
   signs.forEach((text,i)=>line(text,signCell(i),'#14305c','#ffffff'))
   const map=stationPrint(canvas)
   return {map,draw(trains:Parameters<typeof drawHallBoard>[1],clock:number){
@@ -82,20 +82,6 @@ function ribbed(){
   return map
 }
 
-/** A batch whose corners carry places in a picture. */
-class Printed extends Batch {
-  readonly uv:number[]=[]
-  sheet(corners:readonly [Point,Point,Point,Point],uv:readonly number[],ink:Ink=0xffffff){
-    this.quad(...corners,ink)
-    this.uv.push(...uv)
-  }
-  hang(root:Group,material:Material,name:string){
-    const mesh=this.add(root,material,name)
-    mesh?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(this.uv),2))
-    return mesh
-  }
-}
-
 /** Halls of this many metres round the eye are drawn, and built a little earlier. */
 const SEEN=120,EARLY=240,AT_ONCE=25
 const STEP=1.2
@@ -104,15 +90,15 @@ const SOFT=.15
 
 /** The entrance hall and the long hall of Helsinki Central with their kiosks, signs and lobbies. */
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
-  const root=group('Helsingin päärautatieaseman hallit'),m=new StationBatch(),disposables:{dispose():void}[]=[]
-  let job:Work<void>|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
+  const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),disposables:{dispose():void}[]=[]
+  let job:Steps|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
   let reflected:Group['children']=[]
   disposables.push(pane)
   const platforms=terminalPlatforms(routes as Parameters<typeof terminalPlatforms>[0])
 
-  function* build():Work<void>{
-    const print=new Printed(),adverts=new Printed(),floor=new Printed(),red=new Batch(),vault=new Printed(),light=new Batch(),shine=new Batch()
+  function* build():Steps{
+    const glass=new Batch(),print=new Printed(),adverts=new Printed(),floor=new Printed(),red=new Batch(),vault=new Printed(),light=new Batch(),shine=new Batch()
     text=writing()
     show=wideShow()
     const height=HEIGHT
@@ -181,13 +167,13 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     pave(floor,rooms.arch)
     pave(floor,rooms.long)
     pave(floor,{...rooms.east,u1:6.15})
-    pave(floor,rooms.passage,0x8b8782)
-    pave(floor,rooms.corner,0x8b8782)
     pave(red,{...rooms.west,u0:-103.96},0x84483d)
     for(const u of lobbies)pave(red,{u0:u-lobby.half,u1:u+lobby.half,v0:lobby.front-.2,v1:lobby.back},mat)
     // Lines of red granite divide the grey stone. Grey bands cross the red terrazzo of the west end.
-    for(const v of [-42.9,-49.3])pave(red,{u0:-82,u1:-13,v0:v-.11,v1:v+.11},granite,.008)
-    for(let u=-79;u<-13;u+=6)pave(red,{u0:u-.11,u1:u+.11,v0:-49.19,v1:-43.01},granite,.008)
+    // A grid of red-brown terrazzo lies between the slabs of the long hall.
+    const long=rooms.long
+    for(let u=long.u0+.05;u<long.u1;u+=2.4)pave(red,{u0:u,u1:u+.2,v0:long.v0,v1:long.v1},0x6a4236,.006)
+    for(let v=long.v0+1.2;v<long.v1;v+=2.4)pave(red,{u0:long.u0,u1:long.u1,v0:v,v1:v+.2},0x6a4236,.007)
     for(const v of [-15.6,-34.6])pave(red,{u0:hall.u0+1,u1:hall.u1-1,v0:v-.11,v1:v+.11},granite,.008)
     for(const u of [-52.6,-42.4])pave(red,{u0:u-.11,u1:u+.11,v0:-34.49,v1:-15.71},granite,.008)
     for(let i=0;i<6;i++){
@@ -258,31 +244,49 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     // Side walls: tiles below, pilasters above, a glazed arch to the restaurant and one to the ticket hall.
     for(const side of [-1,1]){
       const u=side<0?hall.u0:hall.u1,inner=(d:number)=>u-side*d,facing:Facing=side<0?'east':'west'
-      wall(u,hall.v1,u,hall.v0,F,SPRING+.02,plaster)
-      box(inner(.04),(hall.v0+hall.v1)/2,F+.95,.08,hall.v1-hall.v0,1.9,tile)
-      box(inner(.06),(hall.v0+hall.v1)/2,F+1.94,.13,hall.v1-hall.v0,.1,moulding)
+      const {at:way,arch:round,half:door}=dining,room=side<0?rooms.westDining.u1:rooms.eastDining.u0,crown=(x:number)=>F+2.7+4.4*Math.sqrt(Math.max(0,1-(x/round)**2))
+      for(const line of [u,room])wall(line,hall.v1,line,hall.v0,F,SPRING+.02,plaster,[{from:hall.v1-way-round,to:hall.v1-way+round,low:F,high:x=>crown(x-hall.v1+way)}],.5)
+      for(const [a,b] of [[hall.v1,way+round],[way-round,hall.v0]]){
+        box(inner(.04),(a+b)/2,F+.95,.08,a-b,1.9,tile)
+        box(inner(.06),(a+b)/2,F+1.94,.13,a-b,.1,moulding)
+      }
+      // The lining of the niche, and a screen of oak and glass in it with an open doorway.
+      const screen=(u+room)/2
+      for(let i=0;i<16;i++){
+        const a=-round+i*round/8,b=a+round/8
+        m.quad(at(u,way+a,crown(a)),at(u,way+b,crown(b)),at(room,way+b,crown(b)),at(room,way+a,crown(a)),moulding)
+        m.beam(at(inner(.05),way+a,crown(a)+.1),at(inner(.05),way+b,crown(b)+.1),.12,.26,oak)
+        m.beam(at(screen,way+a,crown(a)-.08),at(screen,way+b,crown(b)-.08),.16,.16,wood)
+      }
+      for(const s of [-1,1]){
+        m.quad(at(u,way+s*round,F),at(room,way+s*round,F),at(room,way+s*round,F+2.7),at(u,way+s*round,F+2.7),moulding)
+        hard(screen,way+s*(door+.08),F+1.4,.2,.16,2.8,wood)
+        for(let k=1;k<=3;k++){const x=door+.08+k*(round-door-.1)/3;box(screen,way+s*x,(F+crown(x))/2,.1,.09,crown(x)-F-.05,wood)}
+        hard(screen,way+s*(door+round)/2,F+.42,.14,round-door,.84,oak)
+        for(let k=0;k<5;k++)box(screen,way+s*(door+.35+k*.62),F+.44,.17,.44,.56,wood)
+        for(const h of [F+.88,F+2.02])box(screen,way+s*(door+round)/2,h,.16,round-door,.09,wood)
+      }
+      box(screen,way,F+2.84,.2,round*2,.16,wood)
+      for(const x of [-1.6,0,1.6])box(screen,way+x,(F+2.84+crown(x))/2,.08,.07,crown(x)-F-2.9,wood)
+      for(const h of [F+4.2,F+5.6]){const w=round*Math.sqrt(Math.max(0,1-((h-F-2.7)/4.4)**2));box(screen,way,h,.08,w*2,.07,wood)}
+      sheet(glass,screen,way-round,screen,way-door,F+.9,F+2.8,0xc9dde0);sheet(glass,screen,way+door,screen,way+round,F+.9,F+2.8,0xc9dde0)
+      pave(red,{u0:Math.min(u,room),u1:Math.max(u,room),v0:way-round,v1:way+round},0x6a5a4b,.004)
+      sign(side<0?8:9,inner(.12),way,F+3.25,3.1,facing)
       box(inner(.16),(hall.v0+hall.v1)/2,SPRING-.2,.34,hall.v1-hall.v0,.42,moulding)
       box(inner(.1),(hall.v0+hall.v1)/2,SPRING-.62,.2,hall.v1-hall.v0,.12,rib)
-      for(const v of [-2.5,-7,-15.6-6.2,-24.2,-32.8,-36.8]){
+      for(const v of [-2.5,-7,-11.2,-14.7,-25.3,-30.4]){
         box(inner(.1),v,(F+1.99+SPRING-.7)/2,.2,.9,SPRING-.7-F-1.99,moulding)
         for(const d of [-.2,.2])box(inner(.215),v+d,(F+2.4+SPRING-1)/2,.03,.12,SPRING-1.4-F-2.4,rib)
         box(inner(.17),v,SPRING-.95,.32,1.08,.26,moulding)
       }
-      const arched=(v:number,half:number,low:number,rise:number,glass:Ink,panes:number)=>{
-        const top=(x:number)=>low+rise*Math.sqrt(1-(x/half)**2*.86)
-        for(let i=0;i<12;i++){
-          const a=-half+i*half/6,b=a+half/6
-          shine.quad(at(inner(.11),v+a,F+.03),at(inner(.11),v+b,F+.03),at(inner(.11),v+b,top(b)),at(inner(.11),v+a,top(a)),glass)
-          m.beam(at(inner(.14),v+a,top(a)+.14),at(inner(.14),v+b,top(b)+.14),.22,.32,wood)
-        }
-        for(const s of [-1,1])box(inner(.15),v+s*half,(F+top(half)+.3)/2,.24,.34,top(half)+.3-F,wood)
-        for(let i=1;i<panes;i++){const x=-half+2*half*i/panes;box(inner(.15),v+x,(F+top(x))/2,.1,i%2?.07:.16,top(x)-F,wood)}
-        for(const h of [F+.5,F+2.5,low+.1])box(inner(.15),v,h,.1,half*2,h<F+1?.9:.12,wood)
+      // Square lamps of grey glass on the pilasters, radiators and plants below them.
+      for(const v of [-7,-14.7,-25.3]){
+        box(inner(.3),v,F+3.6,.2,.34,.62,steel)
+        box(inner(.32),v,F+3.6,.18,.28,.52,glowing,m.glow)
       }
-      arched(-14.4,4.1,F+3.6,2.9,side<0?0xc99a55:0xb99a68,8)
-      sign(side<0?8:9,inner(.25),-14.4,F+2.85,3.4,facing)
-      // Ticket windows glow yellow under small arches, as they did when all tickets were sold here.
-      for(const v of [-28.4])arched(v,2.1,F+2.6,1.4,amber,4)
+      for(const v of [-4.8,-9.1])has.radiator(fit(m,inner(.16),v,F,facing),1.7)
+      for(const v of [-12.9,-24.9+-.35])has.plant(fit(m,inner(.62),v,F),2.1,Math.round(-v*3+side))
+      has.bin(fit(m,inner(.45),-30.4,F,facing),'sorted')
     }
     yield
     // North wall: five tall windows over the open way to the trains.
@@ -320,41 +324,43 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     yield
 
     // ---- The long hall across the building
-    const long=rooms.long,length=long.u1-long.u0
-    const northPiers=[-81.4,-77,-72.4,-68.1,-59.5,-52.1,-43.5,-35.9,-27.3,-22.8,-18.2,-13.6]
+    const northPiers=[-81.4,-77,-72.4,-68.1,-63.8,-59.5,-55.6,-51.7,-47.8,-43.9,-40,-35.9,-31.6,-27.3,-22.8,-18.2,-13.6]
     const southPiers=[-81.4,-76.8,-72.2,-67.6,-63,-57.7,-52.4,-42.6,-37.3,-32,-27.4,-22.8,-18.2,-13.6]
-    const between=(piers:readonly number[],skip:(u:number)=>boolean)=>piers.slice(1).flatMap((b,i)=>{
-      const a=piers[i]
-      return b-a<8&&!skip((a+b)/2)?[[a+.55,b-.55] as const]:[]
-    })
-    const high=between(southPiers,()=>false)
-    const low=northPiers.slice(1).flatMap((b,i)=>Math.abs((northPiers[i]+b)/2-board.u)<1?[]:[[northPiers[i]+.55,b-.55] as const])
+    const between=(piers:readonly number[])=>piers.slice(1).map((b,i)=>[piers[i]+.5,b-.5] as const)
+    const low=between(northPiers),fascia=F+3.45
+    /** Tall windows to the entrance hall, over the arch. */
+    const tall=[-2,-1,0,1,2].map(i=>[middle+i*1.72-.62,middle+i*1.72+.62] as const)
     wall(long.u0,long.v1,long.u1,long.v1,F,LONG,plaster,[{from:arch.u0-long.u0,to:arch.u1-long.u0,low:F,high:ARCH},
-      ...high.map(([a,b])=>({from:a-long.u0,to:b-long.u0,low:9.2,high:12.9,lit:light}))])
+      ...tall.map(([a,b])=>({from:a-long.u0,to:b-long.u0,low:10,high:13.2,lit:light}))])
     wall(long.u0,long.v0,long.u1,long.v0,F,LONG,plaster,[...lobbies.map(u=>({from:u-lobby.half-long.u0,to:u+lobby.half-long.u0,low:F,high:LOBBY})),
-      ...low.map(([a,b])=>({from:a-long.u0,to:b-long.u0,low:11.45,high:13.1,lit:light}))])
-    for(const [windows,v,base,top] of [[high,long.v1-.05,9.2,12.9],[low,long.v0+.05,11.45,13.1]] as const)for(const [a,b] of windows){
-      const count=Math.round((b-a)/.9)
+      ...hallShops.map(({u0,u1})=>({from:u0-long.u0,to:u1-long.u0,low:F,high:fascia})),
+      ...low.map(([a,b])=>({from:a-long.u0,to:b-long.u0,low:10.94,high:13.3,lit:light}))])
+    for(const [windows,v,base,top] of [[tall,long.v1-.05,10,13.2],[low,long.v0+.05,10.94,13.3]] as const)for(const [a,b] of windows){
+      const count=Math.max(2,Math.round((b-a)/.9))
       for(let i=0;i<=count;i++)frame(a+(b-a)*i/count,v,(base+top)/2,.07,.1,top-base)
-      for(let h=base;h<=top+.01;h+=(top-base)/(top-base>2?4:2))frame((a+b)/2,v,h,b-a,.1,.07)
+      for(let h=base;h<=top+.01;h+=(top-base)/3)frame((a+b)/2,v,h,b-a,.1,.07)
     }
+    // Fluted pilasters stand between the tall windows, and flat panels lie in the rest of the south wall.
+    for(let i=0;i<=5;i++)for(const d of [-.13,0,.13])box(middle+(i-2.5)*1.72,long.v1-.08,11.6,.09,.14,3.4,d?rib:moulding),box(middle+(i-2.5)*1.72+d,long.v1-.05,11.6,.09,.1,3.4,moulding)
+    for(const [a,b] of between(southPiers))if(b-a<8){
+      box((a+b)/2,long.v1-.04,11,b-a,.08,3.9,rib)
+      box((a+b)/2,long.v1-.06,11,b-a-.36,.1,3.54,plaster)
+    }
+    // Dark bronze runs over the shops, and over it the dark band with the board and the screens.
+    box((long.u0+long.u1)/2,long.v0+.1,7.84,long.u1-long.u0,.24,.44,bronze)
+    box((long.u0+long.u1)/2,long.v0+.13,9.34,long.u1-long.u0,.26,2.56,0x1d1f21)
+    for(let u=long.u0+1.2;u<long.u1;u+=2.4)box(u,long.v0+.265,9.34,.02,.012,2.5,0x34373a)
+    box((long.u0+long.u1)/2,long.v0+.16,10.7,long.u1-long.u0,.32,.14,bronze)
+    for(const {u0,u1} of hallShops)for(const u of [u0,u1])box(u,long.v0+.14,(F+fascia)/2,.34,.28,fascia-F,bronze)
     yield
     for(const [piers,v,s] of [[northPiers,long.v0,1],[southPiers,long.v1,-1]] as const)for(const u of piers){
-      box(u,v+s*.13,(F+LONG-.9)/2,.86,.26,LONG-.9-F,brick)
+      const foot=s>0?10.77:F
+      box(u,v+s*.13,(foot+LONG-.9)/2,.86,.26,LONG-.9-foot,s>0?moulding:brick)
       box(u,v+s*.17,LONG-1,1.02,.36,.24,moulding)
-      box(u,v+s*.17,F+.25,.96,.34,.5,tile)
+      if(s<0)box(u,v+s*.17,F+.25,.96,.34,.5,tile)
     }
-    // Dark brick covers the lower walls between the openings.
-    const lower=(v:number,s:number,holes:readonly (readonly [number,number])[])=>{
-      let from=long.u0
-      for(const [a,b] of [...holes,[long.u1,long.u1] as const]){
-        if(a-from>.05)box((from+a)/2,v+s*.05,(F+7.9)/2,a-from,.1,7.9-F,0x6b4d38)
-        from=b
-      }
-      for(const [a,b] of holes.length?[[long.u0,long.u1]]:[])if(s>0)box((a+b)/2,v+s*.1,8.02,b-a,.2,.24,moulding)
-    }
-    lower(long.v0,1,lobbies.map(u=>[u-lobby.half,u+lobby.half] as const))
-    lower(long.v1,-1,[[arch.u0,arch.u1]])
+    // Dark brick covers the lower south wall between the openings.
+    for(const [a,b] of [[long.u0,arch.u0],[arch.u1,long.u1]])box((a+b)/2,long.v1-.05,(F+7.9)/2,b-a,.1,7.9-F,0x6b4d38)
     if(initialLevel.stations==='high'){
       // Return the granite lining around the opening without reducing
       // the clear width of the passage or obscuring the wayfinding panel.
@@ -365,10 +371,6 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
         box(edge+side*.13,long.v1-.11,F+.27,.26,.22,.54,tile)
       }
       box(middle,long.v1-.09,ARCH+.026,arch.u1-arch.u0+.52,.18,.052,bronze)
-      for(const [a,b] of high){
-        box((a+b)/2,long.v1-.18,9.12,b-a+.18,.36,.15,moulding)
-        box((a+b)/2,long.v1-.09,8.98,b-a,.18,.13,brick)
-      }
       for(const [a,b] of [[long.u0,arch.u0],[arch.u1,long.u1]]){
         box((a+b)/2,long.v1-.11,7.93,b-a,.22,.12,bronze)
         box((a+b)/2,long.v1-.1,F+.21,b-a,.21,.42,tile)
@@ -381,8 +383,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     for(let i=0;i<15;i++){
       const u=long.u0+2.3+i*4.6,v=(long.v0+long.v1)/2
       box(u,v,(LONG+11.2)/2,.04,.04,LONG-11.2,steel)
-      m.glow.post(at(u,v,10.75),.14,.24,glowing,.3,10)
-      m.glow.post(at(u,v,10.99),.3,.22,glowing,.14,10)
+      m.glow.post(at(u,v,10.62),.1,.13,glowing,.2,10)
+      m.glow.post(at(u,v,10.75),.2,.13,glowing,.1,10)
+      m.post(at(u,v,10.88),.12,.1,steel,.05,8)
       if(i%2)lamp(u,v,10.6,15,80)
     }
     // Way in from the entrance hall, seen from here.
@@ -391,8 +394,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const boardHigh=board.width*HALL_HIGH/WIDE
     box(board.u,board.v-.24,board.y,board.width+.2,.44,boardHigh+.2,steel)
     picture(board.u,board.v,board.y,board.width,boardHigh,'south',[0,0,WIDE,HALL_HIGH])
-    box(board.u,board.v-.24,board.y+boardHigh/2+.86,1.56,.44,1.56,steel)
-    picture(board.u,board.v,board.y+boardHigh/2+.86,1.4,1.4,'south',[0,HALL_HIGH,ROW,ROW])
+    box(-53.17,board.v-.24,board.y,1.56,.44,1.56,steel)
+    picture(-53.17,board.v,board.y,1.4,1.4,'south',[0,HALL_HIGH,ROW,ROW])
     for(const s of screens){
       box(s.u,s.v-.24,s.y,s.width+.14,.44,s.height+.14,steel)
       const p=(x:number,y:number)=>at(s.u+x*s.width/2,s.v,s.y+y*s.height/2)
@@ -402,7 +405,6 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     yield
 
     // ---- The lobbies: glass doors slide apart on both sides of a fixed pane
-    const glass=new Batch()
     for(const u of lobbies){
       const {half,front,back}=lobby
       for(const s of [-1,1]){
@@ -432,9 +434,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
     yield
 
-    // ---- The west end with its arched window, and the way into the shopping passage
-    const west=rooms.west,passage=rooms.passage,corner=rooms.corner,centre=-44.84
-    const westDoors=doors.filter(d=>d.id.startsWith('west')),eastDoors=doors.filter(d=>d.id.startsWith('east'))
+    // ---- The west end with its arched window, and the way into the shopping hallway
+    const west=rooms.west,passage=rooms.post,centre=-44.84
+    const westDoors=doors.filter(d=>d.id.startsWith('west-')),eastDoors=doors.filter(d=>d.id.startsWith('east-'))
     const westSky=(x:number)=>10.72+Math.sqrt(Math.max(0,5.4**2-(x-(centre-west.v0))**2))
     wall(west.u0,west.v0,west.u0,west.v1,3.8,WEST,plaster,[
       ...westDoors.map(d=>({from:d.at-d.half-west.v0,to:d.at+d.half-west.v0,low:3.8,high:6.9})),
@@ -456,13 +458,15 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       for(const s of [-1,1])for(let k=0;k<3;k++)box(west.u0+.11,v+s*.45,5+k*.75,.03,.6,.5,amber,shine)
     }
     sign(4,west.u0+.2,centre,7.45,5,'east')
-    wall(west.u0,west.v0,west.u1,west.v0,3.8,WEST,plaster,[{from:passage.u0-west.u0,to:passage.u1-west.u0,low:3.8,high:PASSAGE}])
+    wall(west.u0,west.v0,west.u1,west.v0,3.8,WEST,plaster,[{from:passage.u0-west.u0,to:passage.u1-west.u0,low:3.8,high:8.35}])
     wall(west.u0,west.v1,west.u1,west.v1,3.8,WEST,plaster)
     for(const [a,b,v,s] of [[west.u0,passage.u0,west.v0,1],[passage.u1,west.u1,west.v0,1],[west.u0,west.u1,west.v1,-1]] as const)
       box((a+b)/2,v+s*.04,4.95,b-a,.08,2,tile)
     for(const [v,s] of [[west.v0,1],[west.v1,-1]] as const){
-      for(const u of [-103.1,-97.2,-92.4,-86.1,-82.8])if(u> -100||s<0||u< -103)
-        box(u,v+s*.12,(6+WEST-1.6)/2,.8,.24,WEST-1.6-6,moulding)
+      for(const u of [-103.1,-97.2,-92.4,-86.1,-82.8])if(u> -100||s<0||u< -103){
+        const foot=s>0&&u>passage.u0-.5&&u<passage.u1+.5?9.5:6
+        box(u,v+s*.12,(foot+WEST-1.6)/2,.8,.24,WEST-1.6-foot,moulding)
+      }
       box((west.u0+west.u1)/2,v+s*.18,WEST-1.45,west.u1-west.u0,.36,.4,moulding)
       box((west.u0+west.u1)/2,v+s*.1,9.4,west.u1-west.u0,.2,.24,moulding)
       // Blind windows between the pilasters, as the hall is lit from its ends.
@@ -473,8 +477,20 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       }
     }
     // The lintels and side pieces where the halls of different heights and widths meet.
-    wall(west.u1,west.v0,west.u1,west.v1,F,WEST,plaster,[{from:0,to:long.v1-west.v0,low:F,high:12.2}])
-    wall(long.u0,long.v0,long.u0,west.v0,F,LONG,plaster)
+    // Three doorways under three tall windows lead to the long hall.
+    const through=(v0:number,v1:number,low:number,high:number)=>(low<F+3?hard:box)(west.u1,(v0+v1)/2,(low+high)/2,.4,v1-v0,high-low,plaster)
+    for(const [half,low,high] of [[westWay,F-.1,F+3.35],[1.15,8.7,12.9]] as const){
+      const edges=[long.v0,...westWays.flatMap(v=>[v-half,v+half]),west.v1]
+      for(let i=0;i<edges.length;i+=2)through(edges[i],edges[i+1],low,high)
+    }
+    through(long.v0,west.v1,F+3.35,8.7);through(long.v0,west.v1,12.9,WEST)
+    for(const v of westWays){
+      for(const s of [-1,1])box(west.u1,v+s*(westWay-.03),F+1.65,.5,.1,3.3,wood)
+      box(west.u1,v,F+3.36,.52,westWay*2+.3,.2,wood)
+      for(const h of [8.7,10.1,11.5,12.9])box(west.u1,v,h,.12,2.3,.08,bronze)
+      for(const d of [-1.15,-.38,.38,1.15])box(west.u1,v+d,10.8,.12,.07,4.2,bronze)
+      for(const s of [-1,1])box(west.u1+s*.22,v,8.6,.12,2.7,.12,moulding)
+    }
     flat(m,west,WEST,0xcfc09a)
     for(let v=west.v0+1.5;v<west.v1;v+=2.6)box((west.u0+west.u1)/2,v,WEST-.35,west.u1-west.u0,.5,.7,beam)
     for(const u of [-98,-88]){
@@ -482,18 +498,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       m.glow.post(at(u,centre,11.5),.2,.5,glowing,.5,12)
       lamp(u,centre,11.3,17,100)
     }
-    sign(7,(passage.u0+passage.u1)/2,west.v0+.12,PASSAGE+.4,4,'south')
-    for(const u of [passage.u0,passage.u1])wall(u,passage.v0,u,passage.v1,F,PASSAGE,0xe4e1d8)
-    wall(corner.u0,corner.v0,corner.u1,corner.v0,F,PASSAGE,0xe4e1d8)
-    wall(corner.u0,corner.v1,passage.u0,corner.v1,F,PASSAGE,0xe4e1d8)
-    for(const u of [corner.u0,corner.u1])wall(u,corner.v0,u,corner.v1,F,PASSAGE,0xe4e1d8)
-    flat(m,{...corner,v1:passage.v1},PASSAGE,0xe9e6dd)
-    for(const v of [-52.6,-54.2,-55.8,-57.4])box(-89.8,v,PASSAGE-.2,5.6,.3,.3,0xf4f2ea)
-    box(-89.2,-55,PASSAGE-.4,3.4,.14,.08,glowing)
-    // A lit shop window closes the view at the end of the passage.
-    sheet(shine,-93.6,corner.v0+.04,-87.6,corner.v0+.04,F+.5,F+2.7,warm)
-    for(let u=-93.6;u<=-87.5;u+=1.5)box(u,corner.v0+.08,F+1.5,.08,.1,3,steel)
-    picture(-90.2,corner.v0+.1,F+3.1,3.4,.32,'south',shopCell(4))
+    sign(7,(passage.u0+passage.u1)/2,west.v0+.12,8.75,4,'south')
     yield
 
     // ---- The east end towards Rautatientori
@@ -537,74 +542,63 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
         box(u-w/2+.3+k*.6,v,h+t/2,.42,.24,t,[colour,0xe8dcc0,0xc25b45,0x5d8d9c,0xd9b04c][(k*3+seed)%5])
       }
     }
+    const kiosks=shopRooms(F,3.45,!initialLevel.compact,2.55,0x4a3a28),frames=new Panels(q=>q)
+    const place=(u:number,v:number)=>{const {x,z}=hallWorld(u,v);return [x,z] as const}
     function draw({kind,u0,u1,v0,v1,name=0}:Stall,seed:number){
-      const u=(u0+u1)/2,v=(v0+v1)/2,w=u1-u0,d=v1-v0,h=floorHeight(u),[,,colour]=shops[name]
-      if(kind==='kiosk'){
-        const r=w/2
-        m.solid.post(at(u,v,h),r,1.05,wood,r,8)
-        m.post(at(u,v,h+1.05),r+.12,.07,oak,r+.12,8)
-        m.post(at(u,v,h+1.13),.02,.01,oak,r+.1,8)
-        shine.post(at(u,v,h+1.14),r*.7,1.5,warm,r*.7,8)
-        for(let i=0;i<8;i++){
-          const a=Math.PI*(i+.5)/4,p=(k:number):Point=>at(u+k*Math.cos(a),v+k*Math.sin(a),h+1.1)
-          m.post(p(r-.08),.08,1.6,wood,.08,6)
-          const g=Math.PI*i/4
-          m.post(at(u+r*.84*Math.cos(g),v+r*.84*Math.sin(g),h+1.13),.2,.24+.12*(i%3),[colour,0xd9b04c,0xc25b45,0xe8dcc0][i%4],.24,7)
+      const u=(u0+u1)/2,v=(v0+v1)/2,w=u1-u0,d=v1-v0,h=floorHeight(u),colour=(counters[name-6]??counters[0])[2]
+      if(kind==='corner'||kind==='glass'){
+        const [title,trade,tone]=SOUTH[name],corner=kind==='corner',west=u<middle
+        const ring=corner?west?[[u1,v0],[u1,v1],[u0,v1],[u0,v0]]:[[u1,v1],[u0,v1],[u0,v0],[u1,v0]]:[[u0,v1-.02],[u0,v0],[u1,v0],[u1,v1-.02]]
+        const plan=ring.map(([a,b])=>place(a,b))
+        if(corner){
+          const front=west?[plan[0],plan[1],plan[2]]:[plan[0],plan[1],plan[2]]
+          kiosks.add({name:title,trade,tone,front,back:[plan[3]]})
+        }else kiosks.add({name:title,trade,tone,front:plan,back:[]})
+        // A base in fluted wood under the glass, and a flat roof.
+        const edge=(a:readonly number[],b:readonly number[])=>{
+          const across=Math.abs(a[0]-b[0])>.1,n=Math.hypot(a[0]-b[0],a[1]-b[1]),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,out=.06
+          const du=across?0:Math.sign(x-u)*out,dv=across?Math.sign(y-v)*out:0,low=corner?.86:.46
+          hard(x+du,y+dv,h+low/2,across?n+.1:.07,across?.07:n+.1,low,corner?oak:bronze)
+          if(corner&&!initialLevel.compact)for(let k=.06;k<n;k+=.12){const t=k/n;m.post(at(a[0]+(b[0]-a[0])*t+du*1.6,a[1]+(b[1]-a[1])*t+dv*1.6,h+.08),.036,low-.14,oak,.036,6)}
+          box(x+du,y+dv,h+low,across?n+.16:.14,across?.14:n+.16,.05,brass)
+          box(x+du,y+dv,h+3.5,across?n+.3:.3,across?.3:n+.3,.16,corner?wood:bronze)
         }
-        m.post(at(u,v,h+2.62),r+.25,.5,wood,r+.25,8)
-        m.post(at(u,v,h+3.12),r+.32,.1,oak,r+.32,8)
-        m.post(at(u,v,h+3.22),r+.3,.5,wood,.5,8)
-        const flatSide=(r+.25)*Math.cos(Math.PI/8)+.03
-        // The corners of an eight-sided post lie on its axes, so signs hang just in front of them.
-        for(const [a,b,face] of [[0,1,'south'],[0,-1,'north'],[1,0,'east'],[-1,0,'west']] as const)
-          picture(u+a*(flatSide+.2),v+b*(flatSide+.2),h+2.87,2,.3,face,shopCell(name))
-      }else if(kind==='glass'){
-        const front=v0
-        hard(u,v,h+.22,w,d,.44,steel)
-        box(u,v,h+3.2,w+.2,d+.2,.62,steel)
-        sheet(shine,u0+.08,v1-.1,u1-.08,v1-.1,h+.44,h+2.9,warm)
-        for(const k of [.9,1.5,2.1]){
-          box(u,v1-.35,h+k,w-.4,.4,.05,oak)
-          goods(u,v1-.35,h+k+.03,w-.5,colour,seed+k*10|0)
-        }
-        box(u,front+.55,h+.78,w-.3,.6,.7,oak)
-        goods(u,front+.5,h+1.14,w-.6,colour,seed+5)
-        for(let i=0;i<=Math.round(w/1.5);i++)box(u0+w*i/Math.round(w/1.5),front+.04,h+1.65,.07,.08,2.5,steel)
-        for(const k of [u0+.04,u1-.04])for(const q of [v0+.04,v,v1-.04])box(k,q,h+1.65,.08,.08,2.5,steel)
-        sheet(glass,u0,front+.04,u1,front+.04,h+.44,h+2.9,0xd4e4e6)
-        for(const k of [u0+.02,u1-.02])sheet(glass,k,v0,k,v1,h+.44,h+2.9,0xd4e4e6)
-        box(u,v,h+2.86,w-.5,.12,.05,glowing,m.glow)
-        picture(u,front-.13,h+3.2,4.6,.43,'north',shopCell(name))
+        for(let i=0;i<(corner?2:3);i++)edge(ring[i],ring[i+1])
+        box(u,v,h+3.5,w,d,.1,corner?wood:steel)
       }else if(kind==='counter'){
         hard(u,v,h+.53,w,d,1.06,oak)
         box(u,v,h+1.09,w+.12,d+.12,.07,0xd8d2c4)
         goods(u,v-.1,h+1.13,w-.6,colour,seed)
         box(u,v1-.1,h+2.9,w,.16,.7,steel)
-        picture(u,v1-.2,h+2.9,5,.47,'north',shopCell(name))
+        picture(u,v1-.2,h+2.9,5,.47,'north',shopCell(name-6))
         box(u,v1-.2,h+2.45,w-.6,.1,.05,glowing,m.glow)
       }else if(kind==='bench'){
-        m.solid.whole(()=>{
-          hard(u,v,h+.24,w-.3,d-.3,.42,oak)
-          hard(u,v,h+.47,w,d,.08,wood)
-        })
-      }else for(let i=0;i<4;i++)m.solid.whole(()=>{
-        const x=u0+w*(i+.5)/4
-        hard(x,v,h+.95,.8,d-.1,1.9,0x2f7d56)
-        box(x,v1,h+1.32,.56,.05,.44,0xbfe3ea,shine)
-        box(x,v1-.01,h+.82,.5,.05,.16,0x15382a)
-      })
+        if(!inWing(u,v))has.hallBench(fit(m,u,v,h,u<middle?'east':'west'),d,seed)
+      }
     }
-    for(const [i,s] of stalls.entries()){
-      draw(s,i)
-      yield
+    for(const [i,s] of stalls.entries())draw(s,i)
+    // Six shops between the lobbies, with a window to the hall and one to the platforms.
+    let shop=0
+    for(const {u0,u1,v0} of hallShops){
+      const n=u1-u0>10?2:1
+      for(let i=0;i<n;i++){
+        const a=u0+(u1-u0)*i/n,b=u0+(u1-u0)*(i+1)/n,[title,trade,tone]=NORTH[shop++%NORTH.length],inside=long.v0-4.1
+        kiosks.add({name:title,trade,tone,front:[place(a,long.v0-.02),place(b,long.v0-.02)],back:[place(b,inside),place(a,inside)]})
+        kiosks.add({name:title,trade:trade==='cafe'||trade==='bakery'?'sweets':trade,tone,front:[place(a,v0-.2),place(b,v0-.2)],back:[place(b,inside-.05),place(a,inside-.05)],simple:true})
+      }
     }
+    yield
+    const closed=[kiosks.solid(frames,root),frames.finish(root)]
+    closed.push(yield* kiosks.finishing(root))
+    disposables.push(...closed.map(dispose=>({dispose})))
+    yield
 
     // ---- One mesh of each kind
     const stone=slabs('#756f64',(i,j)=>129+(i*5+j*3)%7*2,false,9),ribs=ribbed()
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
     const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,passage:ARCH,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
-      clerestory:initialLevel.stations==='high'?high:[],window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
+      clerestory:initialLevel.stations==='high'?low:[],window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
     const lighting=initialLevel.stations==='high'?vaultedLight(plan,[ox,oz]):undefined,gloss=stoneGloss(plan)
     const paved=roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)})
     const plain=roomLight(paint(),40,.56,3,.2,lighting),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting)
@@ -646,7 +640,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   }
   function complete(){
     if(ready)return
-    finish(job??=build())
+    job??=build()
+    while(!ready)job.next()
     job=undefined
     parent.add(root)
   }
@@ -657,17 +652,22 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   }
   return {
     polishedHall(eye:{x:number;y?:number;z:number}){
-      if(!ready||!root.visible||eye.y===undefined||eye.y<F||eye.y>F+7)return null
+      if(eye.y===undefined||eye.y<F||eye.y>F+7)return null
       const {u,v}=hallLocal(eye.x,eye.z)
+      if(inWing(u,v))return sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)&&v> -163.3?wing.floor:null
+      if(!ready||!root.visible)return null
       return floorHeight(u)===F&&sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)?{floor:F,objects:reflected}:null
     },
     contact(from:Point,x:number,z:number){
       const to=hallLocal(x,z)
-      if(to.u<-109||to.u>8||to.v<-60||to.v>1||Math.abs(from[1]-F)>1)return
+      if(to.u<-109||to.u>8||to.v<-183||to.v< -60&&to.u> -81||to.v>1||Math.abs(from[1]-F)>1)return
+      // The underpass takes people over at the head of its stairs.
+      if(overUnderpass(to.u,to.v))return
+      const inside=inWing(to.u,to.v)
       const h=hallFloorAt(to.u,to.v)
       if(h!==undefined&&Math.abs(h-from[1])<.41){
-        complete()
-        return m.solid.stops(from,x,z)?false:h
+        ;(inside?wing:{complete}).complete()
+        return (inside?wing:m).solid.stops(from,x,z)?false:h
       }
       const was=hallLocal(from[0],from[2]),stood=hallFloorAt(was.u,was.v)
       if(stood!==undefined&&Math.abs(stood-from[1])<.1&&!outdoors(was.u,was.v))return false
@@ -676,14 +676,16 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       if(!Number.isFinite(y))return null
       const {u,v}=hallLocal(x,z),h=hallFloorAt(u,v)
       if(h===undefined||Math.abs(h-y)>.6)return null
-      complete()
-      return {x,y:h,z,blocked:m.solid.meets(x,z,h),kind:'passage',id:'n256259546',object:yard}
+      const inside=inWing(u,v)
+      ;(inside?wing:{complete}).complete()
+      return {x,y:h,z,blocked:(inside?wing:m).solid.meets(x,z,h),kind:'passage',id:'n256259546',object:yard}
     },
     update(eye:{x:number;z:number},clock:number|undefined,night:number,departures?:Departures){
-      const d=away(eye.x,eye.z)
+      const d=away(eye.x,eye.z),{u,v}=hallLocal(eye.x,eye.z),until=performance.now()+STEP
+      wing.update(u,v,night,until)
       if(!ready&&d<EARLY){
         if(d<AT_ONCE)complete()
-        else advance(performance.now()+STEP)
+        else advance(until)
       }
       root.visible=d<SEEN
       if(!ready||!root.visible)return
@@ -696,6 +698,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       text.draw(platforms.flatMap(p=>departures?.(p,time,2)??[]).sort((a,b)=>a.scheduled-b.scheduled),time)
     },
     dispose(){
+      wing.dispose()
       root.removeFromParent()
       root.userData.dispose()
       for(const item of disposables)item.dispose()

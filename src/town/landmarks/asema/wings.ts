@@ -1,7 +1,8 @@
+import {eastBays,gateHead,northBays,squareBays,squareDoors,wing,wingTop} from './wing-plan.js'
 import {PI,cos,sin,stone,light,shade,plinth,brass,bronze,ink,slate,copper,edge,seam,cream,noise,type atelier,type Opening} from './atelier.js'
 
 /** What opens in the long hall for the public: the way in, the lobbies and the line of the shops between them. */
-interface Halls {arch:Opening;lobbies:readonly Opening[];front:number}
+interface Halls {arch:Opening;lobbies:readonly Opening[];shops:readonly Opening[];front:number}
 
 export function wings(g: ReturnType<typeof atelier>){
   const {face,panel,pierced,block,ring,wall}=g
@@ -58,6 +59,12 @@ export function wings(g: ReturnType<typeof atelier>){
     }
   }
 
+  /** The three inner sides of an opening, from one face of a wall to the other. */
+  function reveal(x: number,half: number,head: number,z: number,t: number,c: number){
+    for(const s of [-1,1])face(c,[x+s*half,3.6,z],[x+s*half,3.6,t],[x+s*half,head,t],[x+s*half,head,z])
+    face(c,[x-half,head,z],[x+half,head,z],[x+half,head,t],[x-half,head,t])
+  }
+
   function gallery(x: number,w: number,count: number,h: number,base: number,colour: number=stone,deep=false,open: readonly Opening[]=[]){
     const dx=w/count
     pierced(x-w/2,x+w/2,1.1,h,-.5,shade,open)
@@ -92,10 +99,17 @@ export function wings(g: ReturnType<typeof atelier>){
     }
   }
 
-  function hotel(x: number,w: number,count: number,h: number,base: number,colour: number,attic=false){
+  /** `from` leaves out what other parts of the building hide, and `open` are doors in its lowest row. */
+  function hotel(x: number,w: number,count: number,h: number,base: number,colour: number,attic=false,from=1.19,open:readonly Opening[]=[]){
     const dx=w/count
-    block(x,w,1.19,h,-.19,-.73,colour)
-    block(x,w,1.13,base+.39,.063,-.32,plinth)
+    if(open.length){
+      for(const z of [-.19,-.73])pierced(x-w/2,x+w/2,from,h,z,colour,open)
+      for(const [a,half,,head] of open)reveal(a,half,head,-.19,-.73,colour)
+      pierced(x-w/2,x+w/2,1.13,base+.39,.063,plinth,open)
+    }else{
+      block(x,w,from,h,-.19,-.73,colour)
+      if(from<base)block(x,w,1.13,base+.39,.063,-.32,plinth)
+    }
     const dy=(h-base-.9)/4
     for(const y of [base+dy*2+.16,h-.56,h-.31])
       block(x,w,y,y+.163,.111,-.22,y<h-.6?shade:light)
@@ -103,9 +117,10 @@ export function wings(g: ReturnType<typeof atelier>){
       const a=x-w/2+(i+.5)*dx
       for(let j=0;j<4;j++){
         const y=base+.71+j*dy
+        if(y<from||!j&&open.some(o=>Math.abs(o[0]-a)<dx/2))continue
         windowBay(a,Math.min(2.01,dx*.56),y,y+dy*.663,-.14,i+j*count,3)
       }
-      if(i%3===0)block(a-dx*.5,.34,base+.35,h-.35,.014,-.23,colour)
+      if(i%3===0)block(a-dx*.5,.34,Math.max(base+.35,from),h-.35,.014,-.23,colour)
       if(attic)dormer(a,h+.16,.17,.85)
     }
   }
@@ -146,10 +161,11 @@ export function wings(g: ReturnType<typeof atelier>){
     const d=-53.3-front,ends=[-half,...[...lobbies].sort((a,b)=>a[0]-b[0]).flatMap(([x,w])=>[x-w-.2,x+w+.2]),half]
     for(let k=0;k<ends.length;k+=2){
       const l=ends[k],r=ends[k+1],w=r-l,x=(l+r)/2,n=Math.max(1,Math.round(w/2.6))
-      block(x,w,3.25,7.9,d-.14,-.3,bronze)
+      // The hall draws the shops behind this glass, and the glass itself.
+      block(x,w,3.25,4.24,d-.14,-.3,bronze)
+      block(x,w,7.24,7.9,d-.14,-.3,bronze)
       for(let j=0;j<n;j++){
         const a=l+(j+.5)*w/n
-        windowBay(a,w/n-.14,4.28,7.2,d-.08,j+k*3,j%3===1?2:1,true)
         block(a-w/n*.5,.12,3.32,7.56,d+.02,d-.2,ink)
       }
       block(r,.12,3.32,7.56,d+.02,d-.2,ink)
@@ -165,7 +181,7 @@ export function wings(g: ReturnType<typeof atelier>){
     const width=69.2
     if(halls){
       const plaster=0xb29983,half=width/2,[x,wide,sill,head]=halls.arch
-      pierced(-half,half,1.2,14.6,-.39,plaster,halls.lobbies)
+      pierced(-half,half,1.2,14.6,-.39,plaster,[...halls.lobbies,...halls.shops])
       pierced(-half,half,1.2,14.6,-14,plaster,[[-x,wide,sill,head]])
       block(0,width,14.6,15.03,-.39,-14,plaster)
     }else block(0,width,1.2,15.03,-.39,-14,0xb29983,true)
@@ -211,42 +227,73 @@ export function wings(g: ReturnType<typeof atelier>){
     }
     const stucco=0xe6c6a5
     wall(-82,-110.1,-PI/2)
-    block(0,113.2,1.46,9.92,-.34,-5,stucco,true)
+    const across=(v:number)=>-110.1-v,gate=across((wing.gate.v0+wing.gate.v1)/2),wide=(wing.gate.v1-wing.gate.v0)/2
+    /** The bays with rooms behind them have real glass, which the hall draws with its rooms. */
+    const real=halls?[...eastBays.windows.map(v=>[across(v),1.44,4.27,8.61] as const),...eastBays.doors.map(v=>[across(v),1.44,3.6,8.61] as const)]:[]
+    if(halls){
+      pierced(-56.6,56.6,1.46,9.92,-.34,stucco,[...real,[gate,wide,3.6,wingTop.gate]])
+      block(0,113.2,wingTop.rooms+.35,9.92,-.34,-5,stucco,true)
+    }else block(0,113.2,1.46,9.92,-.34,-5,stucco,true)
     for(let i=0;i<32;i++){
-      const x=(i-15.5)*3.53
-      windowBay(x,2.88,4.27,8.61,-.28,i,3,true)
-      block(x-1.764,.35,3.88,9.42,.053,-.36,stucco)
+      const x=(i-15.5)*3.53,near=(d:number)=>!!halls&&Math.abs(x+d-gate)<wide+1.5
+      if(!near(0)&&!real.some(o=>Math.abs(o[0]-x)<1))windowBay(x,2.88,4.27,8.61,-.28,i,3,true)
+      if(!halls||Math.abs(x-1.764-gate)>wide+.1)block(x-1.764,.35,3.88,9.42,.053,-.36,stucco)
       block(x,3.36,8.57,9.15,-.012,-.36,bronze)
     }
     block(0,113.2,9.4,9.96,.14,-4.27,slate)
     wall(-86.1,-110.1,-PI/2)
-    hotel(0,113.2,31,17.29,3.69,stucco)
+    hotel(0,113.2,31,17.29,3.69,stucco,false,halls?9:1.19)
     wall(-13,-134.55,PI/2)
     hotel(0,160.7,44,17.14,3.81,0xddbfa1,true)
     for(const y of [6.82,10.16,13.44])block(0,160.7,y,y+.14,.12,-.22,seam)
   }
 
-  function west(passage=false){
+  /** With `open`, the rooms and the hallway behind the front belong to the hall, and only what lies over them is solid. */
+  function west(open=false){
     wall(-104.05,-110.1,PI/2)
-    const colour=0xe9c5a5,half=113.2/2
-    if(passage){
-      // The passage from the west hall turns its first corner in the end of this wing.
-      const end=51.2
-      block((end-half)/2,half+end,1.45,14.52,-.56,-17.5,colour,true)
-      block((end+half)/2,half-end,7.4,14.52,-.56,-17.5,colour,true)
-      for(const z of [-.56,-17.5])panel((end+half)/2,half-end,1.45,7.4,z,colour)
+    const colour=0xe9c5a5,half=113.2/2,x=(v:number)=>v+110.1
+    if(open){
+      const above=(v0:number,v1:number,y:number)=>block((x(v0)+x(v1))/2,v1-v0,y,14.52,-.56,-17.5,colour,true)
+      above(-110.1-half,wing.hall.v0-.15,wingTop.rooms+.35)
+      above(wing.hall.v0-.15,wing.hall.v1+.15,wingTop.hall+.3)
+      above(wing.hall.v1+.15,-110.1+half,wingTop.rooms+.35)
     }else block(0,2*half,1.45,14.52,-.56,-17.5,colour,true)
     roof(0,113.2,0,18,14.61,6.34)
-    for(const [x,w,n] of [[-33.8,45.6,11],[29.1,55,13]]){
-      gallery(x,w,n,14.56,3.52,0xeac6a5)
-      for(let j=0;j<n;j++)dormer(x-w*.5+(j+.5)*w/n,14.84,.17,1.05)
+    const base=4.35,row=(v0:number,v1:number,n:number,bays:readonly Opening[]=[])=>{
+      const w=v1-v0,at=x((v0+v1)/2)
+      gallery(at,w,n,14.56,base,0xeac6a5,false,bays)
+      for(let j=0;j<n;j++)dormer(at-w*.5+(j+.5)*w/n,14.84,.17,1.05)
     }
+    const windows=open?squareBays.map(v=>[x(v),1.42,base+.29,base+2.67] as const):[]
+    row(-166.7,-121.1,11,windows.filter(o=>o[0]<x(-121)))
+    row(-108.5,-78,7,windows.filter(o=>o[0]>x(-109)))
+    // The stairs to the upper floors: plain granite, a door, two slits of glass and a plaster panel between them.
+    const stairs=x(-75.22)
+    block(stairs,5.56,1.45,14.7,.2,-.56,stone)
+    for(let j=0;j<16;j++)panel(stairs,5.5,4.7+j*.62,4.72+j*.62,.215,shade)
+    block(stairs,5.6,1.45,4.5,.27,.1,plinth)
+    for(const s of [-1,1]){
+      panel(stairs+s*1.75,.5,7.6,13.2,.225,ink)
+      for(let j=0;j<9;j++)panel(stairs+s*1.75,.38,7.7+j*.61,8.22+j*.61,.24,0x618092,j%3?'dim':'warm',.5,1.1)
+    }
+    panel(stairs,1.05,9.2,13.2,.225,0xe0b28b)
+    panel(stairs+.62,1.75,4.2,7.25,.28,bronze)
+    panel(stairs+.62,1.5,4.24,7.1,.3,0x8a5a34)
+    for(const [y,h] of [[4.5,5.3],[5.45,6.1],[6.25,6.9]] as const)panel(stairs+.62,.85,y,h,.315,0x516575,'warm',.7,1)
+    const gate=x((wing.gate.v0+wing.gate.v1)/2)
+    row(-72.45,-58.6,4,open?[[gate,1.62,3.6,gateHead]]:[])
+    if(open)reveal(gate,1.62,gateHead,.1,-.56,bronze)
     const a=-10.64
-    block(a,16,2,16.04,.28,-1,0xe8c5a4)
+    const leaves=open?squareDoors.map(v=>[x(v),1.24,3.6,7.22] as const):[]
+    if(open){
+      const high=leaves.map(([d,w])=>[d,w,8.01,13.17] as const)
+      for(const z of [.28,-1]){pierced(a-8,a+8,2,7.6,z,0xe8c5a4,leaves);pierced(a-8,a+8,7.6,16.04,z,0xe8c5a4,high)}
+      for(const [d,w,,h] of [...leaves,...high])reveal(d,w,h,.28,-1,0xe8c5a4)
+    }else block(a,16,2,16.04,.28,-1,0xe8c5a4)
     for(let j=-2;j<2;j++){
-      const x=a+(j+.5)*3.89
-      windowBay(x,2.48,3.76,7.22,.33,j,2,true)
-      windowBay(x,2.48,8.01,13.17,.33,j,3)
+      const x=a+(j+.5)*3.89,way=leaves.some(o=>Math.abs(o[0]-x)<1)
+      if(!way)windowBay(x,2.48,3.76,7.22,.33,j,2,true)
+      if(!way)windowBay(x,2.48,8.01,13.17,.33,j,3)
       ring(x,16.22,0,1.04,.41,.41,0x687883,20,0,2*PI,'dim')
       ring(x,16.22,1.04,1.19,.47,.47,bronze,20)
       panel(x,.11,15.19,17.25,.51,bronze)
@@ -260,22 +307,26 @@ export function wings(g: ReturnType<typeof atelier>){
       face(0xeed3b7,[x,h-.28,.64],[X,H-.28,.64],[X,H,.64],[x,h,.64])
     }
     block(a,12.4,7.47,7.75,2.27,.28,seam)
-    for(const s of [-1,1]){
-      block(a+s*2.15,.85,3.25,10.48,1.27,.21,stone)
-      block(a+s*2.15,.91,9.95,10.47,1.34,.19,copper)
-      block(a+s*2.15,.91,10.46,10.65,1.38,.19,edge)
+    // The piers of the porch leave its two doors free.
+    for(const s of open?[-3.89,0,3.89]:[-2.15,2.15]){
+      block(a+s,.85,3.25,10.48,1.27,.21,stone)
+      block(a+s,.91,9.95,10.47,1.34,.19,copper)
+      block(a+s,.91,10.46,10.65,1.38,.19,edge)
       for(const t of [-1,1]){
-        const x=a+s*2.15+t*.67
+        const x=a+s+t*.67
         block(x,.76,5.87,6.16,2.03,.29,seam)
         block(x,.68,5.39,5.85,1.98,.29,bronze)
         panel(x,.49,5.45,5.76,2,cream,'opal')
       }
     }
     wall(-96.9,-182.3,PI)
-    block(0,13.22,1.4,17.36,-.34,-16,0xe0bda0,true)
+    if(open){
+      block(0,13.22,wingTop.end+.3,17.36,-.34,-16,0xe0bda0,true)
+      block(0,13.22,1.4,17.36,-.34,-.6,0xe0bda0,true)
+    }else block(0,13.22,1.4,17.36,-.34,-16,0xe0bda0,true)
     for(const s of [-1,1]){
       wall(-96.9+s*6.66,-174.45,-s*PI/2)
-      hotel(0,15.62,4,17.33,3.52,0xe0bda0)
+      hotel(0,15.62,4,17.33,3.52,0xe0bda0,false,1.19,open?northBays.map(v=>[-s*(v+174.45),1,3.6,6.95] as const):[])
     }
     wall(-96.9,-182.3,PI)
     hotel(0,13.22,4,17.35,3.37,0xe0bda0)
