@@ -1,6 +1,6 @@
 import {contains,SIZE,type Surface} from '../town/ground/spatial.js'
 import {clamp,mix,type Points} from '../core/route.js'
-import {isIsland,sheltered,signAlong,signDepth} from '../town/stops/footprint.js'
+import {isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from '../town/stops/footprint.js'
 import {boxes,type Box,type RoofTile} from '../town/buildings/roofs.js'
 
 /** What an outside camera must not pass through. Every such camera asks this one class. */
@@ -47,8 +47,34 @@ function slims(tile:ClearTile){
   return cells
 }
 
+// The heads of the street lamps, which hang far above whoever walks.
+const lamps=new WeakMap<ClearTile,Cells>()
+function heads(tile:ClearTile){
+  let cells=lamps.get(tile)
+  if(cells)return cells
+  lamps.set(tile,cells=new Map())
+  for(const [kind,x,y,z,,size] of tile.props??[])if(kind==='light'){
+    const top=y+8*Math.max(size,.65)
+    add(cells,{x,y:top-.5,z,top:top+.2,r:.5})
+  }
+  return cells
+}
+
+interface Halt {origin:Place&{tx:number;tz:number};sign:{width?:number;side?:number;code?:string}}
+/** All that shines at the stops: the signs, and the shelters with their lamps, their boards and their posters. */
+export function glows(stops:readonly Halt[]):Slim[]{
+  return stops.flatMap(({origin:{x,y,z,tx,tz},sign:{width=3.8,side=1,code}})=>{
+    const island=isIsland(code),full=sheltered(width),at=(along:number,depth:number,r:number,low:number,high:number)=>
+      ({x:x+tx*along-tz*depth*side,y:y+low,z:z+tz*along+tx*depth*side,top:y+high,r})
+    const sign=at(full?signAlong(island):0,width<2?width-.33:signDepth(width),.47,2.1,3.4)
+    if(!full)return [sign]
+    const back=shelterBack(width),front=shelterFront(width,island),n=island?5:3
+    return [sign,...Array.from({length:2*n+1},(_,i)=>at((i-n)*1.35,(front+back)/2,(back-front)/2,.1,2.8))]
+  })
+}
+
 /** The masts of the tram wires and the signs of the stops. */
-export function posts(masts:readonly (readonly number[])[],stops:readonly {origin:Place&{tx:number;tz:number};sign:{width?:number;side?:number;code?:string}}[]):Slim[]{
+export function posts(masts:readonly (readonly number[])[],stops:readonly Halt[]):Slim[]{
   return [...masts.map(([x,y,z])=>({x,y,z,top:y+8,r:.15})),
     ...stops.map(({origin:{x,y,z,tx,tz},sign:{width=3.8,side=1,code}})=>{
       const depth=side*(width<2?width-.33:signDepth(width)),along=sheltered(width)?signAlong(isIsland(code)):0
@@ -72,6 +98,7 @@ export function wires(routes:Iterable<{points:Points}>):Wire[]{
 
 export class Clearance{
   private fixed:Cells=new Map()
+  private lit:Cells=new Map()
   private strung?:Map<number,Wire[]>
   /** Asked for once, when somebody first flies. */
   wires?:()=>Iterable<Wire>
@@ -80,14 +107,18 @@ export class Clearance{
   stand(posts:Iterable<Slim>){
     for(const s of posts)add(this.fixed,s)
   }
-  private each(x0:number,z0:number,x1:number,z1:number,visit:(s:Slim)=>void){
+  /** What shines at the stops and on the masts. */
+  shine(lit:Iterable<Slim>){
+    for(const s of lit)add(this.lit,s)
+  }
+  private each(x0:number,z0:number,x1:number,z1:number,visit:(s:Slim)=>void,fixed=this.fixed,own=slims){
     for(let i=Math.floor(x0/CELL);i<=Math.floor(x1/CELL);i++)for(let k=Math.floor(z0/CELL);k<=Math.floor(z1/CELL);k++){
       const key=i+65536*k,x=(i+.5)*CELL,z=(k+.5)*CELL
-      this.fixed.get(key)?.forEach(visit)
+      fixed.get(key)?.forEach(visit)
       // Crowns reach over the edge of the tile that owns the tree.
       for(let a=Math.floor((x-6)/SIZE);a<=Math.floor((x+6)/SIZE);a++)for(let b=Math.floor((z-6)/SIZE);b<=Math.floor((z+6)/SIZE);b++){
         const tile=this.ground.tiles?.get(a+'_'+b)
-        if(tile)slims(tile).get(key)?.forEach(visit)
+        if(tile)own(tile).get(key)?.forEach(visit)
       }
     }
   }
@@ -100,6 +131,16 @@ export class Clearance{
       if(y>s.y-room&&y<s.top+room&&Math.hypot(a.x+dx*t-s.x,a.z+dz*t-s.z)<s.r+room)count++
     })
     return count
+  }
+  /** How many metres the line comes closer than `room` to something that shines. A sign at arm's length would fill the picture with white. */
+  glare(a:Place,b:Place,room:number){
+    const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz
+    let most=0
+    this.each(Math.min(a.x,b.x)-room,Math.min(a.z,b.z)-room,Math.max(a.x,b.x)+room,Math.max(a.z,b.z)+room,s=>{
+      const t=l?clamp(((s.x-a.x)*dx+(s.z-a.z)*dz)/l,0,1):0,y=mix(a.y,b.y,t)
+      most=Math.max(most,room-Math.hypot(Math.max(0,Math.hypot(a.x+dx*t-s.x,a.z+dz*t-s.z)-s.r),Math.max(0,s.y-y,y-s.top)))
+    },this.lit,heads)
+    return most
   }
   /** Slide a flying eye round anything slim. The push grows from nothing, so it never jumps. */
   slide(p:Place,most=Infinity,room=.55){

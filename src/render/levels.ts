@@ -114,6 +114,8 @@ export const maximum=levels.length-1
  * every shader would be built anew. On a phone that takes 100 to 170 MB at once, and Safari closes the page. */
 export const lowestStep=(index:number)=>limitedMemory?Math.min(index,recommended):0
 export const startingReduction=(index:number)=>levels[index]===phoneFilm?1:0
+/** Which levels fetch and draw the true far city. Phones keep the invented blocks. */
+export const farCity=({compact,passes}:Pick<Level,'compact'|'passes'>)=>!compact&&passes>=2
 export const validLevel=(value:unknown):value is number=>
   typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=maximum
 

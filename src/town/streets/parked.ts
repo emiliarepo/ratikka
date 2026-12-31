@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {footprint,type Batch} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
+import {modelled} from '../../render/models.js'
 
 import {coachGlass,coachwork,coachworks,parkedLook,sculptOf,shapeOf,sizesOf} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
@@ -71,7 +72,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
         footprint(shade,wheel,.35,.47,.77)
       }
     }
-    const row=rows.get(shape),car={at,color:register(new T.Color(look.paint),h,axles),x,z,now:LIGHT}
+    const row=rows.get(shape),car={at,color:register(new T.Color(look.paint),h,modelled()?sizesOf(shape).axles:axles),x,z,now:LIGHT}
     if(row)row.push(car)
     else rows.set(shape,[car])
   }

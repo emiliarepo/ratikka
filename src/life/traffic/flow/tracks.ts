@@ -8,6 +8,7 @@ export interface Track {key:string;x:ArrayLike<number>;y:ArrayLike<number>;z:Arr
 export interface TrackTram {key:string;s:number;speed:number;top:number;half:number;doors?:boolean
   halt?:number                                    // where it stops next, if it is sure to
   depart?:number                                  // seconds until the scheduled departure at halt
+  pace?:(from:number,to:number)=>number            // the least seconds that the track itself allows between two places
   queuedBehind?:number                           // stopped against this vehicle in the road clearance check
   stop?:readonly [at:number,by:number]            // where somebody stands in front of it, and who
 }
@@ -366,11 +367,12 @@ export function arrival(d:number,v:number,limit:number,doors=false){
   return (doors?3:0)+(d<run?(Math.sqrt(v*v+2*pull*d)-v)/pull:(top-v)/pull+(d-run)/top)
 }
 /** The same for a place on its track. A tram that stops on the way there opens its doors first. */
-export function reaches({s,speed,top,half,doors,halt,depart=0}:TrackTram,at:number){
-  if(halt===undefined||halt+half>at||halt<s+.5&&!(halt===s&&speed===0))return arrival(Math.max(0,at-s-half),speed,top,doors)
+export function reaches({s,speed,top,half,doors,halt,depart=0,pace}:TrackTram,at:number){
+  const run=(from:number,to:number,v:number,open=false)=>Math.max(arrival(Math.max(0,to-from),v,top,open),pace&&to>from?pace(from,to):0)
+  if(halt===undefined||halt+half>at||halt<s+.5&&!(halt===s&&speed===0))return run(s,at-half,speed,doors)
   // A late tram can shorten its stop, but cannot leave ahead of its timetable.
-  const ready=halt===s?(doors?3:0):arrival(halt-s,speed,top)+6
-  return Math.max(ready,depart)+arrival(at-halt-half,0,top)
+  const ready=halt===s?(doors?3:0):run(s,halt,speed)+6
+  return Math.max(ready,depart)+run(halt,at-half,0)
 }
 /** Where a following tram can wait for a driver already on its track to turn off.
  * A moving tram needs braking room. One already stopped short of the turn stays put. */

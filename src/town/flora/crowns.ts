@@ -1,3 +1,8 @@
+/** All that the map plants. The number of a species is its place here. */
+export const species=['birch','linden','pine','spruce','bush','grass','flower',
+  'maple','oak','rowan','willow','cherry',
+  // Pruned for the traffic below: the crown starts higher and is slimmer.
+  'street birch','street linden','street maple','street oak'] as const
 /** How wide and how high the crown of each kind is, by the row of `species`. */
 interface Profile {
   width:number

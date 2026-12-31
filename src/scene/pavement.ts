@@ -1,6 +1,8 @@
 import {inventoryRevision} from '../travel/city-bikes.js'
 import {createRacks} from '../life/people/racks.js'
 import * as T from 'three'
+import {bikesOut,gritOut,iceCream,polesOut,sledgesOut,terraceOut,typical,type Day} from '../core/calendar.js'
+import type {SeasonOfDay} from '../core/season.js'
 import {pavementBudget} from '../render/levels.js'
 import {genericParts} from '../town/landmarks/replacements.js'
 import {paint} from '../render/mesh.js'
@@ -17,15 +19,15 @@ import type {CityView} from './city.js'
 import type {Markets} from './market.js'
 
 // Under snow nobody sees what lies on the ground, and the tables are packed away.
-const buried=new Set<Piece>(['table','fallen','gum','stain','scraps'])
+const buried=new Set<Piece>(['fallen','gum','stain','scraps'])
 /** Metres from the eye within which somebody may ask what stands there. */
 const HEARD=16
 /** Marks too faint or too small for the picture of a phone. */
 const faint=new Set<Piece>(['gum','stain','scraps'])
-const heights:Partial<Record<Piece,number>>={rail:1.44,cage:1.72,cabinet:1.18,scooter:1.1,notes:.5,grit:.7,crate:.7,sacks:.7,fallen:.4}
+const heights:Partial<Record<Piece,number>>={rail:1.44,cage:1.72,cabinet:1.18,scooter:1.1,notes:.5,grit:.7,crate:.7,sacks:.7,fallen:.4,pole:1.5,sledge:.9}
 const looks:Partial<Record<Piece,readonly number[]>>={
   scooter:[0xffffff,0x9fd6cf,0xf0a878,0xb9c4e8],bike:[0x9c4a34,0x4a7274,0x4a5d7a,0x3a4346,0xd8d4c4,0x43573a,0xb8923f],
-  board:[0xffffff,0xeee6da,0xd6d1ca],rail:[0xffffff,0xd9d3cb],crate:[0xffffff,0xddd2c4]}
+  sledge:[0xc8281e,0xc8281e,0x2456a8,0xe0a21c],board:[0xffffff,0xeee6da,0xd6d1ca],rail:[0xffffff,0xd9d3cb],crate:[0xffffff,0xddd2c4]}
 const plain=[0xffffff,0xe9e6df,0xd5d6d3] as const
 const looksOf=(kind:Piece)=>looks[kind==='fallen'?'scooter':kind]??plain
 
@@ -54,15 +56,19 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
   const jobs=new WeakMap<Tile,ReturnType<typeof things>>()
   const last=new T.Vector3(),clip=new T.Frustum(),bounds=new T.Sphere()
   let stock=-1,pending=false,field=0,driving=false,compact=city.mobile
-  let x=Infinity,z=Infinity,change=-1,winter=false,time='',quarter=-1,wet=false,clock=NaN
+  let x=Infinity,z=Infinity,change=-1,winter=false,dated='',time='',quarter=-1,wet=false,clock=NaN
   /** What the shops have out just now. */
   const stands=new WeakMap<Site,boolean>()
   const displays=createDisplays(group,sky,()=>{pending=true})
   /** What stands near enough to be heard. */
   const standing:Site[]=[]
-  const update=(camera:T.Camera,forward:T.Vector3,season:string,hour:number,rain:boolean,snow:boolean,cab:boolean,snowing=snow)=>{
+  const update=(camera:T.Camera,forward:T.Vector3,season:string,hour:number,rain:boolean,snow:boolean,cab:boolean,snowing=snow,day:Day=typical(season as SeasonOfDay))=>{
+    // The pool only has to look again when something of this comes or goes.
+    const bikes=bikesOut(day),grit=gritOut(day),poles=polesOut(day),sledges=sledgesOut(day),ices=iceCream(day),tables=[0,.2,.4,.6,.8].map(one=>terraceOut(day,one)).join()+Math.round(day.mean)
+    const now=[bikes,grit,poles,sledges,ices,tables].join()
     const eye=camera.position,width=camera.projectionMatrix.elements[0]
-    if(stock===inventoryRevision&&!pending&&quarter===Math.floor(hour*4)&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&wet===(rain||snowing)&&winter===snow&&time===season)return
+    if(stock===inventoryRevision&&!pending&&quarter===Math.floor(hour*4)&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&wet===(rain||snowing)&&winter===snow&&time===season&&dated===now)return
+    dated=now
     // Somebody who has only just come here, or to another hour or season, finds everything in its place.
     const jump=(eye.x-x)**2+(eye.z-z)**2>60**2||!(Math.abs(hour-clock)<.3)||time!==season
     clock=hour
@@ -82,7 +88,8 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
     const distance=(s:Site)=>(s.x-x)**2+(s.z-z)**2
     const visible:Site[]=[],bodies:Solid[]=[]
     const plant=(s:Site)=>plantOf(s.seed,season,compact)
-    const seen=(s:Site)=>!(snow&&buried.has(s.kind)||compact&&faint.has(s.kind)||s.kind==='pot'&&!plant(s))
+    const terrace=(s:Site)=>terraceOut(day,s.seed%997/997)
+    const seen=(s:Site)=>!(s.kind==='table'&&(snow||terrace(s)==='none')||s.kind==='grit'&&!grit||s.kind==='pole'&&!poles||s.kind==='sledge'&&!(sledges&&snow)||snow&&buried.has(s.kind)||compact&&faint.has(s.kind)||s.kind==='pot'&&!plant(s))
     for(const {tile,props,level,hidden} of city.active.values()){
       if(!props||level>1)continue
       const gap=Math.max(Math.abs(x-tile.x-96),Math.abs(z-tile.z-96))-96
@@ -144,8 +151,8 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
           matrix.makeRotationY(-Math.atan2(tz,tx)-turn)
         }
         matrix.scale(scale.setScalar(grow)).setPosition(x,y,z)
-        if(displays.show(site,season,matrix,d,fade>size*.99))continue
-        const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,season,compact,site.shop):undefined
+        if(displays.show(site,kind==='board'&&!ices?'winter':season,matrix,d,fade>size*.99,kind==='table'&&terrace(site)==='blankets'))continue
+        const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,ices?season:'winter',compact,site.shop):undefined
         const own=grows??written,look=own?kind+own+compact:kind
         let mesh=batches.get(look)
         if(!mesh){
@@ -171,7 +178,7 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
       mesh.computeBoundingSphere()
     }
     displays.end()
-    racks(eye,reach,bodies,compact)
+    racks(eye,reach,bodies,compact,bikes)
     if(market?.update(eye,clip,season,hour,rain,bodies,compact))pending=true
     solids?.furnish(bodies)
   }

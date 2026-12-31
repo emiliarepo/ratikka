@@ -35,6 +35,13 @@ def most(events, fps):
     return per.reshape(len(per), -1).max()/2
 
 
+def leaps(mean, most=.1):
+    """Pictures whose mean light is more than `most` away from that of the one before, as a share of the brighter one."""
+    mean = np.asarray(mean, float)
+    change = np.abs(np.diff(mean))/np.maximum(np.maximum(mean[1:], mean[:-1]), 1e-6)
+    return [(int(i)+1, round(float(change[i]), 3)) for i in np.flatnonzero(change > most)]
+
+
 def flashes(film):
     fps, l = light(film)
     near = max(1, round(fps*.05))
