@@ -21,6 +21,8 @@ export const dusk=one.sub(smoothstep(.17,.36,windowSun.mul(openSky)))
 export interface Opening {rake:number;bow:number;width:number;foot:number;top:number;side:number
   /** Half the width of the hood over the screens, its height and its depth, and how far its middle is to the right. */
   hood:readonly [half:number,height:number,depth:number];aside?:number
+  /** An old windscreen has dirt that the wiper does not reach, and shows the saloon and the sleeves of the driver at night. */
+  aged?:boolean
   /** Where a wiper turns, and what its blade covers. With a `radius` the blade stays upright and moves along a circle, and
    * `from` and `to` are the heights of its ends over the circle. Without one they are distances from the pivot. `most` is
    * the furthest that it swings, as a part of the circle or in radians. */
@@ -32,21 +34,22 @@ export class CabMaterial extends MeshBasicNodeMaterial {
   readonly hood:Vector3
   readonly pivot:Vector3
   readonly sweep:Vector3
-  constructor({rake,bow,width,foot,top,side,hood,aside=0,blade}:Opening){
+  constructor({rake,bow,width,foot,top,side,hood,aside=0,aged=false,blade}:Opening){
     super()
     this.pane=new Vector3(rake,bow,width)
     this.rim=new Vector3(foot,top,side)
     this.hood=new Vector3(...hood)
     this.pivot=new Vector3(blade?.x,blade?.y,blade?.radius)
     this.sweep=new Vector3(blade?.from,blade?.to,blade?.most)
-    this.aside.x=aside
+    this.aside.set(aside,Number(aged),0)
     // Most parts are sheets with no back.
     this.shadowSide=DoubleSide
   }
   readonly aside=new Vector3()
 }
 export const pane=ownTriple<CabMaterial>(m=>m.pane),rim=ownTriple<CabMaterial>(m=>m.rim),hood=ownTriple<CabMaterial>(m=>m.hood)
-export const aside=ownTriple<CabMaterial>(m=>m.aside).x
+const sort=ownTriple<CabMaterial>(m=>m.aside)
+export const aside=sort.x,aged=sort.y
 export const place=varying(positionGeometry)
 const local=(way:V3)=>vec4(way,0).mul(modelWorldMatrix).xyz
 /** The ways to the sun and to the street lamps in the frame of the cab, at a corner of the mesh and between them. */

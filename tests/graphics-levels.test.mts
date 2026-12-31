@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {levels,maximum,overlooked,recommended,validLevel} from '../web/render/levels.js'
+import {offersWebGPU} from '../web/render/gpu/device.js'
+import {levelAt,levels,limitGraphics,maximum,overlooked,recommended,startGraphics,validLevel} from '../web/render/levels.js'
 
 test('each step describes the whole picture and fits its budget',()=>{
   assert.ok(validLevel(recommended)&&recommended<=maximum)
@@ -21,6 +22,23 @@ test('each step describes the whole picture and fits its budget',()=>{
     assert.ok(coarse>=1300&&coarse>=tiles.coarse)
     assert.deepEqual({...rest,coarse:tiles.coarse},tiles)
   }
+})
+
+test('without WebGPU a saved Ultra starts one step lower, and comes back with WebGPU',async()=>{
+  const adapter=(answer:()=>Promise<unknown>)=>({requestAdapter:answer}) as unknown as Pick<GPU,'requestAdapter'>,ultra=levels.findIndex(level=>level.deep)
+  assert.equal(await offersWebGPU(undefined),false)
+  assert.equal(await offersWebGPU(adapter(()=>Promise.resolve(null))),false)
+  assert.equal(await offersWebGPU(adapter(()=>Promise.reject(Error('blocked')))),false)
+  assert.equal(await offersWebGPU(adapter(()=>Promise.resolve({}))),true)
+  // Slow is not the same as missing.
+  assert.equal(await offersWebGPU(adapter(()=>new Promise(()=>{})),{},10),true)
+  try{
+    limitGraphics(false)
+    assert.equal(startGraphics(ultra),levels[ultra-1])
+    for(let i=0;i<ultra;i++)assert.equal(levelAt(i),levels[i])
+    limitGraphics(true)
+    assert.equal(startGraphics(ultra),levels[ultra])
+  }finally{limitGraphics(true);startGraphics(recommended)}
 })
 
 test('only the graphics table and controls ask for the device',()=>{

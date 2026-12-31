@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,RepeatWrapping,type Group} from 'three'
+import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,RepeatWrapping,type Color,type Group} from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,cameraPosition,float,fract,fwidth,mix,modelWorldMatrix,normalize,positionLocal,positionWorld,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {dress,painted} from '../../../render/dress.js'
@@ -51,20 +51,26 @@ function brushed(){
 }
 let shared:MeshBasicMaterial|undefined
 
-/** Sheets of brushed steel beside moving steps. They mirror the lamps over the steps. */
+/** Sheets beside moving steps that mirror what is over the steps: brushed steel, or what `material` says. */
 export class SteelSheets {
   private readonly p:number[]=[]
   private readonly c:number[]=[]
   private readonly uv:number[]=[]
   private readonly brush:number[]=[]
+  private readonly face:number[]=[]
   private readonly i:number[]=[]
+  constructor(private readonly material?:MeshBasicMaterial){}
   /** From `a` to `b` along the steps, then back again higher or further out. The heights are over the steps. */
-  sheet(corners:readonly [Point,Point,Point,Point],from:number,to:number,low:number,high:number,light:readonly [low:number,high:number]){
-    const [a,b]=corners,length=Math.hypot(b[0]-a[0],b[1]-a[1])||1,j=this.p.length/3
+  sheet(corners:readonly [Point,Point,Point,Point],from:number,to:number,low:number,high:number,light:readonly [low:number,high:number]|readonly [number,number,number,number],tint?:Color){
+    const [a,b,d]=corners,length=Math.hypot(b[0]-a[0],b[1]-a[1])||1,j=this.p.length/3
+    const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-b[0],d[1]-b[1],d[2]-b[2]]
+    const face=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],size=Math.hypot(...face)||1
     for(const [k,at] of corners.entries()){
-      const l=light[k<2?0:1]
+      const l=light.length===4?light[k]:light[k<2?0:1]
       this.p.push(...at)
-      this.c.push(l*.98,l*.985,l)
+      this.face.push(face[0]/size,face[1]/size,face[2]/size)
+      if(tint)this.c.push(tint.r*l,tint.g*l,tint.b*l)
+      else this.c.push(l*.98,l*.985,l)
       this.uv.push(k===0||k===3?from:to,k<2?low:high)
       this.brush.push((b[0]-a[0])/length,(b[1]-a[1])/length,0)
     }
@@ -72,11 +78,11 @@ export class SteelSheets {
   }
   hang(group:Group){
     const geometry=new BufferGeometry()
-    for(const [name,list,size] of [['position',this.p,3],['color',this.c,3],['uv',this.uv,2],['brush',this.brush,3]] as const)
+    for(const [name,list,size] of [['position',this.p,3],['color',this.c,3],['uv',this.uv,2],['brush',this.brush,3],...(this.material?[['face',this.face,3] as const]:[])] as const)
       geometry.setAttribute(name,new BufferAttribute(new Float32Array(list),size))
     geometry.setIndex(this.i)
     geometry.computeBoundingSphere()
-    const mesh=new Mesh(geometry,shared??=brushed())
+    const mesh=new Mesh(geometry,this.material??(shared??=brushed()))
     mesh.name='Escalator steel'
     group.add(mesh)
     return ()=>geometry.dispose()

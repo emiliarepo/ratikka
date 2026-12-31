@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {abs,dot,float,floor,fract,fwidth,hash,materialEmissive,max,mix,mx_noise_float,normalWorld,positionWorld,smoothstep,vec2,vec3} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
 import {rime} from '../../render/frost.js'
+import {seaworn} from '../../render/waterline.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Point} from '../../core/route.js'
 
@@ -18,7 +19,7 @@ const line=(q:F,width:F|number)=>{
 export function floodlit(material:MeshStandardMaterial,deck:number,along:Point){
   const p=positionWorld,n=normalWorld,way=vec2(along[0],along[2]),above=p.y.sub(deck)
   // The lamps on the foundation light the legs, those beside the street the rest. A lamp lights little at its own height.
-  const beam=(h:F)=>smoothstep(-.5,11,h).mul(float(.95).div(h.div(38).pow(2).add(1)).add(.16))
+  const beam=(h:F)=>smoothstep(-.5,11,h).mul(float(.95).div(h.div(38).pow2().add(1)).add(.16))
   // What they spill dies away towards the water below them.
   const height=max(beam(above),beam(above.add(15)).add(initialLevel.compact?0:smoothstep(-26,-10,above).mul(.2)).mul(smoothstep(4,-3,above)).mul(.8)).toVar()
   // The ends face the lamps. The sides catch them at a low angle, and the slanted corners lie between.
@@ -35,7 +36,7 @@ export function floodlit(material:MeshStandardMaterial,deck:number,along:Point){
   // In deep frost the sea freezes on to the foot, and what splashes and smokes higher up turns into rime.
   const up=p.y.sub(mx_noise_float(vec3(across.mul(.8),p.y.mul(.3),4)).mul(.7).add(mx_noise_float(vec3(across.mul(4),p.y.mul(2.5),9)).mul(.22))).toVar()
   const ice=smoothstep(1.7,1.35,up).max(smoothstep(6.5,1,up).mul(.55)).mul(rime)
-  const stone=mix(painted.mul(tone),vec3(.72,.79,.86),ice).toVar()
+  const stone=mix(seaworn(painted.mul(tone)),vec3(.72,.79,.86),ice).toVar()
   // Light from below draws the edge of every board and lift.
   const relief=tone.sub(1).mul(1.3).add(1).max(0)
   return dress(material,{colorNode:stone,emissiveNode:stone.mul(relief).mul(materialEmissive as unknown as Node<'vec3'>).mul(light)})

@@ -1,9 +1,14 @@
-"""Take turns with work that fills the computer: python3 qa/turn.py browser|heavy [--urgent] [--alone] COMMAND...
+"""Take turns with work that fills the computer: python3 qa/turn.py browser|heavy|quick [--urgent] [--alone] COMMAND...
 
-First come, first served, for all worktrees of this repository together. `browser` is for anything that opens one,
+First come, first served, for all worktrees of this repository together. Urgent jobs go first, but not before one that
+has waited 45 minutes. `browser` is for anything that opens one,
 `heavy` for city builds, long tests and films. What takes under half a minute needs no turn. Keep a turn to a few minutes, and never put one kind inside the other.
+`quick` is one more browser for pictures without a city, such as qa.lineup. It ends a command after 90 seconds.
+`build` is what `npm run build` and `npm run typecheck` take by themselves.
+`python3 qa/turn.py tests FILES...` runs client tests, two files at a time and one call at a time in each worktree.
 `python3 qa/turn.py report` sums up how long everybody waited and worked.
-Two browsers run side by side. Whoever measures time takes `--alone`: nobody else in that line runs meanwhile.
+Two browsers run side by side. With under 3 GB of memory free no third one starts, and a build waits while three
+other jobs run. Whoever measures time takes `--alone`: nobody else in that line runs meanwhile.
 A file named `pause` in .local/turns lets nobody new start.
 """
 from argparse import REMAINDER, ArgumentParser
@@ -28,7 +33,12 @@ else:
     import fcntl
 
 # How many run at once, always and while the computer has room.
-SLOTS = {'browser': (2, 3), 'heavy': (2, 3)}
+SLOTS = {'browser': (2, 3), 'heavy': (2, 3), 'quick': (1, 1), 'tests': (1, 1), 'build': (2, 2)}
+QUICK = 90
+# With fewer GB than this free, the next browser or type check could end somebody's browser.
+LOW = 3
+# Seconds after which an ordinary job counts as urgent, or a busy night of urgent ones would keep it waiting for ever.
+PATIENCE = 45 * 60
 if WINDOWS:
     # Measured with 12 GB on the card and 32 GB beside it. A fourth browser fills both and gains nothing.
     SLOTS['browser'] = (3, 3)
@@ -48,6 +58,29 @@ def room():
     memory = re.search(r'free percentage: (\d+)', out('memory_pressure', '-Q'))
     idle = re.findall(r'([\d.]+)% idle', out('top', '-l', '2', '-n', '0'))
     return bool(memory and idle) and int(memory[1]) >= 35 and float(idle[-1]) >= 25
+
+
+def free():
+    """GB of memory that a new process could have."""
+    if WINDOWS:
+        state = (ctypes.c_uint64 * 8)()
+        ctypes.cast(state, ctypes.POINTER(ctypes.c_uint32))[0] = ctypes.sizeof(state)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(state)
+        return state[2] / 2**30
+    if sys.platform == 'darwin':
+        out = lambda *args: subprocess.run(args, stdout=subprocess.PIPE, text=True).stdout
+        share = re.search(r'free percentage: (\d+)', out('memory_pressure', '-Q'))
+        return int(share[1]) / 100 * int(out('sysctl', '-n', 'hw.memsize')) / 2**30 if share else LOW
+    return int(re.search(r'MemAvailable: +(\d+)', Path('/proc/meminfo').read_text())[1]) / 2**20
+
+
+def crowded(folder, kind):
+    """Whether memory is short and enough runs already. Something always runs, so whoever waits gets a turn."""
+    browsers = 'browser', 'quick'
+    lines, most = {'build': ((*browsers, 'heavy', 'build'), 3)}.get(kind, (browsers, 2))
+    if kind not in (*browsers, 'build') or free() >= LOW:
+        return False
+    return sum(held(ticket) for line in lines for ticket in (folder / line).glob('run-*')) >= most
 
 
 def lock(file, wait=True):
@@ -99,12 +132,20 @@ def turn(folder, kind, urgent=False, has_room=room, step=1, alone=False):
     try:
         while True:
             with door(folder):
+                if name[0] == '1' and time() - began > PATIENCE:
+                    name = '0' + name[1:]
+                    if WINDOWS:
+                        file.close()
+                    ticket = ticket.rename(line / name)
+                    if WINDOWS:
+                        file = ticket.open('w')
+                        lock(file)
                 others = [p for p in line.iterdir() if p != ticket and held(p)]
                 running = sum(p.name.startswith('run-') for p in others)
                 before = [p.name for p in others if p.name.startswith('run-') or p.name < name]
                 ahead = len(before)
                 few, most = (1, 1) if alone or any(n.endswith('-alone') for n in before) else SLOTS[kind]
-                if not (folder / 'pause').exists() and (ahead < few or extra and ahead < most):
+                if not (folder / 'pause').exists() and (ahead < few or extra and ahead < most) and not crowded(folder, kind):
                     # Windows renames no open file. Nobody else looks while the door is shut.
                     if WINDOWS:
                         file.close()
@@ -154,8 +195,9 @@ def start(command, env):
 
 def work(folder, kind, command, urgent=False, alone=False):
     inside = os.environ.get('RATIKKA_TURN')
-    if inside == kind:
-        return subprocess.call(command)
+    # A build inside another turn belongs to it. GitHub's machines do one thing at a time.
+    if inside == kind or kind == 'build' and (inside or os.environ.get('CI')):
+        return subprocess.call([shutil.which(command[0]) or command[0], *command[1:]])
     if inside:
         raise SystemExit(f'This runs inside a {inside} turn. Take a {kind} turn after it, or the two wait for each other.')
     with turn(folder, kind, urgent, alone=alone) as waited:
@@ -163,7 +205,13 @@ def work(folder, kind, command, urgent=False, alone=False):
         child = start(command, {**os.environ, 'RATIKKA_TURN': kind})
         for name in (signal.SIGINT, signal.SIGTERM) if WINDOWS else (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(name, lambda number, _: child.terminate() if WINDOWS else child.send_signal(number))
-        code = child.wait()
+        try:
+            code = child.wait(QUICK if kind == 'quick' else None)
+        except subprocess.TimeoutExpired:
+            child.terminate()
+            child.wait()
+            print(f'Stopped after {QUICK} s, because others wait for this short line. Take a browser turn.', file=sys.stderr)
+            code = 124
         with (folder / 'log.jsonl').open('a') as log:
             log.write(json.dumps({'kind': kind, 'urgent': urgent, 'at': round(began), 'waited': round(waited),
                                   'ran': round(time() - began), 'code': code, 'command': ' '.join(command)[:160]}) + '\n')
@@ -199,6 +247,10 @@ def main(argv):
         return report(home())
     if not args.command:
         parser.error('Give a command')
+    if args.kind == 'tests':
+        # Every agent has a worktree, so each gets a line of its own.
+        args.command = ['node', '--test', '--test-concurrency=2', *args.command]
+        raise SystemExit(work(Path(__file__).resolve().parents[1] / '.local/turns', 'tests', args.command, args.urgent, args.alone))
     raise SystemExit(work(home(), args.kind, args.command, args.urgent, args.alone))
 
 

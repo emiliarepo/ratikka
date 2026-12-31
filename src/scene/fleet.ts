@@ -251,7 +251,7 @@ export class Fleet{
       // The ceiling already lights the riders. Only the grazing reflection
       // along dark coats and hair comes from the walls of the saloon.
       if(sharp){
-        const edge=dot(normalView,positionViewDirection).abs().oneMinus().pow(3)
+        const edge=dot(normalView,positionViewDirection).abs().min(1).oneMinus().pow(3)
         light.directDiffuse.addAssign(LAMPS.mul(edge.mul(.03)).mul(this.within))
       }
       light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.5).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))

@@ -91,6 +91,36 @@ export function ashlar(p:V2,size:V2,half:number,pixel:V2){
   return {stone:floor(at),shade:max(post.shade,bed.shade).toVar(),lean:vec2(post.lean,bed.lean)}
 }
 
+/** A groove between two blocks, `deep` metres into the wall and `half` metres to each side of its middle, which lies `d` metres below or left of a
+ * place. `ray` is how far the light of the sun moves that way for each metre into the wall. Returns how much of a pixel is groove, how much of it
+ * lies in the shade of the block beside it, and how its flanks lean. A pixel keeps the mean of all of it, however wide it is. */
+export function groove(d:F,half:number,deep:number,ray:F,pixel:F){
+  const {shade:open,lean}=cut(d,half,pixel),w=pixel.mul(.6).add(.0004),dark=clamp(abs(ray).mul(deep),0,half*2).toVar()
+  // The shade starts at the edge that the sun comes over.
+  const far=d.mul(sign(ray)).toVar(),low=float(half).sub(dark),within=clamp(far.add(w),low,half).sub(clamp(far.sub(w),low,half)).div(w.mul(2)).max(0)
+  return {open,dark:within,lean}
+}
+
+/** What the joints do to a wall: the sun and the colour that they leave it, and how their flanks lean. */
+export interface Jointed {sun:F;tone:V3;lean:V2}
+/** The joints where something stands in the wall or on it. They end at its edge. */
+export const covered=({sun,tone,lean}:Jointed,by:F):Jointed=>({sun:mix(sun,1,by),tone:mix(tone,vec3(1),by),lean:lean.mul(one.sub(by))})
+/** The joints of a wall, kept apart from it until all of it is drawn. `cover` takes them away under whatever is drawn over the stones: glass, frames,
+ * doors, vents, ledges and pipes. Without that a joint would run on across a window. */
+export function jointing(){
+  const all={sun:float(1).toVar(),tone:vec3(1).toVar(),lean:vec2(0).toVar()}
+  return {
+    shade(share:F){all.sun.mulAssign(one.sub(share))},
+    tint(tone:F|V3){all.tone.mulAssign(tone)},
+    tilt(lean:V2){all.lean.addAssign(lean)},
+    cover(by:F){
+      const left=covered(all,by)
+      all.sun.assign(left.sun);all.tone.assign(left.tone);all.lean.assign(left.lean)
+    },
+    ...all
+  }
+}
+
 interface Weather {
   p:V2;grains:Grains
   /** Metres above the pavement and below the eaves. */

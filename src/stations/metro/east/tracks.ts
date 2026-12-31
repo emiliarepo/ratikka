@@ -2,8 +2,10 @@ import {Float32BufferAttribute,Group} from 'three'
 import {lampLit} from '../../../render/lamplight.js'
 import {Batch,type LinePose} from '../../../render/mesh.js'
 import type {Node} from 'three/webgpu'
-import {abs,attribute,mix,positionWorld,round,smoothstep,texture,varying,vec3} from 'three/tsl'
+import {abs,attribute,float,mix,positionWorld,round,smoothstep,texture,varying,vec3} from 'three/tsl'
 import {ink,raised} from '../../../render/dress.js'
+import {initialLevel} from '../../../render/levels.js'
+import {ballast} from '../../../render/gpu/ballast.js'
 import type {DeckUniforms} from '../../../town/bridges/finish.js'
 import {rail,trackFace,type TrackSection} from '../../../town/bridges/metro/rail.js'
 import {alignment,type Direction} from '../../tunnel/alignment.js'
@@ -31,10 +33,25 @@ function openTrack({grains,rain,snow}:DeckUniforms){
   const concrete=grit.mul(.42).add(patch.mul(.26)).add(1)
   const mineral=bed.or(tie)
   const shade=clear.mul(.44).add(.56).mul(bank.mul(.28).add(1))
-  const pigment=ink.mul(mineral.select(bed.select(stone,concrete).mul(shade).mul(wet.mul(-.44).add(1)),1))
+  const stones=initialLevel.passes===3?ballast(p,offset):undefined
+  const matter=stones?bed.select(stones.colour.mul(.8),tie.select(stones.sleeper.mul(.62),face.equal(trackFace.guard).select(ink.mul(vec3(.42,.27,.1)),ink))):ink
+  const pigment=matter.mul(mineral.select((stones?float(1).add(patch.mul(.5)):bed.select(stone,concrete)).mul(shade).mul(wet.mul(-.44).add(1)),1))
   mat.colorNode=mix(pigment,vec3(.73,.79,.86).mul(grit.mul(.14).add(patch.mul(.16)).add(1)),cover)
   mat.roughnessNode=mix(steel.select(.24,bed.select(.94,.77)).sub(wet.mul(steel.select(.1,.32))),.92,cover)
-  mat.normalNode=raised(grit.mul(bed.select(.018,tie.select(.003,0))).mul(cover.oneMinus()))
+  mat.normalNode=raised((stones?stones.height.mul(bed.select(.022,0)):grit.mul(bed.select(.018,tie.select(.003,0)))).mul(cover.oneMinus()))
+  return mat
+}
+
+/** Under a roof the bed lies in the light of the platform, brown from the brakes of forty years. */
+function roofedTrack(){
+  const mat=lampLit({vertexColors:false}),section=varying(attribute<'vec2'>('trackSection','vec2'))
+  const face=round(section.y),bed=face.equal(trackFace.ballast),tie=face.equal(trackFace.sleeper)
+  const stones=ballast(positionWorld.xz,abs(section.x))
+  const paint=bed.select(stones.colour,tie.select(stones.sleeper,ink)).toVar()
+  mat.colorNode=paint
+  mat.emissiveNode=paint.mul(vec3(.62,.57,.49))
+  mat.roughnessNode=face.equal(trackFace.crown).select(.24,.95)
+  mat.normalNode=raised(stones.height.mul(bed.select(.02,0)))
   return mat
 }
 
@@ -43,9 +60,10 @@ function openTrack({grains,rain,snow}:DeckUniforms){
 export function createEastTracks(directions:readonly Direction[],stations:readonly Station[],high:boolean,formationView=false,weather?:DeckUniforms){
   const group=new Group(),material=lampLit()
   const open=weather?openTrack(weather):material
+  const roofed=weather&&initialLevel.passes===3?roofedTrack():material
   group.name='Eastern Metro running rails'
   function chunk(dir:Direction,start:number,end:number,bridge:boolean,covered:boolean){
-    const finish=covered?material:open
+    const finish=covered?roofed:open
     const section:TrackSection|undefined=finish===material?undefined:{bed:[],ties:[]}
     const map=alignment(dir,stations),main=new Batch(),detail=new Batch()
     const pose=(s:number):LinePose=>{
@@ -109,7 +127,7 @@ export function createEastTracks(directions:readonly Direction[],stations:readon
   },dispose(){
     group.removeFromParent()
     for(const row of chunks)row.model?.dispose()
-    itis.dispose();material.dispose();if(open!==material)open.dispose();group.clear()
+    itis.dispose();material.dispose();if(open!==material)open.dispose();if(roofed!==material)roofed.dispose();group.clear()
   }}
   return result
 }

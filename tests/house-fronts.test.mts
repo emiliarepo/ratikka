@@ -165,7 +165,7 @@ test('an office has blinds and no curtains, painted or as a model',()=>{
 
 test('all parts of a shop come and go together, and its simple front has the same frames',()=>{
   const fitter=createFitter(),{cuts,entry,middle,reach}=fitOut(fitter,{spot:(u,up=0)=>[10+u,up,0,1,0],width:8,count:3,trade:1,kind:'clothes',seed:3,paint:0x293f56,timber:false,
-    awning:false,door:{wide:1.1,side:-1},shuts:.5})
+    awning:0,build:{sign:'slim',porch:true},stone:new Color(.3,.3,.3),door:{wide:1.1,side:-1},shuts:.5,look:{light:3,night:1},chance:.4,depth:()=>true})
   assert.equal(entry,0)
   assert.deepEqual([cuts[0],cuts.at(-1)],[-4,4])
   assert.ok(Math.abs(cuts[1]-cuts[0]-1.1)<1e-9)
@@ -173,7 +173,8 @@ test('all parts of a shop come and go together, and its simple front has the sam
     assert.ok(Math.abs(unit.middle.x-middle.x)<1e-6,unit.part)
     assert.equal(unit.reach,reach)
     // The shader finds the middle of the shop again by the last number of `bay`.
-    assert.ok(Math.abs(unit.matrix.elements[12]-unit.bay[3]-middle.x)<1e-6)
+    const m=unit.matrix.elements,far=Math.hypot(m[8],m[10])
+    assert.ok(Math.abs(m[12]-m[0]*unit.bay[3]/Math.hypot(m[0],m[2])-m[8]*unit.bay[2]/far-middle.x)<1e-6,unit.part)
   }
   const bays=fitter.units.filter(u=>u.part==='bay-metal')
   assert.deepEqual(bays.map(u=>+(u.matrix.elements[12]-10).toFixed(3)),cuts.slice(1,-1).map((from,i)=>+((from+cuts[i+2])/2).toFixed(3)))
@@ -191,7 +192,7 @@ test('a front keeps its simple shape until its model can be drawn, and has the s
   assert.equal(picture(false,true,true),1,'behind the loading cover nothing has to fade')
   for(const timber of [true,false])for(let seed=0;seed<8;seed++){
     const paint=[0x293f56,0x7d2f2a,0x355342][seed%3],fitter=createFitter()
-    const {coat}=fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:6,count:3,trade:0,kind:'cafe',seed,paint,timber,awning:true,door:{wide:1.1,side:1},shuts:.5})
+    const {coat}=fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:6,count:3,trade:0,kind:'cafe',seed,paint,timber,awning:1,build:{sign:'board',porch:false},stone:new Color(.3,.3,.3),door:{wide:1.1,side:1},shuts:.5,look:{light:0,night:0},chance:.4,depth:()=>false})
     const of=(part:string)=>fitter.units.filter(u=>u.part.startsWith(part))
     for(const unit of [...of('bay-'),...of('entry-')])assert.equal(unit.coat.getHex(),coat.getHex(),unit.part)
     assert.deepEqual([of('fascia')[0].coat.getHex(),of('awning')[0].trim.getHex()],[paint,paint])

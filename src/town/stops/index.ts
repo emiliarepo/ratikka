@@ -3,6 +3,7 @@ import {
   MeshBasicMaterial, CanvasTexture, SRGBColorSpace, type ColorRepresentation
 } from 'three'
 import {contactShade} from '../../render/dress.js'
+import {Slim,slimmed} from '../../render/slim.js'
 import {Batch,footprint} from '../../render/mesh.js'
 import {drawnPicture} from '../../render/drawn.js'
 import {stopPostInset} from '../ground/spatial.js'
@@ -57,7 +58,7 @@ const backStrip=ownNumber<ShelterGlass>(m=>m.back-(m.island?.28:.32))
 const stripEnd=ownNumber<ShelterGlass>(m=>m.island?6.6:3.9)
 // The safety dots and the route boards have their own opaque surfaces.
 const skyRim=seen(sum=>{
-  const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).toVar()
+  const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection)).min(1)),3).toVar()
   const n=normalWorldGeometry,ray=reflect(positionWorld.sub(cameraPosition).normalize(),n).toVar()
   const image=trueMirror(positionWorld.distance(cameraPosition).lessThan(90),positionWorld.add(n.mul(.2)),ray,()=>shopGlazing(ray,positionWorld,n))
   // Intersect the ray in shelter coordinates with the two strips.
@@ -86,6 +87,7 @@ const wood = [0xbc7741,0xda985b,0xcd864b,0xe3aa6b,0xc58249]
 
 function batch() {
   const pos:number[]=[], colors:number[]=[], uv:number[]=[], indices:number[]=[], tint=new Color()
+  const slim=new Slim()
   const bends:{start:number;side:number;step:number}[]=[]
   function bend(side:number,step:number){
     bends.push({start:pos.length/3,side,step})
@@ -104,6 +106,7 @@ function batch() {
     g.setAttribute('color',new Float32BufferAttribute(colors,3))
     g.setAttribute('uv',new Float32BufferAttribute(uv,2))
     g.setIndex(indices)
+    slimmed(g,slim.corners(pos.length/3))
     g.computeVertexNormals()
     // The glazing turns continuously, even though its supporting rail has flat facets.
     const normal=g.getAttribute('normal')
@@ -113,7 +116,9 @@ function batch() {
     }
     return g
   }
-  return {quad,finish,bend}
+  /** What has been drawn since corner `from` runs from `a` to `b`. */
+  const along=(from:number,a:Point,b:Point)=>{slim.note(pos,from,pos.length/3,a,b)}
+  return {quad,finish,bend,along,get corners(){return pos.length/3}}
 }
 
 type Shelter='post'|'standard'|'korkeasaari'
@@ -125,7 +130,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
   function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=body,open?:'front'|'ends',rise=0) {
     const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2
     const A:Point=[a,c,e],B:Point=[b,c,e],C:Point=[b,c+rise,f],D:Point=[a,c+rise,f]
-    const E:Point=[a,d,e],F:Point=[b,d,e],G:Point=[b,d+rise,f],H:Point=[a,d+rise,f]
+    const E:Point=[a,d,e],F:Point=[b,d,e],G:Point=[b,d+rise,f],H:Point=[a,d+rise,f],from=target.corners
     // Open either the track-facing side or both ends for printed faces.
     if(open!=='front') target.quad(A,D,H,E,color)
     target.quad(C,B,F,G,color)
@@ -135,15 +140,21 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     }
     target.quad(E,H,G,F,color)
     target.quad(A,B,C,D,color)
+    const low=y+rise/2
+    if(h>=w&&h>=l)target.along(from,[x,c+rise/2,z],[x,d+rise/2,z])
+    else if(w>=l)target.along(from,[a,low,z],[b,low,z])
+    else target.along(from,[x,y,e],[x,y+rise,f])
   }
   function round(x:number,y:number,z:number,r:number,h:number,color:ColorRepresentation,n=16,top=r) {
     const point=(i:number,t:number):Point=>{
       const radius=t>0?top:r
       return [x+radius*Math.cos(i*2*Math.PI/n),y+t*h/2,z+radius*Math.sin(i*2*Math.PI/n)]
     }
+    const from=body.corners
     for(let i=0;i<n;i++)body.quad(point(i+1,-1),point(i,-1),point(i,1),point(i+1,1),color)
     // Each cap quad spans a pair of facets.
     for(let i=0;i<n;i+=2)body.quad([x,y+h/2,z],point(i+2,1),point(i+1,1),point(i,1),color)
+    body.along(from,[x,y-h/2,z],[x,y+h/2,z])
   }
   function socket(x:number,z:number){
     const rim=(y:number,w:number,d:number):Point[]=>[[x-w,y,z-d],[x-w,y,z+d],[x+w,y,z+d],[x+w,y,z-d]]

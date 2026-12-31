@@ -14,7 +14,8 @@ export function piecesOf(root:Object3D){
   const out:Piece[]=[],own=new Matrix4(),tint=new Color(),base=new Color()
   function visit(o:Object3D){
     if(!o.visible)return
-    if(o instanceof Mesh&&!(o instanceof BatchedMesh)&&!(o instanceof SkinnedMesh)){
+    // The card gives people their shape and place. In the buffer, the crowd at a station lies as one sheet over the streets around it.
+    if(o instanceof Mesh&&!(o instanceof BatchedMesh)&&!(o instanceof SkinnedMesh)&&!o.geometry.attributes.skin){
       const {geometry:{index,drawRange:{start,count},attributes:{position,color}},material:m}=o,at=position&&rowsOf(position)
       if(at&&!Array.isArray(m)&&m.visible&&!m.transparent){
         const copies=o instanceof InstancedMesh?o.count:1,places=new Float32Array(copies*16),tints=new Float32Array(copies*3)

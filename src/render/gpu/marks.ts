@@ -1,5 +1,6 @@
 import type {Node} from 'three/webgpu'
-import {output,renderGroup,select,uniform,vec4} from 'three/tsl'
+import {float,output,renderGroup,select,smoothstep,uniform,vec4} from 'three/tsl'
+import {bareReach,grows} from '../levels.js'
 
 type F=Node<'float'>
 /** Is Three about to map the tones of this very picture (1), or does its fourth part take marks (-1, and -2 with swapping models too)? */
@@ -17,3 +18,8 @@ export const swapping=(mark:F)=>mark.greaterThan(3)
 export const THIN=.99
 /** Does a wire hang here, if only in one of the four samples of the point? Leaves and their edges leave far smaller marks. */
 export const thin=(mark:F)=>mark.greaterThan(.8).and(mark.lessThan(.9985))
+/** Do leaves hang here, if only in one of the four samples of the point? */
+export const leafy=(mark:F)=>mark.lessThan(.8)
+/** How much of a crown `away` metres from the eye is its flat picture. Such a card takes no shade from the detailed map of the sun, where its
+ * neighbours are cards too. */
+export const pictured=(mark:F,away:F)=>grows()?select(leafy(mark),smoothstep(bareReach()-8,bareReach(),away),0):float(0)

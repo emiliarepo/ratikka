@@ -6,19 +6,22 @@ import math
 
 import numpy as np
 
+import insides
 from doors import FIELD, leaf, plate, pull, turned_out
 from fittings import bar
-from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, FRAME, GOODS, INK, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
+from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, DOOR, FRAME, GOODS, GRANITE, INK, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
 from windows import section, smooth
 
 WIDE, HIGH, DEEP = 2.4, 2.72, .95
 GLASS = -.09
+IN = -.126
 REACH = .25
 
 LOOKS = {
     'timber': dict(parts=['bay-timber', 'stage-timber', 'fascia', 'awning', 'bust', 'spot'], eye=(-1.6, 1.5, 3.4), aim=(0, 1.5, 0), fov=52),
     'entry': dict(parts=['entry-timber', 'lobby'], eye=(-1.2, 1.5, 2.6), aim=(0, 1.3, 0), fov=52),
     'metal': dict(parts=['bay-metal', 'stage-metal', 'books'], eye=(-1.6, 1.5, 3.0), aim=(0, 1.2, 0), fov=52),
+    **insides.LOOKS,
 }
 #: Height of the sill, by the kind of front.
 SILL = {'timber': .47, 'metal': .3}
@@ -121,7 +124,9 @@ def stage(kind, detail=2, wide=WIDE, high=HIGH):
     """Floor and ceiling behind the glass, and what closes the ends of the floor towards a door."""
     s, w, y = Shape(), wide / 2, SILL[kind] - .012
     a, b = GLASS - .005, -DEEP
-    s.face([(-w, y, a), (w, y, a), (w, y, b), (-w, y, b)], OAK if kind == 'timber' else WHITE)
+    # From IN on a part counts as indoors, so no snow lies there. The strip at the glass is a face of its own.
+    for near, far in ((a, IN), (IN, b)):
+        s.face([(-w, y, near), (w, y, near), (w, y, far), (-w, y, far)], OAK if kind == 'timber' else WHITE)
     s.face([(-w, y, b + .012), (w, y, b + .012), (w, y + .075, b + .012), (-w, y + .075, b + .012)], OAK if kind == 'timber' else WHITE)
     s.face([(-w, high, b), (w, high, b), (w, high, a), (-w, high, a)], LINEN)
     for side in (-1, 1):
@@ -136,7 +141,7 @@ def side(kind, high=HIGH):
     """The wall at the end of a shop, in the light of its spots: plaster over a panel. Both its faces show."""
     s, a, b = Shape(), GLASS - .005, -DEEP
     levels = [.01, .5, 1, 1.4, 1.8, 2.1, 2.35, 2.55, high]
-    depths = [a + (b - a) * i / 5 for i in range(6)]
+    depths = [a, *(IN + (b - IN) * i / 5 for i in range(6))]
     for low, top in zip(levels, levels[1:]):
         for near, far in zip(depths, depths[1:]):
             s.face([(0, low, near), (0, low, far), (0, top, far), (0, top, near)], LINEN if low > .4 else OAK if kind == 'timber' else WHITE)
@@ -155,7 +160,6 @@ def lobby(wide=1.15, high=HIGH):
     s, w = Shape(), wide / 2
     s.face([(-w, .006, GLASS), (w, .006, GLASS), (w, .006, -DEEP), (-w, .006, -DEEP)], OAK)
     s.face([(-w + .1, .012, -.16), (w - .1, .012, -.16), (w - .1, .012, -.8), (-w + .1, .012, -.8)], INK)
-    s.face([(-w, 0, -DEEP + .01), (w, 0, -DEEP + .01), (w, .34, -DEEP + .01), (-w, .34, -DEEP + .01)], INK)
     s.face([(-w, high, -DEEP), (w, high, -DEEP), (w, high, GLASS), (-w, high, GLASS)], LINEN)
     return s
 
@@ -170,6 +174,60 @@ def fascia(detail=2, wide=WIDE):
     for side in (-1, 1):
         ring = [(side * w, y, z) for z, y in rows]
         s.face(ring if side < 0 else ring[::-1], WOOD)
+    return s
+
+
+def lintel(detail=2, wide=WIDE):
+    """A band of stone over the glass, which carries the name where there is no deep board. It covers what the wall has there."""
+    s, w = Shape(), wide / 2
+    line = [(0, 0), (.1, 0), (.1, .55), (.115, .56), (.115, .6), (.1, .61), (0, .62)]
+    for (za, a), (zb, b) in zip(line, line[1:]):
+        s.face([(-w, a, za), (w, a, za), (w, b, zb), (-w, b, zb)], GRANITE)
+    for side in (-1, 1):
+        ring = [(side * w, y, z) for z, y in line]
+        s.face(ring if side < 0 else ring[::-1], GRANITE)
+    return s
+
+
+def slim(detail=2, wide=WIDE):
+    """A narrow board under a strip of zinc."""
+    s, w = Shape(), wide / 2
+    line = [(0, .04), (.07, .04), (.078, .048), (.078, .37), (.07, .378), (.095, .38), (.095, .392), (0, .41)]
+    for (za, a), (zb, b) in zip(line, line[1:]):
+        s.face([(-w, a, za), (w, a, za), (w, b, zb), (-w, b, zb)], WOOD if b < .379 else METAL)
+    for side in (-1, 1):
+        ring = [(side * w, y, z) for z, y in line]
+        s.face(ring if side < 0 else ring[::-1], WOOD)
+    return s
+
+
+def sheet(detail=2, wide=WIDE):
+    """A flat sheet of enamel, held off the wall by a frame of steel."""
+    s, w = Shape(), wide / 2
+    box(s, (-w, .02, 0), (w, .56, .03), METAL, .004 if detail > 1 else 0)
+    box(s, (-w + .03, .05, .03), (w - .03, .53, .042), DOOR, .004 if detail > 1 else 0)
+    return s
+
+
+def porch(detail=2, wide=1.15, high=HIGH):
+    """The space before a door that is set back: a floor of tiles, panes to both sides and a lamp in the ceiling. It is 1 m deep and the game pulls it."""
+    s, w = Shape(), wide / 2
+    for k in range(4):
+        a, b = -k / 4, -(k + 1) / 4
+        s.face([(-w, .012, a), (w, .012, a), (w, .012, b), (-w, .012, b)], TILES)
+    s.face([(-w, -.35, 0), (w, -.35, 0), (w, .012, 0), (-w, .012, 0)], STONE)
+    s.face([(-w, high, -1), (w, high, -1), (w, high, 0), (-w, high, 0)], LINEN)
+    s.face([(.06 * math.cos(TURN * k / 10), high - .004, -.5 + .1 * math.sin(TURN * k / 10)) for k in range(10)], BULB)
+    for side in (-1, 1):
+        x = side * (w - .02)
+        def wall(y0, y1, z0, z1, kind, at=x):
+            ring = [(at, y0, z0), (at, y0, z1), (at, y1, z1), (at, y1, z0)]
+            s.face(ring if side < 0 else ring[::-1], kind)
+        wall(.012, .42, 0, -1, FRAME)
+        wall(high - .08, high, 0, -1, FRAME)
+        wall(.42, high - .08, 0, -.06, FRAME)
+        wall(.42, high - .08, -.94, -1, FRAME)
+        wall(.42, high - .08, -.06, -.94, OUTER)
     return s
 
 
@@ -390,9 +448,11 @@ def shapes():
         put(parts, 'stage-'+kind, stage(kind))
         put(parts, 'side-'+kind, side(kind))
     put(parts, 'lobby', lobby())
-    for name in ('fascia', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant'):
+    for name in ('fascia', 'lintel', 'slim', 'sheet', 'porch', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant'):
         make = globals()[name]
         put(parts, name, make(), make(1))
     put(parts, 'books', books())
     put(parts, 'spot', spot())
+    for name, made in insides.shapes().items():
+        put(parts, name, *made)
     return parts

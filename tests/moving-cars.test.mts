@@ -10,7 +10,10 @@ import {bodyOf,coachGlass,coachwork,coachworks} from '../web/vehicles/cars/coach
 import {bus,busGlass,riders} from '../web/vehicles/cars/heavy.js'
 import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
-import {bends} from '../web/life/traffic/flow/rolling.js'
+import {bends,blinker,rolling,springs,type Springy} from '../web/life/traffic/flow/rolling.js'
+import {underfoot} from '../web/life/traffic/flow/underfoot.js'
+import {Points} from '../web/core/survey.js'
+import {SIZE,cellKey} from '../web/town/ground/spatial.js'
 import {Flow} from '../web/life/traffic/flow/index.js'
 import type {Way} from '../web/life/traffic/flow/map.js'
 import {build} from '../web/life/traffic/flow/net.js'
@@ -194,6 +197,68 @@ test('a car dips its nose under the brake, leans out of a bend and comes to rest
   }
 })
 
+/** How a body moves while its car drives like this, with the traffic changing speed ten times a second. */
+function ride(hz:number,seconds:number,speed:(t:number)=>number,kind:Springy='car',turn=0,under?:Parameters<typeof rolling>[0]){
+  const near=rolling(under),seen:{t:number;dive:number;lean:number;bob:number;stop:number;steer:number}[]=[]
+  let x=0,z=0,yaw=0
+  for(let i=0;i<=seconds*hz;i++){
+    const t=i/hz,v=speed(Math.floor(t*10+1e-6)/10)
+    x-=Math.sin(yaw)*v/hz;z-=Math.cos(yaw)*v/hz;yaw+=turn/hz
+    const a=near.advance({id:1,x,z,yaw,speed:v,d:9},2.8,100+t,undefined,kind,true)!
+    seen.push({t,dive:a.dive,lean:a.lean,bob:a.bob,stop:a.stop,steer:a.steer})
+    near.finish()
+  }
+  return seen
+}
+test('the body swings alike at 15 and 60 pictures a second, a lorry more slowly, and passes its rest once',()=>{
+  // Stopping from 32 km/h, seen from the moment it stands.
+  const brake=(t:number)=>Math.max(0,9-4*Math.max(0,t-1))
+  for(const kind of ['car','van','bus','lorry'] as const){
+    const slow=ride(15,8,brake,kind),fast=ride(60,8,brake,kind),low=(s:typeof slow)=>Math.min(...s.map(a=>a.dive))
+    assert.ok(low(fast)<-.013&&low(fast)>-.034,`${kind}: ${low(fast)}`)
+    for(const a of slow)assert.ok(Math.abs(a.dive-fast[Math.round(a.t*60)].dive)<.0045,`${kind} at ${a.t}: ${a.dive} and ${fast[Math.round(a.t*60)].dive}`)
+    const after=fast.filter(a=>a.t>3.3).map(a=>a.dive),up=Math.max(...after),again=Math.min(...after.slice(after.indexOf(up)))
+    assert.ok(up>.001&&up<-.35*low(fast),`${kind} rises by ${up}`)
+    assert.ok(again>-.2*up-1e-4,`${kind} wobbles by ${again} after ${up}`)
+  }
+  const settled=(kind:Springy)=>ride(60,8,brake,kind).findLast(a=>Math.abs(a.dive)>.0006)!.t
+  assert.ok(settled('lorry')>settled('car')+.25)
+  assert.ok(springs.lorry.rate<springs.car.rate)
+})
+test('the front wheels stand in the bend before the body leans out of it',()=>{
+  const seen=ride(60,3,()=>6,'car',.5),share=(key:'steer'|'lean')=>seen.find(a=>Math.abs(a[key])>.6*Math.abs(seen.at(-1)![key]))!.t
+  assert.ok(share('steer')<share('lean')-.05,`${share('steer')} and ${share('lean')}`)
+})
+test('rails jolt a car that crosses them, and not one that drives along them',()=>{
+  const line=(p:(i:number)=>Point)=>{const points=Points.of(Array.from({length:101},(_,i)=>p(i)));return {points,length:200}}
+  const across=line(i=>[i*2-100,0,-12]),along=line(i=>[0,0,i*2-150]),bare={get:()=>undefined}
+  const most=(routes:Record<string,typeof across>,hz=60)=>Math.max(...ride(hz,4,()=>8,'car',0,underfoot(bare,routes)).map(a=>Math.abs(a.bob)))
+  assert.equal(most({}),0)
+  assert.equal(most({along}),0)
+  assert.ok(most({across})>.006&&most({across})<.03,`${most({across})}`)
+  assert.ok(Math.abs(most({across})-most({across},15))<.006)
+  // Two lines on the same rails are one track.
+  assert.equal(most({across,again:line(i=>[i*2-99,0,-12.1])}),most({across}))
+  const seen=ride(60,6,()=>8,'car',0,underfoot(bare,{across}))
+  assert.ok(seen.filter(a=>a.t>3).every(a=>Math.abs(a.bob)<1e-4),'still shaking')
+})
+test('setts shake a car and asphalt does not',()=>{
+  const tile=(id:number)=>({x:0,z:0,factor:1,dim:SIZE+2,ground:new Uint8Array((SIZE+2)**2).fill(id)})
+  const under=(id:number)=>underfoot({get:key=>key===cellKey(1,1)?tile(id):undefined},{})
+  assert.deepEqual([under(22).rough(1,1),under(7).rough(1,1),under(22).rough(-SIZE,1)],[1,0,0])
+})
+test('a bulb glows and grows dark in a tenth of a second, a diode at once, and both blink one and a half times a second',()=>{
+  const at=(t:number,bulb:boolean)=>blinker(t*1.5,bulb)
+  for(let t=0;t<2;t+=.01)assert.ok(at(t,false)===0||at(t,false)===1)
+  assert.ok(at(.02,true)<.5&&at(.1,true)>.85&&at(.333+.02,true)>.5&&at(.333+.11,true)<.15)
+  assert.ok(Math.abs(at(.2,true)-at(.2+2/3,true))<1e-6)
+  const stop=ride(60,3,t=>t<1?8:Math.max(0,8-4*(t-1)))
+  assert.ok(stop.every(a=>a.stop>=0&&a.stop<=1))
+  // The lamps go by how hard a car slows down, and not by how fast it is.
+  const lit=(by:number)=>ride(60,4,t=>Math.max(0,8-by*Math.max(0,t-1))).filter(a=>a.t>1.5&&a.t<3).every(a=>a.stop>.9)
+  assert.deepEqual([lit(1.4),lit(.5),lit(0)],[true,false,false])
+})
+
 test('a car changes its body once on its way past, and not to and fro',()=>{
   const fleet=createFleet(),close=(time:number,far:number,within?:number)=>{
     fleet.reset(time,within);fleet.add(car({z:-far,d:far*far}),eye,0);fleet.flush()
@@ -239,7 +304,8 @@ test('indicators blink on their own side, at both ends, and brake lights shine b
   const red=()=>row(fleet,'lamps').filter(({ink,at})=>ink.r>.9&&ink.g<.1&&at.z> -12).length
   show(fleet,9,car({braking:true}))
   assert.equal(red(),3)
-  show(fleet,9.1,car())
+  // The foot leaves the brake a moment later, and the wire of a bulb grows cold.
+  show(fleet,9.6,car())
   assert.equal(red(),0)
   fleet.dispose()
 })

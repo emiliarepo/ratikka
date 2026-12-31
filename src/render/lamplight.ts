@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,distance,dot,float,int,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
+import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,distance,dot,float,fwidth,int,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
   renderGroup,select,smoothstep,uniformArray,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {SheenMaterial,type Light} from './gpu/lit.js'
@@ -81,13 +81,19 @@ export const lampAir=(at:V3)=>{
 /** Add the long streaks of the lamps ahead to a wet surface. `level` is 1 where it lies flat. */
 export function addStreaks(light:Pick<Light,'directSpecular'>,at:V3,level:F){
   if(!phone)return
-  const flat=smoothstep(.9,.985,level).mul(wet).toVar()
+  const flat=smoothstep(.9,.985,level).mul(wet).toVar(),metre=fwidth(at.xz).toVar()
   If(flat.greaterThan(.01),()=>{
-    light.directSpecular.addAssign(streaksOn(at,flat,(_ahead,use)=>{
+    light.directSpecular.addAssign(streaksOn(at,flat,metre,(_ahead,use)=>{
       Loop({start:int(0),end:int(mirrorCount),type:'int'},({i}:{i:Node<'int'>})=>{use(mirrorPlace.element(i).toVar(),mirrorLight.element(i).toVar())})
     }).mul(mix(1.7,1.1,street.live)))
   })
 }
+/** How far night has come, for what is painted by the light of the street. Ask while a shader is built. */
+export const nightLight=()=>daylight?.night
+/** The way to the sun. */
+export const sunWay=()=>daylight?.sunDir
+/** What the sun gives to level ground in the open. */
+export const sunOnGround=()=>daylight?.open.sub(daylight.shaded)
 /** For fittings of the street. */
 export const fitting=(light:Light)=>{
   addLamplight(light,positionWorld,normalWorldGeometry,undefined,.3)

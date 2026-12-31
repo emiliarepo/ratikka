@@ -1,6 +1,6 @@
 import {BufferAttribute,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,BufferGeometry,Mesh,Sphere,type Material} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,cameraViewMatrix,cos,cross,distance,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalFlat,normalWorldGeometry,normalize,positionGeometry,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,cameraViewMatrix,cos,cross,distance,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalFlat,normalLocal,normalWorldGeometry,normalize,positionGeometry,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {random} from '../../core/random.js'
 import type {Work} from '../../core/works.js'
 import {grit} from '../../render/grit.js'
@@ -8,7 +8,8 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {blow,wind,yields} from '../../render/wind.js'
 import {byKind,type Row} from './bark.js'
-import {LOW_FADE,LeafLight,needled,spray,wood,type FloraUniforms} from './shader.js'
+import {initialLevel} from '../../render/levels.js'
+import {LOW_FADE,LeafLight,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {herbs,thicketSteps,type Ground,type Shoots} from './thicket.js'
 
 type F=Node<'float'>
@@ -20,13 +21,14 @@ const FULL=6
 const LEAF=.075
 const thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.25)
 
-// As `kinds` counts them: the leaves in summer and in autumn, and the metres that a shoot is long.
-const SUMMER:readonly Row[]=[[.075,.125,.028],[.1,.15,.034],[.125,.165,.052],[.042,.08,.026],[.11,.16,.06]]
-const AUTUMN:readonly Row[]=[[.3,.15,.03],[.42,.31,.05],[.36,.2,.05],[.3,.045,.03],[.21,.05,.055]]
+// As `kinds` counts them: the leaves in summer and in autumn, and the metres that a shoot is long. These are what real leaves throw back.
+// Privet and lilac are darker than one thinks, and have more blue.
+const SUMMER:readonly Row[]=[[.046,.085,.026],[.056,.1,.028],[.063,.11,.034],[.033,.064,.025],[.061,.108,.038]]
+const AUTUMN:readonly Row[]=[[.17,.085,.022],[.23,.16,.032],[.2,.11,.032],[.17,.032,.022],[.125,.036,.035]]
 const SHAPE:readonly Row[]=[[.15,0,0],[.19,0,0],[.15,1,0],[.12,0,0],[.25,0,0]]
 
 /** Collects flat pieces with a colour of their own. */
-function pieces(){
+export function pieces(){
   const position:number[]=[],ink:number[]=[]
   const tri=(a:readonly number[],b:readonly number[],c:readonly number[],shade:readonly number[])=>{
     position.push(...a,...b,...c)
@@ -73,13 +75,13 @@ function shoot(){
   stalk([0,-.25,0],[0,.85,0],.012,[1,0,.4,1])
   for(let i=0;i<many;i++){
     const t=(i+.6)/many,turn=i*2.4+r()*.5
-    leaf([0,t*.85,0],turn,.42-.13*t+r()*.08,.13-.03*t,.95-.75*(1-t)+r()*.25,.18,[.68+.64*r(),i>=many-3?1:0,t,0],1)
+    leaf([0,t*.85,0],turn,.42-.13*t+r()*.08,.13-.03*t,.95-.75*(1-t)+r()*.25,.18,[.78+.44*r(),i>=many-3?1:0,t,0],1)
   }
   return build()
 }
 
 // The colours of weeds, and in the last place 1 on what blooms.
-const YELLOW=[.78,.5,.012,1],WHITE=[.62,.6,.55,1],GREEN=[.05,.088,.026,0],PALE=[.1,.14,.05,0],STRAW=[.3,.25,.12,0]
+const YELLOW=[.78,.5,.012,1],WHITE=[.62,.6,.55,1],GREEN=[.05,.088,.026,0],PALE=[.1,.14,.05,0],STRAW=[.3,.25,.12,0],DOWN=[.42,.41,.38,1]
 const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
   dandelion(){
     const r=random(5),{tri,leaf,stalk,build}=pieces()
@@ -122,6 +124,82 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
     }
     return build()
   },
+  clock(){
+    const r=random(34),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<8;i++)leaf([0,.004,0],i*2.4+r()*.4,.09+.08*r(),.013+.005*r(),.25+.35*r(),.2,GREEN,3)
+    for(let i=0;i<3;i++){
+      const a=i*2.3+r(),d=.03+.06*r(),h=.15+.13*r(),x=Math.cos(a)*d,z=Math.sin(a)*d,w=.015
+      stalk([0,0,0],[x,h,z],.0022,PALE)
+      // The last one has lost its seeds.
+      if(i<2)for(let j=0;j<6;j++)for(const y of [-1,1]){
+        const b=j*1.047,c=b+1.047
+        tri([x+Math.cos(b)*w,h,z+Math.sin(b)*w],[x+Math.cos(c)*w,h,z+Math.sin(c)*w],[x,h+y*w,z],DOWN)
+      }
+    }
+    return build()
+  },
+  buttercup(){
+    const r=random(55),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<9;i++)leaf([0,.01,0],i*2.4+r(),.07+.05*r(),.007,.7+.5*r(),.15,GREEN,2)
+    for(let i=0;i<4;i++){
+      const a=i*1.7+r(),d=.03+.09*r(),h=.2+.2*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
+      stalk([0,0,0],[x,h,z],.0011,PALE)
+      leaf([x*.5,h*.5,z*.5],a+1.5,.05,.004,.8,.1,GREEN,1)
+      for(let j=0;j<5;j++){
+        const b=j*1.257+a,at=(q:number,far:number,up:number)=>[x+Math.cos(q)*far,h+up,z+Math.sin(q)*far]
+        tri(at(b,0,0),at(b+.6,.0105,.004),at(b-.6,.0105,.004),YELLOW)
+      }
+    }
+    return build()
+  },
+  yarrow(){
+    const r=random(89),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<9;i++)leaf([0,.005,0],i*2.4+r(),.08+.05*r(),.006,.7+.5*r(),.2,GREEN,2)
+    for(let i=0;i<2;i++){
+      const a=1+i*2.6,h=.24+.12*r(),x=Math.cos(a)*.04,z=Math.sin(a)*.04
+      stalk([0,0,0],[x,h,z],.0014,PALE)
+      for(let j=0;j<8;j++){
+        const b=j*2.4,d=.0085*Math.sqrt(j),u=x+Math.cos(b)*d,v=z+Math.sin(b)*d,y=h+.02-d*.25,w=.0065
+        stalk([x,h-.02,z],[u,y,v],.0006,PALE)
+        for(let k=0;k<4;k++)tri([u,y+.002,v],[u+Math.cos(k*1.57)*w,y,v+Math.sin(k*1.57)*w],[u+Math.cos(k*1.57+1.57)*w,y,v+Math.sin(k*1.57+1.57)*w],WHITE)
+      }
+    }
+    return build()
+  },
+  daisy(){
+    const r=random(144),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<7;i++)leaf([0,.005,0],i*2.4+r(),.07+.05*r(),.008,.8+.4*r(),.15,GREEN,2)
+    for(let i=0;i<4;i++){
+      const a=i*1.8+r(),d=.04+.09*r(),h=.28+.24*r(),x=Math.cos(a)*d,z=Math.sin(a)*d,tilt=.35*r()
+      stalk([0,0,0],[x,h,z],.0012,PALE)
+      const at=(q:number,far:number)=>[x+Math.cos(q)*far,h+Math.cos(q-a)*far*tilt+.002,z+Math.sin(q)*far]
+      for(let j=0;j<11;j++){
+        const b=j*.571
+        tri(at(b,.004),at(b+.2,.02),at(b-.2,.02),WHITE)
+      }
+      for(let j=0;j<5;j++)tri([x,h+.007,z],at(j*1.257+1.257,.0068).map((v,k)=>k===1?v+.002:v),at(j*1.257,.0068).map((v,k)=>k===1?v+.002:v),YELLOW)
+    }
+    return build()
+  },
+  parsley(){
+    const r=random(233),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<9;i++){
+      // Leaves cut like lace.
+      const a=i*2.4+r(),x=Math.cos(a),z=Math.sin(a),h=.1+.2*r()
+      for(let j=0;j<5;j++)for(const side of [-1,1])leaf([x*(.05+j*.035),h+j*.018,z*(.05+j*.035)],a+side*.9,.065-.008*j,.009,.25,.2,GREEN,1)
+      stalk([0,0,0],[x*.22,h+.09,z*.22],.0018,PALE)
+    }
+    for(let i=0;i<3;i++){
+      const a=i*2.1+r(),d=.05+.1*r(),h=.55+.3*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
+      stalk([0,0,0],[x,h,z],.0026,PALE)
+      for(let j=0;j<9;j++){
+        const b=j*2.4,far=.0145*Math.sqrt(j),u=x+Math.cos(b)*far,v=z+Math.sin(b)*far,y=h+.045-far*.3
+        stalk([x,h-.01,z],[u,y,v],.0008,PALE)
+        for(let k=0;k<5;k++)tri([u,y+.004,v],[u+Math.cos(k*1.257)*.0125,y-.001,v+Math.sin(k*1.257)*.0125],[u+Math.cos(k*1.257+.9)*.0125,y-.001,v+Math.sin(k*1.257+.9)*.0125],WHITE)
+      }
+    }
+    return build()
+  },
   tuft(){
     const r=random(21),{leaf,stalk,build}=pieces()
     for(let i=0;i<15;i++){
@@ -137,11 +215,11 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
   }
 }
 
-class LowMaterial extends SheenMaterial {
-  constructor(private readonly _u:FloraUniforms,private readonly _bark:F){super();this.side=DoubleSide}
+export class LowMaterial extends SheenMaterial {
+  constructor(private readonly _u:FloraUniforms,private readonly _bark:F,private readonly _weed:boolean){super();this.side=DoubleSide}
   override setupLightingModel(){
     const seen=faceDirection as unknown as F
-    return new LeafLight(this._u,float(1),float(.7),true,false,{is:float(1).sub(this._bark),upper:normalFlat.mul(seen),seen,far:varyingProperty('float','lowFar'),vein:float(0)})
+    return new LeafLight(this._u,float(1),float(.7),true,false,{is:float(1).sub(this._bark),upper:normalFlat.mul(seen),seen,far:varyingProperty('float','lowFar'),vein:float(0),low:true,weed:this._weed})
   }
 }
 
@@ -157,7 +235,7 @@ export function createLow(u:FloraUniforms){
     return {size:share.pow(-.5),stays:smoothstep(rank.mul(.85),rank,share)}
   }
   function leaves(weeds:boolean){
-    const bark=varyingProperty('float','lowBark'),m=new LowMaterial(u,bark)
+    const bark=varyingProperty('float','lowBark'),m=new LowMaterial(u,bark,weeds)
     m.positionNode=Fn(()=>{
       const root=attribute<'vec4'>('root','vec4'),way=attribute<'vec4'>('way','vec4'),sort=attribute<'float'>('sort','float'),ink=attribute<'vec4'>('ink','vec4'),p=positionGeometry
       const own=fract(root.w.mul(7919.3)).toVar(),other=fract(own.mul(37.7)).toVar(),away=distance(root.xz,eyes).toVar(),{size,stays}=reach(away,root.w)
@@ -169,16 +247,18 @@ export function createLow(u:FloraUniforms){
       const blows=blow(root.xz).toVar(),tall=p.y.max(0).mul(grown),shake=sin(u.time.mul(own.mul(3).add(4.5)).add(own.mul(70)).add(p.x.mul(9))).mul(.3).add(.8)
       at.xz.addAssign(wind.way.mul(yields(blows)).mul(tall).mul(shake).mul(weeds?.7:.42))
       out.assign(cameraViewMatrix.mul(vec4(way.xyz,0)).xyz)
+      // The sun map looks beside a place along the normal of its shape. That of these shapes is empty, and with it every plant stood in the sun, in the deepest shade too.
+      normalLocal.assign(weeds?vec3(0,1,0):normalize(way.xyz.add(vec3(0,.01,0))))
       far.assign(smoothstep(7,24,away))
       const flower=weeds?ink.w:ink.y.mul(shape.y).mul(step(.45,other)).mul(u.autumn.oneMinus())
       if(weeds){
-        const dry=mix(ink.rgb,vec3(.2,.13,.05),u.autumn.mul(max(ink.w,own.mul(.6))))
+        const dry=mix(ink.rgb,vec3(.095,.066,.032),u.autumn.mul(max(ink.w,own.mul(.45).add(.45))))
         tint.assign(vec4(dry.mul(own.mul(.4).add(.8)),0))
         bark.assign(0)
       }else{
         const turned=u.autumn.mul(smoothstep(.1,.6,own.mul(.5).add(ink.z.mul(.5)))),fresh=mix(byKind(SUMMER,sort),byKind(AUTUMN,sort),turned)
-        // Young leaves at the end of a shoot are lighter.
-        tint.assign(vec4(mix(fresh.mul(mix(.74,1.25,ink.z)),mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.8,fract(root.x.div(9)))),flower).mul(ink.x),way.w.mul(.7).add(ink.z.mul(.3)).clamp(0,1)))
+        // Only the youngest leaves at the end of a shoot are lighter.
+        tint.assign(vec4(mix(fresh.mul(mix(.8,1.25,smoothstep(.45,1,ink.z))),mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.8,fract(root.x.div(9)))),flower).mul(ink.x),way.w.mul(.7).add(ink.z.mul(.3)).clamp(0,1)))
         bark.assign(ink.w)
       }
       return at
@@ -186,13 +266,16 @@ export function createLow(u:FloraUniforms){
     m.colorNode=Fn(()=>{
       wood.assign(bark)
       needled.assign(1)
+      sunk.assign(1)
       spray.assign(weeds?.05:.12)
       const seen=faceDirection as unknown as F,ink=mix(tint.rgb,vec3(.075,.05,.035),bark).toVar(),under=mix(ink,vec3(dot(ink,vec3(.3,.59,.11))),.25).mul(1.35)
       ink.assign(mix(ink,under,step(seen,0).mul(far.oneMinus()).mul(weeds?0:1)))
       // Deep between the shoots it is nearly dark.
       return vec4(ink.mul(weeds?1:tint.w.mul(.78).add(.22)),1)
     })()
-    m.normalNode=weeds?normalize(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz):normalize(mix(normalFlat,normalize(out),far.mul(.5).add(.35)))
+    // The picture finds the light of the houses around by the side of a leaf that it shows, and shares it out against the light that the
+    // leaf has. One that was lit as if it lay flat below the sky took both, and glowed yellow in the shade across from a sunlit wall.
+    m.normalNode=weeds?initialLevel.passes===3?normalFlat:normalize(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz):normalize(mix(normalFlat,normalize(out),far.mul(.5).add(.35)))
     m.roughnessNode=mix(.6,.9,far)
     return steady(m)
   }

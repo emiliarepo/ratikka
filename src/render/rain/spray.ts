@@ -64,9 +64,9 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
             const onwards=smoothstep(-.2,.98,dot(delta,sight).div(d.sqrt().max(.01))).pow(3).mul(2.4).add(.22)
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(5)).mul(onwards).mul(select(glow.w.greaterThan(0),.06,1)))
           })
-          // A cloud right before a lamp is as bright as paper, not as the lamp.
+          // A cloud right before a lamp stays darker than paper. Many lie behind each other, and together they would be a white wall.
           lit.mulAssign(2.2)
-          light.addAssign(lit.div(max(lit.x,lit.y,lit.z).mul(.9).add(1)).mul(u.night))
+          light.addAssign(lit.div(max(lit.x,lit.y,lit.z).mul(2.4).add(1)).mul(u.night))
         })
         place.assign(cameraProjectionMatrix.mul(mv))
       })

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CELL,sow} from '../web/town/flora/blades.js'
-import {PATHS,trodden} from '../web/town/ground/wear.js'
+import {PATHS,trodden} from '../web/render/wear.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 const GRASS=1,GRAVEL=9,dim=196

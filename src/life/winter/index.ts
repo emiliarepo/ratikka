@@ -9,8 +9,9 @@ import type {Neighbours} from '../../scene/street.js'
 import {breathAll,breathe,exhales} from './breath.js'
 import {Crossing,pavement,type Visitors} from './crossing.js'
 import {findSite,ParkedCar,type Cue,type Street} from './parked.js'
+import {exhaustAll} from './exhaust.js'
 import {throwSnow} from './plough.js'
-import {createPuffs} from './puffs.js'
+import {createPuffs,type Steam} from './puffs.js'
 
 interface Parts {
   game:Session
@@ -46,10 +47,13 @@ export function createWinter({game,life,ground,sound,half}:Parts){
   }
   let rolling=false
   const winter={
-    steam(x:number,y:number,z:number,dx:number,dz:number,door:boolean){
+    /** From an open sauna door, off warm shoulders, or out of the flue of a stove. */
+    steam(x:number,y:number,z:number,dx:number,dz:number,from:Steam){
       if(!rolling)return
-      puffs.add('steam',game.clock-.12,x,y,z,dx,door?1.05:1.9,dz,door?2.05:1.65,
-        door?.77:.27,door?1.86:.92,door?.57:.66)
+      // The air stops a puff within a metre, so a column starts at several heights, each wider and thinner than the last.
+      if(from==='flue')for(let i=0;i<5;i++)puffs.add('steam',game.clock-.12-i*.07,x+dx*.42*i,y+.62*i,z+dz*.42*i,dx,1.75,dz,1.5,.2+.2*i,.62+.3*i,.46-.075*i)
+      else if(from==='door')puffs.add('steam',game.clock-.12,x,y,z,dx,1.05,dz,2.05,.77,1.86,.57)
+      else puffs.add('steam',game.clock-.12,x,y,z,dx,1.9,dz,1.65,.27,.92,.66)
     },
     puffs,
     /** Told about everything worth a caption. */
@@ -98,6 +102,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
       }else offer=0
       if(cold&&flows){
         breathAll(puffs,life.people,camera.position,before,now)
+        exhaustAll(puffs,life.cars,camera.position,before,now)
         throwSnow(puffs,life.cars,camera.position,now,step)
         const w=game.walker
         if(game.mode==='walk'&&game.view==='walk'&&w&&exhales(5,game.pace,before,now)){
