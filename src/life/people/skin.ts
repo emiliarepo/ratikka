@@ -89,7 +89,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
   const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
-  const ceiling=initialLevel.deep&&!smallCrowd()?materialEmissive.mul(ceilingLight(materialEmissive.g,normalWorldGeometry.y)):materialEmissive
+  const ceiling=initialLevel.deep&&cloth&&!smallCrowd()?materialEmissive.mul(ceilingLight(materialEmissive.g,normalWorldGeometry.y,cloth.flesh.skin,rest.y)):materialEmissive
   const made=Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:ceiling.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
   // A strand that covers part of a pixel fills as many of its samples.
   return cloth?Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light),alphaToCoverage:true,outputNode:vec4(output.rgb,cloth.cover)}):made
