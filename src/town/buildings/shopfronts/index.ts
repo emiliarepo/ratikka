@@ -325,6 +325,16 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
             if(room>1.5&&pick%3===0)hang(at-side*.47,1.35+pick%4*.08+pick%7*.006,posters[(pick+2)%posters.length])
           }
         }
+        if(kind==='empty'){
+          // Brown paper and old newspapers behind the glass, put up in a hurry.
+          solid.with(real&&{place:real,back:.19+(i===real.entry?real.porch:0)})
+          for(let k=0,n=Math.max(1,Math.round(room/.62));k<n;k++){
+            const wide=room/n,sag=(address*3+k*7+i*5)%6*.022
+            panel(u-room/2+(k+.5)*wide,y+1.46-sag/2,.102+k%2*.003,wide+.03,2.2-sag,[0xb59f78,0xc4b08a,0xcfcabb,0xa9946f][(address+k+i)%4])
+          }
+          solid.with(real&&{place:real})
+          continue
+        }
         if(goods==='clothes'&&pick%4===1&&room>1&&!entrance)hang(u,1.95,sale)
         if(i===Math.floor((count-1)/2)&&room>1&&address%3)tape(u,food?1.02:2.06,line(kind),Math.min(1.7,room-.12))
         if(real)continue

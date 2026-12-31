@@ -600,12 +600,12 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   // Only houses close by have the ground of their tile, and nobody sees into a passage from afar.
   const lanes=h?gateways(b.renderTri??a,base):[]
   // Estimate the occupied envelope from the dominant lengths of vertical faces.
-  let highest=base+estimated,longest=0
+  let highest=base+estimated,longest=0,main:Plane|undefined
   for(const p of planes){
     const width=p.hi-p.lo
     p.finish=b.mesh?roofFinish(p,base,height,stories):0
     if(p.finish<0)continue
-    if(p.finish!==setback&&(width>longest||width===longest&&p.top>highest)&&p.top>base+estimated*.63){longest=width;highest=p.top}
+    if(p.finish!==setback&&(width>longest||width===longest&&p.top>highest)&&p.top>base+estimated*.63){longest=width;highest=p.top;main=p}
     p.spans=width<1.36?0:Math.max(1,Math.round(width/bay))
     p.lane=p.finish===0?lanes.find(l=>Math.abs(p.top-l.ceiling)<.02&&p.bottom<l.ceiling-1.5):undefined
     if(p.lane)p.spans=0
@@ -668,8 +668,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const size=(metres:number)=>{const v=Math.round(clamp(metres/16,0,1)*65535);return [v>>8,v&255]}
     atlas.push(...size(pitch),...size(step))
     p.offset=atlas.length/4
-    const closed=blankGable(b,p.hi-p.lo,longest)
-    if(p.finish===0&&modelled()&&ordinary(b)&&(b.mesh?blindEnd(b,p.hi-p.lo,longest):closed&&slabHouse(b)))p.gable=true
+    // A front that steps back and forth is in pieces as short as an end. Only a real end stands across the longest wall.
+    const across=!main||Math.abs(p.dx*main.dx+p.dz*main.dz)<.5
+    const closed=across&&blankGable(b,p.hi-p.lo,longest)
+    if(p.finish===0&&across&&modelled()&&ordinary(b)&&(b.mesh?blindEnd(b,p.hi-p.lo,longest):closed&&slabHouse(b)))p.gable=true
     if(closed||p.gable){
       for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,p.gable&&tiled(b.seed)?CLAD:0)
       describe(p)

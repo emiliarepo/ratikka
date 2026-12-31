@@ -188,3 +188,8 @@ test('where people eat, wait or buy food the floor runs up to the glass, and a d
   assert.ok(front('restaurant',1,false).parts.has('stage-metal'),'without a room the window needs its stage')
   assert.ok([0,1,2,3].some(seed=>front('clothes',seed).parts.has('tag')))
 })
+
+test('a shop that nobody has rented is dark at noon and in the evening',()=>{
+  for(let n=0;n<20;n++)for(const hour of [0,9,13,20])assert.equal(glowAt(planOf('empty',n),hour),'dark')
+  assert.ok(!guarded('empty',3))
+})

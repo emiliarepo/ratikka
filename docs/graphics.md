@@ -375,6 +375,30 @@ Two faces in the same place fight for the same pixels, and which one wins change
 
 A tie in these reports can be hidden or intended. Confirm it in motion before you change anything. Software rendering on GitHub does not show the same ties as a real GPU.
 
+## Yards and small places
+
+The map knows houses, ground, trees and most streets, but not what stands in a yard. [`yards/plan.ts`](../src/town/yards/plan.ts) lays that out as a gardener would, once for each tile when it is opened, and adds it to the `props` of the tile. So walkers, traffic, grass and collisions already know it, and the same place always gets the same things.
+
+- [`survey.ts`](../src/town/yards/survey.ts) reads the ground: metres to the nearest wall, street, path and drive, the car parks, and what is taken. `fits()` is the only way to a place. It keeps walls, doors, streets and slopes clear, and on paving it leaves room for a wheelchair.
+- Blocks from three floors share a yard: a bin shed near the drive, racks by the doors, a beating rack, lines for washing, and a sandpit with swings where the map has sand. Small houses get a garden, a car on the drive, and a hedge or a fence along the street. `Survey.same()` keeps things on their own plot.
+- Rows of bays stand along a drive, or in pairs on asphalt that is broad both ways. `cuts()` refuses a car that would shut somebody in.
+- Cars stand along one kerb of a quiet street that is 8 to 12 m wide, away from crossings. `Survey.kerb()` finds the place. Where the city has counted its bays or a district is described by hand, only the cars of the map stand. A parked car that a traffic lane touches disappears, as it does in the centre.
+- [`sizes.ts`](../src/town/yards/sizes.ts) holds the ground each thing needs. A new thing needs a line there, a shape in [`shapes.ts`](../src/town/yards/shapes.ts) and a rule in the plan. The test checks that the shape stays inside its place and stands on the ground.
+- Everything is drawn into the street furniture of its tile, without a draw call of its own. Only what one season has is a mesh of its own, hidden for the rest of the year.
+- A hedge is a narrow bed of shrubs that `thicket.ts` grows with the others. Far away, in winter and below Ultra [`hedges.ts`](../src/town/yards/hedges.ts) shows it with the pictures of ordinary shrubs.
+- Lawns within 15 m of a home are mown, but one garden in nine is left to grow. `mown()` in [`mown.ts`](../src/town/flora/mown.ts) decides.
+- Things keep a metre from the mapped fences of a tile, and no hedge or fence is made up within 3 m of one.
+- In a garden things stand along the edges and by the outbuildings, and the middle stays free. `rim()` gives the metres to the neighbours or to a way. Two neighbours share one hedge or fence, or have none.
+- Only the walls know where the doors are, so [`approach.ts`](../src/town/yards/approach.ts) works beside `entrances()`, for houses close by. A door on a lawn gets slabs to the nearest paving within 28 m, and small houses get shrubs along walls without a door. In winter `shovelled()` lays low ridges of snow on both sides of the slabs.
+- Nothing stands in a gateway or within five metres of one. `passages()` keeps them free, from the shape of the house.
+- Within 60 m of a tram line a phone keeps the large things in their plain shapes and every second car. `fewer()` drops the rest as the tile arrives.
+- On Ultra `driveMarks` in [`repairs.ts`](../src/town/ground/repairs.ts) patches drives and car parks along the walls of the nearest house.
+- Driveways, house years and the plots themselves are missing from the map in most suburbs. Plots are guessed from the nearest house, and a slab house without a year takes that of the houses around it.
+
+Outside the old districts a shop gets a name and a trade from the corner shops of [`shopfronts/model.ts`](../src/town/buildings/shopfronts/model.ts): a pizzeria, a hairdresser, a kiosk, or an empty one with brown paper behind the glass. One block of flats in five has shops at all.
+
+A rival that threw the same things by weights was three times as fast, but it stood sheds in driveways and racks askew.
+
 ## People
 
 People everywhere come from [`life/people/body`](../src/life/people/body/figure.ts).

@@ -1,5 +1,6 @@
 import {fenceWalls} from '../streets/fences/record.js'
 import {pasilaDeck} from '../bridges/pasila/surface.js'
+import {yards} from '../yards/plan.js'
 import type {Solid} from './solids.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
 import {upright} from '../buildings/upright.js'
@@ -257,6 +258,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   for(const s of beside.signs)post('sign',s)
   // The map has a few signals as bare points, without what they are for. The rule above places all of them.
   hydrated.props=[...props.filter(([kind])=>kind!=='signal'),...posts.values()]
+  hydrated.props.push(...yards(hydrated))
   return Object.assign(hydrated,{bedrock:fitBedrock(hydrated),roadside:beside})
 }
 
