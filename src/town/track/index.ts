@@ -14,6 +14,7 @@ import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
 import {dress,glowHead,lampHead,painted} from '../../render/dress.js'
+import {traced,tracesAt} from '../../render/traces.js'
 import {clearedSnow,layCleared,snowedIn} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {rimed} from '../../render/rime.js'
@@ -158,6 +159,9 @@ function aged(colour:Node<'vec3'>){
   return mix(mix(trodden,strips,strip),stone,kerb)
 }
 
+/** How much darker a wet sole left the stone. On a wet one nobody sees it. */
+const soled=(wet:Node<'float'>)=>wet.mul(soaking.min(1).oneMinus()).mul(smoothstep(.6,.9,normalWorldGeometry.y)).mul(-.46).add(1)
+
 function platformFinish(){
   const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:cleared?light=>{
     light.indirectDiffuse.mulAssign(hollows)
@@ -209,7 +213,10 @@ function platformFinish(){
     trodden.assign(slope)
     hollows.assign(shade)
     swept.assign(bare)
-    return out.mul(ribs.mul(strip).mul(bare).add(1))
+    return out.mul(ribs.mul(strip).mul(bare).add(1)).mul(soled(found.wet.mul(bare)))
+  })():traced?Fn(()=>{
+    const p=positionWorld.xz
+    return finish.mul(ribs.mul(strip).add(1)).mul(soled(tracesAt(p,dFdx(p),dFdy(p)).wet.mul(lying.mul(cover).oneMinus())))
   })():finish.mul(ribs.mul(strip).add(1))
   return platform
 }
