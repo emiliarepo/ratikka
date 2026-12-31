@@ -108,8 +108,9 @@ export function createPassing(random:()=>number=Math.random){
       if(next<=0&&!(at<SHOWER&&at>-Infinity))roll()
       return shown=passingSky(at,weather)
     },
-    /** Metres to the front that brings the shower. It is overhead when the first drops fall, and its cloud then covers the whole sky. */
-    get front(){return at>=-SIGHTED&&at<GATHER?COMES*(RAIN[0]-at):undefined},
+    /** Metres to the front that brings the shower. It is overhead when the first drops fall, and its cloud then covers the whole sky. Only
+     * broken cloud shows one: a closed sky hides it, and no other weather ever gets a shower. */
+    get front(){return last?.weather==='clouds'&&!last.live&&last.season!=='winter'&&at>=-SIGHTED&&at<GATHER?COMES*(RAIN[0]-at):undefined},
     /** Another trip, another sky. */
     reset(){last=turn=shown=undefined;at=-Infinity},
     /** Starts the shower now, as at a given second of it, for pictures. */

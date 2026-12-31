@@ -133,6 +133,29 @@ test('the plan keeps ways, kiosks and the stairs apart',()=>{
   for(const s of screens)assert.ok(s.y-s.height/2>7.8,'the screens hang over the doors')
 })
 
+test('no wall of the west wing has the paint of another room in its own plane',()=>withHall((hall,root)=>{
+  hall.contact([-250,4.15,-125],-250,-125.1)
+  const inWing=hallWorld(spine,-90)
+  assert.ok(hall.surface(inWing.x,inWing.z,wingFloor))
+  root.updateMatrixWorld(true)
+  let seen=0
+  for(const g of wingGaps)for(const k of [.13,.31,.52,.74,.89])for(const side of [-1,1])for(const h of [1.23,2.31]){
+    const along=g.from+(g.to-g.from)*k,[u,v]=g.along==='v'?[g.at,along]:[along,g.at],[u1,v1]=g.along==='v'?[g.at+side,along]:[along,g.at+side]
+    const a=hallWorld(u,v),b=hallWorld(u1,v1),y=floorHeight(u,v)+h
+    const walls=new Raycaster(new Vector3(a.x,y,a.z),new Vector3(b.x-a.x,0,b.z-a.z).normalize(),0,g.half+.4).intersectObject(root,true).filter(h=>(h.object as Mesh).geometry.attributes.uv)
+    // Triangles of one sheet may share an edge there. Two sheets have different corners.
+    const planes=new Set(walls.filter(h=>h.distance<walls[0].distance+.002).map(h=>h.faceIndex===undefined?0:Math.floor(h.faceIndex!/2)))
+    seen+=planes.size
+    assert.ok(planes.size<2,`two walls in one plane at ${u1.toFixed(2)} ${v1.toFixed(2)}, ${h} m up`)
+  }
+  assert.ok(seen>40,`${seen} walls met`)
+}))
+
+test('the roof of the west wing goes on through every doorway',()=>{
+  for(let v=-45;v>-181;v-=.05){const {x,z}=hallWorld(spine,v);assert.ok(sheltered(x,z,5.8),`open at ${v.toFixed(2)}`)}
+  for(const g of wingGaps){const [u,v]=g.along==='v'?[g.at,(g.from+g.to)/2]:[(g.from+g.to)/2,g.at],{x,z}=hallWorld(u,v);assert.ok(sheltered(x,z,5.8))}
+})
+
 test('rain stops at the doors',()=>{
   const dry=(u:number,v:number,y=6)=>{const {x,z}=hallWorld(u,v);return sheltered(x,z,y)}
   assert.ok(dry(-47,-20)&&dry(-47,-20,21)&&dry(-100,-45)&&dry(3,-45)&&dry(-63.8,-55))

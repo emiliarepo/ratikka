@@ -94,6 +94,8 @@ export const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
 const DULL=initialLevel.passes===3?1:.46
 /** So steeply rough stone looks up the street at the least, and half as wide as it looks. */
 const STREET_UP=.35
+/** How far it looks to either side, as a share of the way ahead. One look is some .25 wide. */
+const STREET_ASIDE=.16
 export function createGround(u:GroundUniforms){
   const {sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // Where streets are cleared, snow and water are not the season of the whole picture but what lies at one place.
@@ -1523,14 +1525,18 @@ export function createGround(u:GroundUniforms){
     // One half of what a rough stone mirrors is the stones before it.
     const across=u.horizon.mul(reaches??1).mul(.5).toVar()
     if(reaches){
-      // On a clear day `sky-light.ts` has the houses in the mirror of all dull things already. Dimmed for them once more, asphalt was brown.
-      light.indirectSpecular.mulAssign(mix(reaches,1,u.clearDay))
+      // On a clear day `sky-light.ts` has the houses in the mirror of all dull things already, but from the grid, which makes them far too bright.
+      light.indirectSpecular.mulAssign(reaches)
       // Seen along the ground, stone mirrors what stands above the horizon down the street, as wet stone does, and as much of it as its finish says.
       // Its lower half would be the road itself, which the stones hide from each other. That is all, so there it has no polish of its own.
-      // No lamp in that picture may outshine the sky.
+      // No lamp in that picture may outshine the sky. The share holds for level ground: a boulder by the sea was as white as the sky.
+      const level=smoothstep(.95,.99,abs(flat.y)).mul(one.sub(rockLook.cover)).toVar()
       const share=vec2(DFGLUT({roughness,dotNV:abs(view.y)}) as unknown as Node<'vec2'>).toVar()
-      If(showing.greaterThan(0).and(facing.greaterThan(.01)).and(u.night.lessThan(1)),()=>{
-        const seen=groundStreak(normalize(vec3(view.x.negate(),max(abs(view.y),STREET_UP),view.z.negate())),float(STREET_UP*2)).toVar(),by=facing.mul(one.sub(u.night)).toVar()
+      If(showing.greaterThan(0).and(facing.mul(level).greaterThan(.01)).and(u.night.lessThan(1)),()=>{
+        const by=facing.mul(level).mul(one.sub(u.night)).toVar(),seen=vec3(0).toVar()
+        // Grains lean aside too. With one look the strip of sky between two rows of houses lay on the road as a band with sharp edges.
+        for(const turn of [-STREET_ASIDE,STREET_ASIDE])
+          seen.addAssign(groundStreak(normalize(vec3(view.x.add(view.z.mul(turn)).negate(),max(abs(view.y),STREET_UP),view.z.sub(view.x.mul(turn)).negate())),float(STREET_UP*2)).mul(.5))
         seen.mulAssign(luminance(u.horizon).div(max(luminance(seen),1e-4)).min(1))
         const mirror=seen.mul(share.x.mul(.04).add(share.y)).mul(one.sub(look.loose)).mul(one.sub(lies)).mul(one.sub(look.soaked))
         light.indirectSpecular.assign(mix(light.indirectSpecular,mirror,by))

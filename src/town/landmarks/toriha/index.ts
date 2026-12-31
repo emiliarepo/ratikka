@@ -1,6 +1,10 @@
-import {complete} from '../../../core/works.js'
 import type {Object3D} from 'three'
+import {float,mix,positionWorld,smoothstep,vec3} from 'three/tsl'
+import {complete} from '../../../core/works.js'
+import {initialLevel} from '../../../render/levels.js'
 import {Batch,paint,type Vertex} from '../../../render/mesh.js'
+import {tones} from '../../../render/rainlight/shaders.js'
+import {SHOP,cityGlass,lampShare} from '../../buildings/glass.js'
 import {pitches} from '../halli/market.js'
 import {sheet} from './paint.js'
 
@@ -10,6 +14,8 @@ type Layer = ReturnType<ReturnType<typeof sheet>['layer']>
 type Panel = Layer['panel']
 export const corners: [XZ,XZ,XZ,XZ]=[[269.33,-1054.99],[283.41,-1055.73],[282.41,-1074.94],[268.32,-1074.2]]
 const steel=0x30414d,silver=0x99a6a4
+/** Smoked glass, each pane a little different. */
+const smoked=[0x8b9aa2,0x95a09f,0x86969f,0x9a9d9d] as const
 // Low seats at the two light standards, outside the cycle strip.
 export const seats=[[292.22,2.86,-1065.89],[289.53,2.71,-1094.12]]
 export function furnitureHit(x: number,z: number){
@@ -19,7 +25,7 @@ export function furnitureHit(x: number,z: number){
     x>287&&seats.some(([a,,b])=>Math.abs(x-a)<1.86&&Math.abs(z-b)<.68)
 }
 
-function pavilion(b: Batch,panel: Panel){
+function pavilion(b: Batch,panel: Panel,panes: Batch){
   for(let i=0;i<4;i++){
     const [x,z]=corners[i],[X,Z]=corners[(i+1)%4]
     const w=Math.hypot(X-x,Z-z),c=(X-x)/w,s=(Z-z)/w
@@ -28,6 +34,7 @@ function pavilion(b: Batch,panel: Panel){
     const box=(u: number,h: number,v: number,W: number,H: number,D: number,col: number)=>b.axis(p,u,h,-v,W,H,D,col)
     const face=(u: number,y: number,W: number,H: number,d: number,...uv: [number,number,number,number,number?])=>panel([
       at(u-W/2,y,d),at(u+W/2,y,d),at(u+W/2,y+H,d),at(u-W/2,y+H,d)],...uv)
+    const pane=(u: number,y: number,W: number,H: number,d: number,tint: number)=>panes.quad(at(u-W/2,y,d),at(u+W/2,y,d),at(u+W/2,y+H,d),at(u-W/2,y+H,d),tint)
     box(0,2.55,-.094,w,1.12,.19,0x897f77)
     box(0,3.11,-.045,w,.07,.12,silver)
     box(0,7.77,-.06,w+.06,.18,.2,steel)
@@ -35,8 +42,7 @@ function pavilion(b: Batch,panel: Panel){
     const count=i%2?12:10
     for(let k=0;k<count;k++){
       const u=w*((k+.5)/count-.5)
-      face(u,3.105,w/count,4.62,-.03,8+k*1008/count,6,1008/count,327,
-        [0xe3f5ff,0xffffee,0xe3f5ff,0xffeded][(i+k)%4])
+      pane(u,3.105,w/count,4.62,-.03,smoked[(i+k)%4])
       box(u-w/count/2,5.4,0,.056,4.74,.085,steel)
       box(u,4.23,.004,w/count-.08,.035,.02,0xc0d2cf)
     }
@@ -45,7 +51,7 @@ function pavilion(b: Batch,panel: Panel){
       for(const u of [-3.6,0]){
         box(u,4.31,.04,3.57,2.46,.11,0x1d3443)
         for(const a of [-1,1]){
-          face(u+a*.88,3.13,1.69,2.31,.108,280+160*a,86,190,240,0xa3c1cd)
+          pane(u+a*.88,3.13,1.69,2.31,.108,smoked[1])
           box(u+a*.83,4.14,.135,1.64,.07,.035,silver)
           box(u+a*1.76,4.3,.12,.082,2.49,.12,steel)
         }
@@ -123,17 +129,21 @@ function cloth(panel: Panel){
   })
 }
 
+/** The lamps under the ceiling of the hall, through smoked glass. */
+const hallLight=()=>vec3(.93,.97,.88).mul(mix(.16,.5,smoothstep(3.4,7.4,positionWorld.y))).mul(lampShare({sunDir:tones.sunDir,cloud:float(0)},SHOP))
+
 export function addToriha(root: Object3D,market?: Object3D | null){
   return complete(torihaSteps(root,market))
 }
 export function* torihaSteps(root:Object3D,market?:Object3D|null){
-  const b=new Batch(),atlas=sheet(),glass=atlas.layer()
+  const b=new Batch(),panes=new Batch(),atlas=sheet(),glass=atlas.layer()
   yield
-  pavilion(b,glass.panel)
+  pavilion(b,glass.panel,panes)
   furniture(b)
   yield
   yield* b.adding(root,paint(),'Hakaniementori',true)
   glass.add(root,'Hakaniemi – Hagnäs C')
+  yield* panes.adding(root,cityGlass(paint(),initialLevel.compact?undefined:hallLight()),'Hakaniemen metron lasit',true)
   let slates: ReturnType<Layer['add']> | undefined
   if(market){
     const signs=atlas.layer()
