@@ -16,6 +16,7 @@ import {createCells} from './cells.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
+import {createExposure} from './exposure.js'
 import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
@@ -72,6 +73,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
   const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass,{depth:depthOf(hdr),metres,reversed:!!display.reversedDepthBuffer}):undefined
+  let exposure:ReturnType<typeof createExposure>|undefined
   const kept=history&&!initialLevel.compact?createLast(space,camera):undefined
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
@@ -257,6 +259,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
     sky.u.traced.value=known
     loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.03*dry))
+    if(!ctx.exposed)exposure?.release()
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
@@ -356,6 +359,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.gather(display,continuous,lit.texture,made)
+        if(ctx.exposed)(exposure??=createExposure()).draw(display,space.image,ctx.exposed)
         // From here on the points are those of the screen, and the lens looks straight ahead.
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
         space.pixel.value.set(1/made.x,1/made.y)
@@ -364,7 +368,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // Keep rails, wires and window edges stable through the windscreen.
         // The history pass rejects the desk in the nearest 1.2 metres.
         if(initialLevel.compact&&tier===2&&ctx.cabin?.front)history?.reset()
-        else if(tier>=2)history?.draw(display,continuous)
+        else if(tier>=2&&history){
+          if(exposure)space.image.value=hdr.texture
+          history.draw(display,continuous)
+          if(ctx.exposed)(exposure??=createExposure()).draw(display,space.image,ctx.exposed)
+        }
         shade()
       }
       own.highlight.draw(display,bright)
@@ -384,6 +392,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function dispose(){
     lights.dispose()
     history?.dispose()
+    exposure?.dispose()
     kept?.dispose()
     distance.dispose()
     casters.dispose()

@@ -13,7 +13,7 @@ import {PortraitMaterial,createAlbum,easel} from './far.js'
 /** The trees of one species in a tile. `mesh` holds where they stand. */
 export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
 /** Trees of all kinds in a tile as pictures. `simple` stands in for `mesh` until the pictures are there. */
-export interface Row {mesh:InstancedMesh;simple:InstancedMesh;ids:Uint8Array;seeds:Int32Array}
+export interface Row {mesh:InstancedMesh;simple:InstancedMesh;ids:Uint8Array;seeds:Int32Array;trades:boolean}
 /** The lightest copy of a tree throws the shadow of all of them. */
 const CAST=RINGS.length-1,STEP=3,WHITE=new Color(1,1,1),tint=new Color()
 /** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
@@ -176,6 +176,34 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     }
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
+  /** The pictures while a year goes by: every tree in summer, and then every bare one. */
+  let turning:{pictures:readonly [PortraitMaterial,PortraitMaterial];album:ReturnType<typeof createAlbum>;left:number;whole:boolean}|undefined
+  const wearing=(trades:boolean)=>(turning?.whole?turning.pictures:pictures)[trades?1:0]
+  function undress(){
+    const count=places.size,wide=createAlbum(count*2),own:NonNullable<typeof turning>={album:wide,pictures:[new PortraitMaterial(u,wide,false,count),new PortraitMaterial(u,wide,true,count)],left:count,whole:false}
+    turning=own
+    growAll(nursery(),'winter',(id,form,picture)=>{
+      if(turning!==own)return
+      wide.put((places.get(id+':'+form)??0)+count,picture)
+      own.left--
+      join()
+    })
+  }
+  /** Once all pictures of both kinds are there. */
+  function join(){
+    if(!turning||turning.whole||turning.left||painted.size<places.size||worn!=='summer')return
+    turning.album.take(album)
+    turning.album.show()
+    turning.whole=true
+    for(const row of rows)row.mesh.material=wearing(row.trades)
+  }
+  function clothed(){
+    const old=turning
+    turning=undefined
+    for(const row of rows)row.mesh.material=wearing(row.trades)
+    for(const picture of old?.pictures??[])picture.dispose()
+    old?.album.dispose()
+  }
   let growing:Promise<void>|undefined,asked:Season|undefined
   /** Until one tree of every kind stands and has its picture. The others come later and nobody waits for them. */
   function grow(){
@@ -200,6 +228,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
           album.show()
           worn=now
           for(const row of rows)hang(row)
+          join()
         }
         if(!needed.size)done()
       })
@@ -208,7 +237,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   return {group,follow,
     /** What the trees of a tile hang on while they are far away. With `trades` they go where the grown ones stand. */
     row(simple:InstancedMesh,ids:Uint8Array,seeds:Int32Array,trades:boolean){
-      const mesh=new InstancedMesh(sheet,pictures[trades?1:0],ids.length),row={mesh,simple,ids,seeds}
+      const mesh=new InstancedMesh(sheet,wearing(trades),ids.length),row={mesh,simple,ids,seeds,trades}
       mesh.instanceMatrix=simple.instanceMatrix
       mesh.castShadow=true
       mesh.computeBoundingSphere()
@@ -234,11 +263,19 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     pass(next?:Year){
       const began=!year!==!next,bare=!year?.leaves!==!next?.leaves
       year=next
-      if(began){lastX=Infinity;swap()}
+      if(began){
+        lastX=Infinity
+        swap()
+        if(next)undress()
+        else clothed()
+      }
       else if(bare)for(const [key,mesh] of drawn)dress(mesh,parseInt(key))
       if(next&&next.young!==tinted){tinted=next.young;stale=true}
     },
+    /** Whether every tree has its bare picture too. */
+    get passes(){return !!turning?.whole},
     dispose(){
+      if(turning)clothed()
       for(const mesh of drawn.values())mesh.dispose()
       drawn.clear()
       for(const picture of pictures)picture.dispose()

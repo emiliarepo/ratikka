@@ -33,6 +33,11 @@ export function createAlbum(places:number){
       ;(light.image.data as Uint8Array).set(picture.light,at)
       ;(body.image.data as Uint8Array).set(picture.body,at)
     },
+    /** The pictures of another album in the first places. */
+    take(other:{light:DataArrayTexture;body:DataArrayTexture}){
+      ;(light.image.data as Uint8Array).set(other.light.image.data as Uint8Array)
+      ;(body.image.data as Uint8Array).set(other.body.image.data as Uint8Array)
+    },
     /** Send what has come to the graphics card. */
     show(){light.needsUpdate=body.needsUpdate=true},
     dispose(){light.dispose();body.dispose()}}
@@ -45,12 +50,13 @@ export function easel(){
   return g.translate(0,(FRAME.top+FRAME.foot)/2,0)
 }
 
-/** A tree far away. It takes the light as its leaves nearby do. With `trades` it comes in where the grown tree goes. */
+/** A tree far away. It takes the light as its leaves nearby do. With `trades` it comes in where the grown tree goes. While a year goes by the bare trees come
+ * `bared` places after those with leaves, and each tree changes over on a day of its own. */
 export class PortraitMaterial extends SheenMaterial {
-  constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean){
+  constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean,bared=0){
     super()
     const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),tree=varyingProperty('vec4','farTree')
-    const from=property('vec3','farFrom'),covered=property('float','farCovered'),mean=property('float','farMean'),green=property('float','farGreen')
+    const from=property('vec3','farFrom'),naked=varyingProperty('float','farNaked'),covered=property('float','farCovered'),mean=property('float','farMean'),green=property('float','farGreen')
     this._from=from;this._mean=mean;this._green=green
     this.positionNode=Fn(()=>{
       const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,own=referenceAttribute('instanceColor','vec3') as unknown as V3
@@ -58,8 +64,12 @@ export class PortraitMaterial extends SheenMaterial {
       instanceColor.assign(vec3(1))
       const {sway}=gale(u,origin,phase,tall,p.y),eye=cameraPosition.xz.sub(origin.xz).toVar(),to=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()
       // The picture from the nearest side, and the next one, which comes in while the eye goes round.
-      const turn=fract(atan(to.x,to.y).sub(turnOf(phase)).div(Math.PI*2)).mul(SIDES).toVar(),first=floor(turn.add(.5)).toVar(),off=turn.sub(first).toVar(),place=floor(own.x.div(8)).toVar()
-      way.assign(vec4(place.mul(SIDES).add(mod(first,SIDES)),place.mul(SIDES).add(mod(first.add(sign(off)).add(SIDES),SIDES)),off,smoothstep(.3,.7,off.abs())))
+      const turn=fract(atan(to.x,to.y).sub(turnOf(phase)).div(Math.PI*2)).mul(SIDES).toVar(),first=floor(turn.add(.5)).toVar(),off=turn.sub(first).toVar(),place=floor(own.x.div(8)).toVar(),wears=place.toVar()
+      if(bared){
+        naked.assign(step(u.leaves,fract(phase.mul(3.7)).mul(.5).add(.02)))
+        wears.addAssign(naked.mul(bared))
+      }
+      way.assign(vec4(wears.mul(SIDES).add(mod(first,SIDES)),wears.mul(SIDES).add(mod(first.add(sign(off)).add(SIDES),SIDES)),off,smoothstep(.3,.7,off.abs())))
       kind.assign(vec3(floor(own.x).sub(place.mul(8)),fract(own.x).mul(2),tall))
       tint.assign(vec3(floor(own.y).div(255),own.z,fract(own.y)))
       tree.assign(vec4(to.x,to.y,phase,p.y))
@@ -100,11 +110,13 @@ export class PortraitMaterial extends SheenMaterial {
       // The upper half of a pine is orange, and the foot of a birch is black.
       const skin=mix(bark.mul(mix(mix(.22,1,smoothstep(.6,4,tree.w.mul(kind.z))),1,step(.5,kind.x))),vec3(.34,.155,.066),step(5.5,kind.x).mul(step(kind.x,6.5)).mul(smoothstep(.3,.5,tree.w)))
       const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),smoothstep(.012,.04,radius),step(.5,kind.x))
-      const colour=mix(mix(byKind(TWIG,kind.x),skin,barked),mix(freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
+      const colour=mix(mix(byKind(TWIG,kind.x),skin,barked),mix(bared?mix(freshOf(u,leaves),byKind(TWIG,kind.x),naked.greaterThan(.5).select(1,0)):freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
       colour.assign(mix(colour,vec3(.72,.77,.84),snow))
       if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(bare).mul(.85)))
       // The leaves of the grown tree go one by one, and those of the picture come from its middle outwards.
       const own=trades?smoothstep(0,.7,shown):float(1),alpha=saturate(body.w.mul(1.12)).mul(own).toVar()
+      // Its leaves go one after the other too, those at the end of the twigs first.
+      if(bared)alpha.mulAssign(mix(1,smoothstep(lot.mul(.7),lot.mul(.7).add(.3),u.leaves),green.mul(needles.oneMinus()).mul(step(naked,.5))))
       covered.assign(alpha)
       return vec4(colour,alpha)
     })()

@@ -163,7 +163,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
-  cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
+  exposed?:CinemaFrame['exposed']; cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   /** Whether houses hide who stands here. */ covered?(x:number,y:number,z:number):boolean
   contactHeight(p:{x:number; y:number; z:number}):number
@@ -1531,7 +1531,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Whoever is in the present picture stays there.
     if(!foreseeing){
       life.freeWindow=hetki.freeWindow({...ctx,stories},camera.position)
-      life.update(game,ctx,camera,forward,lens.gait)
+      life.update(lapse?.exposed?lapse.shown:game,ctx,camera,forward,lens.gait)
     }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
@@ -1644,6 +1644,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     ctx.hours=!!lapse
+    ctx.exposed=lapse?.exposed?{seconds:lapse.exposed,step}:undefined
     if(!menu&&life.group.visible)ctx.glows=life.signalled
     ctx.road=passes===3?life.roadUsers:undefined
     ctx.people=passes===3&&!inMetro?life.people:undefined

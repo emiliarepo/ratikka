@@ -16,7 +16,7 @@ import {underLamps} from '../../render/gpu/lamplight.js'
 import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {JOINT,crushed,sink,sweep,untouched} from '../../render/cleared-snow.js'
-import {cleared} from '../../render/winter-day.js'
+import {cleared,thawed} from '../../render/winter-day.js'
 import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
@@ -951,6 +951,20 @@ export function createGround(u:GroundUniforms){
         // In summer the wind finds hardly any.
         const leaf=fallenLeaves({p,share:border.mul(autumn.mul(.5).add(.012)),pixel:width,chance})
         albedo.assign(mix(albedo,leaf.colour,leaf.covered.mul(one.sub(smoothstep(.012,.049,width)))))
+      })
+    })
+    // In March the sand of the whole winter lies on all paving, most of it along the edges, and the grass is flat, dark and wet.
+    if(!initialLevel.compact)If(thawed.greaterThan(0).and(reach.lessThan(120)),()=>{
+      const bare=thawed.mul(lies.clamp(0,1).oneMinus()).toVar()
+      If(vegetation,()=>{
+        const flat=mix(vec3(.05,.043,.024),vec3(.15,.122,.066),fines.r.mul(.55).add(patina.mul(.45)))
+        albedo.assign(mix(albedo,flat,bare.mul(smoothstep(.2,.55,speck.mul(.4).add(patina.mul(.6))).mul(.4).add(.5))))
+      }).ElseIf(paved,()=>{
+        const edge=max(drainage,occlusion.mul(4)).max(high.select(one.sub(curb),0)).clamp(0,1)
+        const film=smoothstep(.3,.75,patina.mul(.45).add(speck.mul(.25)).add(scatter.mul(.2)).add(edge.mul(.5))).mul(.62)
+        const grains=smoothstep(.55,.8,fines.r.add(edge.mul(.12))).mul(smoothstep(.02,.07,footprint).oneMinus()).mul(.5)
+        const sand=mix(vec3(.25,.232,.205),vec3(.36,.33,.285),fines.g).mul(moisture.mul(-.45).add(1))
+        albedo.assign(mix(albedo,sand,max(film,grains).mul(bare)))
       })
     })
     // Adjacent steps share a winding centre line. Each sole has a

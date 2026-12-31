@@ -1,3 +1,4 @@
+import {thawed} from '../../render/winter-day.js'
 import type {Node} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,min,mix,normalLocal,normalize,positionGeometry,select,sin,smoothstep,step,vec2,vec3,varyingProperty} from 'three/tsl'
 import type {Work} from '../../core/works.js'
@@ -305,7 +306,8 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02).mul(smoothstep(8,16,away)),autumn)
     const fallen=step(one.sub(share),lot(29.3)).mul(leaf).mul(one.sub(snow)).toVar()
     const grown=mix(mix(lot(3.17).mul(.8).add(.42).mul(lush.mul(.75).add(.68)),lot(3.17).mul(.55).add(.55),long),lot(3.17).mul(.4).add(.7),seed)
-    const tall=mix(kind.x.mul(grown),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
+    // The snow of a whole winter has pressed it flat.
+    const tall=mix(kind.x.mul(grown),pick.mul(.03).add(.045),fallen).mul(kept).mul(thawed.mul(pick.mul(.3).add(.45)).oneMinus()).toVar()
     const head=smoothstep(.66,.8,up).mul(seed).toVar()
     const narrow=mix(mix(pick.mul(.0013).add(.0015),pick.mul(.0018).add(.0021),long),mix(.0009,pick.mul(.0022).add(.0024),head),seed)
     // A blade never gets thinner than its pixel, or far rows would sparkle.
@@ -329,6 +331,7 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     ink.assign(mix(ink,ink.mul(vec3(1.24,.96,.74)),autumn))
     ink.assign(mix(ink,mix(vec3(.19,.19,.088),mix(vec3(.31,.27,.155),vec3(.25,.18,.135),fract(root.w.mul(91.7))),head),seed))
     ink.assign(mix(ink,vec3(.36,.285,.16),snow))
+    ink.assign(mix(ink,mix(vec3(.062,.056,.028),vec3(.19,.155,.085),lot(31.7)),thawed.mul(.8)))
     const yellow=mix(vec3(.52,.36,.05),vec3(.38,.15,.032),step(.7,turn.fract()))
     ink.assign(mix(ink,mix(vec3(.15,.095,.055),yellow,autumn.mul(step(pick,.8))),fallen))
     const top=smoothstep(0,1,up).toVar(),shade=mix(mix(.4,1.24,top).mul(lot(41.3).mul(.34).add(.86)),1,calm.mul(.85))

@@ -66,7 +66,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
   for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
   g.instanceCount=count
   g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
-  const u={time:number(),eye:triple(),/** The share of them that is down while a year goes by, how much snow lies on them, and whether one does. */down:number(1),under:number(),passing:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const u={time:number(),eye:triple(),/** The share of them that is down while a year goes by, how many of those are gone again, and whether one does. */down:number(1),under:number(),passing:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
   material.positionNode=Fn(()=>{
     const spot=attribute<'vec4'>('spot','vec4'),own=attribute<'vec4'>('dye','vec4'),form=attribute<'vec4'>('form','vec4'),lot=fract(own.w).toVar(),corner=positionGeometry
@@ -75,7 +75,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
     const long=form.x.mul(smoothstep(LAST,LAST-9,length(spot.xz.sub(u.eye.xz)).add(lot.mul(5)))).toVar()
     // One that comes down swings from side to side, takes some seconds and then lies for a while.
     const cycle=fract(u.time.div(lot.mul(17).add(21)).add(lot.mul(37))).toVar(),falls=step(.01,form.w).toVar(),down=min(cycle.div(.36),1).toVar(),up=down.oneMinus().mul(falls).toVar()
-    // While a year goes by each comes down once, on its own day, and in the end snow covers it.
+    // While a year goes by each comes down once, on its own day, and after a while it is gone.
     const due=fract(lot.mul(61.7)).mul(.93).toVar(),fell=u.down.sub(due).div(.07).clamp(0,1).toVar(),high=mix(form.w,lot.mul(4.5).add(3.5),u.passing).toVar()
     up.assign(mix(up,fell.oneMinus(),u.passing))
     const swing=sin(u.time.mul(lot.mul(1.4).add(2.2)).add(lot.mul(80))).toVar(),blows=blow(spot.xz).toVar()
@@ -201,7 +201,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
       }
       u.passing.value=year?1:0
       u.down.value=year?.fallen??1
-      u.under.value=year?.snow??0
+      u.under.value=year?.gone??0
       const jump=Math.hypot(eye.x-lastX,eye.z-lastZ)
       if(!(jump<3))look(eye.x,eye.z)
       else if(waiting.length+slots.size===0)lastX=Infinity

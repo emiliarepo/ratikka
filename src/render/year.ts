@@ -1,3 +1,4 @@
+import {USUAL} from '../core/nights.js'
 import {clamp,mix,smooth} from '../core/route.js'
 import type {Season,SkyTime} from './weather.js'
 import type {Turning} from './passing.js'
@@ -18,10 +19,15 @@ export interface Year {
   /** How many of them have come down, and how far autumn has got on the ground. */
   readonly fallen:number
   readonly ground:number
+  /** How many of those have rotted, been swept up or lie below the snow. None of them is there again in spring. */
+  readonly gone:number
   /** How much of the ground is under snow, how high the banks stand, and how much of the last snowfall is untouched. */
   readonly snow:number
   readonly banks:number
   readonly fresh:number
+  /** How much of the sand and the flat dark grass of March there is, and how long the icicles are. */
+  readonly march:number
+  readonly ice:number
 }
 /** The days of a year, and midsummer in it. */
 export const DAYS=365,MIDSUMMER=Date.UTC(2025,5,21)
@@ -39,44 +45,60 @@ const TURNED:Knots=[[70,0],[126,1],[190,1],[215,0]]
 const LEAVES:Knots=[[96,1],[118,.72],[146,0],[298,0],[340,1]]
 const SIZE:Knots=[[200,1],[215,.12],[300,.12],[343,1]]
 const YOUNG:Knots=[[200,0],[215,1],[322,1],[358,0]]
-const FALLEN:Knots=[[90,0],[144,1],[230,1],[292,0]]
-const GROUND:Knots=[[80,0],[128,1],[280,1],[322,0]]
-const SNOW:Knots=[[157,0],[186,1],[256,1],[292,0]]
-const BANKS:Knots=[[166,0],[190,.45],[214,.72],[236,1],[256,1],[300,0]]
+const FALLEN:Knots=[[88,0],[146,1],[300,1],[322,0]]
+const GROUND:Knots=[[80,0],[128,1],[150,1],[204,0]]
+const GONE:Knots=[[128,0],[158,.4],[186,1],[325,1],[350,0]]
+const SNOW:Knots=[[157,0],[186,1],[250,1],[296,0]]
+const BANKS:Knots=[[166,0],[190,.45],[214,.72],[236,1],[256,1],[304,0]]
+const MARCH:Knots=[[236,0],[268,1],[288,1],[322,0]]
+const ICE:Knots=[[186,0],[214,.6],[246,1],[262,1],[290,0]]
 const FRESH:Knots=[[146,0],[160,1],[186,.8],[204,0],[214,0],[227,.7],[246,0]]
 
 export function yearOn(day:number):Year{
   return {day,turned:through(TURNED,day),leaves:through(LEAVES,day),leafSize:through(SIZE,day),young:through(YOUNG,day),fallen:through(FALLEN,day),
-    ground:through(GROUND,day),snow:through(SNOW,day),banks:through(BANKS,day),fresh:through(FRESH,day)}
+    ground:through(GROUND,day),gone:through(GONE,day),snow:through(SNOW,day),banks:through(BANKS,day),fresh:through(FRESH,day),march:through(MARCH,day),ice:through(ICE,day)}
 }
 
 /** The one of the four seasons for everything that knows only those. It changes where the change can hardly be seen. */
 export const seasonOn=(day:number):Season=>day<100?'summer':day<172?'autumn':day<290?'winter':day<340?'spring':'summer'
-const CLOUD:Knots=[[0,.3],[70,.34],[118,.62],[134,.95],[178,.95],[204,.3],[207,.3],[226,.88],[246,.4],[262,.6],[300,.34],[DAYS,.3]]
-const RAIN:Knots=[[120,0],[134,.6],[148,.6],[156,0]]
-const SNOWFALL:Knots=[[158,0],[168,.75],[182,.6],[192,0],[214,0],[224,.55],[236,0]]
-const WET:Knots=[[112,0],[134,1],[150,.8],[172,.3],[192,.1],[256,.12],[270,.85],[284,.7],[304,0]]
 const DEGREES:Knots=[[0,19],[60,18],[120,6],[150,2],[166,-3],[200,-7],[235,-6],[262,1],[300,6],[DAYS,19]]
-/** The weather of a usual year: rain in November, snow before Christmas and again in February, and clear cold days in between. */
-export function weatherOn(day:number):Pick<SkyTime,'weather'|'wet'|'spell'>&{turning:Turning}{
-  const cloud=through(CLOUD,day),rain=through(RAIN,day),snow=through(SNOWFALL,day),fall=Math.max(rain,snow),shut=smooth((cloud-.5)/.4)
-  const weather=rain>0?'rain':snow>0?'snow':shut>.5?'overcast':'clouds'
-  return {weather,wet:through(WET,day),spell:{depth:0,degrees:through(DEGREES,day)},
-    turning:{weather,cloud,mist:.35*fall,fall,fair:1-shut,open:1-smooth((cloud-.2)/.6),wind:.34+.3*shut,air:.0003+.0004*fall}}
-}
 
 /** Seconds of the film, and where in the year it is at some of them. It takes its time where most happens. */
 export const FILM=30
-const PACE=[[0,0],[1.4,18],[3.4,72],[5.2,96],[8.4,124],[10.6,146],[13.2,176],[15.4,200],[18.6,232],[20.6,256],[23.4,290],[26,318],[28.4,346],[30,DAYS]] as const
-/** The slope of a curve through all of them that never turns back. */
-const slopes=(()=>{
-  const steps=PACE.slice(1).map(([t,d],i)=>(d-PACE[i][1])/(t-PACE[i][0]))
-  return PACE.map((_,i)=>i===0||i===PACE.length-1?8:2*steps[i-1]*steps[i]/(steps[i-1]+steps[i]))
-})()
+const PACE:Knots=[[0,0],[1.3,8],[4.7,32],[6.4,72],[8.4,108],[10.4,126],[13.6,149],[14.4,157],[16.6,186],[20,206],[21.6,222],[23.4,240],[25,276],[26.2,298],[27.6,326],[28.6,344],[FILM,DAYS]]
+/** Seconds at which a day and a night go by, and how far such a round of 24 hours has got. It lingers in the evening, while windows are lit. */
+const NIGHTS=[1.2,10.2,16.5],ROUND:Knots=[[0,0],[1,6],[2.4,10.5],[3.5,24]]
+/** A curve through all knots that never turns back, and its slope at both ends. */
+function flow(knots:Knots,end:number){
+  const steps=knots.slice(1).map(([t,d],i)=>(d-knots[i][1])/(t-knots[i][0]))
+  const slopes=knots.map((_,i)=>i===0||i===knots.length-1?end:2*steps[i-1]*steps[i]/(steps[i-1]+steps[i]))
+  return (at:number)=>{
+    const t=clamp(at,knots[0][0],knots[knots.length-1][0]),i=Math.max(0,Math.min(knots.length-2,knots.findLastIndex(([x])=>x<=t))),[a,from]=knots[i],[b,to]=knots[i+1],w=b-a,k=(t-a)/w
+    return from*(1+2*k)*(1-k)**2+to*k*k*(3-2*k)+w*(slopes[i]*k*(1-k)**2-slopes[i+1]*k*k*(1-k))
+  }
+}
 /** The day of the year at a second of the film. */
-export function dayAt(second:number){
-  const t=clamp(second,0,FILM),i=Math.max(0,Math.min(PACE.length-2,PACE.findLastIndex(([at])=>at<=t))),[a,from]=PACE[i],[b,to]=PACE[i+1],w=b-a,k=(t-a)/w
-  return from*(1+2*k)*(1-k)**2+to*k*k*(3-2*k)+w*(slopes[i]*k*(1-k)**2-slopes[i+1]*k*k*(1-k))
+export const dayAt=flow(PACE,8)
+const round=flow(ROUND,0)
+/** Hours that the clock is ahead of the usual hour of the film, from 0 to 24 in each of its nights. */
+export function hoursAt(second:number){
+  const from=NIGHTS.findLast(at=>second>=at)
+  return from===undefined?0:round(second-from)%24
+}
+
+// The sky follows the seconds of the film, as it may never clear or close in less than two of them.
+const CLOUD:Knots=[[0,.3],[5.4,.32],[7.6,.36],[10.2,.95],[16,.95],[18.6,.24],[21,.26],[23,.88],[23.8,.88],[26.2,.34],[FILM,.3]]
+const RAIN:Knots=[[10,0],[11.2,.65],[13,.6],[14,0]]
+const SNOWFALL:Knots=[[14.1,0],[15,.75],[16,.6],[17.2,0],[21.8,0],[22.6,.5],[23.6,0]]
+const WET:Knots=[[9.8,0],[11.4,1],[13.6,.85],[15.6,.3],[17,.1],[23,.1],[24.6,.85],[25.8,.55],[27.6,0]]
+/** The northern lights of one night, very faint. */
+const LIGHTS:Knots=[[17.4,0],[18.4,.3],[18.9,.3],[19.6,0]]
+/** The weather of a usual year: rain in October, snow before Christmas and again in February, and clear cold days in between. */
+export function weatherAt(second:number):Pick<SkyTime,'weather'|'wet'|'spell'|'aloft'>&{turning:Turning}{
+  const cloud=through(CLOUD,second),rain=through(RAIN,second),snow=through(SNOWFALL,second),fall=Math.max(rain,snow),shut=smooth((cloud-.4)/.52)
+  const weather=rain>0?'rain':snow>0?'snow':shut>.5?'overcast':'clouds'
+  return {weather,wet:through(WET,second),spell:{depth:0,degrees:through(DEGREES,dayAt(second))},aloft:{year:USUAL,lights:through(LIGHTS,second),near:.25,silver:0,age:170+second*5,seed:4},
+    turning:{weather,cloud,mist:.35*fall,fall,fair:1-shut,open:1-smooth((cloud-.2)/.7),wind:.34+.3*shut,air:.0003+.0004*fall}}
 }
 
 /** How much of winter and of autumn there is, for whatever can show a part of it. */

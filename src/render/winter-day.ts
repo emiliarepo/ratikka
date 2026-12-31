@@ -14,6 +14,8 @@ export const fresh=number()
 export const wintry=number()
 /** How many metres of the snow on a cleared street are still missing, while a whole year goes by. */
 export const lacking=number()
+/** How much of the sand and the flat dark grass of March there is, while a whole year goes by. */
+export const thawed=number()
 /** The depth at which none of it is left. */
 const DEEP=.2
 
@@ -38,6 +40,7 @@ export function createWinterDay(){
     /** Returns how wet the street is, or nothing where winter has no say in it. */
     step(seconds:number,sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'|'year'>){
       lacking.value=0
+      thawed.value=sky.year?.march??0
       if(cleared&&sky.year){
         const {snow,fresh:last}=sky.year
         wintry.value=snow

@@ -38,6 +38,8 @@ export interface Hours {
   readonly street:number
   /** The rockets of a midnight that goes by in seconds. */
   readonly rockets?:Lapse
+  /** Seconds that lie on each other in one picture, for an eye that stands still. */
+  readonly exposed?:number
   /** The picture has just been drawn. */
   drawn?():void
 }
