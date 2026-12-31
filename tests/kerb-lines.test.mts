@@ -59,6 +59,14 @@ test('a lone sample in the edge of two pavings makes no tooth, and a bed in the 
   assert.ok(long.z.every(z=>Math.abs(z-60)<.35))
 })
 
+test('the sharp corner of a bed is painted on neither side as the other',()=>{
+  // Wedges of lawn and of flowers in slabs, and a lawn as narrow as a path.
+  for(const slope of [.3,.45,.7])for(const bed of [1,14]){
+    const {data}=linePicture(tile((x,z)=>x>60&&x<100&&Math.abs(z-60)<(100-x)*slope||x>120&&x<150&&Math.abs(z-60-(x-120)*slope)<1.2?bed:SLABS))
+    for(let i=1;i<data.length;i+=2)if(data[i])assert.notEqual(data[i]>>>20&63,data[i]>>>26&63)
+  }
+})
+
 test('every texel beside a kerb knows its distance within 3 cm and the way to the pavement',()=>{
   const {data}=linePicture(tile(street))
   let seen=0
