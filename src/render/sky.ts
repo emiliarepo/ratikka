@@ -4,9 +4,11 @@ import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,p
   positionGeometry,sin,smoothstep,sqrt,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {flatClouds,flatShade} from './flat-clouds.js'
 import {foldedAt,thinnerAt,vaultAt} from './overcast.js'
+import {COMING} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
 import {rainVeil,storm} from './storm.js'
 import {aureole} from './optics/photographer.js'
+import {blizzard,drivenColour,whiteout} from './blizzard.js'
 import {initialLevel} from './levels.js'
 import {moonFace} from './night/moon.js'
 import {createStars} from './night/stars.js'
@@ -16,9 +18,10 @@ const POLE=vec3(0,.8675,-.4975),NOON=vec3(0,.4975,.8675)
 /** Looks along the arc of a star. */
 const STEPS=9
 
-/** What a camera leaves of a clear blue sky at noon, well above the roofs. It shows it half as bright as the film alone would, and deeper. Only the picture of
- * the sky gets this. The light that falls on the street, the haze and the edge of the sky stay as they are. */
-const BLUE=vec3(.62,.69,.78)
+/** What the picture of a clear noon sky gets above the roofs, so that it comes out of the film as in photographs of the cathedral under a clear June sky: about 70 130 200
+ * above the dome and 110 170 220 beside the columns, against a sunlit white of 225. Red is the channel that a real sky lacks. With too much of it the sky turned grey and
+ * violet. The light that falls on the street, the haze and the edge of the sky stay as they are. */
+const JUNE=vec3(.55,.71,.76)
 
 type Rim=Record<'sunside'|'belt'|'rim'|'sunDir',Node<'vec3'>>
 const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
@@ -30,7 +33,9 @@ const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
 export const rimmed=(rim:Rim,d:Node<'vec3'>,col:Node<'vec3'>)=>{
   const y=clamp(d.y,0,1),side=facing(rim,d).toVar(),{x:band,y:reach,z:climb}=rim.rim
   const lift=y.sub(.17).div(.1),rose=exp(lift.mul(lift).negate()).mul(float(1).sub(smoothstep(.2,.75,side))).mul(band)
-  return mix(mix(col,rim.belt,rose),rim.sunside,pow(side,reach).mul(exp(y.mul(climb).negate())))
+  const glow=pow(side,reach).mul(exp(y.mul(climb).negate()))
+  // Straight up there is no side. A phone has this in every material, and leaves that out.
+  return mix(mix(col,rim.belt,rose),rim.sunside,initialLevel.compact?glow:glow.mul(smoothstep(0,.35,d.xz.length())))
 }
 /** At one optical depth the opposite bank retains about 60% of its contrast. */
 export function clearAir(path:Node<'float'>){
@@ -47,7 +52,7 @@ export const hazeTowards=(u:SkyUniforms)=>{
   // Exponential fog loses virtually all contrast by the far side of
   // a bay. Keep its near falloff but let clear air thin out over distance.
   const path=positionView.z.mul(u.haze).toVar()
-  const clear=u.sunBright.mul(u.mist.oneMinus()).toVar()
+  const clear=u.sunBright.mul(u.mist.oneMinus()).mul(u.lofty.oneMinus()).toVar()
   // A line of sight to a high roof crosses less of the dense surface
   // layer. Match the first 27 metres of the height fog in the light pass.
   const rise=max(0,positionWorld.y.sub(cameraPosition.y))
@@ -63,9 +68,16 @@ export const hazeTowards=(u:SkyUniforms)=>{
   const sun=mix(.48,.85,distant).mul(float(1).sub(clear.mul(.73).mul(far.oneMinus())))
   const colour=mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun))
   if(!stormy())return fog(colour,depth)
-  const {amount,colour:rain}=rainVeil(u),both=max(depth.oneMinus().mul(amount.oneMinus()).oneMinus(),.0001).toVar()
-  return fog(mix(colour,rain,amount.div(both)),both)
+  const {amount,colour:rain}=rainVeil(u),driven=Fn(()=>{
+    const share=float(0).toVar()
+    if(!initialLevel.compact)If(blizzard.hard.greaterThan(0),()=>{share.assign(whiteout(positionWorld))})
+    return share
+  })().toVar(),both=max(depth.oneMinus().mul(amount.oneMinus()).oneMinus(),.0001).toVar(),all=both.oneMinus().mul(driven.oneMinus()).oneMinus()
+  return fog(mix(mix(colour,rain,amount.div(both)),drivenColour(u.hazeTint),driven.div(all.max(.0001))),all)
 }
+
+/** How far a view goes into a front that is on its way. */
+const gustAt=(u:SkyUniforms,d:Node<'vec3'>)=>smoothstep(.05,.3,dot(d.xz,COMING)).mul(smoothstep(45000,25000,u.front))
 
 /** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea and the
  * panorama for everything else that mirrors ask here, so they agree. Flat clouds are in the sky alone. `wide` is a pixel in radians. Without it the thin ice clouds are left out. */
@@ -74,19 +86,29 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
   const clouds=u.clouds.value,h=max(d.y,.0005).toVar(),up=vec3(d.x,h,d.z).toVar(),out=vec4(behind,1).toVar()
   if(!clouds)return out
   If(clouds.on.greaterThan(0),()=>{
+    // A veil of high cloud is thicker along a low view. It shines around the sun, which it blurs, and long threads run through it.
+    If(u.milk.greaterThan(.002),()=>{
+      const beside=max(0,float(1).sub(dot(d,u.sunDir))).toVar(),thread=wide?clouds.wisps(up,wide,2.6).mul(.9).add(.72):float(.95)
+      const hides=float(1).sub(exp(u.milk.mul(thread).mul(-1.25).div(h.add(.32)))).mul(smoothstep(-.02,.05,h)).toVar()
+      const shine=exp(beside.mul(-3)).mul(.6).add(exp(beside.mul(-34)).mul(1.5)).add(1)
+      out.assign(vec4(mix(out.rgb,u.milkLight.mul(shine).mul(u.milk.mul(-.26).add(.72)).mul(h.mul(-.22).add(1)),hides),hides.oneMinus()))
+    })
     if(wide){
       // Ice throws most of the light on, so it shines around the sun.
-      const ice=clouds.wisps(up,wide).mul(smoothstep(.01,.13,h)).mul(.6).toVar(),beside=max(0,float(1).sub(dot(d,u.sunDir)))
-      out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),ice.oneMinus()))
+      const ice=max(clouds.wisps(up,wide).mul(u.ice),clouds.drawn(up,wide)).mul(smoothstep(.01,.13,h)).mul(.6).toVar(),beside=max(0,float(1).sub(dot(d,u.sunDir)))
+      out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),out.a.mul(ice.oneMinus())))
     }
     const {sunny,open,share}=clouds.look(up)
-    const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=clouds.away(up).toVar()
+    const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=min(clouds.away(up),u.front.add(1800).div(max(dot(d.xz,COMING),.03))).toVar()
     If(u.lid.greaterThan(0),()=>{
       const closed=vaultAt(u,up,smoothstep(.3,.7,open).mul(2)).mul(thinnerAt(u,up.xz.mul(far),far)).mul(foldedAt(u,open))
       tint.assign(tint.mul(u.lid.oneMinus()).add(closed))
     })
     // Far clouds take the colour of the air in front of them. An overcast day is grey but not hazy, so its deck shows its bands down to the shore.
-    const near=exp(far.negate().div(mix(26000,60000,u.lid))),shown=share.mul(smoothstep(.001,.05,h)).toVar()
+    // A front is dark down to the ground, and grey rather than blue.
+    const gust=gustAt(u,d).toVar()
+    tint.assign(mix(tint,vec3(dot(tint,vec3(.2126,.7152,.0722))),gust.mul(.6)).mul(mix(1,open.mul(1.5).add(sunny).add(.08).min(1),gust)))
+    const thick=far.div(mix(mix(23000,60000,u.lid),60000,gust)).toVar(),near=exp(thick.mul(mix(thick.min(3).sqrt(),1,max(u.lid,gust))).negate()),shown=share.mul(smoothstep(.001,mix(.05,.006,gust),h)).toVar()
     out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
     // The storm stands lower than all other clouds, or before them.
     const gale=u.storm.value
@@ -106,18 +128,20 @@ export function createAir(u:SkyUniforms,grains:Texture){
   const gradient=Fn(([d]:[Node<'vec3'>])=>{
     const y=clamp(d.y,0,1)
     // Interpolate radiance more gently through the blue / amber transition.
-    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(u.sheer.mul(7.3)).add(5.7))))
+    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(u.sheer.mul(initialLevel.compact?7.3:3.6)).add(5.7))))
     const a=mix(sqrt(u.horizon),sqrt(u.skyMid),air)
     const seen=rimmed(u,d,mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y)).toVar()).toVar(),{value:aloft}=u.aloft
     if(aloft)If(aloft.on.greaterThan(0),()=>{seen.assign(seen.mul(aloft.behind(d)).add(aloft.at(d)))})
     return seen
   })
+  /** Clean air leaves a small fierce sun. Haze, mist and the veil of high cloud spread its light. */
+  const clean=stormy()?u.milk.mul(2.2).add(u.mist.mul(1.4)).min(1).oneMinus().mul(.94):float(0)
   const glow=Fn(([v]:[Node<'float'>])=>{
     const {amber,sunBright}=u
     const gold=mix(u.sunlight,vec3(1,.71,.33),amber)
-    return gold.mul(sunBright).mul(amber.mul(.14).add(.07).mul(exp(v.mul(-14)))
+    return gold.mul(sunBright).mul(amber.mul(.14).add(float(.07).mul(clean.mul(amber.oneMinus()).mul(.8).oneMinus())).mul(exp(v.mul(-14)))
       .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
-      .add(initialLevel.passes===3?aureole(u.wide,u.close,v):u.wide.mul(exp(v.mul(-3))).add(u.close.mul(exp(v.mul(-30)))))
+      .add(stormy()?aureole(u.wide,u.close,v,clean):u.wide.mul(exp(v.mul(-3))).add(u.close.mul(exp(v.mul(-30)))))
   })
   /** The share of the sun that reaches a wall or the ground. Where a last pass runs, it works that out for everything at once. */
   const cloudSun=(point:Node<'vec3'>)=>{
@@ -142,13 +166,13 @@ export function createDome(u:SkyUniforms,grains:Texture){
     const d=normalize(varying(positionGeometry)).toVar()
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
-    const deep=initialLevel.passes===3?mix(vec3(1),BLUE,u.noon.mul(u.daylit).mul(smoothstep(.015,.3,h))).toVar():undefined
+    const deep=initialLevel.passes>=2&&!initialLevel.compact?mix(vec3(1),JUNE,u.noon.mul(u.daylit).mul(smoothstep(.015,.42,h))).toVar():undefined
     if(deep)col.mulAssign(deep)
     if(flat)col.assign(flat.streaks(d,h,col))
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
       // The lamps of the city light the air above it, so that every roof has an edge.
-      if(deep)col.addAssign(vec3(...OVER_TOWN).mul(dark).mul(u.shutter).mul(h.mul(-3).exp()))
+      if(initialLevel.passes===3)col.addAssign(vec3(...OVER_TOWN).mul(dark).mul(u.shutter).mul(h.mul(-3).exp()))
       // From above they come into view with their arcs.
       const turning=min(u.arcs.mul(40),1).toVar()
       if(stars){
@@ -195,14 +219,15 @@ export function createDome(u:SkyUniforms,grains:Texture){
     })
     const over=(flat?flat.over(d,h,distSun,col):cloudsOver(u,d,col,.0007)).toVar(),veil=over.a
     col.assign(over.rgb)
-    const through=mix(veil,1,amber.mul(flat?.76:.2)).toVar()
+    const through=mix(veil,1,amber.mul(flat?.76:.2)).toVar(),hazy=flat?.53:mix(.53,.06,gustAt(u,d))
     col.addAssign(vec3(1,.88,.46).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
-    col.addAssign(glow(distSun).mul(mix(.53,1,through)).mul(deep?mix(vec3(1),deep,smoothstep(.02,.3,distSun)):1))
+    col.addAssign(glow(distSun).mul(mix(hazy as Node<'float'>,1,through)).mul(deep?mix(vec3(1),deep,smoothstep(.02,.3,distSun)):1))
     const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
     if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))
     const edge=rimmed(u,vec3(d.x,0,d.z),horizon).toVar()
     col.assign(mix(col,edge,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
+    if(!initialLevel.compact)If(blizzard.hard.greaterThan(0),()=>{col.assign(mix(col,drivenColour(u.hazeTint),whiteout(d.mul(400).add(cameraPosition))))})
     return vec4(mix(edge,col,smoothstep(-.034,.022,d.y)),1)
   })
   const material=new NodeMaterial()

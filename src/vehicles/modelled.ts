@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,Color,Group,Matrix4,Mesh,Vector3,type Material} from 'three'
+import {BufferAttribute,BufferGeometry,Color,Group,Matrix4,Mesh,type Material} from 'three'
 import {complete,type Work} from '../core/works.js'
 import type {Model} from '../render/models.js'
 import type {Finish} from './artic/geometry.js'
@@ -35,7 +35,7 @@ function sheets(position:Float32Array,index:ArrayLike<number>){
   })
 }
 
-const spot=new Vector3(),still=new Matrix4()
+const still=new Matrix4()
 
 /** Parts of a model with the finishes of a tram. All that has one finish is one mesh, and has the lists that the shapes in the code have,
  * so the graphics card draws both with one program. Gives nothing if the model has no such part or a material without a coat. */
@@ -67,17 +67,22 @@ export function* coatedSteps({materials,parts}:Model,placed:readonly Placed[],co
     const {position,normal,open,wear,material,index}=parts.get(part)![level],now=new Uint32Array(open.length),mirrored=at.determinant()<0,sheet=known.get(position)??sheets(position,index)
     known.set(position,sheet)
     turn+=11
+    // A tram has a hundred thousand points, so nothing here looks up a name or makes a vector for each.
+    const e=at.elements,of=own.map(coat=>coat&&lists.get(coat.finish)),shaded=own.map(coat=>!!coat&&(coat.finish==='paint'||coat.finish==='print'||!!coat.shaded)),surface=own.map(coat=>coat?.surface??0),deep=own.map(coat=>coat?.deep??1)
     for(let i=0;i<open.length;i++){
-      const kind=material[i],coat=own[kind]!,colour=bare[kind]!,rubbed=worn[kind],to=lists.get(coat.finish)!,k=to.points++,o=3*k
+      const kind=material[i],colour=bare[kind]!,rubbed=worn[kind],to=of[kind]!,k=to.points++,o=3*k,x=position[3*i],y=position[3*i+1],z=position[3*i+2],u=normal[3*i],v=normal[3*i+1],w=normal[3*i+2]
       now[i]=k
-      spot.fromArray(position,3*i).applyMatrix4(at).toArray(to.p,o)
-      spot.fromArray(normal,3*i).transformDirection(at).toArray(to.n,o)
+      to.p[o]=e[0]*x+e[4]*y+e[8]*z+e[12]
+      to.p[o+1]=e[1]*x+e[5]*y+e[9]*z+e[13]
+      to.p[o+2]=e[2]*x+e[6]*y+e[10]*z+e[14]
+      const nx=e[0]*u+e[4]*v+e[8]*w,ny=e[1]*u+e[5]*v+e[9]*w,nz=e[2]*u+e[6]*v+e[10]*w,long=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1)
+      to.n[o]=nx*long;to.n[o+1]=ny*long;to.n[o+2]=nz*long
       // Lamps light themselves.
-      const shade=coat.finish==='paint'||coat.finish==='print'||coat.shaded?(open[i]/255)**(coat.deep??1):1,rub=rubbed?wear[i]/255:0
+      const shade=shaded[kind]?(open[i]/255)**deep[kind]:1,rub=rubbed?wear[i]/255:0
       to.c[o]=(colour.r+(rubbed?rubbed.r-colour.r:0)*rub)*shade
       to.c[o+1]=(colour.g+(rubbed?rubbed.g-colour.g:0)*rub)*shade
       to.c[o+2]=(colour.b+(rubbed?rubbed.b-colour.b:0)*rub)*shade
-      to.s[k]=(coat.surface??0)+PANEL*(1+(sheet[i]*7+turn)%PANELS)
+      to.s[k]=surface[kind]+PANEL*(1+(sheet[i]*7+turn)%PANELS)
     }
     for(let i=0;i<index.length;i+=3){
       const to=lists.get(own[material[index[i]]]!.finish)!

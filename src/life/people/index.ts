@@ -149,7 +149,7 @@ export function createLife(glide?:Glide,light?:Shape) {
   const steps=odometer(), wheels=odometer()
   return {
     group,pedestrians,
-    footfalls:people.footfalls,
+    footfalls:people.footfalls,feet:people.feet,
     update({time,clock=time,midnight,sofa,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
       if(sofa)(couch??=pool.part(1,sofaShape))(origin,undefined,sofa.x,sofa.y,sofa.z,0,sofa.yaw)

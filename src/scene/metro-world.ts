@@ -21,6 +21,7 @@ import {createCrowd} from '../life/metro-crowd/index.js'
 import {places} from '../life/metro-crowd/places.js'
 import {createPassages} from '../life/passages/index.js'
 import {asematunneli} from '../life/passages/asematunneli.js'
+import {centralUnderpass} from '../life/passages/central-underpass.js'
 import type {SkyTime} from '../render/weather.js'
 import {createDisplays} from '../stations/parts/displays/index.js'
 import {platformReflections} from '../stations/parts/platforms/reflection.js'
@@ -276,7 +277,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const people=metroPeople(platforms)
   const fixtures=[...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[])]
   const crowd=createCrowd(data.stations,fixtures,quality,seed,people,places,stations.deferred)
-  const passages=createPassages([asematunneli],quality==='high'?1:.5)
+  const passages=createPassages([asematunneli,centralUnderpass],quality==='high'?1:.5)
   const journey=new MetroJourney(service,stations.obstacles,
     atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>stations.deferred.get(id)?.ensure())
   const exchange=createExchange(service,quality,seed,people)

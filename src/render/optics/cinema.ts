@@ -3,6 +3,7 @@ import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,property,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {Rounds} from '../../core/rounds.js'
+import {blizzard} from '../blizzard.js'
 import {frost} from '../frost.js'
 import {four,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
@@ -24,7 +25,7 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;/** A car of the Metro that the eye sits in on Ultra. Its glass stays dry. */roofed?:number;sheltered?:number;below?:number;carriage?:Pick<Cabin,'x'|'y'|'z'|'tx'|'tz'|'along'>;tracking?:boolean;still?:boolean
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;/** A car of the Metro that the eye sits in on Ultra. Its glass stays dry. */roofed?:number;/** The same, but 1 in the halls at the stairs of the Metro too. */sheltered?:number;/** How far the eye is inside the halls of a station, which work out their own daylight and lamps. */inHall?:number;below?:number;carriage?:Pick<Cabin,'x'|'y'|'z'|'tx'|'tz'|'along'>;tracking?:boolean;still?:boolean
   /** The hours pass by in this picture, far below the eye. */
   hours?:boolean
   /** Seconds that lie on each other in this picture, and since the one before. The camera has to stand still. */
@@ -166,13 +167,31 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
     for(const [cells,shift] of [[23,7],[39,83]] as const){
       const grid=p.mul(cells).toVar(),h=chance(grid.add(shift).add(vec2(23,41).mul(wipe.y))).toVar(),beat=seconds.mul(h.z.mul(.1).add(.09)).add(h.w).toVar()
       const age=mix(wipe.x.sub(h.w.mul(FILL)).div(h.z.mul(5).add(2.5)),fract(beat),wet).toVar(),place=fract(h.xy.add(floor(beat).mul(wet).mul(vec2(.618,.414))))
-      const d=length(fract(grid).sub(place.mul(.56).add(.22))).add(frayed.mul(.16)),size=one.sub(age).max(0).sqrt().mul(h.y.mul(.1).add(.1)).mul(step(0,age)).toVar()
-      white.assign(max(white,smoothstep(size.add(texel.mul(cells)),size.mul(.45),d).mul(step(.001,size)).mul(step(h.x,flaky.mul(.7))).mul(one.sub(age.mul(.55)))))
+      const d=length(fract(grid).sub(place.mul(.56).add(.22))).add(frayed.mul(.16)),size=one.sub(age).max(0).sqrt().mul(h.y.mul(.1).add(.1)).mul(blizzard.hard.mul(.45).add(1)).mul(step(0,age)).toVar()
+      white.assign(max(white,smoothstep(size.add(texel.mul(cells)),size.mul(.45),d).mul(step(.001,size)).mul(step(h.x,flaky.mul(.7).mul(mix(1,mix(smoothstep(.2,2.2,wipe.x).mul(.42),1.3,wet),blizzard.on)))).mul(one.sub(age.mul(.55)))))
     }
     // The heap is a string of wet lumps with gaps between them.
     const lumps=grain(p.mul(.3)).y.toVar(),deep=grain(vec2(p.y.mul(.09),.61)).x.mul(.75).add(grain(vec2(p.y.mul(.31),.27)).x.mul(.55)).sub(.42).max(0).mul(.045).toVar()
+    // A storm packs it up from the edge of the arc into every corner that no blade reaches.
+    deep.addAssign(smoothstep(0,.12,blizzard.deep).mul(blizzard.on).mul(lumps.mul(.09).add(.03)))
     const heaped=smoothstep(-.004,.004,ridge.add(frayed.mul(.008))).mul(smoothstep(deep.add(.001),deep.mul(.4),ridge.add(lumps.sub(.5).mul(.02)).add(frayed.mul(.01))))
-    return max(white,heaped.mul(flaky).mul(lumps.mul(.4).add(.55)))
+    // What melts goes flat and clear. The packed rim is thick and nearly closed.
+    return max(white.mul(blizzard.on.mul(-.35).add(1)),heaped.mul(flaky).mul(mix(lumps.mul(.4).add(.55),lumps.mul(.12).add(.88),blizzard.on)))
+  }
+  /** Flakes on a window of the saloon, on Ultra. One hits the glass, sticks, draws together as it melts and hangs there as a drop, which slips down at last.
+   * XY is the place inside that drop, Z its cover and W the white of the flake. */
+  const thaws=(p:V2,texel:F)=>{
+    const frayed=grain(p.mul(2.3)).x.sub(.5).add(grain(p.mul(7.1)).y.sub(.5).mul(.6)).toVar(),out=vec4(0).toVar()
+    for(const [cells,shift] of [[19,7],[43,83]] as const){
+      const grid=p.mul(cells).toVar(),h=chance(floor(grid).add(shift)).toVar(),beat=seconds.mul(h.z.mul(.06).add(.05)).add(h.w).toVar(),age=fract(beat).toVar()
+      const lot=fract(h.x.add(floor(beat).mul(.618))).toVar(),place=fract(h.xy.add(floor(beat).mul(vec2(.37,.71)))).mul(.5).add(.25).toVar(),here=step(lot,flaky.mul(.42))
+      const slip=smoothstep(.72,1,age).pow2().mul(.22),q=fract(grid).sub(place).add(vec2(0,slip)).toVar(),far=length(q).toVar()
+      const wide=h.y.mul(.09).add(.07).toVar(),melt=smoothstep(.12,.55,age).toVar()
+      const flake=smoothstep(0,.012,age).mul(melt.oneMinus()).mul(here).mul(smoothstep(wide.add(texel.mul(cells)),wide.mul(.5),far.add(frayed.mul(wide).mul(.9))))
+      const ball=wide.mul(.52),lens=q.div(ball).toVar(),drop=smoothstep(1,.72,length(lens)).mul(smoothstep(.35,.6,age)).mul(smoothstep(.93,1,age).oneMinus()).mul(here)
+      out.assign(vec4(select(drop.greaterThan(out.z),vec3(lens,drop),out.xyz),max(out.w,flake)))
+    }
+    return out
   }
   /** Z is the cover of the drop or of its trail, and W is where it has swept the others up. */
   const runner=(p:V2,side:F,wipe:V3)=>{
@@ -244,8 +263,13 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       })
       flake.assign(0)
       If(flaky.greaterThan(0),()=>{
-        flake.assign(flakes(p,wipe,texel))
-        drop.z.mulAssign(flake.oneMinus())
+        if(fine)If(abs(side).greaterThan(.5),()=>{
+          const own=thaws(p,texel).toVar(),clear=smoothstep(.003,.008,texel).oneMinus()
+          flake.assign(own.w.mul(.9))
+          drop.assign(select(own.z.mul(clear).greaterThan(drop.z),vec3(own.xy,own.z.mul(clear)),drop))
+        }).Else(()=>{flake.assign(flakes(p,wipe,texel))})
+        else flake.assign(flakes(p,wipe,texel))
+        drop.z.mulAssign(flake.oneMinus().mul(blizzard.on.mul(-.94).add(1)))
       })
     }
     return vec4(drop,film)
@@ -290,8 +314,11 @@ export const inOwnCar=(p:V3,away:F,{carSide,carUp,pane,blade}:CinemaUniforms)=>{
 }
 
 export function sidePane(p:V3,{carSide,carAhead,carUp,pane}:CinemaUniforms){
-  const across=dot(p,carSide.xyz).toVar(),t=pane.z.mul(sign(across)).sub(carSide.w).div(across).toVar()
-  return vec4(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),step(t,.985),sign(across).negate())
+  const across=dot(p,carSide.xyz).toVar(),away=abs(carSide.w).toVar(),out=away.greaterThan(pane.z).and(away.lessThan(50)).toVar()
+  // An eye that flies beside the car looks in through the near pane. Only what lies deeper than the wall is behind glass.
+  const near=sign(select(out,carSide.w,across)).toVar(),t=pane.z.mul(near).sub(carSide.w).div(across).toVar(),height=dot(p,carUp).add(pane.w)
+  const within=abs(across.add(carSide.w)).lessThan(pane.z.sub(.2)).and(height.greaterThan(.25)).and(height.lessThan(3.9))
+  return vec4(near.negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),select(out,select(within,float(1),float(0)),step(t,.985)),near.negate())
 }
 
 export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,eyeAt,pixel,outside}:Space,disc:Texture){
@@ -316,7 +343,11 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     const body=c.mul(mix(.62,1.2,foot)).add(u.airTint.mul(foot.mul(foot)).mul(.42)).mul(mix(1,.38,rim)).add(lamps.mul(one.sub(rim.mul(.6))))
     const wet=mix(c,body,drop.z)
     // Snow on the glass is lit from behind: the street shimmers through.
-    return initialLevel.compact?wet:mix(wet,mix(vec3(dot(u.airTint,vec3(.21,.72,.07))),u.airTint,.35).mul(.8).add(c.mul(.24)).add(lamps.mul(.8)),flake)
+    if(initialLevel.compact)return wet
+    const white=mix(vec3(dot(u.airTint,vec3(.21,.72,.07))),u.airTint,.35).mul(.8).add(c.mul(.24)).add(lamps.mul(.8)).toVar()
+    // Before a bright street in the headlamps a flake is soft and pale, never a dark dot.
+    white.assign(mix(white,max(white,c.mul(.86).add(u.airTint.mul(.08))),blizzard.on))
+    return mix(wet,white,flake)
   }
 
   // Measure the visible share of the sun once, then blend it over the previous frame.
@@ -549,7 +580,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     }else sunLens.set(0,0,0,1)
 
     const cab=ctx.cabin,c=cab??ctx.carriage
-    const wet=on&&cab&&!cab.outside?rainfall(ctx)||(cab.front?.45*falling(ctx):0):0
+    const wet=on&&cab&&!cab.outside?rainfall(ctx)||(cab.front?.45:initialLevel.passes===3?.2:0)*falling(ctx):0
     const flaky=wet&&ctx.weather==='snow'?falling(ctx):0
     // Another shower, another ride: the drops lie elsewhere.
     if(wet&&(!u.wetGlass.value||!flaky!==!u.flaky.value||!(dt>=0&&dt<5))){
@@ -559,9 +590,10 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     u.wetGlass.value=wet
     u.flaky.value=flaky
     u.housed.value=Number(!cab&&!!c)
-    u.roofed.value=ctx.roofed??0
-    u.sheltered.value=ctx.sheltered??u.roofed.value
-    u.shallow.value=u.roofed.value*(1-(ctx.below??0))
+    // The few rays of the street find next to nothing between the walls of a hall, and left blotches on its plaster.
+    u.roofed.value=Math.max(ctx.roofed??0,ctx.inHall??0)
+    u.sheltered.value=Math.max(ctx.sheltered??0,u.roofed.value)
+    u.shallow.value=(ctx.roofed??0)*(1-(ctx.below??0))
     carSide.set(0,0,0,99)
     blade.w=0
     if(c){

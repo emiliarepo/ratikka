@@ -2,7 +2,7 @@ import {drought} from '../render/helsinki.js'
 import {updateParking} from '../town/ground/solids.js'
 import {fence} from '../town/buildings/walls.js'
 import {fewer} from '../town/yards/sizes.js'
-import {initialLevel,overlooked,type Level} from '../render/levels.js'
+import {farCity,initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
@@ -20,6 +20,7 @@ import {packPiece,packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata,trainTunnels} from '../stations/rail/index.js'
+import {yardOf} from '../stations/rail/central-yard.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import {buildScenery,type StationModule,type StationScenery,type StreetFit} from '../stations/room.js'
 import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
@@ -64,6 +65,8 @@ import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
+import {stance} from '../town/flora/stance.js'
+import {undergrowth} from '../town/flora/undergrowth.js'
 import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {blowing,type Squall} from '../render/wind.js'
@@ -87,7 +90,7 @@ const LAWN=1
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
-type Horizon=Parameters<typeof makeHorizon>[0] & {land:Parameters<typeof terrainKit>[1]}
+type Horizon=Parameters<typeof makeHorizon>[0] & {land:Parameters<typeof terrainKit>[1];houses?:Parameters<typeof hills>[3]}
 type Meta=GroundMeta & Parameters<typeof terrainKit>[0] & {extras?:readonly string[]}
 type CityCrossing=Crossing & NonNullable<Parameters<typeof addKanava>[1]['crossings']>[number]
 type Paths={
@@ -136,7 +139,7 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; date?:Date; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
+type Frame={mains?:(x:number,z:number)=>number;season:Season; date?:Date; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
   year?:Year; walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
@@ -461,7 +464,7 @@ export class CityView {
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes))
+    this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes),!!yardOf(paths))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key,key==='landmarks'?base.landmarks:undefined))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])markStaticLayer(layer)
@@ -550,7 +553,7 @@ export class CityView {
       regional?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
-    this.hills=hills(horizon.land,weather.u,this.terrain)
+    this.hills=hills(horizon.land,weather.u,this.terrain,farCity(level)?horizon.houses:undefined)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
       (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
@@ -643,18 +646,23 @@ export class CityView {
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
   /** The place that stays in detail while the eye is far above, and how far the city stands around it. */
-  private heart?:Position&{readonly tiles:Level['tiles']}
+  private heart?:Position&{readonly tiles:Level['tiles'];readonly waits:boolean}
   private lod(){return this.recording??this.heart?.tiles??this.level.tiles}
   /** Shows the whole city around a place to an eye far above, or follows the eye again. */
-  overlook(at?:Position,towards:Position={x:0,z:0}){
-    this.heart=at&&{x:at.x,z:at.z,tiles:overlooked(this.level.tiles)}
+  /** Nobody `waits` for ground that something else covers meanwhile. It is laid a little in every picture. */
+  overlook(at?:Position,towards:Position={x:0,z:0},waits=true){
+    this.heart=at&&{x:at.x,z:at.z,tiles:overlooked(this.level.tiles),waits}
     const {x,z}=at??this.origin
     this.select(x,z,towards.x,towards.z,1.5)
   }
+  /** A ride is under way. What the first picture did without may load now. */
+  ride(){this.hills.begin()}
   /** Builds more of the skyline for some milliseconds. */
   raiseSkyline(budget:number){
     if(this.horizon.pump(budget,1))this.layHills()
   }
+  /** Shows or hides the plain houses and hills beyond the skyline. The far city takes their place. */
+  standIn(on:boolean){this.hills.mesh.visible=on}
   /** The plain houses beyond the skyline. From above they stand in until the real ones are there. */
   private layHills(){
     const {coarse,radius}=this.lod()
@@ -713,7 +721,7 @@ export class CityView {
     // Tunnel arrivals can prepare patches in slices. Rebuild the skyline
     // on the first open selection, even if the camera barely moved.
     if(!this.underCover)this.layHills()
-    this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry)
+    this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry===true&&this.heart&&!this.heart.waits?'ahead':hurry)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
   }
@@ -906,12 +914,14 @@ export class CityView {
     for(const station of this.scenery)plants=station.plants?.({key:tile.key,plants})??plants
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
     if(!this.mobile)plants=plants.filter(([x,,z,,kind])=>kind!=='flower'||surfaceId(tile,x,z)!==BED)
-    const tall=plants.filter(item=>item[3]>=2.2)
+    const grown=plants.filter(item=>item[3]>=2.2),tall=this.level.passes===3?stance(tile,grown):grown
     const blended=level===0&&(this.level.compact||this.lod().high>34)
-    const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
+    // Only Ultra has the young trees of a wood.
+    const wood=this.level.passes===3?[...tall,...undergrowth(tile,tall)]:tall
+    const groups=tall.length?[this.flora.makeTile(wood,2,blended,level===0)]:[]
     if(blended&&tall.length){
-      groups.push(this.flora.makeTile(tall,0,true))
-      const feet=this.flora.feet?.makeTile(tile,tall)
+      groups.push(this.flora.makeTile(wood,0,true))
+      const feet=this.flora.feet?.makeTile(tile,tall.map(([x,y,z,high,kind,seed,id])=>[x,y,z,high,kind,seed,id]))
       if(feet)groups.push(feet)
     }
     if(level<2){
@@ -1152,33 +1162,36 @@ export class CityView {
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34),mesh=>this.hold?.able([mesh])??true)
     blowing(ctx.time??0,ctx.wind??.5,ctx.squall,ctx.towards)
     this.flora.update(ctx)
-    this.bridges.update(ctx,camera)
+    /** The same moment with what is left of the lamps at a place. Models that line a whole street ask where the eye is. */
+    const lampsAt=(x:number,z:number):Frame=>ctx.mains?{...ctx,night:ctx.night*ctx.mains(x,z)}:ctx,here=lampsAt(p.x,p.z)
+    this.bridges.update(here,camera)
     if(cover!=='bore')this.crossings.update(p)
     this.junatie?.update(p)
     this.metrosilta?.update(p)
     this.hills.follow(p.x,p.z,at)
-    this.skyline.update(ctx)
+    if(!sealed)this.hills.look(p,2/((camera as T.PerspectiveCamera).projectionMatrix.elements[5]*innerHeight))
+    this.skyline.update(here)
     if(cover!=='bore')this.south.update(ctx,camera)
-    this.jokeri.update(ctx)
+    this.jokeri.update(here)
     const lmRange=this.mobile?820:1250
     const lmRange2=lmRange*lmRange
     this.terminus.group.visible=(p.x+40)**2+(p.z+100)**2<lmRange2
-    this.aalto.update(ctx)
-    this.iceHall?.current?.update(ctx.night)
-    this.neighbours.update(ctx,p,this.ground.tiles)
-    this.hameentie.update(ctx,p)
-    this.piers?.update(ctx)
+    this.aalto.update(here)
+    this.iceHall?.current?.update(here.night)
+    this.neighbours.update(here,p,this.ground.tiles)
+    this.hameentie.update(here,p)
+    this.piers?.update(here)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
     for(let i=0;i<this.square.length;i++){
       const model=this.square[i]
       model.group.visible=fromSquare<(i?820:2400)
-      if(model.group.visible)model.update(ctx)
+      if(model.group.visible)model.update(lampsAt(-100,-116))
     }
-    if(cover!=='bore')this.university.update(ctx,p)
+    if(cover!=='bore')this.university.update(here,p)
     this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200
-    if(this.ring.group.visible)this.ring.update(ctx)
+    if(this.ring.group.visible)this.ring.update(lampsAt(236,-1166))
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
-    if(this.halli.group.visible)this.halli.update(ctx)
+    if(this.halli.group.visible)this.halli.update(lampsAt(289,-1110))
     this.terrain.shared.rcHigh.value=this.mobile?this.level.shadows:this.level.detail===2
     this.flora.depth.value=this.mobile&&this.level.shadows?1:0
     this.flora.detail(this.deep)
@@ -1199,7 +1212,7 @@ export class CityView {
     }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
-      if(this.zoo.group.visible)this.zoo.update(ctx)
+      if(this.zoo.group.visible)this.zoo.update(lampsAt(2043,-772))
     }
     let frustum:T.Frustum|undefined
     if(!this.level.reflections){
@@ -1209,17 +1222,17 @@ export class CityView {
       frustum=this.frustum
     }
     if(sealed)this.terminus.underground(p)
-    else this.terminus.update(ctx,p,this.level.reflections?undefined:forward,frustum)
+    else this.terminus.update(lampsAt(-40,-100),p,this.level.reflections?undefined:forward,frustum)
     if(this.pasila){
       const distance=(p.x+700)**2+(p.z+3133)**2
       this.pasila.group.visible=distance<1620**2
-      if(this.pasila.group.visible)this.pasila.update(ctx.night)
-      this.rata?.update(ctx,p,this.buried(p),sealed)
+      if(this.pasila.group.visible)this.pasila.update(lampsAt(-700,-3133).night)
+      this.rata?.update(here,p,this.buried(p),sealed)
       if(this.tripla){
         this.tripla.group.visible=distance<3900**2
-        if(this.tripla.group.visible)this.tripla.update(ctx.night)
+        if(this.tripla.group.visible)this.tripla.update(lampsAt(-700,-3133).night)
       }
-      this.redi?.update(ctx,camera)
+      this.redi?.update(here,camera)
     }
     this.horizon.syncModels(this)
     this.stepCount++

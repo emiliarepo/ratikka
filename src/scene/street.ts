@@ -5,14 +5,13 @@ import type {Markets} from './market.js'
 import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
-import {materialOpacity} from 'three/tsl'
+import {materialOpacity,max,smoothstep} from 'three/tsl'
 import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {plainPiece} from '../render/packed.js'
 import {contactShade,glowHead,lampHead,painted} from '../render/dress.js'
 import {rimed} from '../render/rime.js'
-import {drainWater} from '../render/rain/drains.js'
 import type {Midnight} from '../core/midnight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
@@ -27,7 +26,7 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;mains?:(x:number,z:number)=>number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -53,6 +52,7 @@ import {drawYards,seasonalYards} from '../town/yards/draw.js'
 import {railSteps} from '../town/track/points/index.js'
 import {complete,type Work} from '../core/works.js'
 import {localSurface} from '../town/ground/spatial.js'
+import {drainMouth} from '../town/ground/lie.js'
 import type {createTraffic,Foreign} from '../life/traffic/index.js'
 import {clearsSnow} from '../life/winter/plough.js'
 import {besideOf,createFade} from '../life/walkers/fade.js'
@@ -62,6 +62,7 @@ import {playerId} from '../town/ground/solids.js'
 import {createLife} from '../life/people/index.js'
 import {createAttention,type Scene as Goings} from '../life/people/attention.js'
 import {playerPose} from '../life/people/steps.js'
+import {createYourself} from './yourself.js'
 import type {Gait} from '../core/gait.js'
 import {Glide} from '../life/people/glide.js'
 import {wildlifeSteps,type Wildlife,type WildlifeThreat} from '../life/wildlife/index.js'
@@ -74,7 +75,12 @@ import {unitId,unitsOf} from '../vehicles/commuter/coupling.js'
 import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=[0xac7348,0xc58b57,0xb3794b,0xad7040,0xbe8855],trim=0x152022
-const pore=lampLit(),contact=contactShade()
+/** What is quite black is a hole, and gives back no sky. */
+const pore=initialLevel.compact?lampLit():lampLit({},({directSpecular,indirectSpecular})=>{
+  const solid=smoothstep(0,.0008,max(painted.r,painted.g,painted.b))
+  directSpecular.mulAssign(solid)
+  indirectSpecular.mulAssign(solid)
+}),contact=contactShade()
 if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
@@ -171,6 +177,29 @@ function cabinet(p:LinePose,m:Batch){
   }
 }
 
+/** A drain with its mouth in the kerbstone: water runs along the kerb and falls in there. Its iron lid lies on the pavement behind, closed, with
+ * a rim, rows of studs and two holes to lift it by. */
+function mouthed({x,z,wx,wz,off}:NonNullable<ReturnType<typeof drainMouth>>,m:Batch,tile:Tile){
+  const iron=0x313433,worn=0x3f4240,dark=0,half=.27,lid=Math.max(off,.2+half*.8)
+  const at=(back:number,along:number,h:number):Vertex=>{
+    const u=x+wx*back-wz*along,v=z+wz*back+wx*along
+    return [u,localSurface(tile,u,v).y+h,v]
+  }
+  const strip=(back:number,along:number,b:number,a:number,h:number,color:number)=>
+    m.quad(at(back-b,along-a,h),at(back-b,along+a,h),at(back+b,along+a,h),at(back+b,along-a,h),color)
+  // The mouth in the front of the stone, below an iron lip.
+  strip(.028,0,.03,.25,.017,dark)
+  strip(.072,0,.014,.29,.02,worn)
+  for(const e of [-1,1])strip(.036,e*.27,.038,.02,.02,iron)
+  strip(lid,0,half,.3,.014,iron)
+  for(const e of [-1,1]){
+    strip(lid,e*.285,half,.012,.019,worn)
+    strip(lid+e*(half-.012),0,.012,.297,.019,worn)
+    strip(lid,e*.2,.022,.022,.021,dark)
+  }
+  for(let i=-2;i<=2;i++)for(let k=-3;k<=3;k++)if(i||Math.abs(k)!==3&&Math.abs(k)!==2)strip(lid+i*.09+(k%2?.02:-.02),k*.072,.018,.018,.018,worn)
+}
+
 /** Seat each edge on the pavement, including the slots on the high side of a cambered road. */
 function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
   const at=(x:number,z:number,h=.014):Vertex=>{
@@ -180,6 +209,11 @@ function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
   const iron=0x4f524f,dark=0x282e2e
   const strip=(x:number,z:number,w:number,d:number,h:number,color:number)=>
     m.quad(at(x-w,z-d,h),at(x+w,z-d,h),at(x+w,z+d,h),at(x-w,z+d,h),color)
+  const mouth=gully&&!initialLevel.compact?drainMouth(tile,p.x,p.z):undefined
+  if(mouth){
+    mouthed(mouth,m,tile)
+    return
+  }
   if(gully){
     strip(0,0,.19,.34,.014,iron)
     for(let i=-4;i<=4;i++)strip(0,i*.063,.144,.017,.019,dark)
@@ -194,20 +228,6 @@ function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
   for(let i=-3;i<=3;i++){
     const length=Math.sqrt(.26**2-(i*.064)**2)
     for(const side of [-1,1])strip(i*.064,side*(length+.021)/2,.016,(length-.021)/2,.02,dark)
-  }
-}
-
-/** The water that a gully drinks: a sheet over the road around it, a few millimetres high. Its colour holds how far each corner lies from the
- * middle of the grate, aside and along the kerb. */
-function gulp(p:LinePose,m:Batch,tile:Tile){
-  const wide=.31,long=.375
-  for(let i=-2;i<2;i++)for(let k=-4;k<4;k++){
-    const first=m.p.length/3
-    for(const [x,z] of [[i,k],[i+1,k],[i+1,k+1],[i,k+1]] as const){
-      const [u,,v]=xyz(p,x*wide,0,z*long)
-      m.vertex([u,localSurface(tile,u,v).y+.026,v],{r:x*wide,g:z*long,b:0})
-    }
-    m.i.push(first,first+1,first+2,first,first+2,first+3)
   }
 }
 
@@ -255,8 +275,10 @@ function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
 function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
 
 // The lamp register marks path lights with a 5 m post (PARK_SIZE).
+/** The sodium lamp of a path. With the warm tint that all lamps get its green is half of the red, a dull yellow. With less of it grass and leaves glowed like embers. */
+const OLD=[1,.62,.24] as const
 const isClassic=(size:number)=>size===.62
-const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,64,1,.46,.13]:
+const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,53,...OLD]:
   [...xyz(p,1.035,7.89*size),15*size,123*size*size,...lampTint(p.x,p.z)]
 const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
@@ -269,7 +291,7 @@ export const streetScene=(tile:Tile,level:number)=>complete(streetSteps(tile,lev
 /** The same in steps. */
 export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   const stripe=markings??=roadPaint()
-  const props=new Batch(),lanterns=new Batch(),paint=new Batch(),water=new Batch()
+  const props=new Batch(),lanterns=new Batch(),paint=new Batch()
   if(level>1){
     // Distant tiles keep only motorway edge lines and noise walls.
     if(!tile.streets&&!tile.barriers)return null
@@ -304,7 +326,6 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       if(type==='bin')bin(p,props)
       if(type==='cabinet')cabinet(p,props)
       if(type==='cover'||type==='gully')drain(p,props,tile,type==='gully')
-      if(type==='gully'&&initialLevel.passes===3)gulp(p,water,tile)
       if(type==='bollard')bollard(p,props)
     }
   }
@@ -359,7 +380,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   const fenced=yield* fenceSteps(tile,level,props)
   if(fenced)root.add(fenced)
   markSetts(paint,tile)
-  for(const steps of [water.meshing(drainWater(),'water into drains'),props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
+  for(const steps of [props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
     yield
     const mesh=yield* steps
     if(mesh)root.add(mesh.material===lamp?plainPiece(mesh):mesh)
@@ -505,6 +526,10 @@ export class Neighbours{
   readonly waiting:ReturnType<typeof createWaiting>
   readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
+  /** Whoever plays, on the steps that draw a shadow for each body. */
+  readonly yourself?:ReturnType<typeof createYourself>
+  /** Whether the picture is seen with their own eyes. */
+  ownEyes=false
   stories?:import('../life/stories.js').Stories
   lastGeese?:Point
   lastFamily?:Point
@@ -552,6 +577,7 @@ export class Neighbours{
 
   /** How often a drawn shoe of this person has come down, once the crowd tells. Nothing before they are drawn. */
   footfalls(id:number){return this.life.footfalls(id)}
+  feet(id:number){return this.life.feet(id)}
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],
@@ -568,6 +594,7 @@ export class Neighbours{
     this.life.setShadows(true)
     this.wildlife=wildlife
     this.group=this.life.group
+    if(!initialLevel.compact)this.yourself=createYourself(this.group)
     this.movers=movers(paths.platforms,routes,city.ground)
     this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true,initialLevel.compact?undefined:underfoot(city.ground.tiles,routes))
     this.group.add(this.fleet.group,this.lamps.mesh)
@@ -689,6 +716,9 @@ export class Neighbours{
         speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:(game.showAvatar??game.view==='follow')?'follow':'saddle',d:0})
       else this.people.push({id:playerId,...pose,cityBike:game.hire?.pushing?'pushing':undefined,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
     }
+    const you=this.ownEyes&&gait&&game.walker&&game.mode==='walk'&&!(game.showAvatar??game.view==='follow')?playerPose(gait,game.walker):undefined,bike=game.bicycle
+    this.yourself?.update(you&&{id:playerId,...you,...bike?{yaw:-bike.heading,pose:'cycle',speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:'follow'}:
+      {cityBike:game.hire?.pushing?'pushing':undefined}},{time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain'})
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
@@ -712,7 +742,7 @@ export class Neighbours{
     this.board(inside?this.people.filter(p=>p.aboard):[])
     this.life.update({...sky,sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
-    this.light(game,ctx.night,eye.position,trams)
+    this.light(game,ctx.night,eye.position,trams,ctx.mains)
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
@@ -737,7 +767,7 @@ export class Neighbours{
     })
   }
   /** Lights the signals where their posts are drawn. */
-  private light(game:StreetGame,night:number,eye:T.Vector3,trams:readonly WalkingTram[]){
+  private light(game:StreetGame,night:number,eye:T.Vector3,trams:readonly WalkingTram[],mains?:StreetTime['mains']){
     if(!this.lights.due(game.clock))return
     const {traffic}=this,near=[...this.city.active?.values()??[]].flatMap(({tile,level})=>level<2?tile.roadside?.signals??[]:[])
     this.lights.place(near)
@@ -748,6 +778,6 @@ export class Neighbours{
     })
     const {walker}=game,walkers=game.mode==='walk'&&walker?[...this.people,{...walker,yaw:-walker.bearing,speed:game.pace}]:this.people
     this.lights.update(game.clock,this.roadUsers??[],walkers,ways)
-    this.lamps.update(shown(this.lights.rows),game.clock,night,eye)
+    this.lamps.update(shown(this.lights.rows),game.clock,night,eye,mains)
   }
 }

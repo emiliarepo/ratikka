@@ -97,6 +97,16 @@ The client makes them all from the track lines in the city, in `src/stations/rai
 
 Railheads are fitted through terrain samples and interpolated under bridges and roofs. All railway heights are estimates.
 
+### Track and platforms from close by
+
+Ultra draws this, and the other levels keep plain shapes and one small picture of the stones.
+
+- **One heap of stones.** `src/render/broken-stone.ts` pours stones of 3 to 6 cm. The relief of the bed is a picture of that heap, and within 4.4 m of the eye `near-track.ts` puts the same stones in the same places as real shapes, the nearest first, as there is room for 13,200. Change the heap, never one of the two alone. They are left out above 3.5 m/s and for an eye more than 2.9 m above the bed, so a ride does not pay for them, and they are laid a little with each picture. The open Metro stretches read the same picture.
+- **What lies where.** `HEAPED` in `src/stations/rail/bed.ts` is the height of the bed across a track. It has to stay below the tops of the sleepers. Dust browns the stones beside the rails, and oil blackens them where trains stand at a platform. Welds and fishplates come from the trackbed that the wheels sound on, so a joint is seen where it is heard.
+- **Rain and snow.** `exposed` in `exposure.ts` says how much of them reaches a place. It reads the map of roofs that also keeps the platforms dry (`rainFalls`). That map holds no ground and ends 36 m from the eye, so tunnels come from `trainTunnels`: `depthUnder` says how many metres inside a mouth a place lies, `underSky` writes it to each corner of the bed and rails, and `depthMark` adds it to the colour of a sleeper. Snow blows some metres in and thins out. Give new track the same marks, or it is wet in tunnels.
+- **Helsinki Central.** On Ultra the railway also draws the tracks of the yard: `withYard` in `central-yard.ts` adds them to the plan of the main line, so they get its switches, welds and near stones. `yardOf` decides it in one place, and the yard then leaves out its own plain rails and sleepers. The stones reach from wall to wall (`FILLED`). `belowGlass` tells how deep below the glass roof a place lies. Tracks there and in tunnels stay dry and keep their dust.
+- **Platforms.** `src/render/gpu/paving.ts` lays the slabs, puddles and winter grit, and `platform-edge.ts` the ribs of the guide strip.
+
 ## On phones
 
 On a phone that starts at Light quality, the Central platforms, wires and trains are built on approach. They are prepared 48 m before they appear and dropped 192 m after, so a small reversal does not rebuild them. The signs share one texture.
@@ -173,17 +183,54 @@ Checked on 22 December 2026.
 
 ### Central halls
 
-One plan, `hall-plan.ts`, holds every room, door, kiosk and screen. The drawing, the walkers, the travellers, the rain and the sound all read it, so a wall moves for all of them at once. The model is built in small steps from 240 m away and drawn within 120 m.
+One plan holds every room, door, kiosk and screen: `hall-plan.ts`, with the west wing in `wing-plan.ts`. The drawing, the walkers, the travellers, the rain and the sound all read it, so a wall moves for all of them at once. It shows the station after the renovation that ended in June 2026.
+
+| Part | Drawn in | Built from, drawn within |
+| --- | --- | --- |
+| Entrance hall, long hall, west and east ends | `central-hall.ts` | 240 m, 120 m |
+| The two restaurants beside the entrance hall | `hall-dining.ts`, after the tables in `asema/dining-plan.ts` | with the halls, and shown to somebody who is near the halls |
+| West wing: Postihalli, the gateway, the hallway and its rooms, west hall, north hall | `west-wing.ts` | 170 m, 75 m. Lit panes stand in its windows farther away |
+
+`hall-furniture.ts` holds the furniture, `hall-art.ts` the pictures and `hall-kit.ts` the walls and the baked light. The lamps of the wing and of the restaurants are left in the colours of the walls once (`lightUp`), so they cost phones nothing. Every guest in `flow.ts` takes a seat from the dining plan, so tables and people cannot part. `parts/passage/goods.ts` fills the shelves of all shops, in the tunnels too. `hall-wet.ts` lays tracks inside the outer doors. They show while `surfaceWater` or `lying` is up, and are not drawn when it is dry.
+
+The sun that street windows throw back (`optics/thrown.ts`) and the sunbeams in the mist know nothing of the walls of the halls. Both are off for an eye inside, or patches of light lie on the back walls. The underpass and its stairs in the north hall belong to the tunnels: the plan leaves `underpassWay` open and hands people over at its south edge.
 
 | | |
 | --- | --- |
 | From maps | Outline, street doors, and the three lobbies: OpenStreetMap ([ODbL](https://www.openstreetmap.org/copyright)) and the city model of the building. |
-| From the owner | [Advertising screens](https://paarautatieasema.fi/info/mainonta), four over the doors to the platforms, two on each side of the departure board. [Ways without steps](https://paarautatieasema.fi/info/esteettomyys). |
-| From photographs | The vault with its ribs, the arched windows, ring lamps, tiles, kiosks, brick piers, beams and red granite lines: [seat61.com](https://www.seat61.com/stations/helsinki.htm), [Bauer Media Outdoor](https://www.bauermediaoutdoor.fi/en/resources/tuotantotiedot/the-grand-central) and [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Interior_of_Helsinki_Central_railway_station) (CC BY, CC BY-SA and CC0). They were looked at only. No photograph is in the game. |
-| Fitted to photographs | The stairwell of exit J and the row of main doors. The camera of four photographs from 2020 to 2025 was solved from the door row and the arch. The well lies on the middle line of the hall, 6.05 m from the doors, 11.7 m long and 7 m wide inside its parapet. The stairs are in the middle with one escalator on each side. OpenStreetMap draws the stairs 1.25 m to the east of that. The five double doors are equal, and the second and fourth stand open in the game. The [photographs](sources.md#halls-of-helsinki-central) are listed with their licences. |
+| From the owner | [Advertising screens](https://paarautatieasema.fi/info/mainonta) over the doors to the platforms. [Ways without steps](https://paarautatieasema.fi/info/esteettomyys). The [letting plan](https://paarautatieasema.fi/toimitilat) of the west wing gives its walls and doors between the gateway and the north hall. |
+| From photographs | The vault with its ribs, the arched windows, ring lamps, tiles, beams, the dark band with the board, the shops under bronze, the glass lobbies, the arches to the restaurants. They were looked at only. No photograph is in the game. [The list](sources.md#halls-of-helsinki-central) has their licences. |
+| Fitted to photographs | The stairwell of exit J and the row of main doors. The camera of four photographs from 2020 to 2025 was solved from the door row and the arch. The well lies on the middle line of the hall, 6.05 m from the doors, 11.7 m long and 7 m wide inside its parapet. The stairs are in the middle with one escalator on each side. OpenStreetMap draws the stairs 1.25 m to the east of that. The five double doors are equal, and the second and fourth stand open in the game. |
 | Colours of the floor and stairs | The dark grey floor, the bluish steps and the dark bronze escalator sides follow the photographs in neutral light, April 2020 and May 2022. The shine of the window and the lamps is worked out in the floor's own material (`stoneGloss`), without another pass. |
-| Estimated | Heights inside, widths of the kiosks, the size of the screens (9.9 by 2.38 m, the shape of the wide pictures) and the slopes at the two ends, which join the street levels of the city model. |
-| Invented | Names and goods of the shops. The restaurant and the ticket hall beside the entrance hall are lit but closed. The shopping passage ends round its first corner. |
+| Estimated | Heights inside, sizes of the kiosks, restaurants and screens, the walls between the long hall and the gateway, and the slopes at the ends. The doors of the north hall follow the bays of the front and lie about a metre off the map. |
+| Moved | Toilets, lockers and lost property are in the basement of the real station. Here they stand on the ground floor, beside the real way down. The travel desk stands in the former service point, which is empty until spring 2027. The car hire desk is in the wing; its room is a guess. |
+| Invented | Names, goods and pictures of all shops, restaurants, the museum and the pharmacy. The painting in the eastern restaurant is our own and only recalls the kind of landscape that hangs there. |
+
+### Ways beneath the tracks
+
+`central-tunnel-plan.ts` holds both tunnels, their stairs, lifts and ramps. The drawing, the walkers, the light, the rain, the sea and `tests/central-tunnels.test.mts` read it. Heights are N2000. The yard frame has u to the east and v to the south.
+
+| | |
+| --- | --- |
+| Certain | The outlines, stairs and lifts of the station underpass (w16759161, open since 2000) and of Kaisantunneli (w753384651, open since 4 May 2024), and the way between them (w1148057152): OpenStreetMap of 31 December 2026. The [HSL map of 7 November 2026](ring-stations.md) shows the same two ways and the lifts. The underpass is 185 m long and 7 m wide. Kaisantunneli is 220 m long, 8 m wide and 3 m high. The east stair has 31 steps and the west stair 30. |
+| Which platforms | The stairs and lifts of the underpass reach tracks 5–6, 7–8 and 9–10. Finnish Wikipedia says all platforms. HSL's map and OpenStreetMap agree on three, and the game follows them. Kaisantunneli has no stair to a platform. |
+| From photographs | Underpass: beige glazed tiles of 20 cm, a dark foot, fine pale slats with three rows of round lights, small beige pavers, upright air slots, tube handrails, blue signs. Kaisantunneli: large pale stone panels, light along the tops of the walls, long lamps in three rows, a red-brown cycle lane with a broken line, a slot drain, a granite kerb, grey paving with a dark band. |
+| Estimated | The floor of both at +0.10: thirty risers of 13 cm below the platform at +4.10. The ceiling of the underpass at +2.70. The ceiling of Kaisantunneli at +3.02, under the track bed at +3.14. Heights of the walls beside the ramps. |
+| Moved | The stairs to the platforms keep clear of masts and edge markings. The west stair and the west lift stand a few metres from their real places, to clear the front of the building. |
+| Invented | Where the posters, bins, screens, clocks, cabinets and grilles hang. Wear: some joints are gone, a few tiles are whiter than the rest, and a dark line runs at the height of shoes. The coloured glass in the real underpass is a protected work and is left out. |
+| Left out | Service tunnels for deliveries. They are closed to the public. People see the bicycle garage through its glass and do not enter. The ten steps w895813863 lead from the street to platform 19 and not from the tunnel. The ground slopes up there. |
+
+Beside the west ramp of Kaisantunneli steps (w1270004819) and a lift (w1570456565) lead up to the paving at the end of platform 19.
+
+The ground of the city opens only where a face of the station that never moves lies below it. The treads of a moving stair do not count, so a fixed pan runs under them. Without it a block of ground stood on the stair.
+
+The round lamps have a bright beam and a wide skirt, so they make pools on the floor and arcs on the tiles. One in five is old and yellow, and one is out. Posters light the floor before them. In rain and snow, prints, water and slush reach about 15 m in from the mouths and stairs. The fourth channel of the floor pictures says where people tread.
+
+The hallway of the west wing hands people over at the head of its stairs, u −97.2 to −92.9 and v −169.6. The foundations of its north wall end at +3.00, above the way through. A test walks from the hallway to the underpass and back and looks along the whole way.
+
+The floors lie below the sea of the game, which runs on under the city, so `tunnelSea` cuts it. Lamps and sky are worked out for each corner when the station is built. A phone keeps that light in the colours of the corners. Other devices also show the lamps in tiles and wet floors.
+
+For the map, when the compiler is next changed: the height survey saw the west end while it was a building site. There it has a pit between u −166 and −148, v −246 and −231, where a paved square lies today. The client covers it. Kaisantunneli and its two ramps are missing in `compiler/tunnel_mouths.py`: the note there names `kaisa.py`, which is the ramp at Vuorikatu.
 
 ### Ilmala depot
 

@@ -1,4 +1,4 @@
-import {tidyCourts} from './courts.js'
+import {tidyCourts,tidyQuays} from './courts.js'
 import {fenceWalls} from '../streets/fences/record.js'
 import {pasilaDeck} from '../bridges/pasila/surface.js'
 import {yards} from '../yards/plan.js'
@@ -7,7 +7,7 @@ import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
 import {upright} from '../buildings/upright.js'
 import {tunnelBarriers} from '../places/jokeri/barriers.js'
 import {readElevations} from './elevations.js'
-import {fitBedrock,type Bedrock} from './rock/field.js'
+import {besideQuays,fitBedrock,type Bedrock} from './rock/field.js'
 import {readFlights,tread,type Flight} from '../streets/steps/surface.js'
 import {ilmalaSurface} from '../landmarks/civic/ilmalantori.js'
 import {eduskuntaSurface} from '../landmarks/eduskunta/ground.js'
@@ -225,7 +225,8 @@ function traced(tile:Parameters<typeof linePicture>[0]){
   return {lines:packLines(picture),...picture.runs.length?{stoneRuns:picture.runs}:{}}
 }
 /** The picture of where materials meet takes 1.3 MB. Unless it is kept `open` for a tile that is drawn at once, it opens again then.
- * Posts beside the road stay clear of the `trams`, and the ground at their platforms stays as it is. `lines` also traces the kerbs. */
+ * Posts beside the road stay clear of the `trams`, and the ground at their platforms stays as it is. `lines` also traces the kerbs
+ * and bares the rock of the shores, for the finest step of the graphics. */
 export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Tile {
   if(!record(tile)||tile.version!==1)throw Error('Expected RC format version 1')
   const {i,k,factor,walls,props,plants,buildings,edges}=tile
@@ -243,11 +244,12 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
-  const packed=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k,trams?.platforms),edgePixels=decodeEdges({factor,edges:packed,ground})
+  const courts=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k,trams?.platforms)
+  const packed=lines?tidyQuays({factor,ground,edges:courts},besideQuays({x:i*SIZE,z:k*SIZE,quays:tile.quays,retaining:tile.retaining})):courts,edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
-    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},
+    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},trams?.tracks.length?{tracks:trams.tracks}:{},
     lines&&packed?traced({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props,tracks:trams?.tracks,kerbRuns:(tile as {kerbRuns?:unknown}).kerbRuns}):{})
   hydrated.walls?.push(...fenceWalls(hydrated))
   const beside=roadside(hydrated,localSurface,trams),posts=new Map<string,Prop>()
@@ -260,7 +262,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   // The map has a few signals as bare points, without what they are for. The rule above places all of them.
   hydrated.props=[...props.filter(([kind])=>kind!=='signal'),...posts.values()]
   hydrated.props.push(...yards(hydrated))
-  return Object.assign(hydrated,{bedrock:fitBedrock(hydrated),roadside:beside})
+  return Object.assign(hydrated,{bedrock:fitBedrock(hydrated,lines),roadside:beside})
 }
 
 export function elevation(h:ArrayLike<number>,x:number,z:number,width=193){

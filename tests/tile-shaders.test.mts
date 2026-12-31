@@ -12,6 +12,7 @@ import {createHours} from '../web/render/shop-hours.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {develop} from '../web/render/film.js'
 import {floraMaterial,floraUniforms} from '../web/town/flora/shader.js'
+import {skinMap} from '../web/town/buildings/skin/map.js'
 import {boxOf,fragmentOf,handedOn,uniformsOf} from './fixtures/shader-uniforms.mjs'
 import {valueOf} from './tsl-value.mjs'
 
@@ -33,7 +34,7 @@ test('all tiles of houses share a shader',()=>{
 })
 
 // The step is known only after all files are read. A constant at the head of a file would hold the step that most players start with.
-test('only Ultra asks for the traced light in its walls, its ground and its leaves, and for another film',()=>{
+test('only Ultra asks for the traced light in its walls, its ground and its leaves, and no step asks what film the hour has',()=>{
   const before=levels.indexOf(initialLevel)
   const asks=(step:number)=>{
     startGraphics(step)
@@ -44,8 +45,22 @@ test('only Ultra asks for the traced light in its walls, its ground and its leav
     return [...Object.values(kinds).map(kind=>uniformsOf(kind).includes(u.traced)),film>0]
   }
   try{
-    assert.deepEqual(asks(5),[true,true,true,true])
+    assert.deepEqual(asks(5),[true,true,true,false])
     assert.deepEqual(asks(4),[false,false,false,false])
+  }finally{startGraphics(before)}
+})
+
+// A material may read 16 pictures. The sun map and the light of the street need some of them, so a wall may not take more than it does now.
+test('only Ultra reads the skin of a wall, and its walls still have room for the light',()=>{
+  const before=levels.indexOf(initialLevel)
+  const reads=(step:number)=>{
+    startGraphics(step)
+    return new Set(uniformsOf(createFacade(u,u.grains.value,true,true)(new Texture())).flatMap(node=>node&&'value' in node&&node.value instanceof Texture?[node.value]:[]))
+  }
+  try{
+    const ultra=reads(5)
+    assert.ok(ultra.has(skinMap.value)&&ultra.size<=10,`${ultra.size} pictures`)
+    assert.ok(!reads(4).has(skinMap.value))
   }finally{startGraphics(before)}
 })
 

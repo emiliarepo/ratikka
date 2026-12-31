@@ -1,6 +1,7 @@
+import {mainsAt} from '../../../render/mains.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,float,materialEmissive,mod,normalWorldGeometry,output,normalGeometry,positionGeometry,positionWorld,select,smoothstep,varying,vec4} from 'three/tsl'
+import {attribute,float,floor,fract,materialEmissive,mod,normalWorldGeometry,output,normalGeometry,positionGeometry,positionWorld,select,smoothstep,varying,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {packPiece} from '../../../render/packed.js'
 import {withSwap} from '../../../render/gpu/marks.js'
@@ -25,7 +26,7 @@ import {masonryLight} from '../facade.js'
 import {evening} from '../masonry.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {dress} from '../../../render/dress.js'
-import {billow} from './cloth.js'
+import {ROLL,billow,furled} from './cloth.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
@@ -63,8 +64,11 @@ function batch(moving=false,cloth=false){
   /** What is drawn next comes and goes with the real front of a shop: it moves back by so many metres, or vanishes. */
   let own:{place:Place;back?:number}|undefined
   const pos:number[]=[],rgb:number[]=[],uv:number[]=[],plans:number[]=[],rooms:number[]=[],indices:number[]=[],color=new T.Color()
+  /** What is drawn next belongs to an awning. Tells how far a point of it moves when it is rolled up. */
+  let rolls:((p:Point)=>Point)|undefined
   function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1],plan=1,room?:Room,low=firm,high=firm){
-    if(cloth)flows.push(...low,...low,...high,...high)
+    // Belly and hem share a number, and the rest is how far the point goes when the awning is rolled up.
+    if(cloth)for(const [p,[belly,hem]] of [[a,low],[b,low],[c,high],[d,high]] as const)flows.push(Math.floor(hem*255)+belly*.99,...(rolls?.(p)??[0,0,0]))
     const i=pos.length/3
     pos.push(...a,...b,...c,...d)
     color.setHex(paint)
@@ -93,7 +97,7 @@ function batch(moving=false,cloth=false){
       g.setAttribute('slide',new T.Float32BufferAttribute(slides,3))
       g.setAttribute('stand',new T.Float32BufferAttribute(stands,4))
     }
-    if(cloth)g.setAttribute('cloth',new T.Float32BufferAttribute(flows,2))
+    if(cloth)g.setAttribute('cloth',new T.Float32BufferAttribute(flows,4))
     if(panes||names)g.setAttribute('plan',new T.Float32BufferAttribute(plans,1))
     if(panes){
       g.setAttribute('room',new T.Float32BufferAttribute(rooms,4))
@@ -107,7 +111,7 @@ function batch(moving=false,cloth=false){
     m.receiveShadow=true
     return m
   }
-  return {quad,mesh,with(next?:{place:Place;back?:number}){own=next}}
+  return {quad,mesh,with(next?:{place:Place;back?:number}){own=next;rolls=undefined},roll(next?:typeof rolls){rolls=next}}
 }
 
 type Corners=readonly (readonly [x:number,z:number])[]
@@ -147,13 +151,18 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free){
+function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free,blades:Point[]=[]){
   const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
   const districtProfile=DISTRICT_PROFILES[classifyDistrict({x:(x0+x1)/2,z:(z0+z1)/2})]
   const plinthColor=districtProfile.palette.plinth
   const pt=(x:number,y:number,d:number):Point=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
+  /** How the points of an awning move that rolls up to the height `top` on a wall. */
+  const rolling=(wall:number,top:number)=>([x,y,z]:Point):Point=>{
+    const back=((z-z0)*dx-(x-x0)*dz-wall)*(1-ROLL.deep)
+    return [dz*back,(top-y)*(1-ROLL.high),-dx*back]
+  }
   // Local +X reads left to right, +D points out into the street.
   function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid,plan?:number,room?:Room){
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2
@@ -221,6 +230,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     if(sort==='board')box(x,y+3.34,.335,w,.06,.335,zinc)
     if(!awning)return
     const [high,out]=[y+HEAD-.42,1+wall],stripes=awning===1?1:11
+    solid.roll(rolling(wall,y+HEAD))
     for(let j=0;j<stripes;j++){
       const a=x-w/2+j*w/stripes,b=a+w/stripes,cloth=j%2?linen:paint
       stripe(a,b,[out,high],[wall,y+HEAD],.19,cloth)
@@ -229,6 +239,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const u=x+s*(w/2-.07)
       solid.quad(pt(u,high-.09,.2),pt(u,high-.06,.2),pt(u,high,out),pt(u,high-.03,out),iron)
     }
+    solid.roll()
   }
   // Let the sill follow the ground while the head of the glass stays level.
   const datum=row.shops[0]?.store?Math.max(...row.shops.map(s=>s.y)):0
@@ -411,6 +422,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     text(sign,x,y+plate.at,sort==='stone'?.15:plate.out+.01,w-(sort==='stone'?.5:.28),tall,paint,face,sort==='stone'?build.ink:0xffffff)
     ink.with()
     if(near&&awning&&!real){
+      solid.roll(rolling(Math.max(.03,cloth),y+2.74))
       const stripes=awning===1?1:Math.round(w/.45)|1
       for(let j=0;j<stripes;j++){
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
@@ -430,6 +442,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       ![...row.shops,...row.doors].some(o=>o!==shop&&Math.abs(o.x-u)<('width' in o?o.width/2:1)+.1)):undefined
     if(beside!==undefined){
       const u=beside,h=y+3.03
+      blades.push(pt(u,h,1.2))
       box(u,h+.41,1.24,.055,.056,1.06,iron)
       box(u,h,1.21,.075,.72,.92,paint)
       const s=atlas.label(sign,paint,face)
@@ -488,8 +501,8 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   const atlas=makeAtlas()
   const shift=units&&shifting(units.ready.shops.min(units.ready.fronts),units.eye)
   // The bars of an awning stand, and its cloth moves.
-  const rests=shift?.place??positionGeometry,flow=attribute<'vec2'>('cloth','vec2'),out=normalGeometry
-  const place=flies()&&sky?rests.add(billow(sky)(rests.xz,rests.x.mul(out.z).sub(rests.z.mul(out.x)),flow.x,flow.y,out)):undefined
+  const rests=shift?.place??positionGeometry,flow=attribute<'vec4'>('cloth','vec4'),out=normalGeometry
+  const place=flies()&&sky?rests.add(flow.yzw.mul(furled)).add(billow(sky)(rests.xz,rests.x.mul(out.z).sub(rests.z.mul(out.x)),fract(flow.x),floor(flow.x).div(255),out).mul(furled.oneMinus())):undefined
   // Beside models it takes the light as they do.
   const solid=steady(shift&&sky?Object.assign(new SheenMaterial(light=>{masonryLight(light,sky,normalWorldGeometry);addLamplight(light,positionWorld,normalWorldGeometry)}),
     {side:T.DoubleSide,roughness:.55,dry:true,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:place??shift.place,maskNode:shift.kept.or(shift.moves)})
@@ -499,7 +512,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   /** Whether a name goes out by the plan of its shop. */
   const switches=!initialLevel.compact,hours=units?.hours??createHours(),pane=shopPane(sheetColour,drawing.a,hours,sky,shift?.real)
   // One node for all sheets, or each tile gets a shader of its own.
-  const named=switches?inkGlow.mul(varying(mod(hours.at(attribute<'float'>('plan','float')).w,2))):inkGlow
+  const named=switches?inkGlow.mul(mainsAt(positionWorld.xz)).mul(varying(mod(hours.at(attribute<'float'>('plan','float')).w,2))):inkGlow
   function material(map:T.CanvasTexture,glass:boolean){
     const print=new PrintMaterial(map)
     print.emissive.setHex(0xffe6c1)
@@ -538,14 +551,14 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
-    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[]
+    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[],blades:Point[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,notes:atlas.notes,label(name,bg,face){
       const {page,...place}=labels.label(name,bg,face)
       const ink=pages[page]??=batch(!!units)
       return {...place,ink}
     }}
-    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free)
+    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free,blades)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
@@ -573,6 +586,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     group.add(...meshes)
     group.userData.shops=lights
+    group.userData.blades=blades
     if(fitter?.units.length)units?.offer('shops '+tile.key,fitter.units)
     group.userData.dispose=()=>{
       if(fitter)units?.drop('shops '+tile.key,fitter.units)

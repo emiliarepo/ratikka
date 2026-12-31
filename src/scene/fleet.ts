@@ -1,4 +1,5 @@
 import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
+import {mains} from '../render/mains.js'
 import {cabinSun,type Cabin} from '../render/cabin-sun.js'
 import {number} from '../render/gpu/nodes.js'
 import {tones,windowSun} from '../render/rainlight/shaders.js'
@@ -227,6 +228,7 @@ export class Fleet{
   heated?:Car
   private riders:{person:StreetPerson;section:number;spot:T.Vector3;turn:number}[]=[]
   private approaching?:Making & {key:string}
+  private coming?:Pick<Making,'steps'|'made'> & {id:string}
   /** Detailed cars that will soon be wanted, by their place in the pool. */
   private makings=new Map<string,Making>()
   /** The loading cover is up, so detailed cars that a turn of the eye would show are finished at once. */
@@ -283,6 +285,25 @@ export class Fleet{
       if(performance.now()-start>=this.pace)return
     }
   }
+  /** Makes the car that somebody will soon sit in, for some milliseconds. Says when it is there. */
+  foresee(key:string,number:number,stock:Stock,budget:number){
+    const id=[key,number,stock].join()
+    if(this.coming?.id!==id){
+      this.coming?.made?.dispose()
+      this.coming={id,steps:this.detailed(this.routes[key],number,stock)}
+    }
+    const {coming}=this,start=performance.now()
+    while(!coming.made&&performance.now()-start<budget){
+      const step=coming.steps.next()
+      if(step.done)coming.made=step.value
+    }
+    return coming.made
+  }
+  /** Nobody comes to sit in it after all. */
+  forgo(){
+    this.coming?.made?.dispose()
+    this.coming=undefined
+  }
   setRoute(key:string,number=638,stock:Stock='x54'){
     if(this.current?.stock===stock&&this.player.fleetNumber===number&&(!isTrain(stock)||this.player.route.key===key)&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
       this.player.setRoute(this.routes[key])
@@ -290,7 +311,9 @@ export class Fleet{
     }
     this.current?.dispose()
     this.riders=[]
-    this.current=complete(this.detailed(this.routes[key],number,stock))
+    const {coming}=this,known=coming?.id===[key,number,stock].join()?coming:undefined
+    if(known)this.coming=undefined
+    this.current=known?.made??complete(known?.steps??this.detailed(this.routes[key],number,stock))
     this.group.add(this.player.group)
   }
   addPassengers(tram:Car,selected?:number|null,showDriver=true,eye?:Position){
@@ -375,8 +398,8 @@ export class Fleet{
       this.carriages.group.visible=true
       const glow=Number.isFinite(this.glow)?this.glow:1,{even,above}=onRiders(glow)
       this.above.value=above
-      this.within.value=ctx.night*Math.max(0,1-above/LIT)
-      this.carriages.setLamps(lampLevel(ctx.night)*even)
+      this.within.value=mains.wire.value*ctx.night*Math.max(0,1-above/LIT)
+      this.carriages.setLamps(lampLevel(ctx.night)*even*mains.wire.value)
       if(this.current&&!initialLevel.compact)passengersIn(this.current.sections)
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
         // Nobody reaches farther than 2.5 m from the point they stand or sit on.

@@ -3,7 +3,7 @@ import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu
 import {Fn,If,bool,cameraPosition,cameraProjectionMatrix,dot,float,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,screenCoordinate,screenSize,shadowPositionWorld,smoothstep,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {heldBy} from './gpu/nodes.js'
-import {liesIn,looksAround,softShade,underPixel} from './gpu/passes.js'
+import {liesIn,looksAround,softShade,turnBlended,underPixel} from './gpu/passes.js'
 import {createPeopleSun} from './people-sun.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
@@ -277,7 +277,7 @@ class LayeredShadow extends ShadowNode {
         const share=float(1).toVar(),soft=()=>{
           const wide=float(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
           const under=underPixel((shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),normalWorldGeometry,normalWorldGeometry.y,wide).toVar()
-          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy))
+          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy,turnBlended()))
         }
         // Nobody sees how soft a shadow is on a single leaf, and a crown has more of them behind each other than any other thing has sides.
         if(bark)If(bark.greaterThan(.5),soft).Else(()=>{
@@ -318,11 +318,33 @@ class LayeredShadow extends ShadowNode {
     this.updateShadow(frame)
     return undefined
   }
+  private only:T.Object3D|undefined
+  /** Build the shader with which this shape draws its shadow, before anything is drawn. */
+  async ahead(scene:T.Scene,camera:T.Camera,o:T.Object3D){
+    // The map comes with the first shader that reads it.
+    if(!this.shadowMap||this.dark)return
+    const {children,visible,frustumCulled}=o
+    this.only=Object.assign(o,{children:[],visible:true,frustumCulled:false})
+    let ready:Promise<unknown>|undefined
+    try{ready=this.display.order(()=>{this.updateShadow({renderer:this.display,scene,camera} as unknown as Drawing)})}
+    finally{
+      this.only=undefined
+      Object.assign(o,{children,visible,frustumCulled})
+    }
+    await ready
+  }
   /** Called with the depth material, the map and a clean renderer state set. */
   override renderShadow({renderer,scene}:Drawing){
     const {shadow,shadowMap:live}=this,{width,height}=shadow.mapSize
     const liveDepth=live?.depthTexture
     if(!live||!liveDepth)return
+    if(this.only){
+      this.casters.children=[this.only]
+      this.casters.overrideMaterial=scene.overrideMaterial
+      this.display.casting=true
+      try{renderer.render(this.casters,shadow.camera)}finally{this.casters.children=[];this.display.casting=false}
+      return
+    }
     this.showAll()
     const {roots,joined}=this.actors(!!this.first),{camera}=shadow
     let {still}=this,allocated=false
@@ -443,6 +465,12 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
   return {
     moving,people:node.people,
     start(note:(step:string)=>void){node.report=undefined;node.first=new FirstSun(note)},
+    ahead:node.ahead.bind(node),
+    /** The vehicles that cast as one. */
+    joined:()=>[...joined.values()].map(cast=>{
+      cast.follow(true)
+      return cast.mesh
+    }),
     get starting(){return !!node.first&&!node.dark},
     /** Without a sun nothing casts a shadow. The memory of both maps goes back until there is one again. */
     get dark(){return node.dark},

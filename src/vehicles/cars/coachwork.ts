@@ -87,22 +87,29 @@ export function parkedLook(x:number,z:number,chance:number):{shape:number;paint:
   return {shape,paint}
 }
 
-/** The electric crossover stands on the floor of the tall one, so traffic and parking know only the one. */
-const ELECTRIC=7
+/** These sculpted bodies stand on the floor of another shape, so traffic and parking know only that one: the electric crossover on the tall one,
+ * an estate of fifteen years on the younger one, and a small round car on the hatchback. */
+const guests:Readonly<Record<number,number>>={7:1,8:3,9:0}
 /** Which sculpted body stands for a shape. */
-export const sculptOf=(shape:number,chance:number)=>shape===1&&chance>>>6&1?ELECTRIC:shape
+export function sculptOf(shape:number,chance:number){
+  if(shape===1)return chance>>>6&1?7:1
+  if(shape===3)return chance>>>7&1?8:3
+  return shape===0&&chance>>>7&1?9:shape
+}
 /** The shape in traffic whose place a sculpted body fills. */
-export const shapeOf=(sculpt:number)=>sculpt===ELECTRIC?1:sculpt
+export const shapeOf=(sculpt:number)=>guests[sculpt]??sculpt
 /** How the sculpted bodies stand: on wheels that fill their arches, close to the ends of the car. Traffic and parking keep the plain axles. */
 const stances:readonly Pick<Coachwork,'axles'|'r'>[]=[
-  {axles:[-1.28,1.29],r:.33},
-  {axles:[-1.51,1.48],r:.375},
-  {axles:[-1.52,1.47],r:.345},
-  {axles:[-1.53,1.51],r:.345},
+  {axles:[-1.21,1.23],r:.315},
+  {axles:[-1.45,1.34],r:.365},
+  {axles:[-1.47,1.35],r:.335},
+  {axles:[-1.47,1.35],r:.335},
   {axles:[-1.47,1.44],r:.35},
-  {axles:[-1.53,1.52],r:.345},
-  {axles:[-1.36,1.31],r:.31},
-  {axles:[-1.54,1.5],r:.375},
+  {axles:[-1.47,1.35],r:.335},
+  {axles:[-1.36,1.29],r:.3},
+  {axles:[-1.47,1.38],r:.37},
+  {axles:[-1.45,1.33],r:.32},
+  {axles:[-1.23,1.24],r:.295},
 ]
 const stood=stances.map((stance,i):Coachwork=>({...coachworks[shapeOf(i)],...stance}))
 export const SCULPTS=stood.length

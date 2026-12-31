@@ -10,11 +10,17 @@ import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {readModel,type Shape} from '../web/render/models.js'
 import {bodyOf,coachworks,SCULPTS,sculptOf,shapeOf,sizesOf} from '../web/vehicles/cars/coachwork.js'
 import {seed} from '../web/life/people/kit.js'
-import {sculpted} from '../web/vehicles/cars/sculpted.js'
+import {joined,sculpted,standing} from '../web/vehicles/cars/sculpted.js'
 
-const read=async()=>{
-  const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL('../web/models/cars.bin',import.meta.url)))
+const open=async(name:string)=>{
+  const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL(`../web/models/${name}.bin`,import.meta.url)))
   return complete(readModel(buffer.slice(byteOffset,byteOffset+byteLength) as ArrayBuffer))
+}
+/** Both files as one. The second one numbers its materials anew. */
+const read=async()=>{
+  const files=await Promise.all(['cars','cars_more'].map(open)),materials=[...new Set(files.flatMap(f=>f.materials))]
+  const parts=new Map(files.flatMap(f=>[...f.parts].map(([name,levels])=>[name,levels.map(shape=>({...shape,material:shape.material.map(m=>materials.indexOf(f.materials[m]))}))] as const)))
+  return {materials,parts}
 }
 const box=(p:Float32Array)=>[0,1,2].map(k=>{
   let low=Infinity,high=-Infinity
@@ -24,7 +30,7 @@ const box=(p:Float32Array)=>[0,1,2].map(k=>{
 
 test('a sculpted car fills the place that traffic and parking keep for it, and its lamps lie where they shine',async()=>{
   const {materials,parts}=await read()
-  for(let i=0;i<=coachworks.length;i++){
+  for(let i=0;i<SCULPTS;i++){
     const {l,w,roof,r,nose}=sizesOf(i)
     for(const name of ['','-half','-glass','-driver','-head','-wheel','-snow'])assert.ok(parts.has(i+name),i+name)
     for(const shape of [...parts.get(String(i))!,...parts.get(i+'-half')!]){
@@ -38,6 +44,37 @@ test('a sculpted car fills the place that traffic and parking keep for it, and i
     assert.ok(glass[1]<roof+.02)
     const [,tyre]=box(parts.get(i+'-wheel')![0].position)
     assert.ok(Math.abs(tyre[1]-r)<.002&&Math.abs(tyre[0]+r)<.002)
+  }
+})
+
+test('a sculpted car stands on its wheels inside its own sides, and what looks up from it sees the sky',async()=>{
+  const {materials,parts}=await read(),paint=materials.indexOf('paint'),gloss=materials.indexOf('gloss')
+  for(let i=0;i<SCULPTS;i++){
+    const {w,r,belt,roof,van,axles}=sizesOf(i),[across]=box(parts.get(i+'-wheel')![0].position)
+    assert.ok(w-.012+across[1]<=w+.001,`the tyres of body ${i} stand out by ${across[1]-.012}`)
+    // Beside each wheel the opening reaches further out than the tyre.
+    const {position:p,material}=parts.get(i+'-half')![0]
+    for(const axle of axles){
+      let lip=0
+      for(let k=0;k<material.length;k++)if(material[k]===paint&&Math.abs(p[3*k+2]-axle)<.12&&p[3*k+1]>r*1.9&&p[3*k+1]<r*2.5)lip=Math.max(lip,p[3*k])
+      assert.ok(lip>w-.035&&lip<w+.03,`the opening of body ${i} at ${axle} lies at ${lip}`)
+    }
+    for(const shape of parts.get(String(i))!){
+      const {position:at,normal,index}=shape
+      const level=(k:number)=>(shape.material[k]===paint||shape.material[k]===gloss)&&Math.abs(normal[3*k+1])>=.9&&at[3*k+1]>=(van?roof-.25:belt-.05)&&at[3*k+1]<=roof+.01
+      let up=0,open=0
+      for(let k=0;k<shape.material.length;k++)if(level(k)&&normal[3*k+1]>0){up++;open+=shape.open[k]}
+      // Square metres seen from above. Only the folded edge of a lid and the underside of a spoiler look down, and they are narrow.
+      const area=[0,0]
+      for(let t=0;t<index.length;t+=3){
+        const [i,j,k]=index.subarray(t,t+3)
+        if(![i,j,k].every(level))continue
+        const [ax,az,bx,bz]=[at[3*j]-at[3*i],at[3*j+2]-at[3*i+2],at[3*k]-at[3*i],at[3*k+2]-at[3*i+2]]
+        area[normal[3*i+1]>0?0:1]+=Math.abs(ax*bz-az*bx)/2
+      }
+      assert.ok(area[0]>.5&&area[0]>12*area[1],`body ${i}: ${area[0].toFixed(2)} m² look up and ${area[1].toFixed(2)} m² down`)
+      assert.ok(open/up>.8*255,`the roof of body ${i} sees ${open/up/255} of the sky`)
+    }
   }
 })
 
@@ -79,7 +116,8 @@ test('the side of every car is pressed sheet: along the doors its normal never s
       // A crease that climbs a little cuts one row on its way. A wave cuts them all.
       return Math.max(...rows.map(list=>list.toSorted((p,q)=>q-p)[1]))
     }
-    const doors=sway(.44,.68,front+r+.2,rear-r-.2)
+    // The flared lip of an arch ends 24 cm from the tyre.
+    const doors=sway(.44,.68,front+r+.24,rear-r-.24)
     assert.ok(doors<.04,`body ${i} sways by ${doors}`)
     if(!van)continue
     const wall=sway(1.12,1.75,belt-.6,rear+.45)
@@ -110,6 +148,20 @@ test('no single corner of a panel is darker than its neighbours, or it shows as 
   }
 })
 
+test('a standing tyre is flat where it touches the road, and never below it',async()=>{
+  const {materials,parts}=await read(),wheel=parts.get('3-wheel')![0],car=sizesOf(3)
+  const shape=standing(wheel,car).slice(0,1),g=joined(shape,materials),p=g.attributes.position
+  let low=Infinity,flat=0,wide=0
+  for(let i=0;i<p.count;i++){
+    low=Math.min(low,p.getY(i))
+    if(p.getY(i)<.0005)flat++
+    wide=Math.max(wide,Math.abs(p.getX(i)))
+  }
+  assert.ok(Math.abs(low)<1e-6)
+  assert.ok(flat>=8,`${flat} corners touch the road`)
+  assert.ok(wide<car.w+.012)
+})
+
 test('only Ultra asks for the sculpted cars, and the electric one shares the sizes of the tall one',()=>{
   const before=levels.indexOf(initialLevel)
   startGraphics(4)
@@ -122,7 +174,9 @@ test('only Ultra asks for the sculpted cars, and the electric one shares the siz
     assert.ok(-front+r<l-.3&&rear+r<l-.3)
   }
   assert.deepEqual(new Set(Array.from({length:128},(_,h)=>sculptOf(1,h))),new Set([1,7]))
-  for(const shape of [0,2,3,4,5,6])assert.equal(sculptOf(shape,64),shape)
+  assert.deepEqual(new Set(Array.from({length:256},(_,h)=>sculptOf(3,h))),new Set([3,8]))
+  assert.deepEqual(new Set(Array.from({length:256},(_,h)=>sculptOf(0,h))),new Set([0,9]))
+  for(const shape of [2,4,5,6])assert.equal(sculptOf(shape,255),shape)
 })
 
 test('below five degrees of frost some waiting cars steam from their pipes now and then, and an electric one never does',()=>{

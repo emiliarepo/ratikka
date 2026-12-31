@@ -8,9 +8,10 @@ import {LitMaterial} from '../../render/gpu/lit.js'
 import {ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {freezeStaticSubtree} from '../../render/gpu/still.js'
 import {openingAt} from '../buildings/facade.js'
+import {mainsAt} from '../../render/mains.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,max,min,mix,normalGeometry,property,select,smoothstep,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,max,min,mix,normalGeometry,positionWorld,property,select,smoothstep,varying,vec2,vec3} from 'three/tsl'
 import {SQUARE} from './far-ground.js'
 import {setback} from '../buildings/roof.js'
 import {hall,unglazed} from '../buildings/halls.js'
@@ -120,7 +121,7 @@ function createSkyline({skyMid,horizon,unaided,night,snow,awake,shutter}:Weather
       paint.mulAssign(float(1).sub(cornice.mul(.13)).sub(plinth.mul(.08)))
       paint.assign(mix(paint,vec3(.05,.066,.08),glass.mul(.69)))
       const home=fract(dot(floor(st),vec2(.27123,.318716)))
-      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(shutter).mul(smoothstep(.72,.86,home)).mul(glass)).add(mirrored.mul(glass.mul(.09))))
+      lit.assign(vec3(.69,.406,.19).mul(burning(home,night,awake.x).mul(max(night,.45)).mul(shutter).mul(mainsAt(positionWorld.xz)).mul(smoothstep(.72,.86,home)).mul(glass)).add(mirrored.mul(glass.mul(.09))))
     }).ElseIf(varying(normalGeometry).y.greaterThan(.29),()=>{
       // What a roof or a pane mirrors is light of its own. In the paint, the sun would light the blue of the sky once more.
       lit.assign(skyMid.mul(float(1).sub(snow).mul(.035)))
