@@ -1,7 +1,7 @@
 import {frustumOf} from '../../../render/depth.js'
 import {
   BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
-  type Camera, Frustum, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshPhongMaterial, RepeatWrapping,
+  type Camera, Frustum, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, RepeatWrapping,
 } from 'three'
 import { complete, type Work } from '../../../core/works.js'
 import { Batch, type Point } from '../platforms/frame.js'
@@ -18,6 +18,8 @@ interface Options {
   /** Width of the steps. The sides take the rest of each lane. */
   steps?: number
   singleDirection?: -1|1
+  /** How much brighter the outer side is at a place along the run, beside lit posters on the wall. */
+  glow?: (x: number) => number
 }
 
 const maxRiser = .217, noseDrop = .006
@@ -105,9 +107,10 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   const map = ribbedAluminium(high)
-  // The light of an underground room reaches plain paint only.
+  // The light of an underground room reaches plain paint only. Everywhere else the walls and sides are painted with the light of their lamps,
+  // and so are the steps: the sun of the street above would leave them white in a dark shaft.
   const material = room ? new MeshLambertMaterial({ map, vertexColors: true }) :
-    new MeshPhongMaterial({ map, vertexColors: true, specular: 0x393e42, shininess: 28 })
+    new MeshBasicMaterial({ map, vertexColors: true, fog: false })
   const laneCount = laneCentres.length
   const steps = new InstancedMesh(geometry, material, count * laneCount)
   steps.name = 'Escalator treads'
@@ -149,7 +152,7 @@ export function createEscalator(options: Options) {
 }
 
 /** The same escalator, made in steps. */
-export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDirection = 1, skirt = 'glass', steps }: Options):
+export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDirection = 1, skirt = 'glass', steps, glow }: Options):
   Work<{ group: Group, update: (seconds: number) => void, dispose: () => void }> {
   const group = new Group(), high = quality === 'high'
   const frame = new Batch(p => p), panes: number[] = []
@@ -191,6 +194,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
     stations.add(x)
     stations.add(run - x)
   }
+  if (glow) for (let x = nose; x < run - nose; x += .37) stations.add(x)
   const tilt = Math.hypot(1, slope(run, rise))
   const samples = [...stations].sort((a, b) => a - b)
   for (let idx = 0; idx < laneCount; idx++) {
@@ -235,7 +239,8 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
           sheet(.91, .084, .91, half, .9, .82)
           if (side > 0 || idx === 0) band(.91, half, -.25, half, 0x4a4e50)
         } else if (solid) {
-          const g = (x: number) => .58 + Math.cos(x * 2.61) * .19 + Math.sin(x * 3.86) * .11
+          const near = glow && side === outside ? glow : () => 1
+          const g = (x: number) => (.58 + Math.cos(x * 2.61) * .19 + Math.sin(x * 3.86) * .11) * near(x)
           const reflection = (l: number, k: number, tint: number) => frame.quad(
             point(a,.91,l), point(b,.91,l), point(b,.91,k), point(a,.91,k), tint,
             [g(a),g(b),g(b)+.39,g(a)+.39])

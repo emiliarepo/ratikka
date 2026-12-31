@@ -7,6 +7,8 @@ import {particles} from '../../render/particles.js'
 
 /** Breath, falling sand, sand lying on the rail, snow thrown by a plough and sparks. */
 export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'|'steam'
+/** Where steam comes from. */
+export type Steam='door'|'skin'|'flue'
 const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark','steam']
 
 /** Everything small that drifts, falls or fades in winter. */

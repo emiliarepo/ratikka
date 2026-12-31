@@ -5,11 +5,11 @@ import {openSky} from '../../render/gpu/lit.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
-import {CabMaterial,beam,daylight,eye,held,lamp,leaves,lampLight,place as p,skyLight,streetShade,sun,sunLight,type Opening} from './light.js'
+import {CabMaterial,aged,beam,daylight,eye,held,lamp,leaves,lampLight,place as p,skyLight,streetShade,sun,sunLight,type Opening} from './light.js'
 import {clearOf,shadeEdition} from './shade.js'
 
-/** The glass over a screen: its size, and the frame in which it lies. */
-export interface Pane {w:number;h:number;frame:Matrix4}
+/** The glass over a screen or a dial: its size, and the frame in which it lies. */
+export interface Pane {w:number;h:number;frame:Matrix4;/** The glass of a dial. */round?:boolean}
 const one=float(1),facing=varying(attribute<'vec3'>('normal','vec3')),light=varying(daylight(positionGeometry,attribute<'vec3'>('normal','vec3')))
 
 /** Marks of fingertips, some of them close together, at a place in metres. Their ridges run in arcs half a millimetre apart. */
@@ -56,14 +56,15 @@ const film=Fn(()=>{
     return float(.05).div(k.mul(k).mul(-.95).add(1).pow2()).mul(.011)
   }
   const patch=sunLight().mul(direct).mul(spread(sun)).add(lampLight().mul(passed).mul(clear.y).mul(spread(lamp)))
-  return room(n).add(patch).add(got.mul(touched(at).mul(.026).add(cloth.mul(.008)).add(grain(at.mul(47)).mul(.0045)).add(dust.mul(.05)).add(.004)).mul(mix(one,vec3(.93,.98,1.06),openSky)))
+  // An old desk has clear glass and not that coat, and its display must stay readable in the sun.
+  return room(n).mul(aged.mul(-.35).add(1)).add(patch.mul(aged.mul(-.8).add(1))).add(got.mul(touched(at).mul(.026).add(cloth.mul(.008)).add(grain(at.mul(47)).mul(.0045)).add(dust.mul(.05)).add(.004)).mul(mix(one,vec3(.93,.98,1.06),openSky)))
 })
 
 /** All that lies on the glass of the screens, as one mesh. It adds its light to theirs. */
 export function screenFilm(opening:Opening,panes:readonly Pane[]){
   const corners:number[]=[],normals:number[]=[],places:number[]=[],index:number[]=[],v=new Vector3(),n=6
-  for(const [k,{w,h,frame}] of panes.entries())for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
-    const x=(i/n-.5)*w,y=(j/n-.5)*h,own=corners.length/3
+  for(const [k,{w,h,frame,round}] of panes.entries())for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+    const a=i/n*2-1,b=j/n*2-1,own=corners.length/3,x=a*w/2*(round?Math.sqrt(1-b*b/2):1),y=b*h/2*(round?Math.sqrt(1-a*a/2):1)
     corners.push(...v.set(x,y,.0036).applyMatrix4(frame).toArray())
     normals.push(...v.set(0,0,1).transformDirection(frame).toArray())
     // No two screens have the same marks.

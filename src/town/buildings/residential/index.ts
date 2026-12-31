@@ -7,7 +7,7 @@ import {number,steady} from '../../../render/gpu/nodes.js'
 import {dress as dressed} from '../../../render/dress.js'
 import {carved,evening} from '../masonry.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
-import {resolveFacadeSpec} from './districts.js'
+import {resolveFacadeSpec,quarter,type Area} from './districts.js'
 import {generatedRows} from '../shopfronts/model.js'
 import {sashFlag} from '../stone/survey.js'
 import {decorateWalls,eaves,windowSills} from './trim.js'
@@ -33,7 +33,6 @@ import {houseNumbers,type Plate} from './numbers.js'
 import {balconyTowers,type Barrier} from './towers.js'
 import {hangingBalconies,furnish,type Balcony} from './balconies.js'
 
-type Area='meri'|'sompa'|'nihti'|'kruunu'
 interface House extends Residence,Building {floors:number;year:number}
 
 const SUPPORTED_KINDS:ReadonlySet<string>=new Set<ResidenceKind>([
@@ -84,17 +83,6 @@ function glazing(night:UniformNode<'float',number>){
       min(.91,fres.mul(.36).add(.30).add(sky.mul(.18)).add(joint.mul(.34)).add(blind.mul(.39))))
   })()
   return steady(mat)
-}
-
-function district(b:House):Area|undefined{
-  if(!['waterfront','apartment','modern'].includes(b.kind)||b.landmark||
-    !(b.floors>=4)||b.top-b.base<11||!(b.year>=1970))return
-  const [x,z]=b.rings[0][0][0]
-  if(x>650&&x<990&&z>-1210&&z<-920&&b.kind==='apartment')return 'meri'
-  if(b.sompa&&x>=1780)return 'sompa'
-  if(b.year<2010)return
-  if(x>1370&&x<1780&&z>-1270&&z<-850)return 'nihti'
-  if(x>3800&&x<4530&&z>-180&&z<420)return 'kruunu'
 }
 
 function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],area:Area,flats?:Balcony[]){
@@ -220,17 +208,17 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     if(level>1)return null
     const surrounds:Instance[]=[],flats:Balcony[]=[],barriers:Barrier[]=[],plates:Plate[]=[],fitter=units&&createFitter((x,_,z)=>localSurface(tile,x,z).y)
     let refresh:(()=>void)|undefined
-    const frames:Instance[]=[],solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
+    const frames:Instance[]=[],solids:Instance[]=[],bands:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[],masts:Mast[]=[]
     let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
     for(const b of tile.buildings){
       const homes=b.decorationCut?undefined:flats
-      const lo=solids.length,glassLo=panes.length,pipesLo=tubes.length,standsLo=fitter?.stands.length,unitsLo=fitter?.units.length
+      const lo=solids.length,bandsLo=bands.length,glassLo=panes.length,pipesLo=tubes.length,standsLo=fitter?.stands.length,unitsLo=fitter?.units.length
       const kit=b.decorationCut?undefined:fitter
       const mapped=record(fronts)?fronts[b.id]:undefined
       const extra=mapped||!fronts?undefined:generatedRows(tile,b)
       const rows=extra?.length?extra:mapped
-      const known=house(b),area=known?district(b):undefined
+      const known=house(b),area=known?quarter({...b,x:b.rings[0][0][0][0],z:b.rings[0][0][0][1]}):undefined
       // Copings and belt courses follow the flat cap, not a pitched one.
       let styled:ReturnType<typeof dress<Building & Extrusion>>
       // The close shell dresses the same buildings.
@@ -259,7 +247,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         const spec=resolveFacadeSpec({
           x,z,kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
         })
-        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,rows,kit)
+        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,rows,kit,bands)
       }
       const shell=styled?.finish??b
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.decorationCut&&
@@ -279,11 +267,11 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       if(level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
           styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},rows,
-          kit?[...solids.slice(lo),...kit.stands.slice(standsLo).flatMap(s=>s.boxes)]:solids,kit?0:lo,tubes,pipes,city.mobile,kit,unitsLo)
+          kit?[...solids.slice(lo),...bands.slice(bandsLo),...kit.stands.slice(standsLo).flatMap(s=>s.boxes)]:solids,kit?0:lo,tubes,pipes,city.mobile,kit,unitsLo)
       if(b.decorationCut){
         // The procedural trim is instanced separately from its own packed
         // building. Refuse only pieces that intersect an authored opening.
-        for(const [batch,start] of [[solids,lo],[panes,glassLo],[tubes,pipesLo]] as const)for(let i=batch.length-1;i>=start;i--){
+        for(const [batch,start] of [[solids,lo],[bands,bandsLo],[panes,glassLo],[tubes,pipesLo]] as const)for(let i=batch.length-1;i>=start;i--){
           const matrix=batch[i][0],corners: [number,number,number][]=[]
           for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5])
             corners.push(new T.Vector3(x,y,z).applyMatrix4(matrix).toArray())
@@ -293,12 +281,12 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       yield
     }
     const held=fitter?.stands.filter(s=>s.boxes.length)??[]
-    if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length&&!held.length&&!masts.length)return null
+    if(!solids.length&&!bands.length&&!tubes.length&&!frames.length&&!surrounds.length&&!held.length&&!masts.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
     group.userData.masts=masts
     const builtForWinter=winter,builtForDark=dark
-    for(const batch of [solids,panes,tubes,frames,surrounds]){
+    for(const batch of [solids,bands,panes,tubes,frames,surrounds]){
       if(!batch.length)continue
       const opaque=batch!==panes
       const geometry=batch===surrounds&&surround?surround:batch===frames?flashing:batch===tubes?drain:opaque?cube:plane
@@ -325,7 +313,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         fill(extra)
         refresh=()=>fill(furnish(flats,winter,dark))
       }
-      mesh.castShadow=opaque&&level===0&&batch!==frames&&batch!==surrounds
+      mesh.castShadow=opaque&&level===0&&batch!==frames&&batch!==surrounds&&batch!==bands
       mesh.receiveShadow=opaque
       meshes.push(mesh)
       group.add(mesh)
