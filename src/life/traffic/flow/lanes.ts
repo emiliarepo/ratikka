@@ -12,6 +12,7 @@ export interface Site {
   parked?(x:number,z:number):boolean            // a car in a marked bay stands here
   platformEdge?(x:number,z:number,nx:number,nz:number):number|undefined
   track?(x:number,z:number):boolean             // trams pass here behind a kerb
+  hidden?(x:number,y:number,z:number,from:{x:number;z:number}):boolean // a building stands between a car here and the player
 }
 export interface Course {
   x:Float64Array;y:Float64Array;z:Float64Array

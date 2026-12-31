@@ -102,5 +102,85 @@
     "to": "0",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a cyclist does not ride into a turn towards a bus that stands on their way out of it"
+  },
+  {
+    "name": "a cyclist loses the way in front of a tram as soon as the queue creeps",
+    "file": "life/traffic/index.js",
+    "from": "last && last.ticks-- > 0",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets a cyclist pass whom the queue in front of it waits for"
+  },
+  {
+    "name": "a tram behind a queue only counts close to the junction",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.heads.add(i);",
+    "to": "",
+    "check": "tests/one-network.test.mjs",
+    "fails": "the first driver of a queue in front of a tram gets to go first long before the junction"
+  },
+  {
+    "name": "a tram keeps the way free for a cyclist who waits for a driver",
+    "file": "life/traffic/index.js",
+    "from": "cars && rider && rider.outside === undefined",
+    "to": "cars && rider",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets a cyclist pass whom the queue in front of it waits for"
+  },
+  {
+    "name": "the others forget at once what a driver in front of a tram asked for",
+    "file": "life/traffic/flow/index.js",
+    "from": "at >= this.now - 60 && this.urgent(i)",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "others keep a way free for the driver in front of a tram, but not for long for anybody else"
+  },
+  {
+    "name": "anybody keeps a way free for three seconds",
+    "file": "life/traffic/flow/index.js",
+    "from": "at >= this.now - 60 && this.urgent(i)",
+    "to": "at >= this.now - 60",
+    "check": "tests/one-network.test.mjs",
+    "fails": "others keep a way free for the driver in front of a tram, but not for long for anybody else"
+  },
+  {
+    "name": "the others take the gap behind a passing tram",
+    "file": "life/traffic/flow/index.js",
+    "from": "(this.next.get(w.i) ?? -Infinity) >= this.now - 1",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "others keep a way free for the driver in front of a tram, but not for long for anybody else"
+  },
+  {
+    "name": "a tram on slow points is expected too soon",
+    "file": "life/traffic/flow/streets.js",
+    "from": "while (k > 0 && k * step + room[k] > (i + 1) * step)",
+    "to": "while (k > 0 && k * step + 100 > (i + 1) * step)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a tram on slow points gives drivers the time it really takes, and a fast one the room to brake"
+  },
+  {
+    "name": "whoever holds up a tram waits until the whole street is empty",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.heads.has(i) && this.turns[b]",
+    "to": "false && this.turns[b]",
+    "check": "tests/one-network.test.mjs",
+    "fails": "whoever holds up a tram drives on along its tracks as far as the next junction"
+  },
+  {
+    "name": "drivers do not know the driving plan of a tram that is early",
+    "file": "life/traffic/flow/streets.js",
+    "from": "a === here && b <= to.s",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "drivers know how long a tram that is early for its next stop takes"
+  },
+  {
+    "name": "a cyclist who rides against the traffic does not pull the handlebar in",
+    "file": "life/traffic/index.js",
+    "from": "w: b.w - .1",
+    "to": "w: b.w",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a cyclist who rides against the traffic gets past a lorry that waits for them"
   }
 ]

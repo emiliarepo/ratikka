@@ -1,7 +1,7 @@
 import {contains,SIZE,type Surface} from '../town/ground/spatial.js'
 import {clamp,mix,type Points} from '../core/route.js'
 import {isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from '../town/stops/footprint.js'
-import {boxes,type Box,type RoofTile} from '../ui/photo/roofs.js'
+import {boxes,type Box,type RoofTile} from '../town/buildings/roofs.js'
 
 /** What an outside camera must not pass through. Every such camera asks this one class. */
 export interface Place {x:number;y:number;z:number}

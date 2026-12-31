@@ -1,4 +1,4 @@
-import {roof,type RoofTile} from './roofs.js'
+import {roof,type RoofTile} from '../../town/buildings/roofs.js'
 import {clamp} from '../../core/route.js'
 
 import {Boom,Fan,Lane,type Clearance} from '../../scene/clearance.js'
