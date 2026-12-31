@@ -64,7 +64,6 @@ test('snow falls seldom, and never when none lies',()=>{
   const often=ride(20)
   assert.ok(often<50,'at most every 24 seconds: '+often)
 })
-
 test('snow on things is busy until all have their caps, and a thing that hides keeps its own',()=>{
   const caps=createCaps(()=>({y:-5})),layer=new Group(),eye=new Vector3(),things=[2,4,6].map(x=>{
     const mesh=new Mesh(new BoxGeometry(.4,1,.4),new MeshBasicMaterial())
@@ -86,4 +85,29 @@ test('snow on things is busy until all have their caps, and a thing that hides k
   assert.deepEqual(caps.group.children,before,'the same snow, not a new one')
   assert(before.every(o=>o.visible))
   caps.dispose()
+})
+
+test('one look around the street serves many caps, the nearest first',()=>{
+  const caps=createCaps(()=>({y:-9})),street=new Group(),probe=new Object3D(),eye=new Vector3()
+  let looks=0
+  Object.defineProperty(probe,'visible',{get(){looks++;return true}})
+  street.add(probe)
+  for(let i=40;i>0;i--){
+    const bench=new Mesh(new BoxGeometry(.4,1,.4),new MeshBasicMaterial())
+    bench.name='bench '+i
+    bench.position.x=i*2
+    bench.updateMatrixWorld()
+    street.add(bench)
+  }
+  let pictures=0
+  do{caps.update(.001,true,eye,[street],()=>[]);pictures++}while(caps.busy&&pictures<4000)
+  assert.equal(caps.group.children.length,40)
+  assert.deepEqual(caps.group.children.slice(0,3).map(o=>o.name),['snow on bench 1','snow on bench 2','snow on bench 3'])
+  assert.ok(looks<=1+Math.ceil(pictures*.001/.7),'looks: '+looks)
+  // What has gone loses its snow at the next look.
+  street.children.at(-1)!.removeFromParent()
+  caps.update(1,true,eye,[street],()=>[])
+  assert.equal(caps.group.children.length,39)
+  caps.update(.01,false,eye,[street],()=>[])
+  assert.equal(caps.group.children.length,0)
 })

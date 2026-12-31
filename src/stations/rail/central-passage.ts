@@ -6,7 +6,7 @@ import type {SkyUniforms} from '../../render/weather.js'
 import {deckAt} from './access.js'
 import {paintings,tunnelPaint} from './central-tunnel-finish.js'
 import {tunnelFittings} from './central-tunnel-fittings.js'
-import {lampImage,lightAt,stairLight} from './central-tunnel-light.js'
+import {lampImage,lightAt,stairLight,wetAt} from './central-tunnel-light.js'
 import {squareAt,tunnelRamps} from './central-tunnel-ramps.js'
 import {parkedBicycles} from './central-tunnel-garage.js'
 import {Faces,newShell,tunnelShell} from './central-tunnel-shell.js'
@@ -28,7 +28,7 @@ const mouths=[[EAST,-252,75],[WEST,-252,75]] as const
 const STILL=.42
 /** The light on everything that stands in the tunnels, from the way each face looks. */
 function* lit(m:StationBatch):Work<Float32Array>{
-  const {p,c:ink}=m,given=new Float32Array(p.length/3*2)
+  const {p,c:ink}=m,given=new Float32Array(p.length)
   for(let i=0;i<p.length;i+=12){
     if(i%6000===0)yield
     const a=[p[i+3]-p[i],p[i+4]-p[i+1],p[i+5]-p[i+2]],b=[p[i+6]-p[i],p[i+7]-p[i+1],p[i+8]-p[i+2]]
@@ -36,14 +36,15 @@ function* lit(m:StationBatch):Work<Float32Array>{
     const nu=(x*c-z*s)/l,nv=(x*s+z*c)/l,nh=y/l
     for(let k=0;k<4;k++){
       const at=i+3*k,[u,v]=inYard(p[at],p[at+2]),h=p[at+1]
-      let light=lightAt(u,v,Math.min(h,2.7),nu,nv,nh)
+      let light:readonly [number,number,number]=lightAt(u,v,Math.min(h,2.7),nu,nv,nh)
       if(h>FLOOR+.02&&wells.some(w=>w.flight&&u>w.l-.25&&u<w.r+.25&&v>w.n-.25&&v<w.b+.25)){
         // The sky takes over from the lamps on the way up.
         const open=stairLight(h,nh),up=Math.max(0,Math.min(1,(h-FLOOR)/1.2))
-        light=[light[0]*(1-up)+open[0]*up,light[1]*(1-up)+open[1]*up]
+        light=[light[0]*(1-up)+open[0]*up,light[1]*(1-up)+open[1]*up,light[2]*(1-up)]
       }
-      given.set(light,at/3*2)
-      if(initialLevel.compact)for(let j=0;j<3;j++)ink[at+j]*=light[0]+light[1]*STILL
+      given.set([light[0],light[1],nh>.5&&h<FLOOR+.03?wetAt(u,v):0],at)
+      const [,,warm]=light,f=initialLevel.compact?light[0]+light[1]*STILL:1
+      for(const [j,k] of [1+warm*.09,1,1-warm*.24].entries())ink[at+j]*=f*k
     }
   }
   return given
@@ -97,7 +98,7 @@ export function* centralPassage(root:Group,m:StationBatch,night?:SkyUniforms['ni
   yield
   const given=yield* lit(kit),paint=tunnelPaint(null,night,glints,.35,1.5),mesh=yield* kit.adding(deep,paint,'Tunneleiden kalusteet')
   made.push(paint)
-  if(mesh&&!initialLevel.compact)mesh.geometry.setAttribute('given',new BufferAttribute(given,2))
+  if(mesh&&!initialLevel.compact)mesh.geometry.setAttribute('given',new BufferAttribute(given,3))
   // Outside, the sun and the lamps of the street take over.
   out.lane.add(root,platformPaint({map:maps.lane}),'Kaisantunnelin luiskat')
   out.stone.add(root,platformPaint({map:maps.stone}),'Kaisantunnelin luiskien seinät')

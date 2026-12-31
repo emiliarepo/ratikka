@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh} from 'three'
-import {createFlow,demand,indoors,local,loiterers,sample,sitters,world,type Stand} from '../web/life/central-passengers/flow.js'
+import {createFlow,demand,guests,indoors,local,loiterers,sample,sitters,standers,world,type Stand} from '../web/life/central-passengers/flow.js'
 import type {AtPlatform} from '../web/vehicles/long-distance/spec.js'
 import {curve,STAIRS} from '../web/life/central-passengers/paths.js'
 import {hallFloorAt,onStall,rooms,roomToWalk,well} from '../web/town/landmarks/asema/hall-plan.js'
+import {diningSeats} from '../web/town/landmarks/asema/dining-plan.js'
 import {createTravellers} from '../web/life/central-passengers/index.js'
 
 // The platforms of Helsinki, without its columns and stairs.
@@ -264,5 +265,27 @@ test('the vaulted hall has people in it all day, who cross it, wait at its sides
     assert.ok(onStall(u,v,0),`no bench at ${u} ${v}`)
     // Knees point off the bench, to open floor.
     assert.ok(hallFloorAt(u-.8*Math.sin(yaw),v-.8*Math.cos(yaw))!==undefined&&!onStall(u-.8*Math.sin(yaw),v-.8*Math.cos(yaw),0))
+  }
+})
+
+test('guests sit on seats of their own, and whoever queues or looks up stands on open floor out of the way',()=>{
+  const sat=guests(),taken=new Set<string>()
+  assert.ok(sat.length>60,`only ${sat.length} guests`)
+  for(const g of sat){
+    assert.ok(diningSeats.some(s=>s.u===g.u&&s.v===g.v),`no seat at ${g.u} ${g.v}`)
+    const key=g.u+' '+g.v
+    assert.ok(!taken.has(key),'two on one seat');taken.add(key)
+  }
+  const stood=standers(),ids=new Set([...sat,...stood,...sitters(),...loiterers(open,data,[standing])].map(p=>p.id))
+  assert.equal(ids.size,sat.length+stood.length+sitters().length+loiterers(open,data,[standing]).length)
+  for(const p of stood)if(!p.near)assert.ok(roomToWalk(p.u,p.v),`inside something at ${p.u.toFixed(2)} ${p.v.toFixed(2)}`)
+  for(const [i,p] of stood.entries())for(const q of stood.slice(i+1))assert.ok(Math.hypot(p.u-q.u,p.v-q.v)>.5,`too close at ${p.u.toFixed(2)} ${p.v.toFixed(2)}`)
+  const flow=createFlow(open,data,[standing,leaving,ending])
+  for(let clock=0;clock<240;clock+=.5){
+    flow.update({clock,hour:13,eye:{x:-240,y:0,z:-150}})
+    for(const walker of flow.people){
+      const {x,z}=sample(walker),{u,v}=local(x,z)
+      for(const p of stood)assert.ok(Math.hypot(p.u-u,p.v-v)>.4,`somebody walks through the one at ${p.u.toFixed(2)} ${p.v.toFixed(2)}`)
+    }
   }
 })

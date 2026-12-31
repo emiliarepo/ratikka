@@ -1,1 +1,0 @@
-On High and Ultra a sunny noon, a grey day and an evening are now one film: white walls keep their cream and their joints, and the sky is deep above and pale at the roofs. On Ultra the sun is a small disc.
