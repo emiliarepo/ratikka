@@ -21,6 +21,7 @@ import {GREY,RED,SAWN} from '../ground/stones.js'
 import {ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived,soiled} from './soot.js'
 import {BOUNCED,CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomLamp,roomShare,throughGlass,thrown,twoPanes} from './glass.js'
+import {BAND} from './residential/districts.js'
 import {homeLight,homeRoom} from './residential/rooms.js'
 import {BLINDS,clothOver,depthOf,diceOf,freeOf,leafOf,mouldingOf,nicheOver,postOf,sideLit,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
@@ -246,7 +247,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
 
   const relief=property('vec2','wallRelief'),rough=property('float','wallRoughness')
   function walls(wall:V3){
-    const style=(aged?floor(house.x):house.x).toVar(),age=aged?floor(fract(house.x).mul(8)).toVar():float(0),belted=aged?fract(house.x.mul(8)).greaterThan(.25):bool(false),seed=mod(house.y,256).toVar(),grounded=mod(house.y,512).greaterThan(255.5).toVar()
+    const style=(aged?floor(house.x):house.x).toVar(),age=aged?floor(fract(house.x).mul(8)).toVar():float(0),belted=aged?fract(house.x.mul(8)).greaterThan(.44):bool(false),banded=aged?fract(house.x.mul(16)).greaterThan(.375):bool(false),seed=mod(house.y,256).toVar(),grounded=mod(house.y,512).greaterThan(255.5).toVar()
     const joints=aged?jointing():undefined
     const known=held(mod(house.y,1024).greaterThan(255.5)),old=mod(house.y,2048).greaterThan(1023.5)
     const rectangular=mod(house.y,16384).greaterThan(8191.5)
@@ -848,6 +849,16 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const top=headRoom.mul(size.y),extent=initialLevel.compact?one:one.sub(smoothstep(82,138,dist))
         ledge(top,float(.26),select(historic.or(civic),.46,.24),stucco,extent)
         If(historic.or(civic).or(funz),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.15),float(.19),stucco,extent)})
+      })
+      // The bands over the edges of the floors are thin models that cast no shadow into the map, where it would break into teeth. What comes off
+      // them runs down where two slabs meet and by the corners, from some of the joints more than from others.
+      if(aged)If(banded.and(nearby.greaterThan(0)),()=>{
+        const edge=ceil(wp.y.sub(float(BAND).div(size.y))).toVar(),joint=floor(wp.x.add(.5)).toVar()
+        If(edge.greaterThan(select(fract(house.x.mul(32)).greaterThan(.25),1.5,.5)).and(edge.lessThan(floorNo.sub(.5))),()=>{
+          const from=abs(wp.x.sub(joint)).mul(size.x),lot=hash(vec2(joint.add(seed),edge)),down=edge.sub(wp.y).mul(size.y).add(BAND).toVar(),above=drain.toVar()
+          ledge(down,float(BAND*2),float(.09),stucco,one,true)
+          gush.addAssign(one.sub(smoothstep(.04,.34,from)).mul(lot.mul(.9).add(.1)).mul(select(drain.lessThan(above),1,0)))
+        })
       })
       if(!rooms)If(works.or(office).and(streetView.greaterThan(0)),()=>{
         const top=headRoom.mul(size.y)
