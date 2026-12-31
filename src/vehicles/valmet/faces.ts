@@ -1,12 +1,12 @@
-import {BufferGeometry,CanvasTexture,Float32BufferAttribute,LinearFilter,LinearMipmapLinearFilter,MathUtils,Mesh,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
-import {dials,display,lamp,lamps,place} from './bench.js'
+import {BufferGeometry,CanvasTexture,Euler,Float32BufferAttribute,LinearFilter,LinearMipmapLinearFilter,MathUtils,Matrix4,Mesh,MeshBasicMaterial,SRGBColorSpace,Vector3,type Group} from 'three'
+import {dials,display,lamp,lamps,place,radio} from './bench.js'
 import {tip} from './console.js'
 
 /** What the instruments of the old desk show. */
 export interface Reading {speed:number;effort:number;clock:number;stop:string;open:boolean;locked:boolean;reverse:boolean;emergency:boolean;wiping:boolean;automatic:boolean;/** How much the lamps in the dials count, from 0 by day to 1. */light:number}
 type Box=readonly [x:number,y:number,w:number,h:number]
 const WIDE=1024,HIGH=640
-const at={speed:[0,0,400,400],current:[400,0,272,272],battery:[672,0,272,272],display:[400,280,560,228]} satisfies Record<string,Box>
+const at={speed:[0,0,400,400],current:[400,0,272,272],battery:[672,0,272,272],display:[400,280,560,228],radio:[0,404,396,116]} satisfies Record<string,Box>
 const lampBox=(i:number):Box=>[i*168,524,160,110]
 /** How far a needle turns from one end of a scale to the other. */
 const SWEEP=4.36
@@ -43,6 +43,13 @@ function shape(){
   }
   sheet(display.u,display.v,display.w+.002,display.h+.002,.0172,at.display)
   for(const [i,{u,v}] of lamps.entries())sheet(u,v,lamp.w,lamp.h,.0084,lampBox(i))
+  const {at:middle,tilt,turn,w,h}=radio,frame=new Matrix4().makeRotationFromEuler(new Euler(tilt,turn,0,'YXZ')).setPosition(...middle),[x,y,a,b]=at.radio,first=position.length/3
+  for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
+    const {x:px,y:py,z:pz}=new Vector3((i-.5)*w,(j-.5)*h,.0006).applyMatrix4(frame)
+    position.push(px,py,pz+tip)
+    uv.push((x+i*a)/WIDE,1-(y+(1-j)*b)/HIGH)
+  }
+  index.push(first,first+1,first+2,first,first+2,first+3)
   const flat=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(position,3)).setAttribute('uv',new Float32BufferAttribute(uv,2)).setIndex(index)
   flat.computeVertexNormals()
   return flat
@@ -149,13 +156,25 @@ export function faces(group:Group){
     c.fillRect(x,y,w,h)
     text(c,name,x+w/2,y+h/2+4,54,on?'#151d16':'#c6c8bd','center',w-12)
   }
+  /** Dark letters on the grey-green glass of the radio, lit from behind at night. */
+  function call(light:number){
+    const [x,y,w,h]=at.radio,face='Consolas, "DejaVu Sans Mono", monospace',ink=light>.5?'#0e140a':'#161b14'
+    c.fillStyle=light>.5?'#3b4823':'#4d5644'
+    c.fillRect(x,y,w,h)
+    text(c,'KANAVA 1',x+14,y+34,42,ink,'left',w-28,face)
+    text(c,'KESKUS',x+14,y+84,42,ink,'left',w-28,face)
+    for(let i=0;i<4;i++)c.fillRect(x+w-70+i*14,y+98-i*8,9,8+i*8)
+  }
   let lightThen=-1,then=''
   /** Draws what has changed. */
   function draw({speed,effort,clock,stop,open,locked,reverse,emergency,wiping,automatic,light}:Reading){
     const key=[speed,Math.round(effort*50),clock,stop,open,locked,reverse,emergency,wiping,automatic,light].join('/')
     if(key===then)return
     then=key
-    if(light!==lightThen)for(const name of Object.keys(scales) as Gauge[])scale(name,light)
+    if(light!==lightThen){
+      for(const name of Object.keys(scales) as Gauge[])scale(name,light)
+      call(light)
+    }
     lightThen=light
     const pull=Math.abs(effort)
     needle('speed',speed,light)
