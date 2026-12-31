@@ -25,9 +25,20 @@ test('the mirror of the sea rests only after some pictures without any water, an
   assert.equal(watch.hidden,false)
   hidden=true
   draw(eye,6)
-  watch.forget()
+  watch.look(true)
   assert.equal(watch.hidden,false)
-  assert.equal(own,36)
+  // Looking around slowly lets it rest. A quick turn to the other side does not wait for the answer.
+  draw(eye,6)
+  eye.rotation.y+=.1
+  watch.look(false)
+  assert.equal(watch.hidden,true)
+  eye.rotation.y+=Math.PI
+  watch.look(false)
+  assert.equal(watch.hidden,false)
+  draw(eye,6)
+  watch.look(false)
+  assert.equal(watch.hidden,true)
+  assert.equal(own,48)
 })
 test('without WebGPU the sea is always taken for visible',()=>{
   const sea=new Mesh(),before=sea.onBeforeRender,watch=watchSea(sea,{api:'WebGL 2',isOccluded:()=>true},new PerspectiveCamera())
