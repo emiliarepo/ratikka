@@ -335,7 +335,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.sunny.value=active&&sky.u.sunBright.value>.02?1:0
       // Snow and air full of ice are as bright as the sky, so an eye that looks towards the low sun closes further. Such air is dry and holds hardly any haze.
       const ice=frost.value*sky.u.sunBright.value*fade
-      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)*(1+(DRY-1)*dry)
+      // The lamps of a hall are as bright on a grey day, so the eye opens no further there.
+      const hall=ctx.inHall??0
+      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed*(1-hall))*(1+(DRY-1)*dry*(1-hall))
       u.soft.value=1+SOFT*closed
       u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)*(1-HIGH*noon.value*(1-lid.value))
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
@@ -343,7 +345,6 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       metered.value=u.exposure.value*(sky.u.film.value||1)
       u.alike.value=closed*sky.u.snow.value
       // No map of the sun knows the walls inside a station. The windows of the street threw their patches on its plaster, and beams went through its roof.
-      const hall=ctx.inHall??0
       u.scattering.value=active?(1-hall)*fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
       u.sunRing.value=shadow.radius
@@ -366,7 +367,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
       thrown?.update(camera.position,Math.min(1,Math.abs(ctx.time-clock)),tier===3&&film&&!!u.sunny.value&&(ctx.below??0)<.5&&hall<.5)
-      lampShade?.update(camera.position,lights.posts,Math.min(1,Math.abs(ctx.time-clock)),ctx,tier===3&&film&&(ctx.below??0)<.5)
+      lampShade?.update(camera.position,lights.posts,Math.min(1,Math.abs(ctx.time-clock)),ctx,tier===3&&film&&(ctx.below??0)<.5&&hall<.5)
       clock=ctx.time
       measure.draw(display,range)
       // Once in the first picture too, or its shader would be built in the middle of a ride, as the sun comes into view.

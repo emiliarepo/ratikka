@@ -247,13 +247,27 @@ export function shopGlass(level:number){
 
 /** Daylight in the west wing. The eye is open for the day then, so its lamps hardly count. It comes in through the outer walls, and far into the gateway from both of its ends. */
 export const wingDaylight:Shape=({indirectDiffuse})=>{
-  const origin=hallWorld(0,0),east=hallWorld(1,0),{gate,hall:west,travel}=rooms
+  const origin=hallWorld(0,0),east=hallWorld(1,0),{gate,hall:west,travel,south,end}=rooms
   const p=turned([east.x-origin.x,east.z-origin.z],positionWorld.sub(vec3(origin.x,0,origin.z)))
   const near=min(p.x.sub(west.u0),float(travel.u1).sub(p.x)).max(0)
   const open=smoothstep(gate.v0-.2,gate.v0-.05,p.z).mul(smoothstep(gate.v1+.05,gate.v1+.2,p.z).oneMinus())
-  const share=mix(exp(near.mul(-.34)).mul(.27),exp(near.mul(-.16)).mul(2.1),open),day=smoothstep(-.08,.2,tones.sunDir.y)
-  indirectDiffuse.mulAssign(mix(1,mix(.62,.85,open),day))
+  const share=mix(exp(near.mul(-.34)).mul(.34),exp(near.mul(-.16)).mul(3.4),open),day=smoothstep(-.08,.2,tones.sunDir.y)
+  // The lamps of the high west hall and of the north hall do the work of windows. The low hallway lives by its own lamps, and the film closes for the street by day.
+  const between=(x:Node<'float'>,a:number,b:number,edge:number)=>smoothstep(a-edge,a,x).mul(smoothstep(b,b+edge,x).oneMinus())
+  const low=mix(1.25,1.75,between(p.x,south.u0-.12,south.u1+.12,.08)),high=between(p.z,west.v0-.1,west.v1+.1,.1)
+  const lamps=mix(mix(mix(low,.66,high),.8,smoothstep(end.v1-.1,end.v1,p.z).oneMinus()),1.6,open)
+  indirectDiffuse.mulAssign(mix(1,lamps,day))
   indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.84,.93,1.06)).mul(share).mul(day))
+}
+
+/** Daylight in the two restaurants: from the tall windows to the street, and from the bright hall through the glazed arch. */
+export const diningDaylight:Shape=({indirectDiffuse})=>{
+  const origin=hallWorld(0,0),east=hallWorld(1,0),{westDining,entrance}=rooms
+  const p=turned([east.x-origin.x,east.z-origin.z],positionWorld.sub(vec3(origin.x,0,origin.z)))
+  const windows=exp(float(westDining.v1).sub(p.z).max(0).mul(-.2)),arch=exp(max(float(entrance.u0).sub(p.x),p.x.sub(entrance.u1)).max(0).mul(-.24))
+  const day=smoothstep(-.08,.2,tones.sunDir.y)
+  indirectDiffuse.mulAssign(mix(1,2.3,day))
+  indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.9,.95,1.02)).mul(windows.mul(.34).add(arch.mul(.16)).add(.05)).mul(day))
 }
 
 /** Sun and sky through a rectangular roof light, in the hall's own axes.
