@@ -14,7 +14,7 @@ export function createHush(happen?:Happen){
   let plan:HushPlan|undefined,t=NaN,ridden=0,placed=false
   function rest(){
     plan=undefined
-    mains.on.value=mains.gone.value=0
+    mains.on.value=mains.gone.value=mains.eyes.value=0
     mains.wire.value=1
   }
   /** A street cabinet switches the lamps of its district on. It stands on the way there. */
@@ -52,7 +52,8 @@ export function createHush(happen?:Happen){
       mains.on.value=1
       mains.gone.value=own.gone(now)
       mains.wire.value=BATTERY+(1-BATTERY)*own.live(now)
-      ctx.hush={gone:mains.gone.value,eyes:own.eyes(now,eye.x,eye.z)}
+      mains.eyes.value=own.eyes(now,eye.x,eye.z)
+      ctx.hush={gone:mains.gone.value,eyes:mains.eyes.value}
       ctx.mains=(x,z,late=0)=>Math.min(own.mains(now,x,z),late?own.mains(now-late,x,z):1)*(storm?.mains(x,z)??1)
     },
   }
