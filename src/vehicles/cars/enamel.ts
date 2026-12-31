@@ -185,7 +185,9 @@ function glazed(parked:boolean){
     if(parked){
       // Frost grows in ferns from the edges in, and a few have scraped a hole to look through.
       const fern=grain(vec2(p.x.add(p.z).mul(38).add(p.y.mul(21)),p.y.mul(9))).mul(.5).add(grain3(p.mul(70)).mul(.5)).toVar()
-      const rime=smoothstep(.22,.7,fern.add(cloud.mul(.4))).mul(.5).add(.42).mul(cover.add(red).oneMinus()).mul(roofSnow).toVar()
+      // Not every car stood out all night. The glass of the others is dark, with a breath of frost.
+      const cold=smoothstep(.4,.6,fract(sin(marks.x.mul(12.9)).mul(43.7))).mul(.86).add(.14)
+      const rime=smoothstep(.22,.7,fern.add(cloud.mul(.4))).mul(.5).add(.42).mul(cold).mul(cover.add(red).oneMinus()).mul(roofSnow).toVar()
       c.assign(mix(c,vec3(.55,.6,.65),rime))
       film.assign(max(film,rime))
     }

@@ -1,5 +1,5 @@
 import {AnalyticLightNode,MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
-import {diffuseColor,float,mix,normalWorldGeometry,smoothstep,vec3} from 'three/tsl'
+import {acos,clamp,diffuseColor,dot,float,length,max,mix,normalView,normalWorldGeometry,sin,smoothstep,vec3} from 'three/tsl'
 import {number as uniformNumber} from './nodes.js'
 
 /** The light that has reached a surface, split as Three splits it. Assign to the parts. */
@@ -17,7 +17,7 @@ export function tunnelled(shape:Shape){
   inTunnels.add(shape)
   return shape
 }
-type Direct=Parameters<PhysicalLightingModel['direct']>[0]&{lightColor:Node<'vec3'>}
+type Direct=Parameters<PhysicalLightingModel['direct']>[0]&{lightColor:Node<'vec3'>;lightDirection:Node<'vec3'>}
 const below=(input:Direct,shape?:Shape):Direct=>
   shape&&inTunnels.has(shape)&&input.lightNode instanceof AnalyticLightNode?{...input,lightColor:input.lightColor.mul(straight)}:input
 
@@ -72,6 +72,26 @@ export class LitMaterial extends MeshLambertNodeMaterial {
   constructor(private readonly _shape?:Shape){super()}
   override setupLightingModel():PhongLightingModel{return new ShapedLight(false,this._shape)}
   override customProgramCacheKey(){return super.customProgramCacheKey()+number(this._shape)}
+}
+/** The light on a round line that is drawn flat, facing the eye. Each lamp gives it the mean of what it gives to the half of the cylinder
+ * that shows. With the angle f from the eye round to the lamp that is ((pi - f) cos f + sin f) / 4.
+ * A near cable that is half in the shade looks darker than that mean, because the screen holds back its bright half alone. So a lamp
+ * from the side counts for less. */
+const SIDEWAYS=.5
+class RoundLight extends ShapedLight {
+  constructor(private readonly way:Node<'vec3'>,shape?:Shape){super(false,shape)}
+  override direct(input:Direct,builder:NodeBuilder){
+    const to=input.lightDirection,round=to.sub(this.way.mul(dot(to,this.way))).toVar(),reach=length(round).toVar()
+    const turn=clamp(dot(round,normalView).div(max(reach,.0001)),-1,1).toVar(),angle=acos(turn).toVar()
+    const mean=angle.negate().add(Math.PI).mul(turn).add(sin(angle)).mul(reach).div(4).mul(mix(SIDEWAYS,1,max(turn,0)))
+    super.direct({...input,lightDirection:normalView,lightColor:input.lightColor.mul(mean)},builder)
+  }
+}
+/** Lambert for a flat ribbon that stands for a cable. `way` is the direction of the cable as the camera sees it. */
+export class RoundMaterial extends LitMaterial {
+  constructor(private readonly way:Node<'vec3'>,private readonly _round?:Shape){super(_round)}
+  override setupLightingModel():PhongLightingModel{return new RoundLight(this.way,this._round)}
+  override customProgramCacheKey(){return super.customProgramCacheKey()+'-round'}
 }
 /** How much light of the sky comes in through the ends of a covered stretch. */
 const COVERED=.12
