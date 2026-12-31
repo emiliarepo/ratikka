@@ -90,6 +90,7 @@ for kind, points in lines:
             seen.add(spot)
             o = bpy.data.objects.new('car', car[kind])
             scene.collection.objects.link(o)
+            o.visible_shadow = False  # Light throws none. On the sea it stood beside the bar as a dark box.
             o.rotation_mode = 'XYZ'
             for i, p in enumerate(way):
                 o.location = p
