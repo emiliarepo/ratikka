@@ -103,7 +103,7 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
     const {sunny,open,share}=clouds.look(up)
     const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=min(clouds.away(up),u.front.add(1800).div(max(dot(d.xz,COMING),.03))).toVar()
     If(u.lid.greaterThan(0),()=>{
-      const closed=vaultAt(u,up,smoothstep(.3,.7,open).mul(2)).mul(thinnerAt(u,up.xz.mul(far),far)).mul(foldedAt(u,open)).mul(shownAt(h))
+      const closed=vaultAt(u,up,smoothstep(.3,.7,open).mul(wide?.7:2)).mul(thinnerAt(u,up.xz.mul(far),far)).mul(foldedAt(u,open)).mul(wide?shownAt(u,up):1)
       tint.assign(tint.mul(u.lid.oneMinus()).add(closed))
     })
     // Far clouds take the colour of the air in front of them. An overcast day is grey but not hazy, so its deck shows its bands down to the shore.
