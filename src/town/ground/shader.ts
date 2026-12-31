@@ -25,6 +25,7 @@ import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,frontSky,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from '../../render/wear.js'
 import {BALD,CLIMB,LEVEL,SCAR,SHEER,TREAD,WALKS,baldness,patchAt,skyOnGrass,slidFromAt,turfTone,wayUpAt} from '../flora/sward.js'
+import {barkChips,bedAfar,compost,stoneDust} from './mulch.js'
 import {bareEarth} from './earth.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -343,6 +344,7 @@ export function createGround(u:GroundUniforms){
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
     const albedo=base.toVar(),recess=float(0).toVar()
+    const loosely=()=>({p,footprint,sun:u.sunDir.xz.div(max(length(u.sunDir.xz),.001)),grown:(at:V2,scale:number,shift?:number)=>grown(at,scale,shift),lot:(cell:V2)=>as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256))))})
     const packed=float(0).toVar(),powder=float(0).toVar(),dirt=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
     // On Ultra one function paints all asphalt, here and on the decks of bridges. The rest of this shader then keeps off it.
     const road=initialLevel.passes===3?carriageway():null,driven=initialLevel.passes===3?among(id,7,23,24):id.equal(7)
@@ -783,6 +785,20 @@ export function createGround(u:GroundUniforms){
     })
     // Compaction follows the mapped path, including bends. Sample the
     // adjacent ground in metres so the verge has the same width on all tiles.
+    if(!initialLevel.compact)If(among(id,9,14).and(snow.lessThan(1)),()=>{
+      const seen=loosely()
+      If(id.equal(9),()=>{
+        const {colour,lean}=stoneDust(seen,base,blend.mul(select(second.lessThan(3.5),.8,.3)))
+        albedo.assign(mix(colour.mul(one.sub(water.mul(.34))),albedo,snow))
+        look.lean.assign(lean.mul(one.sub(snow)))
+      }).Else(()=>{
+        const {colour,lean}=compost(seen)
+        // In winter nothing blooms, and a bed is soil as far as one can see.
+        const bare=smoothstep(initialLevel.deep?55:34,initialLevel.deep?78:49,reach).mul(u.snow.lessThan(.01).select(one,0))
+        albedo.assign(mix(mix(colour.mul(one.sub(water.mul(.4))),bedAfar(p,(at,scale)=>grown(at,scale),one),bare),albedo,snow))
+        look.lean.assign(lean.mul(one.sub(snow)))
+      })
+    })
     If(id.equal(9).or(id.equal(1)).and(reach.lessThan(10)).and(snow.lessThan(1)),()=>{
       const close=one.sub(smoothstep(4,10,reach)).mul(one.sub(snow)).toVar()
       const pickAt=(cell:V2)=>as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256)))).rgb.toVar()
@@ -798,6 +814,7 @@ export function createGround(u:GroundUniforms){
       const earth=vec3(.18,.118,.069).mul(mix(.62,1.14,scatter)).mul(one.sub(water.mul(.38)))
       const margin=border.mul(smoothstep(.44,.74,scatter)).mul(.72).toVar()
       If(id.equal(9),()=>{
+        if(!initialLevel.compact){albedo.assign(mix(albedo,earth,margin.mul(close).mul(.7)));return}
         const loose=border.mul(.52).add(scatter.mul(.75)).toVar()
         const grit=grown(p,134).sub(.5)
         const fine=base.mul(vec3(.84,.80,.74)).mul(one.sub(water.mul(.31))).mul(grit.mul(.53).add(1))
@@ -867,7 +884,8 @@ export function createGround(u:GroundUniforms){
       }
       // Planting beds have dark mulch between the plants. Only the
       // taller clumps rise through it, in groups rather than single tips.
-      const soil=vec3(.076,.047,.029).mul(light)
+      const soil=vec3(.076,.047,.029).mul(light).toVar()
+      if(!initialLevel.compact)If(id.equal(3),()=>{soil.assign(barkChips(loosely()).colour)})
       const bed=mix(soil,green,smoothstep(.35,.8,lush.add(speck.sub(.5).mul(.51))))
       const growth=select(id.equal(3),bed,summer).mul(mix(vec3(1),initialLevel.passes===3?vec3(1.2,.96,.76):vec3(1.06,.9,.86),autumn)).mul(initialLevel.passes===3?.8:1)
       albedo.assign(mix(albedo,growth,close.mul(select(id.equal(0),initialLevel.passes===3?.92:.61,.92))))

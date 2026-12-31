@@ -4,6 +4,9 @@ import {Batch,group,linePose,paint,xyz,type LinePose,type Point} from '../../../
 import {packSurface} from '../../../render/packed.js'
 import {bear} from './bear.js'
 import {flowers,lawn,shrub,trough} from './planting.js'
+import {initialLevel} from '../../../render/levels.js'
+import {summer,type Spot} from '../../flora/beds.js'
+import type {Season} from '../../flora/atlas.js'
 
 const iron=0x304a46, oak=0xb48250, honey=0xc99761, night=0x293734
 const stone=[0x978784,0xa69b92,0xb7ada2,0xa08c83,0x948783,0xa49089]
@@ -111,6 +114,8 @@ function tennis(m:Batch,p:LinePose,len:number,near:boolean){
 
 function build(tile:Tile,[kind,key,coords]:Row,near:boolean,base:Batch,plants:Batch){
   if(!near&&(kind==='edge'||kind==='grass'))return
+  // The beds of the city grow these leaf by leaf.
+  if(!initialLevel.compact&&(kind==='bloom'||kind==='shrub'))return
   const points=coords.map(([x,z]):Point=>[x,localSurface(tile,x,z).y,z])
   if(kind==='grass'||kind==='bloom'||kind==='shrub'){
     for(let i=0;i<points.length;i++){
@@ -131,9 +136,28 @@ function build(tile:Tile,[kind,key,coords]:Row,near:boolean,base:Batch,plants:Ba
     else if(kind==='table')tennis(base,p,length,near)
     else{
       planter(base,p,length,near,key.endsWith('/1')?0xdb6236:0xe6bb34)
-      trough(plants,p,near)
+      if(initialLevel.compact)trough(plants,p,near)
     }
   }
+}
+
+/** What stands here beside the bed, for the leaves and flowers of `beds.ts`: bushes on the lawn, and boxes on the square. */
+export function planted(tile:Tile,season:Season):Spot[]{
+  const spots:Spot[]=[]
+  if(!list(tile.karhupuisto))return spots
+  for(const detail of tile.karhupuisto){
+    if(!row(detail))continue
+    const [kind,,coords]=detail,points=coords.map(([x,z]):Point=>[x,localSurface(tile,x,z).y,z])
+    if(kind==='shrub')for(const [x,y,z] of points)spots.push([x,y,z,'bush',1.1+.3*Math.sin(x*7+z*3)])
+    else if(kind==='seatbox'&&season!=='winter'){
+      const {p}=span(points[0],points[1])
+      for(let i=0;i<22;i++){
+        const [x,y,z]=xyz(p,-.27+(i%2?.17:-.17),.585,(i-10.5)*.122)
+        spots.push([x,y,z,season==='spring'?i%3?'tulip':'daffodil':season==='autumn'?i%4?'heather':'cabbage':summer[(i*5+(i>>2))%summer.length],.85])
+      }
+    }
+  }
+  return spots
 }
 
 // Each RC cell owns at most two opaque meshes. The flower swatch follows the
