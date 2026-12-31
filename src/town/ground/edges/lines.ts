@@ -602,7 +602,7 @@ export function linePicture(tile:LineTile){
     for(const step of [.72/factor,.4,.6,.8]){
       const before=code(rest[sample(x-wx*step,z-wz*step)]),after=code(rest[sample(x+wx*step,z+wz*step)])
       // Far out on a road a side has no name, and the line says nothing.
-      if(after>before||!before||!after)return before|after<<6
+      if(step===.72/factor?before!==after||!before:after>before)return before|after<<6
     }
     // The map alone knows better.
     return undefined
