@@ -116,6 +116,7 @@ import {createSoundscape} from '../audio/index.js'
 import {createEars} from './ears/index.js'
 import {stopCalls} from '../audio/speech.js'
 import {createPassing,LOOKS,type Look} from '../render/passing.js'
+import {createBlizzard} from './blizzard/index.js'
 import {createWetness,rainfall,wetness} from '../render/wetness.js'
 import {cleared,createWinterDay} from '../render/winter-day.js'
 import {createSky,type Sky,type SkyTime} from '../render/weather.js'
@@ -853,6 +854,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add,tiles:city.ground.tiles})
+  const blizzard=createBlizzard(scene,display,sky,initialLevel,{city,routes,casters:optics.casters,standing:[track.stops]})
   const falls=cleared&&answers?.powder?createFalls({puffs:winter.puffs,powder:answers.powder.veil,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
   if(answers)life.wildlife.guests.birds=answers.birds
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
@@ -1180,6 +1182,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     stories.reset(()=>0)
     midnight.reset()
     thunder.reset()
+    blizzard.reset()
     flags?.reset()
     if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
@@ -1281,6 +1284,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     spells.reset()
     nights.reset()
     thunder.reset()
+    blizzard.reset()
     flags?.reset()
     passing.reset()
     scenes.reset()
@@ -1482,6 +1486,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(menu&&!light){damp.reset();frosty.reset()}
     const preview=(lens.bird??lens.operator)?.sky
     thunder.step(ctx,camera.position,elapsed,{weather:settings.weather,live:!!settings.live,away:menu||!!game.work||!!preview})
+    blizzard.step(ctx,elapsed,{weather:settings.weather,live:!!settings.live,away:menu||!!game.work||!!preview})
+    if(life.traffic)life.traffic.flow.care=blizzard.pace
     // Under a wall of water a street is wet within half a minute.
     ctx.wet=damp.step(elapsed*(1+9*(ctx.storm?.pour??0)),{weather:ctx.weather,turning:ctx.turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     ctx.aloft=menu?undefined:nights.step(elapsed,{season:ctx.season,frost:(ctx.spell?.degrees??(ctx.spell?.depth===1?-16:0))<-14?1:0,month:ctx.date?.getMonth()})
@@ -1650,6 +1656,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
       const own=game.walking||isTrain(game.stock)?undefined:ownTram()
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,own)
+      blizzard.lie(step,camera.position,(ctx.below??0)<.5&&!covered,life.cars,own?[...fleet.visible,own]:fleet.visible)
       if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera,life.cars,own?[...fleet.visible,own]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y),level.passes===3)
       litter?.update(ctx.time,covered||level.detail!==2?undefined:ctx.year?ctx.year.fallen>0?'autumn':undefined:ctx.season==='winter'?undefined:ctx.season,camera.position,wake.near,wetness(ctx),level.passes===3,ctx.year)
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
@@ -1845,7 +1852,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:indoors,
       work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
       rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
-      lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
+      deep:blizzard.muffles,lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
   /** Build the streets where the journey on the trip page would begin, and those of the next choice, until one is pressed. */
@@ -1899,7 +1906,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,
+    stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,blizzard,flags,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

@@ -7,6 +7,7 @@ import {foldedAt,thinnerAt,vaultAt} from './overcast.js'
 import type {SkyUniforms} from './weather.js'
 import {rainVeil,storm} from './storm.js'
 import {aureole} from './optics/photographer.js'
+import {blizzard,drivenColour,whiteout} from './blizzard.js'
 import {initialLevel} from './levels.js'
 import {moonFace} from './night/moon.js'
 import {createStars} from './night/stars.js'
@@ -63,8 +64,12 @@ export const hazeTowards=(u:SkyUniforms)=>{
   const sun=mix(.48,.85,distant).mul(float(1).sub(clear.mul(.73).mul(far.oneMinus())))
   const colour=mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun))
   if(!stormy())return fog(colour,depth)
-  const {amount,colour:rain}=rainVeil(u),both=max(depth.oneMinus().mul(amount.oneMinus()).oneMinus(),.0001).toVar()
-  return fog(mix(colour,rain,amount.div(both)),both)
+  const {amount,colour:rain}=rainVeil(u),driven=Fn(()=>{
+    const share=float(0).toVar()
+    if(!initialLevel.compact)If(blizzard.hard.greaterThan(0),()=>{share.assign(whiteout(positionWorld))})
+    return share
+  })().toVar(),both=max(depth.oneMinus().mul(amount.oneMinus()).oneMinus(),.0001).toVar(),all=both.oneMinus().mul(driven.oneMinus()).oneMinus()
+  return fog(mix(mix(colour,rain,amount.div(both)),drivenColour(u.hazeTint),driven.div(all.max(.0001))),all)
 }
 
 /** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea and the
@@ -203,6 +208,7 @@ export function createDome(u:SkyUniforms,grains:Texture){
     if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))
     const edge=rimmed(u,vec3(d.x,0,d.z),horizon).toVar()
     col.assign(mix(col,edge,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
+    if(!initialLevel.compact)If(blizzard.hard.greaterThan(0),()=>{col.assign(mix(col,drivenColour(u.hazeTint),whiteout(d.mul(400).add(cameraPosition))))})
     return vec4(mix(edge,col,smoothstep(-.034,.022,d.y)),1)
   })
   const material=new NodeMaterial()

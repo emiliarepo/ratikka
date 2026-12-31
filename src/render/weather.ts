@@ -78,6 +78,8 @@ export interface SkyTime {
   aloft?:Aloft
   /** A thunderstorm, while there is one. */
   storm?:StormNow
+  /** How far the clouds of a snowstorm darken the day, from 0 to 1. */
+  gloom?:number
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
   below?:number
   /** How much the eye is used to the bright lamps of a platform, from 0 to 1. Counts after dark. */
@@ -326,7 +328,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,aloft:tonight,year}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,gloom:dark=0,aloft:tonight,year}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -347,7 +349,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     openSky.value=1-Math.max(below,roof,u.cover.value,u.decked.value*(1-SIDES))
     mirroredSky.value=Math.min(openSky.value,1-u.decked.value)
     u.adaptation.value=lighting?.adaptation??0
-    const gloom=storm?.gloom??0
+    const gloom=Math.max(storm?.gloom??0,dark)
     u.steam.value=storm?.steam??0
     all?.update()
     if(swells&&webGPU(renderer)&&water.visible)swells.update(renderer,u.t.value)
@@ -621,7 +623,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       streetAir=u.air.value
       if(gloom){
         fill.intensity*=1-.74*gloom
-        fill.color.lerp(color(0xa9c4c4),.55*gloom)
+        fill.color.lerp(color(0xa9c4c4),.55*(storm?.gloom??0))
         sun.intensity*=1-.9*gloom
       }
       if(shone&&aloft){

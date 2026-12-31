@@ -67,6 +67,7 @@ export class Flow{
   high=0            // one past the last car slot in use
   population=0
   now=0             // the last whole tick
+  care=1            // share of their usual speed that drivers keep in deep snow
   private started=false
   private settle=0
   /** Somebody already looks at the empty roads, so the first cars may not appear in view either. */
@@ -2293,7 +2294,7 @@ export class Flow{
     this.delays?.clear()
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
     this.obstacles()
-    drive(c,this.links,this.high,tick)
+    drive(c,this.links,this.high,tick,this.care)
     this.move()
   }
   begin(){

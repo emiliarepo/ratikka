@@ -3,6 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,cross,dot,exp,floor,float,fract,fwidth,length,max,min,mix,normalize,positionGeometry,
   select,sin,smoothstep,sqrt,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Pose} from '../../core/route.js'
+import {DEPTH,blizzard} from '../../render/blizzard.js'
 import type {Lamplight} from '../../render/gpu/lamplight.js'
 import {particles} from '../../render/particles.js'
 import {BODY} from '../../render/rain/cars.js'
@@ -200,12 +201,24 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
       hang('veil',when(),-half-.2-.9*rand(),broad*(rand()*2-1),.15+high*(.3+.7*cloud)*rand()*rand(),.55-.3*rand(),(rand()-.5)*.9,.05+.3*rand()*cloud,tall?.6+.7*rand()+2.2*cloud:.5+.4*rand()+.5*cloud,.45+.35*rand()+.4*cloud,(.9+.8*rand()+1.7*cloud)*(tall?1.2:.9)*grow,(tall?.32+.28*rand():.12+.11*rand())*cloud)
   }
   function throws(clock:number,dt:number,wet:number,pours:number,snow:boolean,autumn:boolean){
-    const {half,wide,speed,tram,dist}=w,power=Math.sqrt(T.MathUtils.clamp((speed-2)/10,0,1))
+    const {half,wide,speed,tram,last,dist}=w,power=Math.sqrt(T.MathUtils.clamp((speed-2)/10,0,1))
     if(!power)return
     const times=(rate:number)=>Math.floor(rate*dt+rand()),when=()=>clock-dt*rand(),near=dist<CLOSE*CLOSE
     // A tram stands on several bogies. A car throws most behind its last axle.
     const axle=()=>tram?half*(rand()*1.8-.9):rand()<.3?half*.6:-half*.6,either=()=>rand()<.5?-1:1
     if(snow){
+      const deep=blizzard.deep.value/DEPTH
+      if(deep>.1){
+        // The snow stands as high as the skirt of a tram now. Its nose pushes it to both sides in a low wave, and a white cloud rolls behind it.
+        const flood=power*Math.min(1,deep*1.6),own=w.id==='owna'||w.id==='ownb'
+        if(tram&&!last)for(let n=times(70*flood);n>0;n--){
+          const side=either(),far=rand()
+          put('powder',when(),half+.25-1.6*far,side*(.35+.95*far),.1+.16*rand(),.75-.4*far,side*(.9+1.7*rand())*(.4+power),.5+1.1*rand()*power,.7+.6*rand(),.22,.7+.9*power,.42*flood)
+          if(near&&rand()<.5)put('powder',when(),half+.1,side*(.3+rand()),.06,.8,side*(1.4+1.6*rand()),1+1.2*rand(),.5,.08,.35,.6*flood)
+        }
+        if(last)for(let n=times((tram?46:20)*flood*(own?.7:1));n>0;n--)
+          put('powder',when(),-half-1.5*rand(),wide*(rand()*2-1),.25+(tram?1.9:.5)*rand()*rand(),.5-.35*rand(),(rand()-.5)*1.4,.35+(tram?1.5:.7)*rand(),tram?3+2*rand():1.2+.8*rand(),tram?.7:.35,(tram?2.8:1.3)+1.8*power,.34*flood)
+      }
       if(tram)for(let n=times(34*power);n>0;n--){
         const side=either(),tail=rand()<.4
         put('powder',when(),tail?-half-rand():axle(),side*wide*(tail?rand():1.35),.12+.2*rand(),.5+.2*rand(),side*(.2+.7*rand()),.25+.5*rand(),1.1+.9*rand(),.4,1.5+1.5*power,.24*power+.05)
