@@ -668,6 +668,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         // Lamps break up in the drops and shine through the film.
         const lamps=look(picture('glow'),uv).rgb.mul(dusk).toVar()
         c.addAssign(lamps.add(airTint.mul(.10)).mul(drop.w).mul(.55))
+        // Right behind a blade the film draws each lamp out the way the rubber went.
+        if(initialLevel.passes===3)If(drop.w.greaterThan(.03),()=>{
+          const drawn=vec3(0).toVar()
+          for(const k of [-4,-3,-2,-1,1,2,3,4])drawn.addAssign(min(max(look(image,uv.add(vec2(k*.009,0))).rgb.sub(.8),0),4).mul(1-Math.abs(k)*.19))
+          c.addAssign(drawn.mul(drop.w).mul(.22))
+        })
         c.assign(beaded(c,drop,lamps.mul(1.3)))
       })
       c.addAssign(glare(place,glass))

@@ -13,16 +13,19 @@ const one=float(1)
 /** Crushed stone rolled flat: an even skin of dust with fine grit in it. Loose stones gather at the `edge`, from 0 to 1. */
 export function stoneDust(ground:Ground,base:V3,edge:F){
   const {p,footprint,grown}=ground,soil={...ground,slid:float(0)},fine=one.sub(smoothstep(.003,.012,footprint)).toVar(),lean=vec2(0).toVar()
-  // From afar it is nearly one colour, a little darker where the damp stays.
-  const damp=smoothstep(.3,.72,grown(p,.31).mul(.6).add(grown(p,1.1).mul(.4))).toVar()
-  const colour=base.mul(mix(vec3(.87,.86,.85),vec3(1.05,1.04,1.02),damp)).toVar()
-  colour.mulAssign(grown(p,230).sub(.5).mul(.34).add(grown(p,470,.37).sub(.5).mul(.36)).mul(fine).add(1))
-  const loose=smoothstep(.5,.78,grown(p,2.3).mul(.6).add(grown(p,7.1).mul(.4))).mul(.5).add(edge).min(1).toVar()
-  for(const [scale,few,many] of [[95,.3,.75],[46,.1,.5],[21,.012,.16]] as const){
+  // Grey with a little of the warmth of the map. Damp lies in broad patches, and feet and rakes leave the dust uneven.
+  const damp=smoothstep(.3,.7,grown(p,.31).mul(.6).add(grown(p,1.1).mul(.4))).toVar(),medium=one.sub(smoothstep(.012,.05,footprint)).toVar()
+  const dust=mix(base,vec3(dot(base,vec3(.3,.59,.11))),.5).mul(.62).toVar()
+  const colour=dust.mul(mix(vec3(.74,.72,.7),vec3(1.1,1.09,1.07),damp)).mul(grown(p,4.7).sub(.5).mul(.34).add(1)).toVar()
+  colour.mulAssign(grown(p,21).sub(.5).mul(.26).add(grown(p,57,.21).sub(.5).mul(.42)).mul(medium).add(1))
+  colour.mulAssign(grown(p,230).sub(.5).mul(.6).add(grown(p,470,.37).sub(.5).mul(.6)).mul(fine).add(1))
+  const loose=smoothstep(.42,.74,grown(p,2.3).mul(.6).add(grown(p,7.1).mul(.4))).mul(.6).add(edge).min(1).toVar()
+  colour.mulAssign(loose.mul(-.16).add(1))
+  for(const [scale,few,many] of [[95,.4,.85],[46,.16,.65],[21,.03,.3],[11,.006,.07]] as const){
     const row=stones(soil,scale,loose.mul(many-few).add(few))
-    colour.mulAssign(row.shade.mul(-.36).add(1))
-    colour.assign(mix(colour,mix(row.colour,base.mul(1.1),.45),row.body.mul(.85)))
-    lean.assign(mix(lean,row.lean.mul(.7),row.body))
+    colour.mulAssign(row.shade.mul(-.5).add(1))
+    colour.assign(mix(colour,mix(row.colour,dust.mul(1.15),.3),row.body.mul(.92)))
+    lean.assign(mix(lean,row.lean.mul(.8),row.body))
   }
   return {colour,lean}
 }
@@ -51,7 +54,9 @@ export function barkChips({p,footprint,grown,lot,sun}:Ground){
 /** Compost between the plants of a bed: dark crumbs, and here and there a paler one that has dried. */
 export function compost(ground:Ground){
   const {p,footprint,grown}=ground,soil={...ground,slid:float(0)},fine=one.sub(smoothstep(.003,.014,footprint)).toVar(),lean=vec2(0).toVar()
-  const colour=vec3(.052,.036,.025).mul(grown(p,3.7).mul(.5).add(.75)).mul(grown(p,190).sub(.5).mul(1.1).mul(fine).add(1)).toVar()
+  // Clods as large as a fist are still seen from across the path, where the crumbs are not.
+  const clods=grown(p,8.3).sub(.5).mul(.9).add(grown(p,27,.4).sub(.5).mul(1.1)).mul(one.sub(smoothstep(.02,.07,footprint))).toVar()
+  const colour=vec3(.044,.031,.022).mul(grown(p,3.7).mul(.6).add(.7)).mul(clods.add(1).max(.35)).mul(grown(p,190).sub(.5).mul(1.1).mul(fine).add(1)).toVar()
   for(const [scale,share] of [[44,.7],[19,.45]] as const){
     const row=stones(soil,scale,share)
     colour.mulAssign(row.shade.mul(-.5).add(1))
