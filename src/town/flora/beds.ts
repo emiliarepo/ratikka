@@ -261,8 +261,9 @@ function depth(tile:Ground,x:number,z:number){
   let d=0
   for(const ring of RINGS){
     for(let n=0;n<8;n++)if(ends(n,ring))
-      // A bed as narrow as one plant has its edge on both sides, and is planted down its middle.
-      return d||([0,1,4,5].some(m=>ends(m,ring)&&ends(m+2,ring))?0:-1)
+      // A bed as narrow as one plant has its edge on both sides and goes on along them. It is planted down its middle. The steps of a
+      // slanting edge have it on both sides too, but end in front.
+      return d||([0,1,4,5].some(m=>ends(m,ring)&&ends(m+2,ring)&&!ends(m^1,ring)&&!ends((m^1)+2,ring))?0:-1)
     d=ring
   }
   return d
@@ -297,7 +298,7 @@ export function* bedSteps(tile:Ground,i:number,k:number,season:Season,gone:(x:nu
       const x=(n+(row&1)*.5+(r()-.5)*.8)*SPACE,z=(row+(r()-.5)*.8)*deepRow,keep=r(),size=.8+.4*r()
       if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192||surfaceId(tile,x,z)!==BED)continue
       const inside=depth(tile,x,z),found=inside<0?undefined:setting(x,z,inside,season)
-      if(!found||keep>colours[found[0]].share||found[0]==='twig'&&inside<EDGE)continue
+      if(!found||keep>colours[found[0]].share||found[0]==='twig'&&inside<RINGS[1])continue
       const {y}=localSurface(tile,x,z)
       if(!gone(x,y,z))stand(found[0],x,y,z,size,found[1])
     }
@@ -345,7 +346,7 @@ export function createBeds(u:FloraUniforms,removed:(tile:Tile)=>(x:number,y:numb
     const ink=tint.mul(step(faceDirection as unknown as F,0).mul(.12).add(1)),at=positionWorld
     // Snow stays in patches on the twigs of winter.
     const snowy=sin(at.x.mul(9).add(sin(at.z.mul(13)).mul(1.4))).add(sin(at.z.mul(11).add(at.x.mul(4)))).add(sin(at.x.mul(61).add(at.z.mul(47))).mul(.5))
-    return vec4(mix(ink,vec3(.66,.7,.76),smoothstep(.2,.7,snowy).mul(.85).mul(white)),1)
+    return vec4(mix(ink,vec3(.6,.59,.58),smoothstep(.2,.7,snowy).mul(.85).mul(white)),1)
   })()
   // The shapes carry no normals. A leaf shows its own side to the light of the houses, as the weeds of `low.ts` do.
   material.normalNode=initialLevel.passes===3?normalFlat:normalize(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
