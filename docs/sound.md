@@ -82,7 +82,7 @@ On 31 December 2026 we compared our rides with eight public recordings from [Fre
 | 63 Hz below the loudest octave on a seat | 0 to 5 dB | 8 dB | 0 dB |
 | 1 kHz, the same | 9 to 18 dB | 5 dB | 5 dB |
 | Hard cracks of steel in a second beside the track | 0.3 to 0.6 | 0 to 0.3 | 0.1 to 0.65 |
-| Loudness range of a ride on a seat | 7 to 8 LU | 10 LU | 13 LU |
+| Loudness range of a ride on a seat | 7 to 8 LU | 10 LU | 11 LU |
 | Loudness range beside the track | 17 to 25 LU | 9 LU | 11 LU |
 
 Rules that came out of it, kept by [a test](../tests/like-recorded.test.mts):
