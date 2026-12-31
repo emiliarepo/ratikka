@@ -40,8 +40,9 @@ const GRADES=[
 /** How much further the film of Ultra opens below a closed sky, and the eye in the street below it once more. The sky is the brightest thing in the
  * picture and close to white, and so are white walls, as in a photograph of a bright grey day. */
 const GREY_DAY=.4,SOFT=.2
-/** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey and not black. */
-const DRY=1.25
+/** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey and not black. Any wider, and the folds of the sky
+ * run together. */
+const DRY=1.08
 /** How far a clear day opens the shade. On open ground the sun gives as much more light than the sky as outside, but a camera also develops the shade of a
  * street brighter than its film alone would. In photographs asphalt in the sun is three times as bright as beside it in the shade, and here it was six. */
 const SHADE=2
