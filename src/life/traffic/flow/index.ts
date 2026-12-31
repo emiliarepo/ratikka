@@ -134,6 +134,9 @@ export class Flow{
   private survey:Survey=new Map()
   private jam=new Map<number,number>()   // how much each direction of a road leads into a queue, 0 to 1
   private ways:{link:number;rate:number;share:number}[]=[]   // lanes that cars from beyond come in by
+  private short=new Map<number,{rate:number;owed:number;room:number}>()   // main streets inside the loaded area, how many cars each is owed and how many it should hold
+  private mains:{link:number;room:number;block:string}[]=[]   // every loaded main street, how many cars it should hold and the block it is in
+  private readonly missing=new Map<string,number>()   // cars that the main streets of each block should hold and do not
   tracks?:Tracks
   private trams:readonly TrackTram[]=[]
   private rights:Uint8Array            // who may drive on a road, before any of it closed
@@ -145,7 +148,8 @@ export class Flow{
   private wanted=new Map<number,{i:number;at:number;by:number[]}>()   // who has long waited for a turn on such a way
   private pressed=new Set<number>()   // first at a junction with a tram close behind
   private claims=new Map<number,number>()   // the car that keeps a turn free on its way off tracks
-  private exitsNeeded=new Set<number>()  // a tram is waiting for a driver to leave the crossing
+  private exitsNeeded=new Set<number>()  // roads just outside the loaded area that a driver waits for
+  private edge=new Set<number>()   // drivers who wait there out of sight
   private shut=new Set<number>()   // roads with no way out of the active area
   private bodies:readonly Body[]=[]
   // A tram stopped by a driver must leave that driver's cyclist an exit.
@@ -287,6 +291,10 @@ export class Flow{
   // Global lane numbers survive streaming: section, direction and lane.
   private lane=(e:number,back:boolean,k:number)=>e*8+(back?4:0)+k
   private count(e:number,back:boolean){return back?this.net.back[e]:this.net.forward[e]}
+  private main(e:number){return this.net.rank[e]>2&&this.net.rank[e]<5}
+  // How fast traffic gets along, with its waits at junctions. On signalised arterials
+  // use about 27 km/h between junctions on a posted 40 km/h road.
+  private flowing(e:number){return this.net.speed[e]*(this.main(e)?.68:.9)}
   private arterial(e:number){
     const {net}=this
     return net.rank[e]===4&&!(net.flags[e]&RING)&&net.daily[e]>estimatedDaily[3]
@@ -738,7 +746,7 @@ export class Flow{
   }
   // The share of drivers who come from roads beyond the active circle. The roads
   // change once a second, so one look a second is enough.
-  private wayIn(link:number){
+  private wayIn(link:number,owed:ReadonlyMap<number,{owed:number}>){
     if(this.dead(this.owner[link]))return
     const lane=this.owner[link],e=lane>>3,key=e*2+(lane&4?1:0),{daily}=this.net
     let missing=0,total=0
@@ -754,6 +762,58 @@ export class Flow{
         this.rights[e]&pass(!!(lane&4))&&this.tracks?.nearby(l.x[end],l.z[end]))
     const {rate,part}=this.slots(link),share=(total&&!inbound?missing/total:1)*part*(1-(this.jam.get(key)??0))
     if(share)this.ways.push({link,rate,share})
+    // Main streets with trams feed each other, and some of their traffic turns off at every junction.
+    // Each of them keeps count of what it is owed, so that the missing cars can start out of sight.
+    const local=part*(1-(this.jam.get(key)??0))
+    if(this.main(e)&&!this.circle(link)&&this.beyond(l.x[p],l.z[p],this.reach.street)&&!this.unseen(l.x[p],l.z[p],e)&&local&&
+      (!this.tracks||this.tracks.beside(l,p,l.count[link])))
+      this.short.set(link,{rate:rate*local,room:Math.max(1,rate*part*l.length[link]/this.flowing(e)),owed:owed.get(link)?.owed??unit(hash(lane,0,11))})
+  }
+  // A queue in one block must not keep the streets of another empty, nor may
+  // cars start beside a queue that already holds more than the block should.
+  private block(link:number,i=0,j=0){
+    const l=this.links,p=l.first[link]
+    return `${Math.floor(l.x[p]/250)+i},${Math.floor(l.z[p]/250)+j}`
+  }
+  // The blocks around count too: a car that starts there soon joins their queues.
+  private lacking(link:number){
+    let around=0
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)around+=this.missing.get(this.block(link,i,j))??0
+    return Math.min(around,this.missing.get(this.block(link))??0)
+  }
+  private countMissing(){
+    this.missing.clear()
+    for(const {link,room,block} of this.mains){
+      let gap=room
+      for(let i=this.tail[link];i>=0;i=this.cars.ahead[i])gap--
+      this.missing.set(block,(this.missing.get(block)??0)+gap)
+    }
+  }
+  private refill(link:number,way:{rate:number;owed:number;room:number}){
+    way.owed=Math.min(2,way.owed+way.rate*tick)
+    if(way.owed<1||(this.now+link)%10||!this.site.hidden)return
+    // A street that already holds what its count asks for has a queue, not a gap.
+    let there=0
+    for(let i=this.tail[link];i>=0;i=this.cars.ahead[i])there++
+    if(there>=way.room)return
+    const l=this.links,at=l.first[link],lane=this.owner[link],e=lane>>3
+    const s=Math.min(9,l.length[link]*.3),v=Math.min(this.net.speed[e]*.85,l.v[at])
+    if(this.lacking(link)<1||!this.clear(link,s,v)||this.busyEntry(link)||!this.site.hidden(l.x[at],l.y[at],l.z[at],this.focus))return
+    if(!this.put(link,s,v,lane,(1<<24)+this.now))return
+    way.owed--
+    const block=this.block(link)
+    this.missing.set(block,(this.missing.get(block)??0)-1)
+    const i=this.tail[link]
+    if(this.shares(i)&&!this.runs(i,link,0))this.remove(i)
+  }
+  // A visible gap can already belong to a driver on the approach.
+  // Leave the length of a bus and three seconds to react.
+  private busyEntry(link:number){
+    const l=this.links
+    return this.entries[link].some(t=>{
+      const a=this.source[t],j=this.head[a]
+      return this.users[t]>0||this.head[t]>=0||j>=0&&l.length[a]-this.cars.s[j]+l.length[t]<15+this.cars.v[j]*3
+    })
   }
   private feed({link,rate:q,share:part}:{link:number;rate:number;share:number}){
     const lane=this.owner[link],e=lane>>3,l=this.links,{net}=this
@@ -764,12 +824,7 @@ export class Flow{
       const at=l.first[link]
       const s=Math.min(9,l.length[link]*.3),v=Math.min(net.speed[e]*.85,l.v[at])
       if(this.unseen(l.x[at],l.z[at],e)&&this.clear(link,s,v)){
-        // A visible gap can already belong to a driver on the approach.
-        // Leave the length of a bus and three seconds to react.
-        if(this.entries[link].some(t=>{
-          const a=this.source[t],j=this.head[a]
-          return this.users[t]>0||this.head[t]>=0||j>=0&&l.length[a]-this.cars.s[j]+l.length[t]<15+this.cars.v[j]*3
-        }))continue
+        if(this.busyEntry(link))continue
         const i=this.put(link,s,v,lane,k)?this.tail[link]:-1
         // Nobody sets out along a track whose end is full.
         if(i>=0&&this.shares(i)&&!this.runs(i,link,0))this.remove(i)
@@ -886,8 +941,14 @@ export class Flow{
     this.closeGates()
     this.findJams()
     for(const e of added)for(const k of this.active.get(e)?.links??[])this.populate(k)
-    this.ways=[]
-    for(const row of this.active.values())for(const k of row.links)this.wayIn(k)
+    const owed=this.short
+    this.ways=[];this.short=new Map();this.mains=[]
+    for(const [e,row] of this.active)for(const k of row.links){
+      this.wayIn(k,owed)
+      if(!this.main(e)||this.dead(this.owner[k]))continue
+      const {rate,part}=this.slots(k)
+      this.mains.push({link:k,room:rate*part*this.links.length[k]/this.flowing(e),block:this.block(k)})
+    }
     for(const k of this.refit)if(this.head[k]<0){
       this.refit.delete(k)
       this.fit(this.owner[k]>>3)
@@ -1036,6 +1097,15 @@ export class Flow{
     const v=Math.min(this.cars.v[i],top),a=.8*this.cars.pull[i],run=(top*top-v*v)/2/a
     return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
   }
+  // A driver who waits for a road that is not loaded would hold up everyone behind them for good.
+  // After 20 seconds, or at once for a tram, the road loads if it is near enough.
+  // Otherwise they leave as at the end of any other road there.
+  private reachesEdge(i:number,b:number){
+    if(this.wait[i]<20&&!this.trams.some(q=>q.queuedBehind===this.id[i]))return
+    const lane=this.owner[b],k=this.cars.link[i]
+    for(const {f} of this.exits(lane>>3,!!(lane&4),this.make[i]===4))this.exitsNeeded.add(f)
+    if(this.kind[k]===LANE&&this.cars.v[i]<.05&&this.wait[i]>=20&&this.leaves(i,k))this.edge.add(i)
+  }
   private queueBehind(i:number,id:number){
     if(this.id[i]===id)return true
     const c=this.cars
@@ -1123,16 +1193,13 @@ export class Flow{
         if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
           u=this.turns[b].find(v=>this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??-1
           if(u<0){
-            if(this.trams.some(q=>q.queuedBehind===this.id[i])){
-              const lane=this.owner[b]
-              for(const {f} of this.exits(lane>>3,!!(lane&4),this.make[i]===4))this.exitsNeeded.add(f)
-            }
+            this.reachesEdge(i,b)
             return this.deny(i,'unloaded crossing exit',b)
           }
         }
         // A short arc cannot hold the whole vehicle while its exit loads.
         // Wait before entering, but let drivers already on shared track leave.
-        if(u<0&&!mine&&this.circle(b)&&l.length[b]<2*h+spare)return this.deny(i,'unloaded roundabout exit',b)
+        if(u<0&&!mine&&this.circle(b)&&l.length[b]<2*h+spare){this.reachesEdge(i,b);return this.deny(i,'unloaded roundabout exit',b)}
         if(u<0)break
         begin+=l.length[b]
         // Whoever left the lane by another turn may still be in the way where the two part.
@@ -2251,7 +2318,11 @@ export class Flow{
         }
         if(next<0){
           if(this.leaves(i,k))this.remove(i)
-          else{c.s[i]=l.length[k];c.v[i]=0}
+          else{
+            c.s[i]=l.length[k];c.v[i]=0
+            const lane=this.owner[k]
+            if(this.kind[k]===LANE)for(const {f} of this.exits(lane>>3,!!(lane&4),this.make[i]===4))this.exitsNeeded.add(f)
+          }
           break
         }
         this.unlink(i)
@@ -2268,12 +2339,16 @@ export class Flow{
         else this.head[k]=i
         this.tail[k]=i;this.behind[i]=-1
         if(this.kind[k]===LANE){
+          const way=this.short.get(k)
+          if(way)way.owed=Math.max(-2,way.owed-1)
           this.arcs[i]=this.circle(k)?Math.min(200,this.arcs[i]+1):0
           const on=this.plans.get(i)?.turns[0]
           this.pick[i]=on!==undefined?this.owner[this.goal[on]]:this.choose(this.owner[k],this.id[i],this.make[i],this.arcs[i],this.road(this.before[i]))
         }
       }
     }
+    for(const i of this.edge)if(c.link[i]>=0)this.remove(i)
+    this.edge.clear()
     while(this.high&&c.link[this.high-1]<0)this.high--
   }
   private step(){
@@ -2286,6 +2361,8 @@ export class Flow{
       if(Math.hypot(...d)<.02)this.drift.delete(i)
     }
     for(const way of this.ways)this.feed(way)
+    if(this.now%10===0)this.countMissing()
+    for(const [link,way] of this.short)this.refill(link,way)
     const c=this.cars
     this.stops()
     this.followingPlayer=false

@@ -1,0 +1,18 @@
+[
+  {
+    "name": "cars that turn off are never replaced behind the houses",
+    "file": "life/traffic/flow/index.js",
+    "from": "way.owed < 1 || (this.now + link) % 10 || !this.site.hidden",
+    "to": "true",
+    "check": "tests/cars-in-view.test.mjs",
+    "fails": "a main street between small ones fills up from behind the houses"
+  },
+  {
+    "name": "a car starts where nothing hides it",
+    "file": "life/traffic/flow/index.js",
+    "from": "|| !this.site.hidden(l.x[at], l.y[at], l.z[at], this.focus))",
+    "to": ")",
+    "check": "tests/cars-in-view.test.mjs",
+    "fails": "a main street between small ones fills up from behind the houses"
+  }
+]

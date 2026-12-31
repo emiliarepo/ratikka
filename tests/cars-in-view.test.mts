@@ -68,3 +68,28 @@ test('roads that load during a ride fill up from beyond the view',()=>{
   }
   assert.ok(most>5,'cars come in: '+most)
 })
+
+const small=(p:number[]):Way=>({p,rank:2,speed:9,daily:300,oneway:false,forward:1,back:1,bridge:false,ring:false})
+test('a main street between small ones fills up from behind the houses',()=>{
+  // Hardly anybody comes in at the rim, so without the houses the street stays empty.
+  const ride=(hidden:(x:number)=>boolean)=>{
+    const net=build([small([-1500,0,-700,0]),way([-700,0,0,0],4),way([0,0,700,0],4),small([700,0,1500,0]),small([0,-1500,0,0])],[-1500,-1500,1500,1500])
+    const flow=new Flow(net,{surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7,hidden},{fast:900,street:330})
+    const at=13*3600,known=new Set<number>(),born:number[]=[]
+    let sum=0,most=0
+    flow.advance(at,0,20);flow.visible(at,0,20);flow.seen=true
+    for(let i=0;i<=400*20;i++){
+      const clock=at+i/20
+      flow.advance(clock,0,20)
+      const cars=flow.visible(clock,0,20).filter(a=>Math.abs(a.z)<20&&Math.abs(a.x)<700)
+      for(const a of cars)if(!known.has(a.id)){known.add(a.id);if(i)born.push(a.x)}
+      if(i>200*20){sum+=cars.length;most=Math.max(most,cars.length)}
+    }
+    return {mean:sum/(200*20),most,born}
+  }
+  const empty=ride(()=>false),filled=ride(x=>x<-400)
+  assert.ok(empty.mean<2,'few cars without houses: '+empty.mean)
+  assert.ok(filled.mean>7&&filled.most<20,`the street gets its share and no more: ${filled.mean}, at most ${filled.most}`)
+  // The one small street in view starts at the crossing. Everybody else comes from behind the houses.
+  assert.deepEqual(filled.born.filter(x=>x>=-400&&Math.abs(x)>20),[])
+})
