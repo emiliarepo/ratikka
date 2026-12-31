@@ -143,6 +143,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const front=normalize(matrix.mul(vec4(0,0,1,0)).xyz),toSun=max(dot(u.sunDir,front),.08),depth=fitted.z.negate()
   const enters=fitted.xy.add(vec2(dot(u.sunDir,vec3(front.z,0,front.x.negate())),u.sunDir.y).div(toSun).clamp(vec2(-6),vec2(6)).mul(depth))
   const ray=varying(vec4(enters.x.div(grow.z.mul(.5).max(.01)),enters.y.div(grow.w.max(.01)),depth.add(.04).div(toSun),fitted.x.div(grow.z.mul(.5).max(.01)))) as unknown as V4
+  // Where a point of a shop is along its front, from the middle on, and above its own foot.
+  const along=shop?varying(vec2(lane('bay').w.add(fitted.x.mul(length(matrix.mul(vec4(1,0,0,0)).xyz))),fitted.y)) as unknown as V2:ray.xy
   const shaft=()=>{
     const gap=min(one.sub(abs(ray.x)),min(ray.y,one.sub(ray.y))),soft=fwidth(ray.xy)
     return smoothstep(0,max(soft.x,soft.y).add(.01),gap).mul(4.2)
@@ -210,7 +212,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       out.assign(mix(out,snow.rgb,lies))
       rough.assign(mix(rough,.9,lies))
     }
-    return out.mul(mix(evening(u.night,above),shop?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(select(only('boards').or(only('tiles')).or(n.y.greaterThan(.9)),1.1,2.3)),select(n.y.greaterThan(.9),.16,.3))):vec3(.16),inside))
+    return out.mul(mix(evening(u.night,above),shop?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(select(only('boards').or(only('tiles')).or(n.y.greaterThan(.9)),1.1,2.3)),select(n.y.greaterThan(.9),.16,.3))).mul(u.night.mul(-.55).add(1)):vec3(.16),inside))
   })()
   solid.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(n.add(vec3(n.z.mul(bent.x),bent.y,n.x.mul(bent.x).negate()))),0)).xyz).mul(faceDirection)
   // Behind glass no sky lies on a floor.
@@ -224,7 +226,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       const seen=own.mul(beam).mul(mix(open.x.mul(open.x),open.x.mul(.65).add(.35),lit.z)).toVar(),within=mod(floor(bay.x.div(32)),2),row=shop.at(floor(bay.y)).toVar()
       const light=LIGHTS.slice(1).reduce<V3>((all,rgb,i)=>select(mod(bay.x,8).equal(i+1),vec3(...rgb),all),vec3(...LIGHTS[0])).toVar()
       // After closing time only some of the lamps burn. A single one leaves a cone of light on what stands below it.
-      const off=abs(bay.w.add(spot.x).sub(fract(bay.y).sub(.5).mul(LONE))),wide=float(2.72).sub(spot.y).mul(.24).add(.3),cone=exp(off.div(wide).pow(2).negate())
+      const off=abs(along.x.sub(fract(bay.y).sub(.5).mul(LONE))),wide=float(2.72).sub(along.y).mul(.24).add(.3),cone=exp(off.div(wide).pow(2).negate())
       const single=step(1.5,row.w),trading=mix(row.x.mul(mix(1,select(flags.w.greaterThan(.2),step(off,.35),cone),single)),row.y,within)
       // White goods under a lamp keep their shape. Half the strength of the lamps still shows beside a street in the shade.
       const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3)
@@ -277,14 +279,14 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   // It lies over what is behind, whose mark it keeps, but takes its turn among the solid things, before the wall.
   Object.assign(pane,{blending:CustomBlending,blendSrc:OneFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor,premultipliedAlpha:true,depthWrite:false})
   const local=varying(fitted) as unknown as V3
-  /** Rods across the window with links between them, as rolling grilles have. What is thinner than a pixel covers a share of it. */
+  /** A lattice of steel. What is thinner than a pixel covers a share of it. */
   const grille=(at:V2)=>{
-    const wide=fwidth(at).toVar(),row=at.y.div(.075)
-    const covers=(v:F,every:F|number,thick:number,px:F)=>{
-      const drawn=max(px,thick),from=abs(fract(v).sub(.5)).mul(every),line=drawn.mul(.5).sub(from).div(px.max(1e-5)).add(.5).clamp(0,1).mul(float(thick).div(drawn))
-      return mix(line,float(thick).div(every),smoothstep(.3,.7,px.div(every)))
+    const by=vec2(1/.13,1/.1),px=dot(fwidth(at),by).toVar(),thick=.09
+    const bars=(v:F)=>{
+      const drawn=max(px,thick),line=drawn.mul(.5).sub(abs(fract(v).sub(.5))).div(px.max(1e-5)).add(.5).clamp(0,1).mul(float(thick).div(drawn))
+      return mix(line,thick,smoothstep(.3,.7,px))
     }
-    const rods=covers(row,.075,.009,wide.y),links=covers(at.x.div(.24).add(mod(floor(row.add(.5)),2).mul(.5)),.24,.014,wide.x),steel=max(rods,links).mul(.94).toVar()
+    const over=at.mul(by).toVar(),steel=max(bars(over.x.add(over.y)),bars(over.x.sub(over.y))).mul(.94).toVar()
     // The street lies on it, by day the sky and by night its lamps.
     return vec4(vec3(.2,.21,.22).mul(throughGlass(u.skyMid)).add(vec3(.02,.016,.011).mul(u.night)).mul(steel),steel)
   }

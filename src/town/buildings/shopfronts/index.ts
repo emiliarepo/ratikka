@@ -562,7 +562,8 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   return {makeTile,
     update({night=0,hour=12}:{night?:number;hour?:number}){
       hours.set(hour,night)
-      intensity=.31+.55*night
+      // Beside the brighter lamps of Ultra letters need more to look lit.
+      intensity=(.31+.55*night)*(units?1+.9*night:1)
       for(const sign of signs.keys())sign.emissiveIntensity=intensity
     },
     dispose(){

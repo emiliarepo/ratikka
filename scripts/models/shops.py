@@ -138,7 +138,7 @@ def stage(kind, detail=2, wide=WIDE, high=HIGH):
 
 
 def grille(detail=2, wide=WIDE, high=HIGH):
-    """The box and the rails of a rolling grille behind the glass. The game draws the rods on the inner sheet, once the shop has shut."""
+    """The box and the rails of a rolling grille behind the glass. The game draws the lattice on the inner sheet, once the shop has shut."""
     s, w, z = Shape(), wide / 2, -.17
     box_down(s, (-w, high - .19, z - .1), (w, high - .001, z + .03), INK)
     for x in (-w + .02, w - .05):

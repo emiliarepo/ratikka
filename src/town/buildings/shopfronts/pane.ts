@@ -66,5 +66,5 @@ export function shopPane(drawing:V3,ink:Node<'float'>,hours:Hours,sky?:SkyUnifor
     If(share.greaterThan(0),()=>{image.assign(street())})
     return image
   })()
-  return {colour,glow:burning.add(mirror),there:taped.not().or(ink.greaterThan(.5))}
+  return {colour,glow:burning.add(initialLevel.passes===3||initialLevel.compact?mirror:mirror.mul(row.z.mul(.55).add(.45))),there:taped.not().or(ink.greaterThan(.5))}
 }
