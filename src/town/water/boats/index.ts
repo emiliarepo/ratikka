@@ -5,7 +5,7 @@ export type MarineKind='ferry'|'launch'|'sloop'
 export interface MarineMark {x:number;z:number;kind:string;lit:boolean}
 type Cubic=readonly [number,number,number,number,number,number,number,number]
 interface MarineRoute {id:string;kind:MarineKind;speed:number;segments:readonly Cubic[]}
-interface Pose {x:number;z:number;heading:number;phase:number}
+export interface Pose {x:number;z:number;heading:number;phase:number}
 export interface MarineFrame extends Pick<SkyTime,'weather'|'turning'|'day'> {time:number;clock?:number;hour:number;season:string;night?:number}
 interface MarineData {sea:number;routes:MarineRoute[];marks:MarineMark[]}
 function record(value:unknown):value is Record<string,unknown>{
@@ -270,5 +270,13 @@ export function createMarine(data?:unknown,lift?:Lift) {
     markMat.dispose()
     lanternMat.dispose()
   }
-  return {group,sea,update,dispose}
+  /** The boats that go in every weather, wherever they are, with half their length. From high above only their lights are seen. */
+  function ferries({clock,time,season}:Pick<MarineFrame,'clock'|'time'|'season'>,take:(pose:Readonly<Pose>,half:number)=>void) {
+    if(season==='winter')return
+    for(const {route,locate,before,length} of boats)if(route.kind==='ferry'){
+      locate(clock??time,before)
+      take(before,length/2)
+    }
+  }
+  return {group,sea,update,ferries,dispose}
 }
