@@ -6,6 +6,7 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {masonryLight} from '../facade.js'
 import {carved} from '../masonry.js'
 import {initialLevel} from '../../../render/levels.js'
+import {packCopies} from '../../../render/packed.js'
 import {modelled} from '../../../render/models.js'
 import {buildingKit} from '../index.js'
 import {coursed} from '../residential/districts.js'
@@ -65,6 +66,7 @@ function batch(cube:T.BoxGeometry,material:T.Material){
       mesh.setMatrixAt(i,m.fromArray(data,i*19))
       mesh.setColorAt(i,c.fromArray(data,i*19+16))
     }
+    if(initialLevel.compact)packCopies(mesh)
     mesh.receiveShadow=true
     return mesh
   }

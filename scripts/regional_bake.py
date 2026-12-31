@@ -94,6 +94,7 @@ def main():
     parser.add_argument('--against', type=Path, required=True, help='folder city/ of the published city, whose tiles and houses must all be there')
     parser.add_argument('--from', dest='first', choices=STEPS, default='register')
     parser.add_argument('--workers', type=int, default=3)
+    parser.add_argument('--checkpoints', type=Path, help='reuse a private raw checkpoint folder with a fresh output')
     parser.add_argument('--hsy-cache', type=Path, help='reuse fitted HSY patches in this folder')
     parser.add_argument('--refresh-hsy', action='store_true', help='refit every HSY patch and refresh the cache')
     parser.add_argument('--disk', type=float, default=25, help='least free disk in GB')
@@ -113,6 +114,8 @@ def main():
     failed = []
     for step in STEPS[STEPS.index(args.first):]:
         command = commands(output, args.workers, args.against.resolve())[step]
+        if step == 'bake' and args.checkpoints:
+            command.extend(['--checkpoints', str(args.checkpoints.resolve())])
         if step == 'bake' and args.hsy_cache:
             command.extend(['--hsy-cache', str(args.hsy_cache.resolve())])
             if args.refresh_hsy:

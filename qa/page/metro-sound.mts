@@ -1,5 +1,6 @@
 import { createMetroSound, type MetroSoundFrame } from '../../src/audio/metro/index.js';
 import { metroService } from '../../src/travel/metro/service.js';
+import { MetroTrack } from '../../src/travel/metro/track.js';
 import { readMetro } from '../../src/travel/metro/data.js';
 import { createSoundscape } from '../../src/audio/index.js';
 
@@ -12,6 +13,7 @@ export async function speechCheck(next: string) {
   speech.connect(meter);
   const sound = createMetroSound(c, effects, speech, (line) => captions.push(line));
   const frame: MetroSoundFrame = {
+    stock: 'M300',
     view: 'cab',
     speed: 6,
     clock: 12,
@@ -56,7 +58,8 @@ export async function render(pack: unknown, mode: 'metro' | 'tram' | 'platform' 
   // Compare the same departure and arrival even when the line grows at either end.
   const from = route.stops.findIndex((s) => s.station === '1000102');
   if (from < 0 || route.stops[from + 1]?.station !== '1000103') throw Error('Missing Kamppi to Rautatientori leg');
-  const rate = 48000,
+  const track = new MetroTrack(route.direction, route.stations),
+    rate = 48000,
     start = run.calls[from].depart - 4,
     duration = run.calls[from + 1].depart - start + 4;
   const c = new OfflineAudioContext(2, rate * duration, rate);
@@ -102,6 +105,10 @@ export async function render(pack: unknown, mode: 'metro' | 'tram' | 'platform' 
       metro?.update({
         clock,
         dt: 1 / hz,
+        stock: 'M300',
+        track,
+        s: p.s,
+        ear: view === 'platform' ? route.stops[from + 1].s : p.s,
         view,
         speed,
         acceleration,

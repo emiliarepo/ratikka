@@ -9,7 +9,7 @@ import {cleared,laden} from '../../../render/winter-day.js'
 import {SNOW} from '../../../render/materials.js'
 import {LitMaterial,RoundMaterial,type Light} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
-import {packPiece} from '../../../render/packed.js'
+import {plainPiece} from '../../../render/packed.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 import {lift} from './lift.js'
@@ -166,10 +166,8 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
       const spans=initialLevel.compact?m:new WireRibbons()
       for(const part of parts)suspension(m,lamps,spans,...part)
       if(spans instanceof WireRibbons&&spans.i.length)emit(spans.finish('suspension wires'),layer,mid,472)
-      const poles=batchMesh(m,finish,'traction poles',true)
-      if(poles&&initialLevel.compact)packPiece(poles)
-      emit(poles,layer,mid,735)
-      emit(batchMesh(lamps,lights,'pole lights'),layer,mid,580)
+      emit(plainPiece(batchMesh(m,finish,'traction poles',true)),layer,mid,735)
+      emit(plainPiece(batchMesh(lamps,lights,'pole lights')),layer,mid,580)
     }
     if(defer)defer(mid,735,build)
     else build(block)

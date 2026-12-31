@@ -59,6 +59,8 @@ export const natures={
 } satisfies Record<string,Nature>
 export type Machine=keyof typeof natures
 export const machines=Object.keys(natures) as Machine[]
+/** Older cars have hatches in the floor and folding doors, which let in the hiss of the rails that a new one keeps out. */
+export const leaky:ReadonlySet<string>=new Set<Machine>(['x34','valmet','sparakoff'])
 
 /** What a tram does now. */
 export interface Motion {
@@ -75,6 +77,9 @@ export interface Motion {
   far:boolean
   /** 1 for each bogie on a bridge. */
   bridge:[number,number,number]
+  /** Decibels that the rail under each bogie is rougher than others, and that the ground answers louder. */
+  rough:[number,number,number]
+  ground:[number,number,number]
   /** The ears are in this one, with its roof above them. */
   indoor:boolean
   /** Sand falls before the front wheels, and the wheels slip, from 0 to 1. */
@@ -90,6 +95,8 @@ export interface Motion {
 const CRACK=4
 /** Seconds in which wheels and rail have rung out. */
 const RUNG=1.5
+/** How much of the hiss of the rails is in a car that lets it in. */
+const LEAK=8.4
 /** How hard steel cracks on steel where a rail has a gap. */
 const CLACK=14
 /** The same as heard in the street, where the thud of the axle is what carries. Even a good weld gives one there. */
@@ -161,7 +168,7 @@ class Truck{
     this.cracks.add(delay+.0003,clack*f*noise.between(.7,1.3),.00016)
     this.cracks.add(delay+.0021,-.5*clack*f*noise.between(.5,1.2),.0003)
   }
-  render(out:Float32Array,nature:Nature,m:Motion,bend:number,bridge:number){
+  render(out:Float32Array,nature:Nature,m:Motion,bend:number,bridge:number,rough:number,ground:number){
     const {push,noise,rate}=this,v=Math.abs(m.speed),dt=BLOCK/rate
     // Rough rails and wheels shake each other. The faster it goes, the finer the bumps that reach into the audible.
     this.smooth.to(90+190*v)
@@ -177,12 +184,15 @@ class Truck{
     // What stands and has rung out needs no work.
     this.quiet=v<.05&&!this.knocks.busy?this.quiet+dt:0
     if(this.quiet>RUNG)return
-    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*m.carries*(1-.25*m.snow)*2.2
+    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*m.carries*(1-.25*m.snow)*2.2*10**((.7*rough+.45*ground)/20)
     const step=(goal-this.roll)/push.length
     let level=this.roll
+    // An even rail takes the hiss from the wheels, and what lies under it takes the rumble.
+    const open=m.indoor&&leaky.has(machines[m.type]),top=(open?LEAK:.42)*10**((.2*rough-.4*ground)/20)
     const grit=v*(3.5+3*nature.rattle)/rate
     this.roll=goal
     this.steel.to(2100+130*v,.45)
+    this.edge.to(open?6200:1900)
     // A wheel rests on a centimetre of rail, so it feels no edge that is sharper.
     this.chip.to(500+110*v,.6)
     // Written out, for this is the busiest loop there is and a call for each filter costs a phone a tenth of its time.
@@ -201,7 +211,7 @@ class Truck{
       yw+=kw*(x-yh-yw)
       ye+=ke*(steel.run(w)-ye)
       push[i]=level*(4*yw+7*chip.low(dent))
-      out[i]+=level*.42*ye
+      out[i]+=level*top*ye
     }
     smooth.y=ys;hum.y=yh;iron.y=yw;edge.y=ye
     this.knock.fill(0)
@@ -358,7 +368,7 @@ class Halt{
 /** One tram or train with everything on it that makes a sound. It renders its front, middle and end, and its body. */
 export class Tram{
   readonly parts=[0,1,2,3].map(()=>new Float32Array(BLOCK))
-  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],indoor:false,sand:0,slip:0,carries:1,rests:false}
+  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],rough:[0,0,0],ground:[0,0,0],indoor:false,sand:0,slip:0,carries:1,rests:false}
   private readonly trucks:Truck[]
   private readonly hits:Hits
   /** Relays have a chance of their own, so that the rest of a tram sounds as it did. */
@@ -592,7 +602,7 @@ export class Tram{
     this.bed.rate=v/STRETCH
     m.carries=m.indoor?1:db(100+UNEVEN*(this.bed.step(dt)-.45))
     const [front,middle,rear,body]=parts
-    for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i],m.bridge[i])
+    for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i],m.bridge[i],m.rough[i],m.ground[i])
     this.motors(m.far?front:middle,front,rear,body,nature,m,v,dt)
     // The fans on the roof slow down after a while where nobody needs them. Otherwise they never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)

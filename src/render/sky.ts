@@ -6,6 +6,7 @@ import {flatClouds,flatShade} from './flat-clouds.js'
 import {foldedAt,thinnerAt,vaultAt} from './overcast.js'
 import type {SkyUniforms} from './weather.js'
 import {rainVeil,storm} from './storm.js'
+import {aureole} from './optics/photographer.js'
 import {initialLevel} from './levels.js'
 import {moonFace} from './night/moon.js'
 import {createStars} from './night/stars.js'
@@ -116,7 +117,7 @@ export function createAir(u:SkyUniforms,grains:Texture){
     const gold=mix(u.sunlight,vec3(1,.71,.33),amber)
     return gold.mul(sunBright).mul(amber.mul(.14).add(.07).mul(exp(v.mul(-14)))
       .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
-      .add(u.wide.mul(exp(v.mul(-3)))).add(u.close.mul(exp(v.mul(-30))))
+      .add(initialLevel.passes===3?aureole(u.wide,u.close,v):u.wide.mul(exp(v.mul(-3))).add(u.close.mul(exp(v.mul(-30)))))
   })
   /** The share of the sun that reaches a wall or the ground. Where a last pass runs, it works that out for everything at once. */
   const cloudSun=(point:Node<'vec3'>)=>{

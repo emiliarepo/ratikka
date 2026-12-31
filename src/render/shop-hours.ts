@@ -30,6 +30,8 @@ const HABITS={
   pub:{opens:13,shuts:[24.8,28],nights:[['dark',DAWN,'dark',0],['back',28.6,'dark',0],['back',29,'dark',29],['lamp',DAWN,'lamp',0]]},
   // Its coolers never go out.
   food:{opens:7,shuts:[21,23.2],nights:[['back',DAWN,'back',DAWN],['full',23.8,'back',0],['back',DAWN,'back',0],['lamp',DAWN,'lamp',0]]},
+  // Nobody has rented it, by day or by night. It comes last, so that it moves no other plan.
+  empty:{opens:0,shuts:[-1,-1],nights:[['dark',DAWN,'dark',0],['dark',DAWN,'dark',0]]},
 } as const satisfies Readonly<Record<string,Habit>>
 type Way=keyof typeof HABITS
 const KINDS:Readonly<Record<Way,readonly string[]>>={
@@ -42,6 +44,7 @@ const KINDS:Readonly<Record<Way,readonly string[]>>={
   quick:['fast_food','kiosk'],
   pub:['pub','bar','casino','nightclub','biergarten'],
   food:['supermarket','convenience','greengrocer'],
+  empty:['empty'],
 }
 const ways=new Map((Object.keys(HABITS) as Way[]).flatMap(way=>KINDS[way].map(kind=>[kind,way] as const)))
 interface Plan {opens:number;shuts:number;night:Night}
@@ -96,7 +99,7 @@ export function named(plan:number,hour:number){
 export const spills=(plan:number,hour:number)=>trades(plan,hour)?1:plan<FIRST?closedLight:SHARES[glowAt(plan,hour)][2]
 /** Kinds that let a grille down behind the glass, as what they sell is small and dear. */
 const GUARDED:ReadonlySet<string>=new Set(['jewelry','electronics','second_hand','kiosk','alcohol','antiques','computer','mobile_phone','photo','music','watches','pawnbroker','tobacco'])
-const never:ReadonlySet<Way>=new Set<Way>(['cafe','restaurant','pub','health','service'])
+const never:ReadonlySet<Way>=new Set<Way>(['cafe','restaurant','pub','health','service','empty'])
 /** Whether this shop has a grille: most of those that sell such things, and hardly any other. */
 export const guarded=(kind:string,number:number)=>GUARDED.has(kind)?number%7<5:!never.has(ways.get(kind)??'goods')&&number%13===3
 

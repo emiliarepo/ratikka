@@ -7,6 +7,7 @@ import { openSky } from '../../render/gpu/lit.js';
 import { tones, windowSun } from '../../render/rainlight/shaders.js';
 import { held } from './light.js';
 import { painted } from '../seen.js';
+import { displayLater } from '../../render/optics/later.js';
 
 /** The picture of all three screens, before it is made finer for a near eye. */
 export const WIDE = 1200, HIGH = 192;
@@ -53,7 +54,9 @@ export function screens(parent: THREE.Object3D, faces: readonly Face[], wide = W
   const material = initialLevel.compact
     ? new THREE.MeshBasicMaterial({ map, toneMapped: false })
     : new MeshBasicNodeMaterial({ map, toneMapped: false });
-  if (material instanceof MeshBasicNodeMaterial) material.colorNode = faces.every(face => face.dial) ? paper : crystal(wide, high);
+  const lit = faces.every(face => face.dial) ? paper : crystal(wide, high);
+  if (material instanceof MeshBasicNodeMaterial) material.colorNode = lit;
+  const later = (mesh: THREE.Mesh) => (initialLevel.passes === 3 ? displayLater(mesh, () => lit) : mesh);
   const geometry = new THREE.BufferGeometry(), vertices: number[] = [], places: number[] = [], matt: number[] = [], indices: number[] = [];
   const point = new THREE.Vector3(), turned = new THREE.Euler();
   for (const [i, { at, lean, turn = 0, w, h, from: [x, y, wide0, high0], dial }] of faces.entries()) {
@@ -75,7 +78,7 @@ export function screens(parent: THREE.Object3D, faces: readonly Face[], wide = W
   mesh.name = 'Driver display';
   parent.add(mesh);
   const screen = painted();
-  screen.watch(mesh);
+  screen.watch(later(mesh));
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
@@ -109,7 +112,7 @@ export function screens(parent: THREE.Object3D, faces: readonly Face[], wide = W
         map.needsUpdate = true;
       });
     },
-    copy: () => screen.watch(mesh.clone()),
+    copy: () => screen.watch(later(mesh.clone())),
     dispose() {
       map.dispose();
       material.dispose();
