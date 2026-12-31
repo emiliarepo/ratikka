@@ -499,7 +499,7 @@ const saloon=seen((sum,light)=>{
         lean.assign(run.lean)
         cover.assign(run.cover.mul(wet))
       })
-      const {ray,facing}=bentRay({normal:normalView,p,along,panel:select(numbered.greaterThan(.5),numbered,evenPanel(p.z)),run:{lean,cover}})
+      const {ray,facing}=bentRay({normal:normalView,p,along,panel:select(numbered.greaterThan(.5),numbered,evenPanel(p.z)),aged:valmet,run:{lean,cover}})
       // On a round edge a pixel holds a whole street, and one lamp of it would sparkle.
       const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
       // Dirt lies over the clear coat and takes its shine.

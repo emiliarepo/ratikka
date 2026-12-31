@@ -164,7 +164,17 @@ export function wall(
     const sill = deep ? 1.29 : 1.76;
     const base = mid && Math.abs(z) < 1.86 ? 0.27 : Math.abs(z) > 3.92 ? 0.61 : 0.535;
     const x = 1.15 * side;
+    const worn = !low && modelled();
+    if (worn) b.sheet(1 + ((index * 17 + (side > 0 ? 5 : 0) + Math.round((z + 9) * 7)) % 23));
     b.box(green, 1.118 * side, (sill + base) / 2, z, 0.064, sill - base, d);
+    if (worn) {
+      b.sheet(0);
+      // The gap to the next sheet, and the screws that hold this one beside it and along its foot.
+      if (a !== start) b.box(0x04190f, side * 1.1478, (sill + base) / 2, a, 0.006, sill - base - 0.02, 0.0045);
+      const screw = (y: number, p: number) => b.rod(0x0b4a30, [side * 1.1495, y, p], [side * 1.1522, y, p], 0.0055, 'paint', 6);
+      for (const p of [a + 0.03, entry - 0.03]) for (let y = base + 0.16; y < sill - 0.05; y += 0.24) screw(y, p);
+      for (let p = a + 0.27; p < entry - 0.2; p += 0.24) screw(base + 0.085, p);
+    }
     const lift = (p: number) =>
       deep && Math.abs(z) > 1 ? (0.47 * (Math.abs(p) - Math.min(Math.abs(a), Math.abs(entry)))) / d : 0;
     const point: Point = (u, y) => {
