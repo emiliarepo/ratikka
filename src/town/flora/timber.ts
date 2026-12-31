@@ -273,7 +273,11 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
       const shoot=place%LEAF.shoots,plan=shootOf(sort,shoot),sky=skyOf(light(root)),tone=r()
       across.crossVectors(face,dir).normalize()
       const card=corners([-1,0,1],open,root,dir,across,face,0,plan.long*long,plan.half*long,.16,.1,(u,v)=>leafCode(sort,shoot,tone,u,v),rank,sky)
-      for(const [ring,to] of index.entries())if(ring&&ring<RINGS.length-1)to.push(card,card+1,card+4,card,card+4,card+3,card+1,card+2,card+5,card+1,card+5,card+4)
+      for(const [ring,to] of index.entries())if(ring&&ring<RINGS.length-1){
+        // Nobody sees from 30 m that a card is bent.
+        if(ring>1)to.push(card,card+2,card+5,card,card+5,card+3)
+        else to.push(card,card+1,card+4,card,card+4,card+3,card+1,card+2,card+5,card+1,card+5,card+4)
+      }
       for(const [k,{x,y,a,long:l,tone:mine,roll,nod}] of plan.leaves.entries()){
         const c=Math.cos(a),s=Math.sin(a),lean=Math.cos(roll*.8),fall=Math.sin(roll*.8),drop=-.16*Math.abs(y)/plan.half-.1*x/plan.long
         stand.copy(root).addScaledVector(dir,x*long).addScaledVector(across,y*long).addScaledVector(face,drop*plan.half*long+(k%3-1)*.05*long)

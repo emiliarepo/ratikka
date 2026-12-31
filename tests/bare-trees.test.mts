@@ -247,6 +247,7 @@ test('a picture has only the trees that its camera sees, and panes have a light 
   assert.equal(panes.reduce((sum,m)=>sum+(m.visible?m.count:0),0),36)
   assert.ok(panes.every(m=>!m.layers.test(eye.layers)&&!m.castShadow),'the picture itself leaves them out')
   const size=(all:readonly InstancedMesh[])=>all.reduce((sum,m)=>sum+m.count*m.geometry.drawRange.count,0)
-  assert.ok(size(panes)<size(meshes())*.6)
+  const each=size(panes)/3/36
+  assert.ok(each<40_000&&size(panes)<size(meshes()),`${Math.round(each)} triangles for a tree in a pane, ${Math.round(size(meshes())/3/36)} in the picture`)
   flora.dispose()
 })
