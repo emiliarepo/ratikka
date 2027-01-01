@@ -60,6 +60,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Rule | What enforces it |
 | --- | --- |
 | The Metro test walker got stuck on street furniture and aimed between two open lift cars. A timed-out walk could then move the next walker to another station. | `tests/metro-walker.test.mts` checks the detour and returns through the lift at 15 and 60 Hz. `tests/test_browser.py` checks that the driver discards the page on timeout. |
+| Distant ground waited for the lighting and fittings of the tunnels at Helsinki Central. | `tests/station-ground.test.mts` compares the openings before and after the station is built. `tests/ground-holes.test.mts` checks both crossings with a fixed number of steps, even on a slow machine. |
 | A piece of computing on Ultra asked for nine lists, and every graphics card has to grant only eight, so the traced light went out | `tests/storage-lists.test.mts` writes the shaders of that light and counts their lists. They are at eight now, so a new list must share the buffer of another. |
 | Fixed portraits in the Valmet mirror stayed on empty seats. | `tests/tram-windows.test.mts` checks the driver’s mirror against the occupied front rows, then empties individual seats and the whole tram. |
 | Passing trams showed flat passengers and bars for seats beside the platform. | The nearest Artics on Ultra share an instanced interior. `tests/tram-windows.test.mts` checks the two-car limit, the change to transparent panes and the return to opaque glass. |

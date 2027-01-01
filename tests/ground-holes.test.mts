@@ -120,22 +120,21 @@ test('all distant ground of the city opens where its stations say',{skip:root?fa
   assert.equal(city.terrain.cull(-7100,-1630,500),0)
   // A ride through the city at 45 metres a second, 60 frames a second, with eight short steps of work in a frame.
   const steps:number[]=[],ride=async(z:number)=>{
-    let late=0
     for(let x=-9000;x<9000;x+=34){
       const hurried=city.terrain.cull(x,z,1000)
       // The files come in long before the ground is near. Only the work on them counts here.
       await city.terrain.ready()
       // Right after the jump to the start the ground round about is still being laid.
-      if(x>-8700)late+=hurried
+      if(x>-8700)assert.equal(hurried,0,`distant ground that was not ready in time at ${x}, ${z}`)
       for(let step=0;step<45*8;step++){
         const start=performance.now()
         if(!city.terrain.prepare(0))break
         steps.push(performance.now()-start)
       }
     }
-    return late
   }
-  assert.equal(await ride(-1200)+await ride(-4800),0,'distant ground that was not ready in time')
+  await ride(-1200)
+  await ride(-4800)
   // The stations work out their own texts ahead of this. The second time only the ground is left.
   steps.length=0
   await ride(-1200)
