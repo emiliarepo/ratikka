@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Vector3,type Mesh} from 'three'
 import {FarHouses,readHouses} from '../web/town/far/houses.js'
 import {farSight} from '../web/town/far/ground.js'
 import {createSkyUniforms} from './far-sky.mjs'
@@ -36,6 +36,21 @@ test('a square comes and goes, and small houses go first',()=>{
   houses.remove(list.squares[0])
   assert.equal(houses.count,0)
   assert.equal(houses.group.children.length,0)
+})
+
+// Whoever lets go of a shared list takes it from the graphics card, while recorded draws of the other squares still read it.
+test('a square that goes leaves the others what they share',()=>{
+  const list=readHouses(file()),houses=new FarHouses(createSkyUniforms()),[square]=list.squares,other={...square}
+  houses.add(list,square)
+  houses.add(list,other)
+  const [first,,second]=(houses.group.children as Mesh[]).map(({geometry})=>geometry),{position}=second.attributes,{index}=second
+  assert.equal(first.attributes.position,position)
+  const gone:unknown[]=[]
+  first.addEventListener('dispose',({target})=>{gone.push(...Object.values(target.attributes),target.index)})
+  houses.remove(square)
+  assert.ok(gone.length>1)
+  assert.ok(!gone.includes(position)&&!gone.includes(index))
+  assert.equal(second.attributes.position,position)
 })
 
 test('one sees farther from above, but in thick air less far than in clear air',()=>{

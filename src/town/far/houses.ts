@@ -202,7 +202,11 @@ export class FarHouses {
   remove(square:HouseSquare){
     const part=this.parts.get(square)
     if(!part)return
-    for(const mesh of [part.walls,part.roofs]){this.group.remove(mesh);mesh.geometry.dispose()}
+    const {walls,roofs}=part
+    this.group.remove(walls,roofs)
+    // All squares hang on one pane. Let go of together with the first of them, it would take the others out of every picture.
+    walls.geometry.deleteAttribute('position').setIndex(null)
+    for(const {geometry} of [walls,roofs])geometry.dispose()
     this.parts.delete(square)
     this.count-=square.houses
   }
