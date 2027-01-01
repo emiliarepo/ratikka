@@ -1,3 +1,4 @@
+import {spreadOut} from '../../../render/gpu/spread.js'
 import {driverFigure} from '../../people/crowd.js'
 import {smallCrowd} from '../../people/budget.js'
 import {bones,gazing,UNIT} from '../../people/body/clay.js'
@@ -198,6 +199,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       // Before the panes in front of it.
       if(name==='far side')m.renderOrder=-1
       m.receiveShadow=material===paint||!initialLevel.compact&&panes.has(material)
+      spreadOut(m,1)
       m.instanceMatrix.setUsage(T.DynamicDrawUsage)
       m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(places*3),3).setUsage(T.DynamicDrawUsage)
       group.add(m)

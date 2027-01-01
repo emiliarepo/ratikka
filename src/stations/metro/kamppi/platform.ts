@@ -552,6 +552,6 @@ export function* interior(room:PlatformInterior){
     yield* arcade(room,k,art.print,ads,shading.shadow)
   }
   yield* crossings(room,art.print,ads,shading.shadow)
-  const prints=yield* art.finishing(),papers=yield* ads.finishing(room.group),shadow=yield* shading.finishing(room.group)
+  const prints=yield* art.finishing(),papers=yield* ads.finishing(room.group),shadow=ultra?()=>{}:yield* shading.finishing(room.group)
   return ()=>{prints();papers();deck();roof();shadow()}
 }

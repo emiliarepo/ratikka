@@ -279,6 +279,11 @@ test('a picture has only the trees that its camera sees, and panes have a light 
   const panes=flora.glimpse!.children as InstancedMesh[],eye=new PerspectiveCamera()
   assert.equal(panes.reduce((sum,m)=>sum+(m.visible?m.count:0),0),36)
   assert.ok(panes.every(m=>!m.layers.test(eye.layers)&&!m.castShadow),'the picture itself leaves them out')
+  for(const m of panes)if(m.visible&&m.count>1){
+    const sides=Array.from({length:m.count},(_,i)=>{m.getMatrixAt(i,at);return Math.atan2(at.elements[14],at.elements[12])})
+    const apart=sides.map(a=>Math.abs(Math.atan2(Math.sin(a-sides[0]),Math.cos(a-sides[0]))))
+    assert.ok(Math.max(...apart)<Math.PI/4+1e-6,'trees of one copy stand on one side of the eye')
+  }
   const size=(all:readonly InstancedMesh[])=>all.reduce((sum,m)=>sum+m.count*m.geometry.drawRange.count,0)
   const each=size(panes)/3/36
   assert.ok(each<40_000&&size(panes)<size(meshes()),`${Math.round(each)} triangles for a tree in a pane, ${Math.round(size(meshes())/3/36)} in the picture`)

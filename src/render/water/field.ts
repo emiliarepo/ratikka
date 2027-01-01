@@ -58,6 +58,30 @@ function travelling(side:number,cell:number){
 }
 const hash=(p:V2)=>fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.5453)) as F
 
+/** Metres that no wheel rolls from one picture to the next. */
+const LEAP=6
+/** A wheel keeps its place in the list for as long as it is near, as what it throws hangs together from step to step. The last number of `shapes` is 1 until
+ * the first step of a wheel in its seat has run. */
+export function createSeats(places:readonly Vector4[],shapes:readonly Vector4[]){
+  const seats:(string|number|undefined)[]=places.map(()=>undefined)
+  for(const shape of shapes)shape.w=0
+  return {
+    seat(rolling:readonly Wheel[]){
+      const near=rolling.slice(0,seats.length),ids=new Set(near.map(w=>w.id))
+      for(let i=0;i<seats.length;i++)if(seats[i]===undefined||!ids.has(seats[i]!)){seats[i]=undefined;shapes[i].y=0}
+      for(const w of near){
+        let i=seats.indexOf(w.id),fresh=i<0||Math.hypot(places[i].x-w.x,places[i].y-w.z)>LEAP
+        if(i<0){i=seats.indexOf(undefined);seats[i]=w.id}
+        else fresh||=shapes[i].w>0
+        places[i].set(w.x,w.z,w.tx,w.tz)
+        shapes[i].set(w.half,w.speed,w.out,fresh?1:0)
+      }
+    },
+    /** A step has run with every wheel where it is. */
+    ran(){for(const shape of shapes)shape.w=0}
+  }
+}
+
 export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
   const {side,cell}=grids,wide=travelling(side,cell),count=side*side
   // Depth, metres a second across the east and the south side of a cell, and how much it foams.
@@ -209,18 +233,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
       }
     }
   })()
-  // A wheel keeps its place in the list for as long as it is near, as what it throws hangs together from step to step.
-  const seats:(string|number|undefined)[]=Array(WHEELS).fill(undefined)
-  function seat(rolling:readonly Wheel[]){
-    const near=rolling.slice(0,WHEELS),ids=new Set(near.map(w=>w.id))
-    for(let i=0;i<WHEELS;i++)if(seats[i]===undefined||!ids.has(seats[i]!)){seats[i]=undefined;shapes[i].y=0}
-    for(const w of near){
-      let i=seats.indexOf(w.id)
-      if(i<0){i=seats.indexOf(undefined);seats[i]=w.id}
-      places[i].set(w.x,w.z,w.tx,w.tz)
-      shapes[i].set(w.half,w.speed,w.out,0)
-    }
-  }
+  const {seat,ran}=createSeats(places,shapes)
   let left=0,rough=0
   return {
     wide,fine,ground,water:now,fallen,rain,dries,at,form,late,beat,
@@ -287,6 +300,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
         }
         for(const node of then)display.compute(node)
       }
+      if(n)ran()
       wide.before.value.copy(wide.corner.value)
       return n
     },

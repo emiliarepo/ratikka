@@ -3,6 +3,7 @@ import type {Tile} from '../../ground/spatial.js'
 import {localSurface} from '../../ground/spatial.js'
 import type {Opening,PaintedWall} from '../index.js'
 import {BLOCKS,JOINT,PROUD,SOIL,SOILS} from './carving.js'
+import {bareBrick} from './districts.js'
 import {mitre} from './trim.js'
 import {dice,quarry,type Fitter,type Spot} from './units.js'
 
@@ -45,7 +46,7 @@ export function streetFloor(fitter:Fitter,floor:Floor){
   const {x,z}=wall.at((wall.lo+wall.hi)/2,b.base)
   fitter.crowd(new Vector3(x,b.base+Math.min(6,(course-b.base)/2),z),Math.hypot(long/2,course-b.base),SEEN,own=>{
     const things=furnish(own,floor)
-    if(b.facade!=='brick'&&(b.kind==='classic'||b.kind==='jugend'||b.kind==='civic'||b.kind==='functional'))stones(own,floor,things)
+    if(!bareBrick(b)&&(b.kind==='classic'||b.kind==='jugend'||b.kind==='civic'||b.kind==='functional'))stones(own,floor,things)
     dirt(own,floor)
   })
 }
