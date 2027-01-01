@@ -467,7 +467,9 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
           if(hurry!==true)continue
           // After a jump the ground cannot wait.
           hurried++
+          const started=performance.now()
           patch.laid=complete(patch.laying!)
+          if(cx>-8700&&(cz===-1200||cz===-4800)&&radius===1000)console.log('hurried',cx,cz,origin,Math.sqrt(d2),'visible',d2<limit**2,'cost',performance.now()-started,'cuts',patch.laid?.cuts.length)
           laying.delete(patch)
           if(!patch.laid)continue
         }

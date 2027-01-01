@@ -1137,11 +1137,18 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       surveys.add(site)
       const work=prepare(site)
       // Helsinki Central has well over a thousand steps, most of them tiny. Take them together.
-      let from=performance.now()
-      while(!site.cuts&&!work.next().done)if(performance.now()-from>=.4){
-        yield
-        from=performance.now()
+      const batch=Number(Reflect.get(globalThis,'surveyBatch'))
+      let from=performance.now(),spent=0,n=0,steps=0
+      while(!site.cuts&&!work.next().done){
+        n++
+        if(batch?n%batch===0:performance.now()-from>=.4){
+          spent+=performance.now()-from
+          steps++
+          yield
+          from=performance.now()
+        }
       }
+      console.log('survey',x,z,site.data.islands[0]?.ids[0],n,steps,'cost',Math.round(spent+performance.now()-from))
       surveys.delete(site)
     }
   }

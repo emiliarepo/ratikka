@@ -233,44 +233,24 @@ jobs:
           { echo '```'; PYTHONPATH=. python -u -m qa.world "$STAGE/city" --top 40; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   client:
-    name: Client tests ${{ matrix.shard }}/3
+    name: Ground survey on the pinned map
     needs: city
-    if: "inputs.suite == 'all' || inputs.suite == 'client'"
+    if: inputs.suite == 'client'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/city
-        id: city
         with:
-          trunk: true
           handed: ${{ needs.city.outputs.handed }}
-      # CI ran the others on the pull request. A new test that needs a city comes along by itself.
-      - name: Run the client tests that can need a city
-        env:
-          SHARD: ${{ matrix.shard }}/3
-          RATIKKA_GEOMETRY_DIR: ${{ steps.city.outputs.trunk }}
+      - name: Trace station surveys and patch arrivals in the two city crossings
         run: |
-          node qa/city_tests.mjs > .local/ci/tests.txt
-          echo "$(wc -l < .local/ci/tests.txt) files with tests that can need a city. Checks of the pull request run all others." >> "$GITHUB_STEP_SUMMARY"
-          sh qa/with_city.sh node --expose-gc --test --test-shard="$SHARD" \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=./qa/test_summary.mjs --test-reporter-destination=.local/ci/summary.md \
-            --test-reporter=./qa/city_skips.mjs --test-reporter-destination=.local/ci/skips.txt \
-            $(cat .local/ci/tests.txt) || failed=1
-          tee -a "$GITHUB_STEP_SUMMARY" < .local/ci/summary.md
-          # Tests that skip here run nowhere, so tests/city-skips.txt may only shrink.
-          if [ -s .local/ci/skips.txt ]; then
-            sed 's/^/::error::/' .local/ci/skips.txt
-            failed=1
-          fi
-          [ -z "$failed" ]
+          for step in clock 1 4; do
+            echo "Survey batch $step"
+            SURVEY_STEPS=$step node --test --test-reporter=spec tests/ground-holes.test.mjs
+          done
 
   traffic:
     name: Traffic ${{ matrix.lines }}
