@@ -138,6 +138,63 @@ test('the plain shell of a house leaves the light when the real house takes its 
   shells[0].visible=false
   assert.equal(await wall(),24)
 })
+test('a house whose walls are hidden at first, and one whose worker failed, still get into the tree',async t=>{
+  let fails=1
+  class Frail extends Helper{
+    onerror?:(event:{preventDefault():void})=>void
+    override postMessage(lump:Lump){
+      if(fails-->0)queueMicrotask(()=>this.onerror?.({preventDefault(){}}))
+      else super.postMessage(lump)
+    }
+  }
+  const plain=globalThis.Worker
+  Object.assign(globalThis,{Worker:Frail})
+  t.after(()=>Object.assign(globalThis,{Worker:plain}))
+  const buildings=new Group(),stone=new MeshLambertMaterial(),eye=new Vector3(0,2,0)
+  const house=(x:number)=>{
+    const group=new Group(),mesh=new Mesh(new BoxGeometry(10,20,10),stone)
+    mesh.position.set(x,10,0)
+    group.add(mesh)
+    buildings.add(group)
+    return mesh
+  }
+  house(25)
+  const late=house(-25)
+  late.visible=false
+  buildings.updateMatrixWorld(true)
+  const rays=createRays({layers:{buildings,landmarks:{visible:false}},active:new Map(),palette:[]})
+  t.after(()=>rays.dispose())
+  const walls=async()=>{
+    for(let i=0;i<20;i++)await bring(rays,eye)
+    return [1,-1].map(x=>strike(rays.rows,rays.shapes,eye,new Vector3(x,0,0)).best)
+  }
+  assert.deepEqual(await walls(),[20,1e6])
+  late.visible=true
+  assert.deepEqual(await walls(),[20,20])
+})
+test('the tree says how far around the eye it is whole',async t=>{
+  helped(t)
+  const buildings=new Group(),stone=new MeshLambertMaterial()
+  for(const x of [20,90]){
+    const house=new Mesh(new BoxGeometry(10,20,10),stone)
+    house.position.set(x,10,0)
+    buildings.add(house)
+  }
+  buildings.updateMatrixWorld(true)
+  const rays=createRays({layers:{buildings,landmarks:{visible:false}},active:new Map(),palette:[]}),eye=new Vector3(0,2,0)
+  t.after(()=>rays.dispose())
+  rays.follow(eye)
+  assert.deepEqual([rays.state.bare,Math.round(rays.state.whole)],[true,8])
+  await bring(rays,eye)
+  assert.deepEqual([rays.state.bare,rays.state.whole],[false,Infinity])
+  const far=new Mesh(new BoxGeometry(10,20,10),stone)
+  far.position.set(-90,10,0)
+  buildings.add(far)
+  buildings.updateMatrixWorld(true)
+  // At rest the houses are looked through only now and then.
+  for(let i=0;i<10;i++)rays.follow(eye)
+  assert.deepEqual([rays.state.bare,Math.round(rays.state.whole)],[false,78])
+})
 test('room that comes back is joined to its neighbours',()=>{
   const room=createRoom(10,100),a=room.take(40),b=room.take(40)
   assert.deepEqual([a,b,room.take(40)],[10,50,undefined])

@@ -15,6 +15,8 @@ type V4=Node<'vec4'>
 const MOST=1_200_000,BRANCHES=768_000,TOP=2048
 /** Metres from the eye at which a house comes in and goes out, and within which its light is wrong without it. */
 const NEAR=120,FAR=190,CLOSE=45
+/** Metres from one look at the houses to the next at most. No ride makes them in ten pictures. */
+const STRIDE=12
 /** A group of so many metres is no house. Its parts come and go with the eye, so each counts for itself. */
 const WIDE=400
 /** Numbers that go to the graphics card in one picture. */
@@ -55,7 +57,7 @@ export function createRoom(from:number,size:number){
 }
 const wide=({min,max}:Box3)=>Math.max(max.x-min.x,max.z-min.z)>WIDE
 const blank=(from:object,box:Box3):Kept=>({from,box:box.clone(),count:0,many:0,first:-1,branch:-1,sent:0,linked:false})
-interface Kept {from:object;box:Box3;grown?:Grown;count:number;many:number;first:number;branch:number;sent:number;linked:boolean;/** It is a lit hall. */hall?:boolean;/** It has nothing that could stop a ray. */empty?:boolean}
+interface Kept {from:object;box:Box3;grown?:Grown;count:number;many:number;first:number;branch:number;sent:number;linked:boolean;/** It is a lit hall. */hall?:boolean;/** It has nothing that could stop a ray. */empty?:boolean;/** All of it was hidden when it was asked for. */hidden?:boolean}
 
 /** The triangles on the graphics card, and the walk through them. */
 function plantTree(){
@@ -125,7 +127,11 @@ export const cityTree=()=>shared??=plantTree()
 export function createRays(city:CasterCity){
   const own=cityTree(),{tree,shapes,leaves,strike,shapeAt}=own,rows=tree.value,corners=shapes.value,rowsArray=rows.array as Float32Array,cornersArray=corners.array as Float32Array
   const room={shapes:createRoom(0,MOST),branches:createRoom(TOP,BRANCHES-TOP)}
-  const kept=new Map<string,Kept>(),boxes=new WeakMap<object,{box:Box3;parts:number}>(),state={count:0,houses:0,/** Is something still missing close by? */bare:true,/** Do all lit rooms close by have their walls? */walled:false},ball=new Sphere()
+  const kept=new Map<string,Kept>(),boxes=new WeakMap<object,{box:Box3;parts:number}>(),state={count:0,houses:0,/** Is something still missing close by? */bare:true,/** Metres to the nearest thing that should be there and is not yet. */whole:0,/** Do all lit rooms close by have their walls? */walled:false},ball=new Sphere()
+  /** Where the eye was at the last look at the houses. */
+  const looked=new Vector3(Infinity)
+  /** What was in the hands of a worker that failed. */
+  const failed=new Set<string>()
   let worker:Worker|undefined,busy=0,tick=0,settled=false
   function write(to:typeof rows,array:Float32Array,at:number,count:number){
     to.addUpdateRange(at,count)
@@ -241,7 +247,10 @@ export function createRays(city:CasterCity){
     // One jump may lead into a hall whose walls are not there yet. Ten pictures later its ceiling had the blue of the night sky, which came in where the floor should be.
     const before=state.walled
     state.walled=walled(eye)
-    if(tick++%10&&settled&&(state.walled||!before))return settled&&!news
+    // After a jump all of it is about another place. Trusted for even one picture, panes and lacquer find only sky.
+    const moved=!(eye.distanceToSquared(looked)<STRIDE**2)
+    if(tick++%10&&settled&&!moved&&(state.walled||!before))return settled&&!news
+    looked.copy(eye)
     const wanted:{name:string;from:object;box:Box3;far:number;hall?:boolean;lump:()=>Lump}[]=[]
     if(!deep)for(const root of [city.layers.buildings,city.layers.bridges,city.layers.landmarks])if(root instanceof Object3D&&root.visible)for(const child of housesOf(root)){
       const box=boxOf(child),name=child.uuid
@@ -259,14 +268,16 @@ export function createRays(city:CasterCity){
     const byName=new Map(wanted.map(w=>[w.name,w]))
     for(const [name,k] of kept){
       const now=byName.get(name)
-      if(now?now.from!==k.from||now.far>FAR:!deep)news=drop(name,k)||news
+      // A house can come with its walls still hidden. Once counted as empty, it was missing for as long as the eye stayed near.
+      const shown=k.hidden&&now&&now.far<NEAR&&piecesOf(k.from as Object3D,litRoots(),now.hall).length>0
+      if(shown||(now?now.from!==k.from||now.far>FAR:!deep))news=drop(name,k)||news
     }
     const missing=wanted.filter(w=>w.far<NEAR&&!kept.has(w.name)).sort((a,b)=>a.far-b.far)
     for(const {name,from,box,hall,lump} of missing){
       if(busy>=2||kept.size>=TOP)break
       const work=lump()
       if('pieces' in work&&!work.pieces.length){
-        kept.set(name,{...blank(from,box),empty:true})
+        kept.set(name,{...blank(from,box),empty:true,hidden:true})
         continue
       }
       worker??=start()
@@ -275,8 +286,8 @@ export function createRays(city:CasterCity){
       worker.postMessage(work)
     }
     if(news)tie()
-    const lacks=({name,far}:typeof wanted[number])=>{const k=kept.get(name);return far<CLOSE&&!(k?.linked||k?.empty)}
-    state.bare=wanted.some(lacks)
+    state.whole=wanted.reduce((least,{name,far})=>{const k=kept.get(name);return far>=NEAR||k?.linked||k?.empty?least:Math.min(least,Math.max(0,far))},Infinity)
+    state.bare=state.whole<CLOSE
     state.walled=walled(eye)
     settled=!missing.length&&!busy&&![...kept.values()].some(k=>k.grown&&!k.linked)
     return settled
@@ -290,7 +301,18 @@ export function createRays(city:CasterCity){
       if(data.count)k.grown=data
       else k.empty=true
     }
-    own.onerror=event=>{event.preventDefault();busy=0;own.terminate();worker=undefined}
+    own.onerror=event=>{
+      event.preventDefault()
+      busy=0
+      own.terminate()
+      worker=undefined
+      // What it had in hand is asked for again, once. Left waiting, those houses were missing for the rest of the ride.
+      for(const [name,k] of [...kept])if(!k.grown&&!k.linked&&!k.empty){
+        if(failed.has(name))k.empty=true
+        else{failed.add(name);kept.delete(name)}
+      }
+      settled=false
+    }
     return own
   }
   return {follow,leaves,strike,shapeAt,state,rows:rowsArray,shapes:cornersArray,dispose(){worker?.terminate();if(shared===own)shared=undefined;for(const store of [tree,shapes])(store.value as unknown as {dispose?():void}).dispose?.()}}
