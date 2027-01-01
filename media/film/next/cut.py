@@ -34,9 +34,9 @@ CUT = [
     (5264, 'n10a', 0), (5320, 'n9a', 0), (5376, 'n8b', 0), (5432, 'n7b', 0), (5488, 'n6a', 0), (5544, 'n5b', 0), (5572, 'n4a', 0), (5600, 'n3b', 0),
     # The last number is held through the silent beat.
     (5628, 'n2a', 0), (5656, 'n1a', 0),
-    # The gold stays two bars into the last chord before the title comes.
+    # The gold fills the last line of the music. Its film gets brighter in one picture at 29 and at 263, and the cut lies between the two.
     (5712, 'film-9a', 0), (5936, 'film-9s-2|film-9s', 0), (6160, 'film-9d-2|film-9d', 0), (6272, 'film-9e-2', 0),
-    (6608, 'end', 0),
+    (6496, 'end', 0),
 ]
 
 # Shots that are shown closer than they were filmed: share of the width, and where it begins from the left and from the top.
@@ -46,7 +46,7 @@ CUT = [
 CLOSER = {'1a': (.66, .315, .24), '3a': (.74, .26, .06), '7m-hush': (.6, .12, .01), '5b-2': (.78125, .109, .157), '6c-3': (.66, .3, 0)}
 
 # Full films that are longer than their place: the second where the clean part begins. Before this one a trunk stands in front of the sun, after it comes a railing. In the great hall the light settles first.
-LATER = {'f-glide-hall-3': 1.35, 'f-6f-2': 25/60}
+LATER = {'f-film-9e-2': .5, 'f-glide-hall-3': 1.35, 'f-6f-2': 25/60}
 
 # Plain words on one cut: a mode of travel, or the station. The dead stop, the countdown and midnight have none.
 WORDS = {448: 'Tram', 560: 'Tram', 672: 'Light rail', 784: 'Light rail', 896: 'Metro', 1008: 'Metro', 1120: 'Commuter train', 1232: 'Commuter train',
