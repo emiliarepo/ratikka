@@ -754,7 +754,7 @@ export class Neighbours{
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
-    this.life.update({...sky,sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
+    this.life.update({...sky,sofa,eye:focus,camera:eye,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
     this.light(game,ctx.night,eye.position,trams,ctx.mains)
     this.threats.length=0
