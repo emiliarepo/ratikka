@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from qa import browser, immersion
+from qa import browser, immersion, metro_walks
 
 
 class Page:
@@ -15,6 +15,24 @@ class Page:
 
     def close(self):
         self.closed = True
+
+
+class MetroWalks(unittest.TestCase):
+    def test_timeout_discards_the_player_before_another_walk(self):
+        page = Page()
+        page.wait_for_function = mock.Mock(side_effect=metro_walks.PlaywrightTimeout('late'))
+        result = metro_walks.timed(page, 'walk', {}, 12)
+        self.assertFalse(result['ok'])
+        self.assertTrue(page.is_closed())
+
+    def test_a_blocked_walk_is_reported_once_and_keeps_the_page(self):
+        page = Page()
+        page.wait_for_function = mock.Mock()
+        stuck = {'ok': False, 'error': 'stuck'}
+        page.wait_for_function.return_value.json_value.return_value = stuck
+        self.assertEqual(metro_walks.timed(page, 'walk', {}, 12), stuck)
+        page.wait_for_function.assert_called_once()
+        self.assertFalse(page.is_closed())
 
 
 class Context:

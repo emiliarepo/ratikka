@@ -46,7 +46,11 @@ export interface OnFoot<Place=unknown> {
   advance(dt:number,input:{turn?:number;forward?:number}):void
   lift(apply?:boolean):StationCue|undefined
 }
-interface StreetGame {walker:Pedestrian|null;clock:number;walking:boolean;advance(dt:number,input:object):void}
+interface StreetGame {
+  walker:Pedestrian|null;clock:number;walking:boolean
+  solids?:{free(p:Pedestrian):boolean}
+  advance(dt:number,input:object):void
+}
 /** `after` runs after each step, for doors that take the walker inside. */
 export function onStreet(game:StreetGame,ground:{move(p:Pedestrian,dx:number,dz:number):boolean},after=()=>{}):OnFoot<undefined>{
   return {
@@ -57,7 +61,8 @@ export function onStreet(game:StreetGame,ground:{move(p:Pedestrian,dx:number,dz:
     get clock(){return game.clock},
     get walking(){return game.walking},
     direction:0,station:undefined,traffic:true,
-    move:(p,dx,dz)=>ground.move(p,dx,dz),
+    // The ground knows the walls. Session.stride also steers around posts, benches and trees.
+    move:(p,dx,dz)=>ground.move(p,dx,dz)&&(game.solids?.free(p)??true),
     advance(dt,input){game.advance(dt,input);after()},
     lift:()=>undefined,
   }
@@ -243,11 +248,13 @@ export function scout<Place>(j:OnFoot<Place>,start:Point,doors:readonly Door[],m
     const [x,y,z]=inside,cells:Point[]=[]
     for(let u=-2;u<=2;u+=.25)for(let v=-2;v<=2;v+=.25){
       const p:Point=[x+u,y,z+v],label=contact?.interaction?.(p)?.label
-      if(label&&!label.startsWith('Call'))cells.push(p)
+      // Another open car across a partition must not pull the centre towards its jamb.
+      if(label&&!label.startsWith('Call')&&straight(inside,p))cells.push(p)
     }
+    if(!cells.length)return inside
     const mean=[0,2].map(k=>cells.reduce((sum,p)=>sum+p[k],0)/cells.length)
     const off=(p:Point)=>Math.hypot(p[0]-mean[0],p[2]-mean[1])
-    return cells.sort((a,b)=>off(a)-off(b)).find(p=>straight(inside,p))??inside
+    return cells.reduce((best,p)=>off(p)<off(best)?p:best)
   }
   /** Whether somebody can walk straight there and straight back. */
   function straight(a:Point,b:Point){
