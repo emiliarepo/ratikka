@@ -12,6 +12,7 @@ import {brightOf,comfortable,darkOf,exposure,metered} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
 import {LAMPS,WHITE,whiteIn,whiteOf} from '../film.js'
+import {selfLit} from '../gpu/marks.js'
 import {vaultAt} from '../overcast.js'
 import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
@@ -43,6 +44,9 @@ const ADAPT=1.6
 const METER=[12,8] as const,PLACES=METER[0]*METER[1]
 /** What is nearer than this many metres belongs to the own car and does not count. A dark desk would else wash out the street in front of it. */
 const ABOARD=2.4
+/** The share of a view with its light in its paint from which the eye begins to keep to that paint, and from which it does so fully. A ticket hall of the Metro turned
+ * yellow in half a second by day when the blue shade before its door came near. */
+const OWN_WHITE=[.3,.8] as const
 /** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
 const WIDER=1.3,GLARE=.45
 /** The light of a wall at night when somebody is behind every window that has a lamp, and that of the stairs and halls, which burn until the morning. */
@@ -323,7 +327,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     If(sky.u.daylit.greaterThan(0),()=>{
       // The stops of the city in x, the number of its places in y, and on Ultra in z and w how many the sun could reach and how many it does.
       const {clouds}=sky,hidden=clouds?clouds.through(eyeWay.mul(30).add(eyeAt).xz).oneMinus().mul(clouds.shading).toVar():float(0)
-      const sum=vec4(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
+      const sum=vec4(0).toVar(),own=float(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(PLACES,({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
         const seenHere=pick(maps.picture,at,size).rgb.toVar(),drawn=luminance(seenHere).toVar(),lit=drawn.toVar(),z=pick(maps.range,at,size).r.toVar(),reached=vec2(0).toVar()
@@ -340,13 +344,14 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const done=pick(maps.lit,at,size).rgb.toVar(),whole=select(lit.greaterThan(0),done,seenHere).toVar(),light=luminance(whole).toVar()
           kept.element(i).assign(vec2(light,counts))
           fourth.addAssign(brightOf(light).mul(counts))
+          own.addAssign(select(selfLit(pick(maps.picture,at,size).a),counts,0))
           all.addAssign(min(whole,8).div(PLACES))
         }
       })
       if(initialLevel.passes===3){
         // White is what looks white in the light that fills the view. Dusk keeps its blue, a low sun its gold and snow the colour of its shade.
         const lies=sum.w.div(max(sum.z,1)).mul(hidden.oneMinus()).toVar()
-        white.assign(whiteIn(seen.rgb.div(max(seen.w,.05)),mix(...WHITE,lies).mul(sky.u.daylit).mul(sky.u.traced).mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())))
+        white.assign(whiteIn(seen.rgb.div(max(seen.w,.05)),mix(...WHITE,lies).mul(sky.u.daylit).mul(sky.u.traced).mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())).mul(smoothstep(...OWN_WHITE,own.div(max(sum.y,1))).oneMinus()))
         wider.subAssign(lies.mul(GLARE))
       }
       const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,mix(1.1,BELOW,sky.u.decked)).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon))).toVar()
