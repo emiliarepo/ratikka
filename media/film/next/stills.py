@@ -139,6 +139,8 @@ def rides(stage, out, web, shots, began):
                     continue
                 if 'beats' in shot:
                     page.evaluate(RIDE, [shot.get('ride') or ten.standing(ten.CITY, shot), 5])
+                    if 'word' in shot.get('ride', {}):
+                        page.evaluate(WORD, shot['ride']['word'])
                     first, count = round(shot['take']*shot['hz']), round(shot['beats']*28*shot['hz']/60)
                     for i in range(first):
                         page.evaluate('([i,hz])=>{rideStep(i,hz,false)}', [i, shot['hz']])
