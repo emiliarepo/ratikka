@@ -250,8 +250,8 @@
   {
     "name": "a driver holds a turn after stopping for a rider who needs it",
     "file": "life/traffic/flow/index.js",
-    "from": "if (this.held[i] === t)\n                                this.handBack(i);",
-    "to": "",
+    "from": "if (this.held[i] === t && !this.cars.v[i] && this.cars.link[i] === this.source[t])",
+    "to": "if (false)",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a stopped driver returns a turn"
   },
@@ -416,10 +416,10 @@
     "fails": "drivers know how long a tram that is early for its next stop takes"
   },
   {
-    "name": "a driver past the stop line keeps the turn a rider in front waits for",
+    "name": "a driver past the stop line drives on without another look",
     "file": "life/traffic/flow/index.js",
-    "from": "if (first.waitingFor === this.id[i])",
-    "to": "if (false)",
+    "from": "(rest > 0 || v < 1) && this.owns(i, cur)",
+    "to": "rest > 0 && this.owns(i, cur)",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "hands the junction back to a rider right in front"
   },

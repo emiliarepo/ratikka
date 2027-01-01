@@ -884,14 +884,6 @@ export class Flow{
   private release(i:number){
     if(this.held[i]>=0){this.users[this.held[i]]--;this.held[i]=-1}
   }
-  // Gives up a turn that a driver who stands has not entered yet.
-  private handBack(i:number){
-    const t=this.held[i]
-    if(t<0||this.cars.v[i]||this.cars.link[i]!==this.source[t])return
-    this.release(i)
-    if(this.plans.get(i)?.start===t)this.drop(i)
-    this.until[t]=0
-  }
   private giveBackTurns(i:number){
     const plan=this.plans.get(i)
     if(!plan)return
@@ -2031,7 +2023,11 @@ export class Flow{
             if(o.waitingFor!==undefined&&this.closesExit(i,t,o)){
               // The driver can still stop before the line. An occupied
               // turn or a track under the vehicle stays protected.
-              if(this.held[i]===t)this.handBack(i)
+              if(this.held[i]===t&&!this.cars.v[i]&&this.cars.link[i]===this.source[t]){
+                this.release(i)
+                if(this.plans.get(i)?.start===t)this.drop(i)
+                this.until[t]=0
+              }
               if(!this.owns(i,t))this.barred[i]=3
             }
           }
@@ -2224,7 +2220,8 @@ export class Flow{
       // A cyclist can reach the crossing after a driver reserved a sequence
       // of turns. Check again before turning across the rider or the rails.
       const through=!!this.smooth[cur]&&!this.zones[cur].length
-      if(rest>0&&this.owns(i,cur)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through?'recheck':'grant')){
+      // Whoever has all but stopped with the nose over the line looks once more before driving on.
+      if((rest>0||v<1)&&this.owns(i,cur)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through?'recheck':'grant')){
         press=Math.max(press,term(v,rest,0))
         // A queue of bikes can fill a turn reserved several streets ago.
         // Keep the crossing under the car and seek a new grant for the exit.
@@ -2484,11 +2481,7 @@ export class Flow{
       // Trams are known no further out than this, so one can come upon a car that never saw it.
       if(first.tram&&this.room<1.5&&Math.hypot(this.spot[0]-this.focus.x,this.spot[2]-this.focus.z)>this.reach.street+15){this.remove(i);continue}
       if(first.cycle&&first.id===playerId&&c.v[i]<walkingPace&&this.room<=standing+walkingPace*reaction)this.followingPlayer=true
-      if(first.cycle&&first.id!==undefined&&c.v[i]<.05&&this.room<=standing+.1){
-        this.waitingForCycle.set(this.id[i],first.id)
-        // Past the stop line nobody asks about the turn again. A rider right in front who waits for it goes first.
-        if(first.waitingFor===this.id[i])this.handBack(i)
-      }
+      if(first.cycle&&first.id!==undefined&&c.v[i]<.05&&this.room<=standing+.1)this.waitingForCycle.set(this.id[i],first.id)
       c.brake[i]=Math.max(c.brake[i],term(c.v[i],this.room,this.pace))
     }
   }
