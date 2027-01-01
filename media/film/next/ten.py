@@ -88,16 +88,16 @@ def front(key, at, speed, hour, weather='clear', season='summer', side=1, half=1
     return glide(key, at, speed, hour, weather, season, take+1, [(0, eye, aim, 38), (take+1, eye, aim, 38)], **more)
 
 
-def curling(key, stop, hour):
-    """The tram is the stone and the next stop is the house. Stop, rings, sweepers and tram are all in the picture."""
-    path = [(t, (stop+34, -6.5, 2.6), (stop-2, 0, 1.2), 44) for t in (0, 8)]
-    return dict(glide(key, stop-62, 7, hour, 'clear', 'winter', 8, path, stock='x34'), word='curling')
-
-
 def towards(ride, degrees):
     """The same place on foot, turned to the right by so many degrees."""
     (x, z), (u, w), a = ride['eye'], ride['aim'], radians(degrees)
     return dict(ride, aim=[x+(u-x)*cos(a)-(w-z)*sin(a), z+(u-x)*sin(a)+(w-z)*cos(a)])
+
+
+def curling(key, stop, hour):
+    """The tram is the stone and the next stop is the house. Stop, rings, sweepers and tram are all in the picture."""
+    path = [(t, (stop+34, -6.5, 2.6), (stop-2, 0, 1.2), 44) for t in (0, 8)]
+    return dict(glide(key, stop-62, 7, hour, 'clear', 'winter', 8, path, stock='x34'), word='curling')
 
 
 def display(key, stop, side, close=False):
@@ -257,19 +257,17 @@ PARTS = [
     moment('9f-train', 'Rockets from a commuter train, Töölönlahti', drive('K-1', 20700, SOON(44), 'clear', 'winter', speed=10, midnight=True), 14, TRAIN),
 ]
 def through(beats=12, slow=2.6, calm=4):
-    """From the long hall of Helsinki Central through the arch and the great hall on to the stairs to the Metro: keys of the eye
-    and of the look, in the city. Places are those of hall-plan.ts, across and along. The pace is even and eases down to
-    `calm` metres a second in the last `slow` beats, as on the escalator of the next shot."""
-    corner, turn = (-47.5, -46.2), 7
-    places = [(-29, corner[1], 6.1), (-33.5, corner[1], 6.1)]
-    places += [(corner[0]+turn*(1-sin(a)), corner[1]+turn*(1-cos(a)), 6.1) for a in (k*pi/20 for k in range(11))]
-    places += [(-47.5, -37.2, 6.15), (-47.5, -31, 6.5), (-47.6, -25, 6.65), (-48.5, -20, 6.6), (-49.7, -15.5, 6.5), (-50.2, -13, 6.15), (-50.2, -5, 1.65)]
+    """From the arch of Helsinki Central through the great hall on to the stairs to the Metro: keys of the eye and of the look, in
+    the city. Places are those of hall-plan.ts, across and along. The pace is even and eases down to `calm` metres a second in the
+    last `slow` beats, as on the escalator of the next shot. The long hall stays out: its black window bars on white count as 12
+    flashes a second when the camera flies past them."""
+    places = [(-47.5, -45, 6.1), (-47.5, -42.5, 6.1), (-47.5, -37.2, 6.15), (-47.5, -31, 6.5), (-47.6, -25, 6.65), (-48.5, -20, 6.6), (-49.7, -15.5, 6.5), (-50.2, -13, 6.15), (-50.2, -5, 1.65)]
     marks = [0]
     for a, b in zip(places, places[1:]):
         marks.append(marks[-1]+hypot(*(q-p for p, q in zip(a, b))))
     first, goal = marks[1], marks[-2]+2.2
     # Looks: share of the way, turn to the right of north, tilt up, in degrees.
-    looks = [(-.1, 289, 5), (0, 282, 5), (.2, 241, 5.5), (.4, 192, 7), (.5, 181, 8), (.6, 180, 9), (.72, 180, 2), (.94, 180, -32.5), (2, 180, -32.5)]
+    looks = [(-1, 180, 6), (0, 180, 6), (.4, 180, 9), (.56, 180, 5), (.94, 180, -32.5), (2, 180, -32.5)]
 
     def along(pace):
         """The way at each eighth of a beat, from half a beat before the first to half a beat after the last."""
@@ -353,6 +351,10 @@ FINDS += [
     moment('x-cab-night-2', 'Cab in night rain, past the shops', RIDES['drive-rain-night'], 9.5),
     moment('x-cab-night-3', 'Cab in night rain, the next street', RIDES['drive-rain-night'], 34),
 ]
+DAY += [
+    moment('y-foot-sea', 'Own feet: along the sea, evening', towards(walk([445, 1728], [400, 1800], 21.3, 'clouds'), 11), 2.5, FOOT),
+    moment('y-foot-sea-2', 'Own feet: over the bridge to the island', walk([437, 1741], [405, 1790], 21.3, 'clouds'), 3, FOOT),
+]
 PARTS += DAY+FINDS
 
 
@@ -366,9 +368,7 @@ FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride,
 # One way down through two stations: the second escalator goes on at the pace and the tilt of the first.
 STEP = (5.4/14, -6.5/14, -11.2/14)
 FILMS += [
-    travel('glide-central', 'Central: long hall, great hall, down', 12, *through()[:2], 70, FOOT, key='12-0', s=245),
-    # The turn alone at the full 60: a draft of 15 makes the windows and pillars jump, so its flashes say nothing.
-    travel('glide-turn', 'Central: the turn through the arch', 6, *through()[:2], 70, FOOT, hz=60, key='12-0', s=245),
+    travel('glide-central', 'Central: through the arch, the great hall, down', 12, *through()[:2], 70, FOOT, key='12-0', s=245),
     travel('glide-deep', 'Helsingin yliopisto, further down', 4, *[[[b, *(o+d*way for o, d in zip(at, STEP))] for b, way in ((0, 0), (4, 7.5))] for at in ((92.4, -1, -210.3), (103.7, -17.5, -233.6))], 70, METRO, hide=['water']),
 ]
 
@@ -429,6 +429,7 @@ FINAL = [
     final('7c-hush', 0, 6),
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4),
+    final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-foot-out-2', 0, 4),
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
 ]
