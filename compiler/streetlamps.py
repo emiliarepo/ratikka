@@ -717,6 +717,48 @@ def half_open(city, line, s, paved, lit):
     return (p, across, room) if room.min() <= HOUSES else None
 
 
+ROW_CLEARANCE = {**dict.fromkeys(PATH_WIDTH, WALKING), 'service': ROAD_WIDTH['service']/2,
+                 'cycleway': PATH_WIDTH['cycleway']/2}
+
+
+def row_obstructions(ways):
+    """Keep the walking line and the full width of cycle and service lanes clear of guessed posts."""
+    # A square's outline is already an edge, not the line people follow.
+    return Layer(f for f in ways if f.get('highway') in ROW_CLEARANCE and main_surface(f)
+                 and f.get('area') != 'yes' and f.get('indoor', 'no') == 'no')
+
+
+def row_edge(city, near, spot):
+    """Use the nearest free edge of the crossing way, or skip this guessed post."""
+    p, _ = spot
+
+    def conflicts(q):
+        point = sh.Point(q)
+        return [way for way in near.near(point, max(ROW_CLEARANCE.values()))
+                if way.g.distance(point) <= ROW_CLEARANCE[way.get('highway')]]
+
+    hits = conflicts(p)
+    if not hits:
+        return spot
+    candidates = []
+    for way in hits:
+        s = way.g.project(sh.Point(p))
+        a, middle, b = points_at(way.g, [s-.5, s, s+.5])
+        dx, dz = b-a
+        if hypot(dx, dz) < .01:
+            continue
+        step = np.array([-dz, dx])/hypot(dx, dz)*(ROW_CLEARANCE[way.get('highway')]+.2)
+        candidates.extend((middle+step, middle-step))
+    for q in sorted(candidates, key=lambda q: np.linalg.norm(q-p)):
+        moved = city.pole(*q)
+        if not moved or conflicts(moved[0]) or city.in_the_way(*moved):
+            continue
+        x, z = moved[0]
+        if not city.around((floor(x/T), floor(z/T))).zebras.query(sh.Point(x, z), predicate='dwithin', distance=2.6).size:
+            return moved
+    return None
+
+
 def pole_yaw(route, x, z):
     """Turn a pole's arm over the street, as place_furniture does."""
     s = route.g.project(sh.Point(x, z))
@@ -767,6 +809,16 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE, workers=1):
     paths_lit = parks(city, green, walk, lit, report)
     poles.update(paths_lit)
     roads = Layer(f for f in ways.near(area) if f.get('highway') in ROAD_WIDTH and main_surface(f))
+    # Adjust only guessed rows, after spacing the lamps, so one crossing cannot move a whole street.
+    near = row_obstructions(ways.near(area))
+    for key in list(poles):
+        if key.startswith(ROW):
+            edge = row_edge(city, near, poles[key])
+            if edge is None:
+                del poles[key]
+                report['estimated row of poles'] -= 1
+            else:
+                poles[key] = edge
     report['placed'] = len(poles)+len(rows)
     props, hung = {}, {}
     for ident, ((x, z), y) in poles.items():

@@ -95,6 +95,37 @@ def test_the_row_of_poles_stands_away_from_the_houses(tmp_path):
     assert len(poles) > 4 and all(p[3] > 100 for p in poles)
 
 
+@pytest.mark.parametrize('kind, room', [('footway', .6), ('cycleway', 1.325), ('service', 1.75)])
+def test_guessed_posts_leave_the_way_clear(tmp_path, kind, room):
+    _, plain = city(tmp_path/'plain', south=8.)
+    posts = plain['props']
+    x, _, z = posts[len(posts)//2][1:4]
+
+    def crossing(offset, **tags):
+        return Feature('w2', sh.LineString([(x+offset, z-2), (x+offset, z+2)]), dict(highway=kind, **tags))
+
+    for name, way in [('in', crossing(room-.01)), ('out', crossing(room+.01)),
+                      ('under', crossing(0, tunnel='yes')), ('square', crossing(0, area='yes'))]:
+        report, tile = city(tmp_path/name, south=8., ways=[WAY, way])
+        assert report['placed'] == len(posts)
+        for before, after in zip(posts, tile['props'], strict=True):
+            assert before[6] == after[6]
+            if name == 'in' and before[1] == x:
+                assert way.g.distance(sh.Point(after[1], after[3])) > room
+            else:
+                assert before[1:4] == after[1:4]
+
+
+def test_no_guessed_post_when_both_edges_are_in_the_way(tmp_path):
+    _, plain = city(tmp_path/'plain', south=8.)
+    x, _, z = plain['props'][0][1:4]
+    paths = [Feature(f'w{i+2}', sh.LineString([(x+d, z-3), (x+d, z+3)]), dict(highway='footway'))
+             for i, d in enumerate((0, -.8, .8))]
+    report, tile = city(tmp_path/'crossing', south=8., ways=[WAY, *paths])
+    assert tile['props'] == plain['props'][1:]
+    assert report['placed'] == len(tile['props'])
+
+
 def test_the_row_of_poles_leaves_gateways_free(tmp_path):
     def wall(x0, x1, y0, y1, z=90.):
         a, b, c, d = (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)
