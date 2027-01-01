@@ -67,3 +67,11 @@ test('a ray of a mirror takes the sun of all the wall that it stands for',async(
   const shader=shaderOf(()=>streetMet(positionWorld,away,positionWorld,away,positionWorld,none).rgb)
   assert.ok((shader.match(/textureSampleCompare/g)??[]).length>=8)
 })
+
+// In a low sun the paint gave back up to twice the light of the wall that it mirrored, and the side of a tram turned white.
+test('lacquer brightens lamps by night and nothing while the sun is up',async()=>{
+  const {DUSK,vivid}=await import('../web/vehicles/artic/polish.js')
+  // Trams count nine tenths of the night as dark. At the hour of the lowest sun in the films the night is .106.
+  assert.ok(DUSK[0]>.91*.106*1.5&&DUSK[1]<.91)
+  assert.match(shaderOf(()=>vivid(vec3(1.6),float(.1))),/smoothstep\( 0?\.2\d*, 0?\.[78]\d*, /)
+})
