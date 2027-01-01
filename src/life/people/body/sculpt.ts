@@ -841,7 +841,15 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const knuckle=ease((out+.003)/.012)*(bump(t,.072,.013)+.77*bump(t,.11,.008))
     const pigment=shade(blend(tip&&!back&&t>.026?pad:skin,palm,inner),1-.18*knuckle)
     const crease=finger?.055*bump(t,.11,.008):0
-    const v=clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(pigment,.99-crease),bone,0,tip?.07:0)
+    // Padding sits on the back of the hand. The palm and fingers keep
+    // their grip on the rail and the inside of a pocket stays clear.
+    if(gloves){
+      const pad=.0035*ease(out/.015)*ease((t+.02)/.046)*ease((.15-t)/.064)
+      x+=side*pad*Math.cos(SPREAD)
+      y+=pad*Math.sin(SPREAD)
+    }
+    const yarn=gloves?shade(ink(look.gloves!),.78+.22*ease((t-.012)/.02)-.14*inner):undefined
+    const v=clay.vertex([x,y,z],yarn??shade(pigment,.99-crease),bone,0,tip?.07:0)
     // Let the highlight flow across the webs into each finger.
     if(tip?t<(thumb?.053:.104):t>.058){
       const normal=Math.tanh((out+.004)/.007)
