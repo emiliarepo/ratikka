@@ -28,10 +28,13 @@ function scalp(h:number,a:number,width:number,lift:number):XYZ{
 }
 
 /** Bring the lower occiput into the nape, rounding the turn behind the ears. */
-export function napeDepth(y:number,z:number,grown:number){
+export function napeDepth(y:number,z:number,grown:number,cropped:boolean){
   // The child's skull stays round. Fit the hair and the scalp to the same slope.
   const taper=Math.min(1,Math.max(0,(.139-y)/.078))
-  return z*(1-grown*ease(z/.074)*(.078+.212*taper)*ease((.226-y)/.063))
+  // Carry the slope into the crown on short cuts. The hair and the
+  // skull beneath it must turn in together above the collar.
+  const back=cropped?.011*ease((y-.069)/.067)*ease((.236-y)/.051):0
+  return z-grown*ease(z/.074)*(z*(.078+.212*taper)*ease((.226-y)/.063)+back)
 }
 
 const crown:Skin=[bones.head,bones.neck,0]
@@ -71,8 +74,9 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const line=(thin?199:high?189:tied?180:buzz?174:part?177:curly?159:176)+corners*temple+6*(face.brow-.5)
     // A short sideburn runs down in front of the ear. The hairline
     // turns back above the ear and falls away behind the lobe.
-    const ear=tied?103+28*bump(r,1.53,.28):taper?112+22*bump(r,1.53,.21)-17*bump(r,1.27,.082):93+38*bump(r,1.55,.183)
-    const nape=(fade?70:tied?75+11*bump(r,1.94,.39):64)+4*face.round+(taper?10:-5)*bump(r,2.08,.38)
+    const ear=tied?103+28*bump(r,1.53,.28):taper?101+(capped?31:36)*bump(r,1.54,.24)-17*bump(r,1.24,.105):93+38*bump(r,1.55,.183)
+    const nape=taper?(fade?64:58)+17*bump(r,1.96,.29)+6*bump(r,2.43,.31)+4*face.round:
+      (tied?75+11*bump(r,1.94,.39):64)+4*face.round-5*bump(r,2.08,.38)
     const hem=lerp(lerp(ear,line,front),nape,back)+wave*(back?.47:taper?1.32:2.35)-6*bump(a,-.21,.43)+4*bump(a,.28,.18)
     const split=bump(a*dir,.49,.14)*front
     const comb=tied?0:((part?.63:.26)*dir*front+Math.sign(a)*.147*bump(r,1.46,.63))*Math.sin(Math.PI*v)
@@ -84,13 +88,16 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     // scalp inside the cap, leaving the full width just above the ear.
     const h=capped?lerp(171,Math.min(hem,166),level):bald?lerp(192-39*ease((2.02-r)/.85),hem,v):lerp(227,hem,level**1.68)
     const top=taper?ease((h-148)/53):ease((h-136)/67),end=ease((v-.7)/.3)
-    const cut=bald?6:thin?6:high?8:buzz?5:hair==='undercut'?3.4+24*top:
-      tied?7.5:curly?(coils?32:22):part?4+19*top:2.9+9*top
+    // A side part and a longer forelock gain height only above the
+    // forehead. Behind the part their length falls off towards the ear.
+    const forelock=top*ease(.43+.83*Math.cos(a)*(.18+.82*ease((227-h)/34)))
+    const cut=bald?6:thin?6:high?7:buzz?3+3.2*bump(r,.87,.36):hair==='undercut'?3+26*forelock:
+      tied?7.5:curly?(coils?32:22):part?4+18*forelock:3+10*forelock
     const curl=curly?2.5*Math.sin(i*2.7+j*1.9)+2*Math.cos(i*1.7-j*2.4):0
     const roll=hair==='undercut'?front*15*bump(v,.47,.29)*bump(a*dir,-.38,.83):
       part?front*(9*bump(a*dir,-.24,.89)-7*split)*Math.sin(Math.PI*v):
       hair==='short'?front*(10*bump(a*dir,-.32,.81)-4*split)*bump(v,.53,.34):0
-    const behind=tied?3*back:taper?back*(1.9+1.6*top):back*2.4+shortBack*5.2*bump(h,87,18)
+    const behind=tied?3*back:taper?back*1.6:back*2.4+shortBack*5.2*bump(h,87,18)
     // A close cut gets shorter all the way from the ridge of the
     // skull to the ear. Keep the weight at the front of a side part.
     const shortSide=taper&&!capped?ease((r-.64)/.81):0
@@ -102,7 +109,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     // The short hairs above the ear lie against the skin. Gradually
     // flatten the last two rings before they join the nape.
     const earFade=tied?ease((r-.91)/.52)*(1-back)*ease((hem+37-h)/37):0
-    const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(tied?2.4:taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
+    const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(tied?2.4:taper?3.2:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
     // The centre of the nape slopes back more steeply than the sides.
     const inset=tied?2+1.6*ease((r-2.46)/.6):0
     const flatten=tied?3.1*earFade+lerp(2.7,inset,napeFade**2)*napeFade:0
@@ -117,7 +124,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
     const insetBack=crop*ease((z-.025)/.048)*ease((y-.058)/.033)
     const p:XYZ=[x*(1+(tied?.009:.061)*around-(tied?.024:.115)*napeFade**3-.038*fadeOut),
-      y+(j===9?.006:0),curly||bald?z:napeDepth(y,z,grown)-.004*insetBack]
+      y+(j===9?.006:0),curly||bald?z:napeDepth(y,z,grown,taper)-.004*insetBack]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
@@ -182,7 +189,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
       clay.face(a,b,c);clay.face(b,d,c);clay.face(c,d,e)
     }
     if(capped)return
-    const lift=coils?33:curly?23:part||hair==='undercut'?24:tied||thin||buzz?6:high?9:12
+    const lift=coils?33:curly?23:part?11:hair==='undercut'?13:buzz?4:tied||thin?6:8
     clay.lid(rows[0],hairPoint(look,[0,.229+lift*.001,.004]),colour,crown,true)
   }
 }
