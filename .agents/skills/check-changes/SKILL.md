@@ -108,6 +108,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
 | A phone picture check waits forever on the title screen | Use `qa.regional_rooms.open_stage` for a live city before choosing a journey. Run `qa.webgpu_drive --phone` and `qa.rock --mobile` to cover both phone and touch-only contexts. |
 | A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
+| A post stands on the airport escalator or a walker passes through a guide rail | `tests/station-access.test.mts` checks both lanes, the walls beside the shaft, the ceiling above the lift and each gap at both Aviapolis entrances. |
 | Walkers can cut through a handrail at the last stair | `tests/station-access.test.mts` crosses both sides of the stairs at Pohjois-Haaga, takes both flights up and down and turns on each landing. |
 | The glass around a lift can cover an open doorway | `tests/station-access.test.mts` looks both ways through each railway lift doorway for fixed panes at chest height. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
@@ -238,6 +239,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Glass railings stop walkers and leave the way onto a landing open | `tests/coast-stations.test.mts` checks both sides of a stair opening, the way through it and the path below. |
 | The steel frames of covered coast line stairs stop walkers and leave room between the legs | `tests/station-access.test.mts` checks the uprights and the passages under the steps at Leppävaara and Pitäjänmäki. |
 | The railings and walls in west Vantaa stop walkers, and a lamp or bank wall stays out of the way | `tests/west-vantaa.test.mts` checks the rails, passage walls, open turn and lift approach. `tests/ring-ways.test.mts` fits the map to a stair and a ramp while keeping the street above. |
+| A warning line crossed the stairs at Martinlaakso and the join between two platform sections at Pasila | `tests/pasila-edges.test.mts` checks both sides of the stair opening and the four trackside lines where Pasilansilta meets the railway. |
 | Main line stair and ramp walls, shelter rails and posts stop walkers while the landings stay open | `tests/ring-ways.test.mts` walks across the sides and past their ends at Tikkurila, Puistola, Hiekkaharju and Tapanila. |
 | A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
 | The eight Compass sign rods meet the mesh or beam without piercing it | `tests/metro-hangers.test.mts` checks both qualities to within a millimetre |
@@ -271,6 +273,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A driver cannot enter a crossing before its exit loads | `tests/one-network.test.mts` checks that the car waits outside, then clears the tracks |
 | Drivers must keep using the middle lane where a main road widens | `tests/region-traffic.test.mts` follows cars from both approach lanes into three lanes |
 | Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
+| The view from an I train could fail as it left Pasila on Ultra | `tests/gpu-shadow-pass.test.mts` draws a platform print into the roof map. Its mask has to be read without sampling that same depth texture. Recheck the cab 65 m beyond the stop and the bicycle lane in the north underpass. |
 | A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |
 | Looking down through a bin or bollard shows the pavement | `tests/street.test.mts` checks the tops on steps 2 and 5 and the opening under the rain cap. `tests/pysakki.test.mts` checks the feet of both kinds of shelter. |
 | Street detail arrives without screen dots | `tests/streaming.test.mts` checks both directions over a solid street and a late shader. Check the bins from line 12 and a bicycle on foot during the change |
@@ -302,6 +305,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Emptying a builder's list with `length=0` keeps its room in Safari | Give its owner a new list, or empty a shared one with `spend` from `src/render/panels.ts`. `tests/spend.test.mjs` runs it in Safari's script engine on a Mac. |
 | A new three.js makes every list on the page slow in Safari | `scripts/vendor.mts` stops when it no longer finds the numbered getters it moves, and `tests/fast-lists.test.mjs` loads our copy in Safari's script engine on a Mac. |
 | A footbridge sinks into the pavement at its lower end | `tests/coast-stations.test.mts` checks the street height beyond ramps as well as stairs. `qa.coast_walk` checks for ground across the width of the floor. |
+| A bridge rail blocks a lift or a concrete wall crosses the stairs | `tests/north-vantaa.test.mts` checks the rails and each gap. `tests/station-access.test.mts` checks the width of the Ilmala stairs and the abutment on both sides. |
 | A closed service bridge ends in mid-air at a station | `tests/test_bridge_stairs.py` checks both ends against nearby tracks. `tests/railings.test.mts` checks the roof and foot, the locked deck and an ordinary open bridge. |
 | A path grazing a tunnel wall opens a doorway into a bank | `tests/test_jokeri_exits.py` checks a path ending at the lining, a glancing crossing, a turn into a stair and a stair along the wall. |
 | Paving covers the stairs although the walk succeeds | `tests/ring-ways.test.mts` checks the fitted ground across both Huopalahti flights and between them. The station ground test checks for gaps at the top and retaining edges inside the turn. |

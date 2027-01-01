@@ -394,6 +394,12 @@ green waiting boxes below. The frames go on without glass to the eastern
 stair. The footbridge is a glazed truss with a green ceiling, the stairs
 have slatted sides, and green glass towers hold the lifts.
 
+At Vantaankoski and Leinelä, walk along both sides of each bridge.
+The rail stops at the stairs. The separate street lift on the western
+bridge at Leinelä also has an opening. At Vehkala the glass beside the
+two stairwells ends at the lift shafts. The exit boards above the stairs
+give each street name in Finnish and Swedish.
+
 ### Kivistö
 
 The July 2026 sheet places track 1 to the northwest of the island
@@ -471,7 +477,18 @@ and heights are judged from the photographs. On a phone the station costs about
 18,000 more triangles than before and the same time for a frame.
 
 Two mapped platforms often share one island. `joinIslands` leaves out the kerb
-and the yellow line wherever the next platform goes on within 0.35 m.
+and the yellow line wherever the next platform goes on within 0.35 m. For the
+remaining edges, [`plainSides`](../src/town/track/platform.ts) checks for a
+parallel track before painting the warning line. At Pasila the railway and
+Pasilansilta draw different parts of the same platforms. Check both sides
+of the join 98 m north of the bridge. At Martinlaakso, face the stairs to
+the buses. The line should run along each track and leave the turn to the
+stairs and the lift clear.
+
+For the bicycle lane and signs in Pasila's northern passage, check the
+I train cab 65 m beyond the stop on Ultra. The roof pass needs only the
+cutout from each print. Shading the wet paint there would read the same
+depth texture the pass is writing.
 
 The [access plan](../src/stations/rail/airport-plan.ts) follows OpenStreetMap in the
 local EPSG:3879 frame. At Aviapolis, ways 462123857 and 462128913 trace the
@@ -489,6 +506,15 @@ The terminal link follows way 1006424521 through the travel centre to door
 9310842905. Two bounded openings in shell `br18943528` preserve the terminal
 above the passage. Recheck the shell hash on tile `5_-86` after refreshing
 the regional source.
+
+At the bend above the escalators, the crossbeam spans the open well.
+The posts stand outside it. The glass continues to the outer corner
+behind the lift and meets both sides of the escalator shaft. From the
+steps, look up at the ceiling over the lift. Check both lanes from the
+terminal side and try walking through the glass beside the shaft and
+on each side of the terminal door.
+At both Aviapolis entrances, check the three gaps between the steel
+guides from the street and again from the escalators.
 
 On 24 December 2026 Lentoasema was rebuilt from the PES photographs and from
 [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Helsinki-Vantaa_Airport_railway_station)
@@ -580,6 +606,11 @@ The [exit check](#can-passengers-get-out) covers both ends and both cars.
 The onward pavement and bus connections still need checking.
 
 ### Ilmala access on the regional city
+
+The lower flight from tracks 3 and 4 passes through the abutment
+of bridge w1578063477. The bridge and stair share the plan of
+w724036619 so the opening follows the width and grade of the steps.
+Check the foot of the stairs from Ilmalanrinne in both directions.
 
 The February 2026 HSL plan above and the [station survey, pages 5 and 12](https://www.doria.fi/bitstream/handle/10024/186064/Liite_05_Ilmala.pdf?sequence=6) show the platform shelter and shared lift. The two street levels open toward the northwest, with tracks 3–4 on the opposite side in this model. Four stairs lead out, as in the survey: two at the lift, one at each end. The northern one (way 28520542, 69 steps) climbs in a tower to the pavement of Hakamäentie. Its two flights stand side by side in the opposite order to OSM, because the bridge in the map leaves the pavement open on that side. Braced steel frames with dark mesh and glass roofs stand over the stairs, grey setts and white slabs cover the platform, and there is no yellow line. Door orientation and the lower landing bypass are estimates. The southeast footbridge (way 1443966365) is level with Televisiokatu in the east. In the west it turns north and runs down beside the tracks as way 23309343, to the path at 23.9 m. Its heights are fitted between those two ends. Ilmalanrinne passes under Hakamäentie in an opening cut into the terrain, with a footway that climbs to the lower door of the lift.
 
