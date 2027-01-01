@@ -412,11 +412,11 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     for(let side=-1;side<=1;side+=2){
       putLamp(x,y,z,yaw,pitch,dir,lean,s,c,turn,side,w,l,h,sx,sy,ink)
       if(side!==signal&&signal!==HAZARD)continue
-      // The indicator is the outer end of a wide lamp, and the foot of a tall one.
+      // The indicator is the outer end of a wide lamp, and the foot of a tall one. None is under 5 cm high, or the day would hide it.
       const out=wide>.6?.3*wide*.36:0
       putLamp(x,y,z,yaw,pitch,dir,lean,s,c,turn,side,
         w+out*Math.cos(turn)+.02*Math.sin(turn),l-out*Math.sin(turn)+.02*Math.cos(turn),
-        out?h:h-.17*high*.3,out?wide*.4:wide*1.1,out?Math.max(high*1.2,.5):high*.36,amber)
+        out?h:h-.17*high*.3,out?wide*.4:wide*1.1,out?Math.max(high*1.2,.5):Math.max(high*.36,.3),amber)
     }
   }
   /** The third brake light of a car, over its rear window. */
@@ -460,7 +460,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       car.bob=bob
       const shone=headlit(night),litLens=T.MathUtils.smoothstep(shone,.04,.45)
       const amberAt=a.signal?blinker(now*1.5+(h&15)/16,bulb):0,signal=amberAt>.02?a.signal!:0,stop=state?.stop??(a.braking?1:0)
-      amber.setHex(0xff9a1c).multiplyScalar(amberAt)
+      amber.setHex(0xff9a1c).multiplyScalar(3*amberAt)
       const best=close&&type==='car'?sculpt(shape,h,close,a.d):undefined
       if(best){
         lenses[0]=lenses[1]=litLens;lenses[2]=stop;lenses[3]=a.signal===HAZARD?HAZARD+amberAt:signal*amberAt

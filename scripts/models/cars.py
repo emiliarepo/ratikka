@@ -382,7 +382,7 @@ class Car:
             self.panel(s.wall, pane, 'gloss', holes=[[(p+((C+end_u)/2-p)*.05, v+(1.45-v)*.06) for p, v in pane]], out=-.002, bevel=0, depth=0, bends=lines)
             self.panel(s.wall, [(p+((C+end_u)/2-p)*.04, v+(1.45-v)*.05) for p, v in pane], 'glass', out=-.003, bevel=0, depth=0, bends=lines, into=self.glass)
         for half in halves if not self.van else ():
-            over = self.wrap(lid)
+            over, _ = self.wrap(lid)
             twins = [over, [(2*end_u-p, v) for p, v in reversed(over)]] if over else []
             self.panel(s.lower, half, holes=[well, *twins], **self.net(half, [ledge_rear+.06, ledge_rear+.12, ledge_rear+.2, ledge_rear+.3, *rim_rows(end_u)], end_u), both=self.van, flush=True)
         if not self.van:
@@ -502,10 +502,11 @@ class Car:
         """The rest of the tail lamp, on the tailgate."""
         kind = self.style['face']
         if kind not in WRAPS:
-            return None
+            return None, None
         _, _, _, y, shape = self.tail_lamp(lid)
         a, high, low = lid+.012, shape[-1][1], shape[-1][2]
-        return ring_of(((0, high, low), (.55, high*.95, low*.95), (1, high*.6, low*.25)), a, a+WRAPS[kind], y)
+        rest = (0, high, low), (.55, high*.95, low*.95), (1, high*.6, low*.25)
+        return ring_of(rest, a, a+WRAPS[kind], y), rest
 
     def hollow(self, skin, ring, depth, material, into, floor=None, both=True):
         """The walls behind an opening, and its floor."""
@@ -624,23 +625,27 @@ class Car:
             for rows, name in (([inset(.2, .02), inset(.24, .008), inset(.4, .008), inset(.44, .02)], 'glow'),):
                 o = sheet(rows, name, round_=True)
                 self.body.extend([o, mirrored(o)])
+        # The indicator has an amber lens of its own. Behind red glass it would be lost by day.
         if self.old or self.van:
             for row in ((.12, .88, .7, .92, 'glow'), (.12, .88, .06, .3, 'glow')):
                 bar(*row)
-            # The indicator has an amber lens of its own. Behind red glass it would be lost by day.
             bar(.05, .95, .34, .67, 'amber', -.003)
         else:
             area = sum(p[0]*q[1]-q[0]*p[1] for p, q in zip(ring, ring[1:]+ring[:1]))
             loop(ring if area > 0 else ring[::-1])
             if not near:
                 bar(.12, .9, .72, .9, 'glow')
-            bar(.42, .9, .4, .66, 'amber')
-            over = self.wrap(b+.012)
+            bar(.42, .95, .3, .72, 'amber', -.003)
+            over, rest = self.wrap(b+.012)
             if over:
                 self.hollow(s.lower, over, .022, 'red', self.body)
                 self.panel(s.lower, over, 'red-glass', out=-.001, bevel=0, depth=0, into=self.glass)
                 area = sum(p[0]*q[1]-q[0]*p[1] for p, q in zip(over, over[1:]+over[:1]))
                 loop(over if area > 0 else over[::-1])
+                # Whoever comes from behind sees only this part, so the amber goes on over it.
+                rows = [[self.sunk(s.lower, b+.024+WRAPS[kind]*t, y+between(rest, t, k), -.003) for t in span(.05, .9, .2)] for k in (.3, .72)]
+                o = sheet(rows, 'amber')
+                self.body += [o, mirrored(o)]
         if not self.old:
             # A reflector low at each corner.
             v = s.clear+(.27 if self.van or self.clad else .17)
