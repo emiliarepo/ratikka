@@ -41,7 +41,8 @@ CUT = [
 
 # Shots that are shown closer than they were filmed: share of the width, and where it begins from the left and from the top.
 # In the side windows of this cab the sunlit crowns pass as 4.5 flashes a second.
-CLOSER = {'5b-2': (.78125, .109, .157)}
+# In front of the tram in the storm the deep snow ends in a straight step, a fault of the game, and it stays below the picture.
+CLOSER = {'5b-2': (.78125, .109, .157), '6c-3': (.66, .3, 0)}
 
 # Plain words on one cut: a mode of travel, or the station. The dead stop, the countdown and midnight have none.
 WORDS = {448: 'Tram', 560: 'Tram', 672: 'Light rail', 784: 'Light rail', 896: 'Metro', 1008: 'Metro', 1120: 'Commuter train', 1232: 'Commuter train',
