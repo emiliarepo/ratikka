@@ -12,6 +12,8 @@ export const WIDE=64,HIGH=16
 export const GAPS=[2.5,10] as const
 /** Each grid keeps six layers, and each layer repeats its top and bottom row on the other side. */
 export const LAYER=HIGH+2,LAYERS=12
+/** Row where the light of shops begins, see `shop-air.ts`. */
+export const SHOPS_FROM=LAYER*LAYERS
 
 /** The light that comes from all around, held at points in the air: how much sky they see, and what the ground and the walls
  * send back. Each point keeps six colours, one for each way that a surface can face. The materials read it in place of an
@@ -20,15 +22,20 @@ export const LAYER=HIGH+2,LAYERS=12
  * A point keeps its place in the grid for as long as it is in reach, and the grid wraps around. So nothing moves when the
  * eye does: points that fall behind make room for new ones ahead. */
 export class Surroundings {
-  readonly grid=new Grid(WIDE,LAYER*LAYERS,WIDE)
+  readonly grid
   /** How far this light replaces the even light, from 0 to 1. */
   readonly share=number()
   /** Is the near grid in use? */
   readonly fine=number()
   /** The lowest corner of each grid, counted in its own points. */
   readonly corners=[triple(),triple()] as const
-  private readonly map=texture3D(this.grid as unknown as Data3DTexture) as unknown as {sample(at:V3):{level(l:F):V4}}
-  constructor(){
+  private readonly map:{sample(at:V3):{level(l:F):V4}}
+  /** All rows of the grid, with so many `spare` ones. */
+  readonly rows
+  constructor(spare=0){
+    this.rows=SHOPS_FROM+spare
+    this.grid=new Grid(WIDE,this.rows,WIDE)
+    this.map=texture3D(this.grid as unknown as Data3DTexture) as unknown as typeof this.map
     Object.assign(this.grid,{name:'Surroundings',type:HalfFloatType,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false,
       minFilter:LinearFilter,magFilter:LinearFilter,wrapS:RepeatWrapping,wrapR:RepeatWrapping})
   }
@@ -40,7 +47,7 @@ export class Surroundings {
       const inside=min(edge.x,min(edge.y.add(2),edge.z)).toVar(),use=inside.greaterThan(.5).and(sum.w.lessThan(.999))
       If(k?use:use.and(this.fine.greaterThan(.5)),()=>{
         const y=clamp(g.y,corner.y.add(.5),corner.y.add(HIGH-.5)).toVar(),row=y.sub(floor(y.div(HIGH)).mul(HIGH)).add(1).toVar()
-        const face=(v:F,first:number)=>this.map.sample(vec3(g.x.div(WIDE),row.add(select(v.lessThan(0),first+1,first).add(k*6).mul(LAYER)).div(LAYER*LAYERS),g.z.div(WIDE))).level(float(0))
+        const face=(v:F,first:number)=>this.map.sample(vec3(g.x.div(WIDE),row.add(select(v.lessThan(0),first+1,first).add(k*6).mul(LAYER)).div(this.rows),g.z.div(WIDE))).level(float(0))
         const own=face(n.x,0).mul(share.x).add(face(n.y,2).mul(share.y)).add(face(n.z,4).mul(share.z)).toVar()
         // Points inside walls hold nothing, so weigh by those that are free.
         const sure=smoothstep(.02,.25,own.w).mul(smoothstep(.5,k?2:5,inside)).mul(sum.w.oneMinus()).toVar()

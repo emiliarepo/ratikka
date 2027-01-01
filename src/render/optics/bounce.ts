@@ -106,7 +106,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return share
   }
   const lamplit=(p:V3,n:V3)=>{
-    const sum=vec3(0).toVar()
+    const sum=vec3(0).toVar(),air=lamps?.air,share=air?.share(p).toVar()
     lamps?.around(p,(place,light,size)=>{
       const pane=light.w.greaterThan(WINDOW)
       // Trams and cars pass faster than the points can follow, and would leave a trail.
@@ -117,10 +117,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,left,light.w))})
         sent.mulAssign(max(0,dot(n,l)))
         // The paving before a shop throws its light back at the wall around the window.
-        if(initialLevel.passes===3)If(pane,()=>{sent.assign(Lamplight.fromPane(place,light.w.sub(4+WINDOW),size(),p,n))})
+        if(initialLevel.passes===3)If(pane,()=>{sent.assign(Lamplight.fromPane(place,light.w.sub(4+WINDOW),size(),p,n,share))})
         sum.addAssign(light.rgb.mul(sent))
       })
     })
+    if(air&&share)If(share.greaterThan(0),()=>{sum.addAssign(air.at(p,n).mul(share))})
     // A spot right by a lamp must not outshine the whole street. On Ultra the lit foot of a wall lights the road before it, as it is all that a shadow there gets.
     return sum.div(max(sum.r,max(sum.g,sum.b)).mul(initialLevel.passes===3?.2:.5).add(1))
   }
