@@ -21,6 +21,7 @@ import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {drawnKey,keepMarks,outputMode} from './marks.js'
 import {also,editionOf} from './nodes.js'
+import {sameOrder,type Books as SharedBlocks} from './same-order.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
@@ -760,6 +761,7 @@ export class Display extends WebGPURenderer {
     if(!backend.gl)this.idlePictures=new IdlePictures(this as unknown as Pictures,lowMemory?15:30,materials=>{
       for(const m of materials)matEpoch.set(m,(matEpoch.get(m)??0)+1)
     })
+    sameOrder((this as unknown as {_bindings:SharedBlocks})._bindings)
     const pictures=this.idlePictures
     if(pictures&&lowMemory)this.sheets=new Sheets({
       holds:map=>this.holds(map),
