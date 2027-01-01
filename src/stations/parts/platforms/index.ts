@@ -27,7 +27,8 @@ import {adverts} from '../adverts/index.js'
 import {curvedSeats,drinksMachine} from './belongings.js'
 import {dressLast,enamelled,rawConcrete,trodden} from './surfaces.js'
 import {cutOpening,outside} from '../../../render/gpu/openings.js'
-import {Batch,finishEach,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
+import {followHall} from './traced-hall.js'
+import {Batch,finishEach,followLight,kamppiWestEnd,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
 import {opening as espoonlahtiOpening} from '../../metro/espoonlahti/plan.js'
 import {opening as kivenlahtiOpening} from '../../metro/kivenlahti/plan.js'
 import {soukkaOpenings} from '../../metro/soukka/plan.js'
@@ -65,6 +66,7 @@ const DEEP=8
 const ultra=initialLevel.passes===3
 const steel=0x9ca3a6,black=0x282d33,white=0xfff7e6
 
+const insideOf=(station:Station,opening?:Plane[][])=>opening?mappedInteriors.get(station.id):undefined
 function* build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
   const mappedBank=opening!==undefined
   const group=new Group()
@@ -72,6 +74,9 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
   group.userData.stationId=station.id
   const {frame}=stationRoom(station)
   const {world,half,length,local,centre}=frame
+  // The light of Kamppi is traced on Ultra. The others have it painted on.
+  const followed=ultra&&insideOf(station,opening)===kamppi
+  if(followed)followLight(world)
   const hall=profile,island=profile.island,corten=island==='corten'
   const grid=profile.ceilingStyle==='grid',blue=profile.pierStyle==='blue-pier'
   const harbour=profile.ceilingStyle==='harbour-vault',narrow=profile.vaultStyle==='narrow-barrel'
@@ -82,8 +87,8 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
   const {face:sign,left,right,eastbound,westbound,diagram,ribbon,combined}=boards
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
-  const rock=new Batch(world,maps.stone),tiles=kurvi?Batch.platformFloor(world,maps.stone,undefined,{tiles:[8,8],polish:.62}):Batch.platformFloor(world,maps.floor)
-  const dots=new Batch(world,maps.tactile),enamel=ultra&&kurvi?new Batch(world,maps.stone):undefined,panes=ultra&&kurvi?new Batch(world):undefined,papers=ultra&&kurvi?adverts(world,station.id):undefined
+  const rock=new Batch(world,maps.stone).ofRoom(),tiles=kurvi?Batch.platformFloor(world,maps.stone,undefined,{tiles:[8,8],polish:.62}):Batch.platformFloor(world,maps.floor)
+  const dots=new Batch(world,maps.tactile).ofRoom(),enamel=ultra&&kurvi?new Batch(world,maps.stone):undefined,panes=ultra&&kurvi?new Batch(world):undefined,papers=ultra&&kurvi?adverts(world,station.id):undefined
   const aaltoGlass=corten&&(nativeAaltoA||nativeAaltoB)?new Batch(world):undefined
   const aaltoBoards=aaltoGlass?endSigns(station):undefined
   const box=solid.box.bind(solid)
@@ -101,7 +106,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     solid.quad(a,b,c,d,white,[1.9,1.9,1.9,1.9])
   }
 
-  const interior=mappedBank?mappedInteriors.get(station.id):undefined
+  const interior=insideOf(station,opening)
   if(interior)return yield* finish(yield* interior({
     station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,opening,
   }))
@@ -650,6 +655,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     const bright=island&&island!=='sea'&&island!=='ice'
     const lamps=yield* platformLightSteps(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile,!harbour&&profile.pierStyle!=='blue-pier'&&(!island||bright)&&{half:half(length/2)})
     if(lamps)dispose.push(lamps)
+    if(followed)dispose.push(followHall(group,frame,kamppiWestEnd))
     if(opening?.length){
       const materials=new Set<Material>(),keep=outside(opening)
       for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)

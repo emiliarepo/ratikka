@@ -383,9 +383,11 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
 
   let times=0,jumps=0
   const gathering=new Gathering()
-  /** `by` is the share of traced light in the street, and `housed` that in rooms. Their lamps burn by night too. */
+  /** `by` is the share of traced light in the street, and `housed` that in rooms. Their lamps burn by night too. What is left of `housed` goes to the stations deep below. */
   function update(place:Vector3,by:number,housed:number){
-    rooms.update(place)
+    const deep=housed<.5
+    if(deep)housed=1-housed*2
+    rooms.update(place,deep)
     const {near,inside}=rooms.nearness(place)
     housed*=near
     const rounds=gathering.picture(place,by>0||housed>0,rays.state.houses>0&&!rays.state.bare)
@@ -395,7 +397,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
     eyeInRoom.value=roomShare.value*inside
     planted.value=by&&rays.state.houses&&!rays.state.bare?1:0
     if(!by&&!housed||bounce.waiting())return
-    rays.follow(place)
+    rays.follow(place,deep)
     eye.value.copy(place)
     walled.value=rays.state.walled?1:0
     if(!rays.state.houses)return

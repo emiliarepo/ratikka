@@ -28,7 +28,7 @@ const stripInk=(hex:number)=>{
   const delta=ink.sub(vec3(...new Color(hex).toArray()))
   return dot(delta,delta).lessThan(1e-10)
 }
-const ribbon=varying(stripInk(bandRed).or(stripInk(bandWhite)).select(1,0))
+export const ribbon=varying(stripInk(bandRed).or(stripInk(bandWhite)).select(1,0))
 export const litFascia=(shell:Node<'vec3'>)=>mix(shell,painted,ribbon)
 
 export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture){
