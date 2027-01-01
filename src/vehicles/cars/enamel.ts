@@ -79,12 +79,12 @@ function enamelled(use:Use){
     way.assign(normalGeometry)
     marks.assign(code)
     if(use==='driving'){
-      // Headlamps, tail lamps, brakes, and the side that signals: -1 is left, 1 is right, and between them its lamp glows or grows dark.
-      const lit=attribute<'vec4'>('lit','vec4'),side=max(0,lit.w.mul(positionGeometry.x.sign()))
+      // Headlamps, tail lamps, brakes, and the side that signals: -1 is left, 1 is right, and between them its lamp glows or grows dark. From 2 on both flash.
+      const lit=attribute<'vec4'>('lit','vec4'),side=select(lit.w.greaterThan(1.5),lit.w.sub(2),max(0,lit.w.mul(positionGeometry.x.sign())))
       shine.assign(vec3(1,.94,.82).mul(is(KIND.headlamp)).mul(lit.x.mul(14))
         .add(vec3(.86,.93,1).mul(is(KIND.daylight)).mul(lit.x.mul(7).add(1.5)))
         .add(vec3(1,.05,.025).mul(is(KIND.tail)).mul(lit.y.mul(2.6).add(lit.z.mul(6))))
-        .add(vec3(1,.36,.02).mul(is(KIND.amber)).mul(side).mul(5)))
+        .add(vec3(1,.36,.02).mul(is(KIND.amber)).mul(side).mul(14)))
     }else shine.assign(vec3(0))
     instanceColor.assign(vec3(1))
     return positionLocal

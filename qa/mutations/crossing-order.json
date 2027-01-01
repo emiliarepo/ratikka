@@ -34,7 +34,7 @@
   {
     "name": "a driver waits for room in the queue that needs the driver's own lane",
     "file": "life/traffic/flow/index.js",
-    "from": "via < 0 && last >= 0 && turns.length && this.trapped(i, last)",
+    "from": "via < 0 && last >= 0 && turns.length && (this.inTheWay(i) || this.trapped(i, last))",
     "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a driver takes an exit before the crossing leads back into the queue behind"
@@ -382,5 +382,21 @@
     "to": "room[i] = 0",
     "check": "tests/one-network.test.mjs",
     "fails": "a queue stays off an oncoming tram’s track until the whole vehicle can leave"
+  },
+  {
+    "name": "a driver in front of a tram waits for a queue although another way is free",
+    "file": "life/traffic/flow/index.js",
+    "from": "(this.inTheWay(i) || this.trapped(i, last))",
+    "to": "this.trapped(i, last)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver in front of a tram takes the side street when the way ahead is full"
+  },
+  {
+    "name": "a driver in front of a tram waits before a short street",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.zones[b].length && this.inTheWay(i) ? 0 : 40",
+    "to": "40",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver in front of a tram takes the side street when the way ahead is full"
   }
 ]

@@ -3,7 +3,7 @@ import {footprint,type Batch} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
 import {modelled} from '../../render/models.js'
 
-import {coachGlass,coachwork,coachworks,parkedLook,sculptOf,shapeOf,sizesOf} from '../../vehicles/cars/coachwork.js'
+import {coachGlass,coachwork,coachworks,shapeOf,sizesOf} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
 import {register} from '../../vehicles/cars/plates.js'
 import {blanket,blanketSnow} from '../../vehicles/cars/blanket.js'
@@ -11,18 +11,12 @@ import {paintwork,roofSnow,windscreen} from '../../vehicles/cars/paintwork.js'
 import {cleared} from '../../render/winter-day.js'
 import {enamel,pane,snowCap} from '../../vehicles/cars/enamel.js'
 import {FINEST,LINGER,sculpted,sculptsComing} from '../../vehicles/cars/sculpted.js'
-import {localSurface,type Tile} from '../ground/spatial.js'
+import type {Tile} from '../ground/spatial.js'
+import {carInBay} from './bay.js'
 
 // Cars that stand at the kerb all day. The yaw of the city data points along the street.
 const kit:{round:T.BufferGeometry[];light:T.BufferGeometry[];panes:T.BufferGeometry[];snow:T.BufferGeometry[]}={round:[],light:[],panes:[],snow:[]}
 let windows:ReturnType<typeof windscreen>|undefined,snow:ReturnType<typeof blanketSnow>|undefined
-const hash=(id:string|number)=>{
-  let h=0
-  for(const c of String(id))h=(Math.imul(h,31)+c.charCodeAt(0))>>>0
-  h=Math.imul(h^h>>>15,0x45d9f3b)>>>0
-  h=Math.imul(h^h>>>16,0x45d9f3b)>>>0
-  return (h^h>>>16)>>>0
-}
 
 /** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro.
  * On a phone it is as near as for those that drive. */
@@ -42,27 +36,10 @@ interface Sculpture {bodies:readonly [street:T.InstancedMesh,fine:T.InstancedMes
 export function parkedCars(tile:Tile,shade?:Batch){
   // By sculpted body, of which two share the sizes of one shape.
   const rows=new Map<number,Car[]>()
-  for(const [type,cx,y,cz,yaw,,id] of tile.props){
-    if(type!=='parked_car'||tile.emptyBays?.has(id))continue
-    const h=hash(id),look=parkedLook(cx,cz,h),shape=sculptOf(look.shape,h),{w,l,axles}=coachworks[shapeOf(shape)]
-    // Fit the turned body inside the surveyed 4.86 × 1.90 m bay.
-    // Only the distance along its centreline varies, never the offset towards the tracks.
-    const halfWidth=w+.045 // arch flare and handles
-    const spare=2.43-l-.035 // number plates
-    const turn=((h>>>16)/65535*2-1)*Math.min(.035,(.95-halfWidth)/2.43,spare/halfWidth)
-    const slide=(((h>>>8)&255)/255*2-1)*Math.min(.36,spare-halfWidth*Math.abs(turn))
-    const x=cx+Math.cos(yaw)*slide,z=cz+Math.sin(yaw)*slide
-    const tx=Math.cos(yaw+turn),tz=Math.sin(yaw+turn)
-    // Fit the body to both wheel tracks. A wall beside the bay is no slope.
-    const half=w-.11,[front,rear]=axles
-    const contact=(side:number,axle:number)=>localSurface(tile,x-tx*axle-tz*side,z-tz*axle+tx*side).y
-    const a=contact(-half,front),b=contact(half,front),c=contact(-half,rear),d=contact(half,rear)
-    const level=Math.max(Math.abs(a-y),Math.abs(b-y),Math.abs(c-y),Math.abs(d-y))>.45
-    // Old springs and full boots: no two stand quite level.
-    const grade=(level?0:(a+b-c-d)/(2*(rear-front)))+(((h>>>5)&31)/31-.5)*.005
-    const roll=(level?0:Math.atan2(b+d-a-c,4*half))+(((h>>>11)&31)/31-.5)*.009
-    const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.atan(grade),Math.atan2(-tx,-tz),roll,'YXZ'))
-      .setPosition(x,level?y:(a+b)/2+grade*front,z)
+  for(const prop of tile.props){
+    if(prop[0]!=='parked_car'||tile.emptyBays?.has(prop[6])||tile.liveBays?.has(prop[6]))continue
+    const {h,sculpt:shape,paint,x,y,z,yaw,pitch,roll}=carInBay(tile,prop),{w,l,axles}=coachworks[shapeOf(shape)],half=w-.11
+    const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')).setPosition(x,y,z)
     // On Ultra optics/bodies.ts knows what a car hides from the road.
     if(shade&&initialLevel.passes!==3){
       footprint(shade,at,w+.59,l+.66,.74)
@@ -72,7 +49,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
         footprint(shade,wheel,.35,.47,.77)
       }
     }
-    const row=rows.get(shape),car={at,color:register(new T.Color(look.paint),h,modelled()?sizesOf(shape).axles:axles),x,z,now:LIGHT}
+    const row=rows.get(shape),car={at,color:register(new T.Color(paint),h,modelled()?sizesOf(shape).axles:axles),x,z,now:LIGHT}
     if(row)row.push(car)
     else rows.set(shape,[car])
   }
