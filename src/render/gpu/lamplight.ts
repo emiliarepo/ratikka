@@ -8,7 +8,8 @@ import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple,unevenness} from './nodes.js'
 import {lightOf} from './lit.js'
-import {BLOCKS,LONG,SHADES,away as gapTo,behind,fades,gleam,past,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
+import {BLOCKS,LONG,NEAR_SHOP,SHADES,away as gapTo,behind,fades,frontOf,gleam,nearby,past,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
+import {FACE,SURE,framed,shaded,type ShopAir,type ShopList} from './shop-air.js'
 import {EVEN,HEAD,POWER,glossOf,lanternLight,over,road,softPool,streetPool} from './street-pool.js'
 import type {Surroundings} from './surroundings.js'
 
@@ -35,6 +36,10 @@ const STANDING=2
 /** Row of the trams and cars that stand before the lamps, two numbers for each, and how many there may be. */
 const SOLID=UPRIGHT+STANDING
 export const BODIES=24
+/** Where the list of the shops starts, behind those, with four to a point of the picture. */
+const SHOPS=SOLID*WIDE+2*BODIES+2
+/** From how much water on the ground to how much the film has its own mirror, and dry stone no longer shows the fronts. */
+const FILM=[.3,.6] as const
 /** Lamps that mirror in wet ground lie along the line of sight, however far off. They
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
@@ -66,8 +71,6 @@ export const underLamp=(more:V3,light:V3)=>initialLevel.compact?more:
 const NEARBY=8
 /** A window that does not tell its size. */
 const PLAIN:Pane=[1,1,1.5,1]
-/** How much of the light of a window comes from its whole face, and not from the lamps behind it. */
-const FACE=.3
 /** The ground takes only a part of all gloss, as if stones were duller than they are. This gives that back to a window, which is wide enough to show in them. */
 const GLEAM=2
 /** Added to the direction of a lamp that is a window. */
@@ -162,7 +165,9 @@ export function mirrors(dx:number,dz:number,ahead?:number){
  * square and lights itself with the few lamps in it. That holds for any view of the
  * street, also a mirror, and costs no draw. One picture holds it all: the squares
  * first, then each lamp's place and reach, and its colour. */
-export class Lamplight {
+export class Lamplight implements ShopList {
+  /** The light of shops some way off. */
+  air?:ShopAir
   readonly lit=flag()
   readonly wet=number()
   /** The same, but 0 under snow. */
@@ -176,7 +181,10 @@ export class Lamplight {
   private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?SOLID+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
   /** The list for who reads it without a shader of Three: the corner of the squares, and where the lamps and the sizes of the windows start. */
-  get list(){return {data:this.data,corner:this.corner.value,lamps:FIRST*WIDE,panes:SIZES*WIDE,lit:this.lit.value}}
+  get list(){
+    this.widen()
+    return {data:this.data,corner:this.corner.value,lamps:FIRST*WIDE,panes:SIZES*WIDE,lit:this.lit.value}
+  }
   private readonly cells=new Uint16Array(ACROSS*ACROSS*MOST)
   /** How bright each of them is at most in its square. */
   private readonly worth=new Float32Array(ACROSS*ACROSS*MOST)
@@ -193,6 +201,10 @@ export class Lamplight {
   private readonly node=texture(this.picture) as TextureNode
   private count=0
   private standing=0
+  private shops=0
+  private lowest=0
+  /** Do the shops leave out the squares whose ground takes their light from `air`? In dry weather the stones there still show their windows. */
+  private short=false
 
   constructor(){
     this.picture.minFilter=this.picture.magFilter=NearestFilter
@@ -207,7 +219,9 @@ export class Lamplight {
     this.gaps.fill(Infinity)
     this.lost.fill(Infinity)
     this.ways.fill(NONE)
-    this.count=this.standing=0
+    this.count=this.standing=this.shops=0
+    this.lowest=Infinity
+    this.short=!!this.air&&this.film.value>=FILM[1]
   }
   /** `mirrored` is the share that wet ground may show, and `ahead` is the direction of a beam, as an angle around the vertical, plus `WINDOW` for
    * a window. A lamp without one shines down. `tip` is how far the vehicle of a beam tips up. `street` is below zero for the lantern of a street, and says which way that runs, see `wayOf`. */
@@ -241,6 +255,11 @@ export class Lamplight {
       data[o+3]=Math.round((reach+wide)*16)+mirrored*.9
       // The mirrored picture shows windows by itself. Here a lit tram or shop took all eight places of a direction, and the headlights and street
       // lamps behind it lost their lines.
+      if(this.air&&reach>LONG&&SHOPS+this.shops/4<(SOLID+1)*WIDE){
+        data[SHOPS*4+this.shops++]=id
+        this.lowest=Math.min(this.lowest,y)
+        if(this.short)return this.spread(id,x,z,reach+wide,power*face*NEARBY,Math.sin(ahead-WINDOW),Math.cos(ahead-WINDOW),NEARBY,NEAR_SHOP+wide)
+      }
       return this.enter(id,x,z,reach+wide,power*face*NEARBY,ahead,0,NEARBY)
     }
     this.enter(id,x,z,reach,street?power*2:power,ahead,mirrored)
@@ -253,23 +272,24 @@ export class Lamplight {
   }
   /** Enter a lamp in the squares that its light can reach. A window that faces `u`, `v` leaves out
    * the squares behind it. A full square keeps the lamps that are brightest there, or the light would end in a line on a wall. */
-  private spread(id:number,x:number,z:number,reach:number,power:number,u=0,v=0,head=HEAD){
+  private spread(id:number,x:number,z:number,reach:number,power:number,u=0,v=0,head=HEAD,/** Around the eye it then reaches only so far, or, below zero, only further. */near=0){
     const {x:west,y:north}=this.corner.value
     const x0=Math.max(0,Math.floor((x-reach)/SIDE)-west),x1=Math.min(ACROSS-1,Math.floor((x+reach)/SIDE)-west)
     const z0=Math.max(0,Math.floor((z-reach)/SIDE)-north),z1=Math.min(ACROSS-1,Math.floor((z+reach)/SIDE)-north)
     if(x0>x1||z0>z1)return
-    const r2=reach*reach,hasDir=u!==0||v!==0
+    const r2=reach*reach,hasDir=u!==0||v!==0,{x:ex,z:ez}=this.eye.value,sure=(a:number,b:number,e:number)=>a>=e-SURE&&b<=e+SURE
     for(let i=z0;i<=z1;i++){
       const za=(i+north)*SIDE,zb=za+SIDE
       const dz=z<za?z-za:z>zb?z-zb:0,dz2=dz*dz
       if(dz2>=r2)continue
-      const row=i*ACROSS,vzMax=hasDir?Math.max((za-z)*v,(zb-z)*v):0
+      const row=i*ACROSS,around=near!==0&&sure(za,zb,ez),vzMax=hasDir?Math.max((za-z)*v,(zb-z)*v):0
       for(let j=x0;j<=x1;j++){
         // Leave out the corners that a round reach does not touch.
         const xa=(j+west)*SIDE,xb=xa+SIDE
         const dx=x<xa?x-xa:x>xb?x-xb:0
         const gap=dx*dx+dz2,left=1-gap/r2
         if(left<=0)continue
+        if(around?sure(xa,xb,ex)?gap<near*near!==near>0:near<0:near<0)continue
         if(hasDir&&Math.max((xa-x)*u,(xb-x)*u)+vzMax<0)continue
         // The road takes the light of a far shop at a slant, and a street lamp there must keep its place.
         this.keep(row+j,id,power*left*left/(gap+head)/(hasDir&&reach>LONG?1+gap/100:1))
@@ -354,8 +374,29 @@ export class Lamplight {
   }
   end(){
     this.lit.value=this.count>0
+    this.air?.place(this.eye.value,this.shops,this.lowest)
     if(!this.count)return false
-    const {cells,filled,data,ways,used,usedCount}=this
+    this.write()
+    const {data,ways}=this
+    if(initialLevel.passes===3)this.fade()
+    const wBase=CELLS*WIDE*4
+    for(let k=0;k<ways.length;k+=2)data[wBase+(k>>1)]=ways[k]+1024*ways[k+1]
+    this.picture.needsUpdate=true
+    return true
+  }
+  /** Enter the shops in the squares that they have left out, for who does not know the points in the air. */
+  private widen(){
+    if(!this.short)return
+    this.short=false
+    const {data}=this
+    for(let i=0;i<this.shops;i++){
+      const id=data[SHOPS*4+i],o=(FIRST*WIDE+id*2)*4,[wide,,face]=data.subarray((SIZES*WIDE+id)*4),turn=data[o+7]-4-WINDOW
+      this.spread(id,data[o],data[o+2],Math.floor(data[o+3])/16,Math.max(data[o+4],data[o+5],data[o+6])*face*NEARBY,Math.sin(turn),Math.cos(turn),NEARBY,-NEAR_SHOP-wide)
+    }
+    this.write()
+  }
+  private write(){
+    const {cells,filled,data,used,usedCount}=this
     // Most squares hold no lamp.
     data.fill(NONE*1025,0,CELLS*WIDE*4)
     for(let u=0;u<usedCount;u++){
@@ -364,11 +405,6 @@ export class Lamplight {
       for(;k+1<n;k+=2)data[out+(k>>1)]=cells[base+k]+1024*cells[base+k+1]
       if(k<n)data[out+(k>>1)]=cells[base+k]+1024*NONE
     }
-    if(initialLevel.passes===3)this.fade()
-    const wBase=CELLS*WIDE*4
-    for(let k=0;k<ways.length;k+=2)data[wBase+(k>>1)]=ways[k]+1024*ways[k+1]
-    this.picture.needsUpdate=true
-    return true
   }
 
   /** A lamp that is about to lose its place in some direction fades in all of them, so its line never ends at a cut. */
@@ -386,6 +422,17 @@ export class Lamplight {
   }
 
   private at(i:Node<'int'>){return this.node.load(ivec2(i.mod(WIDE),i.div(WIDE))) as unknown as V4}
+  shop(i:Node<'int'>){
+    const id=int((this.at(i.div(4).add(SHOPS)) as unknown as {element(i:Node<'int'>):F}).element(i.mod(4))).toVar(),o=id.mul(2).add(FIRST*WIDE).toVar()
+    return {place:this.at(o).toVar(),light:()=>this.at(o.add(1)).toVar(),front:(light:V4)=>frontOf(light.w.sub(4+WINDOW)),size:()=>this.at(id.add(SIZES*WIDE)).toVar()}
+  }
+  blocks(size:F){
+    const shades=floor(size.div(16)).toVar(),first=int(floor(shades.div(32))).add(UPRIGHT*WIDE).add(int(shades.mod(8))).toVar()
+    return {count:int(floor(shades.div(8)).mod(4)),block:(i:Node<'int'>)=>{
+      const row=first.add(i.mul(2)).toVar()
+      return {box:this.at(row).toVar(),own:this.at(row.add(1)).toVar()}
+    }}
+  }
   /** Run through the lamps of a list, eight to a point of the picture, that starts at `from`. The place of a lamp also says how far it
    * reaches, so ask for its light only where that arrives. */
   private each(from:Node<'int'>,most:number,use:(place:V4,light:()=>V4,size:()=>V4)=>void){
@@ -413,11 +460,12 @@ export class Lamplight {
   }
   /** Look up the lamps that may reach a place in the world. */
   around(p:V3,use:(place:V4,light:V4,size:()=>V4)=>void){this.where(p,first=>this.each(first,MOST,(place,light,size)=>use(place,light(),size)))}
-  /** The light of a window on a place `p` that faces `n`, before its colour, as `shine` works it out but without what stands in it. */
-  static fromPane(place:V4,turn:F,size:V4,p:V3,n:V3):F{
-    const front=vec2(sin(turn),cos(turn)).toVar(),delta=turned(place.xyz.sub(p),front).toVar(),facing=turned(n,front).toVar(),parts=size.w.mod(16),way=lampWay(delta,size.y,behind(parts)).toVar()
-    const left=fades(gapTo(delta,size.x),floor(place.w).div(16).sub(size.x)).toVar()
-    return select(delta.z.greaterThan(.04),seen(delta,facing,size.x,size.y).mul(FACE).mul(left.x).add(thrown(delta,facing,way,size.x,size.y,parts).mul(left.y)).mul(size.z),0)
+  /** The light of a window on a place `p` that faces `n`, before its colour, as `shine` works it out but without what stands in it. `share` says how far the points in
+   * the air stand in for shops some way off. */
+  static fromPane(place:V4,turn:F,size:V4,p:V3,n:V3,share?:F):F{
+    const front=frontOf(turn).toVar(),delta=turned(place.xyz.sub(p),front).toVar(),facing=turned(n,front).toVar(),parts=size.w.mod(16),way=lampWay(delta,size.y,behind(parts)).toVar()
+    const gap=gapTo(delta,size.x).toVar(),room=floor(place.w).div(16).sub(size.x).toVar(),left=fades(gap,room).toVar(),own=share?left.x.mul(select(room.greaterThan(LONG),mix(1,nearby(gap),share),1)):left.x
+    return select(delta.z.greaterThan(.04),seen(delta,facing,size.x,size.y).mul(FACE).mul(own).add(thrown(delta,facing,way,size.x,size.y,parts).mul(left.y)).mul(size.z),0)
   }
   /** Add the light of all lamps in reach to what the material has so far. */
   shine(builder:NodeBuilder,lights:LampsNode){
@@ -428,7 +476,7 @@ export class Lamplight {
     Fn(()=>{
       const inside=this.inside(p)
       this.where(p,first=>{
-        const before=sum.toVar()
+        const before=sum.toVar(),share=this.air?.share(p).toVar(),shows=gleams?share?smoothstep(...FILM,this.film).oneMinus().toVar():float(1):undefined
         // A lamp has a luminous face, not a single point. Widen its reflection
         // on polished metal without changing the sun or the reflected sky.
         const finish=builder.material&&'metalness' in builder.material?
@@ -480,6 +528,7 @@ export class Lamplight {
             })
           })
         }
+        const body=()=>finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
         this.each(first,MOST,(place,read,size)=>{
           if(initialLevel.passes<3)return lamp(place,read)
           const from=place.xyz.sub(p).toVar(),reach=floor(place.w).div(16).toVar()
@@ -487,27 +536,28 @@ export class Lamplight {
           If(dot(from,from).lessThan(reach.mul(reach)),()=>{
             const light=read()
             If(light.w.greaterThan(WINDOW),()=>{
-              const turn=light.w.sub(4+WINDOW),front=vec2(sin(turn),cos(turn)).toVar(),delta=turned(from,front).toVar()
+              const turn=light.w.sub(4+WINDOW),front=frontOf(turn).toVar(),delta=turned(from,front).toVar()
               // The wall around a window gets none of its light, nor does what lies behind it.
               If(delta.z.greaterThan(.04),()=>{
-                const pane=size(),gap=gapTo(delta,pane.x).toVar(),left=fades(gap,reach.sub(pane.x)).toVar()
+                const pane=size(),gap=gapTo(delta,pane.x).toVar(),shop=reach.sub(pane.x).greaterThan(LONG).toVar(),left=fades(gap,reach.sub(pane.x)).toVar()
+                const own=share?select(shop,mix(1,nearby(gap),share),1).toVar():float(1),wanted=shows?own.greaterThan(0).or(shows.greaterThan(0)):own.greaterThan(0)
                 const parts=pane.w.mod(16),way=lampWay(delta,pane.y,behind(parts)).toVar(),facing=turned(normalWorld,front).toVar()
                 // Leaves glow on both sides.
-                If(left.x.greaterThan(0).and(bool(seesThrough).or(facesWindow(delta,facing,way,pane.x))),()=>{
+                If(left.x.greaterThan(0).and(wanted).and(bool(seesThrough).or(facesWindow(delta,facing,way,pane.x))),()=>{
                   const shades=floor(pane.w.div(16)).toVar(),first=int(floor(shades.div(32))).add(UPRIGHT*WIDE).toVar(),free=float(1).toVar()
                   Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
                     const one=this.at(first.add(i)).toVar()
                     free.mulAssign(spared(way,turned(one.xyz.sub(p),front),floor(one.w).div(16),fract(one.w)))
                   })
-                  const open=float(1).toVar()
-                  Loop(int(floor(shades.div(8)).mod(4)),({i}:{i:Node<'int'>})=>{
-                    const row=first.add(int(shades.mod(8))).add(i.mul(2)).toVar(),box=this.at(row).toVar(),own=this.at(row.add(1)).toVar()
+                  const open=float(1).toVar(),{count,block}=this.blocks(pane.w)
+                  Loop(count,({i}:{i:Node<'int'>})=>{
+                    const {box,own}=block(i)
                     open.mulAssign(past(p.sub(box.xyz),from,vec3(front.y,0,front.x.negate()).mul(pane.x),pane.x,box.w,own))
                   })
                   // Somebody before a shop hides only a small part of the long glass.
-                  const around=mix(1,free,select(reach.sub(pane.x).greaterThan(LONG),.35,.85)).toVar()
+                  const around=mix(1,free,select(shop,.35,.85)).toVar()
                   const lit=(n:V3)=>{
-                    const whole=seen(delta,n,pane.x,pane.y).mul(around).mul(FACE).mul(left.x).toVar()
+                    const whole=seen(delta,n,pane.x,pane.y).mul(around).mul(FACE).mul(left.x).mul(own).toVar()
                     // Those of a shop have gone a few metres from the glass, and most places are further away.
                     If(left.y.greaterThan(0),()=>{whole.addAssign(thrown(delta,n,way,pane.x,pane.y,parts).mul(free).mul(left.y))})
                     return whole
@@ -515,20 +565,22 @@ export class Lamplight {
                   const part=lit(facing).toVar()
                   if(seesThrough)part.assign(max(part,lit(facing.negate())))
                   // An awning and the edge above the glass keep the light off the houses opposite.
-                  const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(dot(delta,delta)))).mul(.9).add(.1)
                   // The frame around the glass shades what lies right beside it.
-                  const framed=smoothstep(0,.35,delta.z.mul(inverseSqrt(gap))).mul(smoothstep(.04,.15,delta.z))
-                  const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
-                  sum.addAssign(own.mul(light.rgb).mul(pane.z.mul(open).mul(down).mul(part).mul(framed).div(Math.PI)))
+                  sum.addAssign(body().mul(light.rgb).mul(pane.z.mul(open).mul(part).mul(shaded(delta,gap)).div(Math.PI)))
                   // A lit front is wide enough to show in dry setts and slabs, stone by stone. In rain the film has its own mirror.
-                  if(gleams)If(pane.x.greaterThan(1),()=>{
+                  if(shows)If(pane.x.greaterThan(1).and(shows.greaterThan(0)),()=>{
                     const view=turned(normalize3(cameraPosition.sub(p)),front).toVar()
-                    shine.addAssign(light.rgb.mul(pane.z.mul(open).mul(around).mul(left.x).mul(framed).mul(gleam(delta,facing,view,pane.x,pane.y,roughness)).mul(FACE*GLEAM/Math.PI)))
+                    shine.addAssign(light.rgb.mul(pane.z.mul(open).mul(around).mul(left.x).mul(shows).mul(framed(delta,gap)).mul(gleam(delta,facing,view,pane.x,pane.y,roughness)).mul(FACE*GLEAM/Math.PI)))
                   })
                 })
               })
             }).Else(()=>lamp(place,()=>light))
           })
+        })
+        const {air}=this
+        if(air&&share)If(share.greaterThan(0),()=>{
+          const far=air.at(p,normalWorld)
+          sum.addAssign(body().mul(seesThrough?max(far,air.at(p,normalWorld.negate())):far).mul(share.div(Math.PI)))
         })
         if(finish){
           roughness.assign(finish.rough)
