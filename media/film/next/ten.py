@@ -562,9 +562,31 @@ FILMS += [dict(name=name, label=label, mode=METRO, film=True, hz=15, take=4, sho
     ('sea-metro', 'The Metro over the sound', 1285, 8.8, {}), ('ice-metro', 'The Metro over the ice', 1225, 11.5, dict(sky=SNOWY)))]
 
 
+# The short cut: something happens in every shot, and by day the sun lies on the ground.
+def placed(key, at, speed, hour, eye, aim, fov=58, seconds=14, **more):
+    """A tram drives and the camera stands: eye and aim are x and z of the city, and metres up. An eye below two metres stands on the ground."""
+    return dict(glide(key, at, speed, hour, more.pop('weather', 'clear'), more.pop('season', 'summer'), seconds, [(t, eye, aim, fov) for t in (0, seconds)], **more), world=True)
+
+
+KAIVO = lambda s, off, aim: glide('9-0', 3560, 6, 21.2, 'rain', 'autumn', 10, [(t, (s, off, 1.6), (s-28, aim, 2.2), 50) for t in (0, 10)], stock='x34')
+OCTOBER = lambda hour: dict(RIDES['row-october'], hour=hour)
+SHORT = [
+    # The Cathedral on the left and the tram on Aleksanterinkatu from the right, with the sun in the back.
+    reel('square-1', 'Senate Square at one, the tram on the right', placed('4-0', 1425, 8, 13, (290, 84, 1.7), (336, 45, 16)), .5, 18, hz=15),
+    reel('square-2', 'Senate Square at one, the tram goes by in front', placed('4-0', 1440, 8, 13, (318, 101.5, 1.7), (340, 20, 21)), .5, 18, hz=15),
+    reel('turn-7', 'Senate Square, the tram turns towards the eye', placed('7-1', 7385, 6, 13.5, (386, 77, 1.7), (412, 60, 8.2), 50), .5, 20, hz=15),
+    reel('doors-dusk', 'The tram stops, the doors open, people get on', RIDES['stop-dusk'], 5, 21, hz=15),
+    *[moment(f'kruunu-{h}', f'Kruununhaka at {h}', front('7-1', 7330, 8, h, side=-1, air=ROWS), 3.4) for h in (10, 12, 14, 16)],
+    *[moment(f'gold-{h}', f'The avenue in gold at {h}', OCTOBER(h), 7) for h in (11, 13, 16)],
+    moment('kaivo-left', 'Kaivokatu in the rain, from the other side', KAIVO(3612, -4.6, 0), 4.5),
+    moment('kaivo-far', 'Kaivokatu in the rain, further on', KAIVO(3650, 4, 0), 7),
+    *[cycled(f'bike-{h}', f'Handlebar: Kaivopuisto at {h}', [780, 2, 1682.6, 1.079], None, h) for h in (13, 15, 17)],
+]
+
+
 def final(name, start, beats, **more):
     """The film of a picked still at full size: from the second `start` of its ride, for so many oom-pahs."""
-    shot = next(s for s in COUNT+PARTS+FILMS if s['name'] == name)
+    shot = next(s for s in COUNT+PARTS+FILMS+SHORT if s['name'] == name)
     return dict(shot, name='f-'+name, still=name, film=True, hz=60, wide=1920, take=start, beats=beats, **more)
 
 
@@ -582,8 +604,10 @@ FINAL = [
     *[dict(final(n, .5, 4), wide=2560) for n in ('6c-4', '6c-5')],
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
+    # The short cut.
+    final('2d-bike', 1, 4, air=ROWS),
 ]
-SHOTS = COUNT+PARTS+FILMS+FINAL
+SHOTS = COUNT+PARTS+FILMS+SHORT+FINAL
 CITY = None
 
 
