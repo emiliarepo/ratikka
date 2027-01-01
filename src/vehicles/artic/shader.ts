@@ -6,7 +6,7 @@ import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,cross,dFdx,dFdy,diffuseC
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
-import {showing} from '../../render/rainlight/around.js'
+import {viewsShown} from '../../render/rainlight/around.js'
 import {lacquerMirror} from '../../render/rainlight/trace.js'
 import {SheenMaterial,mirroredSky,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
@@ -80,7 +80,7 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
     const reflected=twice(mix(vec3(.058,.055,.048),street(ray),openSky).mul(vec3(.82,.92,1))),lit=twice(min(sum,vec3(1.1)))
     sum.assign(lit.mul(.16).add(reflected.mul(rim.mul(.38).add(.68))))
     a.assign(min(.89,rim.mul(.27).add(mix(.50,.70,pane.live))))
-    if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
+    if(!initialLevel.compact)If(viewsShown.greaterThan(0),()=>{
       // A true mirror needs the share that glass has: little of what falls straight on it, and most along the side.
       const share=pow(one.sub(facing.clamp(0,1)),5).mul(.8).add(mix(.12,.19,daylight)).toVar()
       // By day the street stands in far more light than the saloon, and a picture shows both alike.
@@ -470,7 +470,7 @@ const saloon=seen((sum,light)=>{
     // Keep the grazing reflection, with a much fainter wash straight on.
     // On Ultra the clear coat shows what stands there, and not only a brighter tone.
     const along=one.sub(face),wash=pow(along,4).mul(.71).add(.048)
-    const plain=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(mirroredSky),share=modelled()?plain.toVar():plain
+    const plain=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),viewsShown)).mul(coat).mul(mirroredSky),share=modelled()?plain.toVar():plain
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
@@ -495,7 +495,7 @@ const saloon=seen((sum,light)=>{
       return
     }
     // Polish is on the coloured sheets and, from end to end between the windows, on black glass. The bellows have none.
-    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(mirroredSky).toVar()
+    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(viewsShown).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(mirroredSky).toVar()
     // Sprayed paint is never as flat as glass.
     const rough=()=>{
       const street=truly(ray,()=>image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03),band.lessThan(.001)).toVar()
@@ -504,7 +504,7 @@ const saloon=seen((sum,light)=>{
     if(!modelled()){rough();return}
     // Rubber, dull plastic and grey bellows are dark and have no colour of their own. All else is lacquered.
     const bright=max(rgb.r,max(rgb.g,rgb.b)),pigment=bright.sub(min(rgb.r,min(rgb.g,rgb.b))).div(bright.max(.001))
-    If(showing.greaterThan(0).and(coat.greaterThan(.3)).and(bright.greaterThan(.21).or(pigment.greaterThan(.35))).and(length(positionView).lessThan(75)),()=>{
+    If(viewsShown.greaterThan(0).and(coat.greaterThan(.3)).and(bright.greaterThan(.21).or(pigment.greaterThan(.35))).and(length(positionView).lessThan(75)),()=>{
       const {along,side}=onWall(normalLocal,p),wet=carRain.mul(smoothstep(10,22,length(positionView)).oneMinus()).toVar(),lean=float(0).toVar(),cover=float(0).toVar(),dark=daylight.oneMinus().toVar()
       If(wet.greaterThan(.02),()=>{
         const run=rivulets(dragged(along,p.y,side,drag),p.y,pixel)

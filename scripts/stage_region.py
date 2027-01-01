@@ -41,7 +41,7 @@ from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
 from scripts import restore_ground, wire_anchors
-from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, fences, ground_book, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, fences, ground_book, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, walk_space, track_trees, train_room, under_decks  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
@@ -516,6 +516,7 @@ def assemble(folders, live, output, doors, restore_from=None):
         print(line, flush=True)
     # Station rooms were fitted to ground and walls, so the kept tiles take part.
     print('Plants beside tracks:', dict(track_trees.apply(output, jobs=3)), flush=True)
+    print('Paving and station openings:', dict(walk_space.apply(output)), flush=True)
     if wrong := house_cuts.check(city)[1]:
         raise ValueError(f'{len(wrong)} houses would lose walls, see scripts/house_cuts.py: {wrong[:5]}')
     # The kept tiles and the ramps moved some lamps since the bake.

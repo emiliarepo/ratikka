@@ -1303,6 +1303,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   return {group:root,near,railway:{lines:mapped.lines,points:mapped.points},get polishedHall(){return polishedHall},tracks:lines.map(line=>Points.of(line.points)),platforms:data.islands,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,decked:underDecks(data.spans),fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,finishSurvey,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
+    /** The map compiler needs the same openings as the station floors, including ramps absent from the street map. */
+    stationOpenings(){return sites.flatMap(site=>load(site).cuts)},
     /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){
       if(list(tile.retaining))tile.retaining=clearWay.retaining(tile.key,clear.retaining(tile.key,tile.retaining))

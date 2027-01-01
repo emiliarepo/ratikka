@@ -6,6 +6,8 @@ import * as T from 'three';
 import { createValmet, valmetSpec as spec, valmetSections, floorHeight } from '../web/vehicles/valmet/index.js';
 import { routesFrom, Route } from '../web/core/route.js';
 import { valmet } from '../web/vehicles/valmet/interior.js';
+import { POLES, READER, room } from '../web/vehicles/valmet/room.js';
+import { batch } from '../web/vehicles/artic/geometry.js';
 
 // Geometry and state checks need only a canvas drawing sink. Browser QA exercises the actual atlas.
 const noop = () => {};
@@ -99,6 +101,25 @@ test('the grab handle above the textile seat is moulded and its posts are steel'
   assert.deepEqual(ids(.92, .99, .07, .16), [2]);
   assert.deepEqual(ids(.73, .861, .22, .25), [4]);
   car.dispose();
+});
+
+test('each reader for travel cards hangs on a pole, clear of every face', () => {
+  for (const i of [0, 1, 2] as const) {
+    const readers: number[][] = [];
+    const parts = batch(new T.Group(), {}), { box } = parts;
+    parts.box = (color, x, y, z, w, h, d, ...rest) => {
+      if (color === READER) readers.push([x, y, z, w, h, d]);
+      box(color, x, y, z, w, h, d, ...rest);
+    };
+    room(parts, i, -3.4, 3.4, [], false);
+    assert.equal(readers.length, 1, `section ${i}`);
+    const [x, y, z, wide, high, deep] = readers[0];
+    assert.ok(POLES[i].some((pole) => Math.abs(pole - z) < deep / 2) && Math.abs(0.59 - x) < wide / 2, `section ${i}: the reader floats at ${z}`);
+    for (const seat of valmet.seats.filter((s) => s.section === i)) {
+      const level = Math.abs(seat.floor + 1.18 - y) < high / 2 + 0.15;
+      assert.ok(!level || Math.hypot(seat.x - x, seat.localZ - z) > 0.3, `section ${i}: the reader is in a face`);
+    }
+  }
 });
 
 test('the guard bar hangs from the nose near and far', () => {

@@ -6,7 +6,7 @@ import {Surroundings} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
 import {houseView} from './fronts.js'
 import {skyAt,tones} from './shaders.js'
-import {showing} from './around.js'
+import {viewsShown} from './around.js'
 import {glassMirror,paintMirror} from './trace.js'
 
 type F=Node<'float'>
@@ -31,7 +31,7 @@ const beyond=(metres:number)=>smoothstep(metres*.75,metres,distance(cameraPositi
  * a coat is never flat enough for more than a soft picture. A phone has `plain` alone. */
 export function truly(ray:V3,plain:()=>V3,share:F,wide:F=float(0),paint?:Node<'bool'>):V3{
   if(initialLevel.compact)return plain()
-  const image=vec3(0).toVar(),far=select(showing.greaterThan(0).and(share.greaterThan(.012)),beyond(TRUE),1).toVar()
+  const image=vec3(0).toVar(),far=select(viewsShown.greaterThan(0).and(share.greaterThan(.012)),beyond(TRUE),1).toVar()
   If(far.greaterThan(0),()=>{image.assign(plain())})
   If(far.lessThan(1),()=>{
     const from=positionWorld.add(ray.mul(.06)).toVar(),seen=vec3(0).toVar(),pane=()=>{seen.assign(glassMirror(from,ray,wide))}
@@ -55,7 +55,7 @@ function mirrored(ray:V3,share:F,soft:number,clear=1,paint?:Node<'bool'>){
   if(initialLevel.compact)return surroundings(ray,soft).toVar()
   const road=roadAhead(ray).toVar(),image=surroundings(ray,soft,road).toVar()
   const spread=length(fwidth(ray)).toVar(),near=beyond(NEAR).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
-  If(showing.equal(0).and(near.greaterThan(0)),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
+  If(viewsShown.equal(0).and(near.greaterThan(0)),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
   return truly(ray,()=>image,share,spread.mul(.5),paint)
 }
 /** Which way a surface faces in the world, and the way from the eye to it. Where `round` paint turns away within one pixel, only a part of that
@@ -107,7 +107,7 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Fi
   const image=mirrored(ray,share,.03,.85,max(pane,lamp).lessThan(.5)).toVar()
   if(open&&up){
     image.mulAssign(mix(float(1),mix(wetNight.mul(.15).add(.85),1,smoothstep(-.1,.4,face.y)),enamel))
-    image.assign(mix(image,skyAt(tones,normalize(vec3(ray.x,max(ray.y,0).add(.3),ray.z))),up.mul(wetNight.mul(-.7).add(.88)).mul(street?select(showing.greaterThan(0),beyond(TRUE),1):1)))
+    image.assign(mix(image,skyAt(tones,normalize(vec3(ray.x,max(ray.y,0).add(.3),ray.z))),up.mul(wetNight.mul(-.7).add(.88)).mul(street?select(viewsShown.greaterThan(0),beyond(TRUE),1):1)))
     // The lit street shines back up on the sills and the lower half of the doors.
     sum.addAssign(tones.horizon.mul(vec3(.02,.0195,.0185)).mul(smoothstep(.25,-.35,ray.y)).mul(enamel).mul(open.mul(open)).mul(mirroredSky))
     share.assign(max(share,up.mul(away.mul(away).mul(.5).add(.16).add(wetNight.mul(.14))).mul(clean).mul(occupant.oneMinus()).mul(mirroredSky).mul(open.mul(open))))

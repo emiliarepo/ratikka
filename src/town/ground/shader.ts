@@ -24,7 +24,7 @@ import {HOLDS} from '../../render/water/field.js'
 import {begins,damped,firstDrops,shines} from '../../render/water/onset.js'
 import {real as realWater,waterAt} from '../../render/water/seen.js'
 import {settledAt} from '../../render/stir/settled.js'
-import {finelySeen,showing} from '../../render/rainlight/around.js'
+import {finelySeen,viewsShown} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {ironAmong,carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
@@ -567,7 +567,7 @@ export function createGround(u:GroundUniforms){
       If(real,()=>{
         const seen=vec4(MEAN,MEAN,MEAN,1).toVar(),lean=vec2(0).toVar(),drawn=vec3(1).toVar()
         // Before the true mirror water fills the grain of a stone, and only its round shape is left.
-        const filled=initialLevel.compact?undefined:select(showing.greaterThan(0),water.mul(one.sub(snow)),0).toVar()
+        const filled=initialLevel.compact?undefined:select(viewsShown.greaterThan(0),water.mul(one.sub(snow)),0).toVar()
         const blunt=(v:V2,metres:number)=>filled?widened(v,filled.mul(metres)):v
         If(sett,()=>{
           if(way){
@@ -744,7 +744,7 @@ export function createGround(u:GroundUniforms){
           })
           const brim=smoothstep(-.16,.17,depth),puddle=initialLevel.compact?null:brim.toVar()
           // A few calm puddles: along the kerb, in ruts and in hollows. Stones stand out of them, and a joint alone is too narrow to mirror.
-          if(puddle)If(showing.greaterThan(0),()=>{
+          if(puddle)If(viewsShown.greaterThan(0),()=>{
             const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(u.falling.mul(.05).add(road?.15:.08))).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15)).add(u.falling.mul(.018)).add(storm.pour.mul(.6)).toVar()
             // A road is built to shed its water. Most of it is only wet, and pools lie along the kerb and where it has sunk.
             if(initialLevel.passes===3)low.subAssign(select(id.equal(7),max(gutter,drainage).oneMinus().mul(.12),0))
@@ -1545,7 +1545,7 @@ export function createGround(u:GroundUniforms){
       // Its lower half would be the road itself, which the stones hide from each other. That is all, so there it has no polish of its own.
       // No lamp in that picture may outshine the sky. The share holds for level ground: a boulder by the sea was as white as the sky.
       const level=smoothstep(.95,.99,abs(flat.y)).mul(one.sub(rockLook.cover)).toVar()
-      If(showing.greaterThan(0).and(facing.mul(level).greaterThan(.01)).and(u.night.lessThan(1)),()=>{
+      If(viewsShown.greaterThan(0).and(facing.mul(level).greaterThan(.01)).and(u.night.lessThan(1)),()=>{
         const by=facing.mul(level).mul(one.sub(u.night)).toVar(),seen=vec3(0).toVar()
         const share=vec2(DFGLUT({roughness,dotNV:abs(view.y)}) as unknown as Node<'vec2'>).toVar()
         // Grains lean aside too. With one look the strip of sky between two rows of houses lay on the road as a band with sharp edges.
@@ -1571,7 +1571,7 @@ export function createGround(u:GroundUniforms){
     if(reaches){
       known.assign(1)
       low.assign(across)
-    }else if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
+    }else if(!initialLevel.compact)If(viewsShown.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
       const seen=lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate()))
       known.assign(seen.w)
       low.assign(mix(low,seen.rgb.mul(.5),known))

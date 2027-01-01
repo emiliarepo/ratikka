@@ -28,6 +28,8 @@ nothing.needsUpdate=true
 /** Six views in one picture, along x, y and z, and below them the other way. Alpha is one over the metres along the axis of each view:
  * that runs evenly over a flat surface, so it may be blended. Each was drawn at its own moment, from its own place in `eyes`. The eye is at `aroundEye` now. */
 export const around=pictureNode(nothing),aroundEye=triple(),eyes=Array.from({length:6},()=>triple()),showing=number()
+/** The same for shaders. Below Ultra nobody draws the views, and a plain zero takes all that asks for them out of the shaders. */
+export const viewsShown:Node<'float'>=initialLevel.passes===3?showing:float(0)
 /** 1 while one of the six views is drawn. Glass in there shows plain sky, as nobody can tell a mirror in a mirror. */
 export const viewing=number()
 /** The metres to a place by which a shader chooses its detail. A texel of a view is more than twice as wide as a pixel of the screen, and what mirrors it blurs it again. So
