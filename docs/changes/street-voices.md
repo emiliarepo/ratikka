@@ -1,1 +1,0 @@
-Streets are full of small sounds now: heels, trainers and boots on each kind of ground, water in the pipes and drains, a hub that ticks, a sign that creaks, a door with the room behind it, and birds at their hours. Late at night you hear one pair of shoes in the whole street.
