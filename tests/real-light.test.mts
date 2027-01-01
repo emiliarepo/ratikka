@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Vector3} from 'three'
+import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Ray,Scene,Vector3} from 'three'
 import {vec3} from 'three/tsl'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {meanWith} from '../web/render/optics/cells.js'
 import {GROUND,growLump} from '../web/render/optics/lumps.js'
 import {pieceOf} from '../web/render/optics/shapes.js'
-import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
+import {BRANCH,NAMES,SHAPE,growTree,leafOf} from '../web/render/optics/tree.js'
+import {contactShade} from '../web/render/dress.js'
+import {Undershade} from '../web/vehicles/undershade.js'
+import {createPeople} from '../web/life/people/crowd.js'
+import {batches} from '../web/life/people/kit.js'
 import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
 import {cityGlass} from '../web/town/buildings/glass.js'
 import {opened} from '../web/render/real/meter.js'
+import {STEPS} from '../web/render/real/wgsl.js'
 import {Still} from '../web/scene/still.js'
 import {parcels,type RealLight} from '../web/render/real/index.js'
 
@@ -33,7 +38,7 @@ test('every triangle around the eye hangs in the joined tree once, inside its bo
   assert.equal(count,30*12+20*12)
   const walk=(at:number,low:number[],high:number[])=>{
     if(at<0){
-      const first=Math.floor(-at/NAMES),many=-at-first*NAMES
+      const {first,many}=leafOf(at)
       for(let i=first;i<first+many;i++){
         assert.ok(!seen.has(i),'met twice')
         seen.add(i)
@@ -53,6 +58,72 @@ test('every triangle around the eye hangs in the joined tree once, inside its bo
   }
   walk(0,[-1e9,-1e9,-1e9],[1e9,1e9,1e9])
   assert.equal(seen.size,count)
+})
+
+/** The walk of a ray as the card takes it: how many steps, and metres to the first shape. */
+function walked({rows,shapes}:ReturnType<typeof joinTrees>,from:readonly number[],way:readonly number[],reach:number){
+  const enter=(o:number)=>{
+    let near=0,far=best
+    for(let k=0;k<3;k++){
+      const a=(rows[o+k]-from[k])/way[k],b=(rows[o+4+k]-from[k])/way[k]
+      near=Math.max(near,Math.min(a,b))
+      far=Math.min(far,Math.max(a,b))
+    }
+    return near<=far?near:1e9
+  }
+  const stack:number[]=[],ray=new Ray(new Vector3(...from),new Vector3(...way)),[p,q,r,hit]=[0,0,0,0].map(()=>new Vector3())
+  let best=reach,at=0,steps=0,deep=0
+  for(;;){
+    steps++
+    let back=at<0
+    if(back){
+      const {first,many}=leafOf(at)
+      for(let i=first;i<first+many;i++){
+        p.fromArray(shapes,i*12);q.fromArray(shapes,i*12+4).add(p);r.fromArray(shapes,i*12+8).add(p)
+        if(ray.intersectTriangle(p,q,r,false,hit))best=Math.min(best,hit.distanceTo(ray.origin))
+      }
+    }else{
+      const o=at*BRANCH*4,one=enter(o),two=enter(o+8),names=[rows[o+3],rows[o+7]]
+      if(Math.min(one,two)>=1e8)back=true
+      else{
+        if(one>two)names.reverse()
+        if(Math.max(one,two)<1e8)deep=Math.max(deep,stack.push(names[1]))
+        at=names[0]
+      }
+    }
+    if(back){
+      if(!stack.length)return {steps,best,deep}
+      at=stack.pop()!
+    }
+  }
+}
+
+test('the name of a leaf is exact in a float for every triangle there is room for',()=>{
+  const last=4e6
+  for(const first of [0,1,last-1,last])for(let many=1;many<=NAMES;many++)assert.deepEqual(leafOf(Math.fround(-(first*NAMES+many))),{first,many})
+  const corners=Float32Array.from({length:9*50},(_,i)=>Math.sin(i*12.9898)*9),{rows}=growTree(corners,50)
+  for(let o=3;o<rows.length;o+=4)if(o%16<8&&rows[o]<0)assert.ok(leafOf(rows[o]).many<=NAMES)
+})
+
+test('a ray from below a shoe reaches whoever stands there, though the squares of the city lie over one another',()=>{
+  let seed=7
+  const random=()=>(seed=seed*16807%2147483647)/2147483647
+  const heap=(name:string,boxes:readonly (readonly number[])[])=>growLump({name,pieces:boxes.map(([x,y,z,w,h,d])=>{
+    const {attributes:{position},index}=new BoxGeometry(w,h,d),at={array:position.array as Float32Array,stride:3,offset:0,scale:1}
+    return {at,index:index!.array as Uint16Array,first:0,end:36,both:true,places:new Float32Array(new Matrix4().makeTranslation(x,y,z).elements),tints:new Float32Array([1,1,1])}
+  })})
+  // Each square reaches from the tunnel to the roofs.
+  const squares=Array.from({length:300},(_,n)=>heap('square '+n,Array.from({length:60},(_,i)=>[(random()-.5)*300,i%3?random()*30:-5-random()*3,(random()-.5)*300,1+random()*3,1+random()*2,1+random()*3])))
+  const body=heap('person',[[0,-14,0,.5,1.8,.4]]),tree=joinTrees([body,...squares])
+  let most=0,sum=0
+  for(let i=0;i<300;i++){
+    const turn=random()*6.283,lean=.1+random()*.15,{steps,best,deep}=walked(tree,[.01,-15,.01],[Math.cos(turn)*lean,Math.sqrt(1-lean*lean),Math.sin(turn)*lean],200)
+    assert.ok(best<.2,'went past the person')
+    assert.ok(deep<64)
+    most=Math.max(most,steps)
+    sum+=walked(tree,[3,-15,3],[Math.cos(turn)*.6,.8,Math.sin(turn)*.6],200).steps
+  }
+  assert.ok(most<STEPS/4&&sum/300<STEPS/8,`${most} steps at most to the person, ${sum/300} on average to the roof`)
 })
 
 test('the same shapes can be joined again, as the first light starts with some of them',()=>{
@@ -77,18 +148,18 @@ test('what is far, small, hidden or bent by the card stays out, and the nearest 
   assert.ok(Math.hypot(first.pieces[0].places[12]-eye.x,first.pieces[0].places[14]-eye.z)<30)
 })
 
-test('people nearby have a closed body that looks outwards, and those who sit or are far have none',()=>{
-  const eye=new Vector3(),one=bodiesOf([{x:4,y:3,z:2,yaw:1},{x:90,y:0,z:0,yaw:0},{x:1,y:0,z:1,yaw:0,pose:'sit'}],eye)!,{shapes,count,low,high}=growLump(one)
-  assert.ok(low[1]>=3&&high[1]<3+1.8&&low[0]>3.6&&high[0]<4.4)
-  const p=new Vector3(),u=new Vector3(),v=new Vector3()
-  let outwards=0
-  for(let i=0;i<count;i++){
-    p.fromArray(shapes,i*12);u.fromArray(shapes,i*12+4);v.fromArray(shapes,i*12+8)
-    const n=u.clone().cross(v),middle=p.clone().addScaledVector(u,1/3).addScaledVector(v,1/3).sub(new Vector3(4,p.y,2))
-    if(n.y>1e-6||n.dot(middle.setY(0))>0)outwards++
-  }
-  assert.ok(outwards>count*.8,`${outwards} of ${count}`)
-  assert.equal(bodiesOf([],eye),undefined)
+test('an eye far below the street follows nothing of the town above',()=>{
+  const scene=town(),eye=new Vector3(0,-13,0),hall=new Mesh(new BoxGeometry(60,5,200),stone),shaft=new Mesh(new BoxGeometry(4,16,4),stone)
+  hall.position.y=-12
+  shaft.position.y=-6
+  scene.add(hall,shaft)
+  scene.updateMatrixWorld(true)
+  const pieces=(lid?:number)=>allAround(scene,[{key:'0',x:-96,z:-96,h:new Int16Array(193*193)}],eye,lid)
+  const all=pieces(),deep=pieces(-1),count=(lumps:typeof all)=>lumps.reduce((n,l)=>n+('pieces' in l?l.pieces.length:0),0)
+  assert.ok(all.some(l=>'ground' in l)&&count(all)>30)
+  // The stairs begin in the hall and lead through the street.
+  assert.ok(deep.every(l=>'pieces' in l))
+  assert.equal(count(deep),2)
 })
 
 test('an empty place has a tree that no ray can hit',()=>{
@@ -203,4 +274,44 @@ test('light that never changes stays as bright as it is, however long one looks'
     rays=Math.min(rays+came,1024)
   }
   assert.ok(Math.abs(light.v-1)<1e-9)
+})
+
+test('people throw shade just as they are drawn: in shoes, seated, with a bent neck, in a hall as on the street',()=>{
+  const group=new Group(),pool=batches(group),people=createPeople(group,pool.part),eye=new Vector3(0,1.7,0),scene=new Scene().add(group)
+  const draw=(...cast:Partial<Parameters<typeof people.draw>[0]>[])=>{
+    // One body is made in a picture, so give everybody time.
+    for(let n=0;n<12;n++){
+      people.begin()
+      cast.forEach((one,i)=>people.draw({id:i+1,x:0,y:0,z:0,yaw:0,pose:'stand',speed:0,tall:1,...one},100,'summer',0,eye))
+      people.finish()
+    }
+    scene.updateMatrixWorld(true)
+    return bodiesOf(scene,eye).map(lump=>growLump(lump))
+  }
+  // In a car that drove 3 m on.
+  group.position.x=3
+  const all=draw({x:1,y:3,z:2,yaw:1},{x:90},{x:-2,z:1,pose:'sit'}).sort((a,b)=>a.low[0]-b.low[0])
+  assert.equal(all.length,2)
+  const [sits,stands]=all,tall=({low,high}:typeof sits)=>high[1]-low[1]
+  assert.ok(stands.low[0]>3.4&&stands.high[0]<4.6&&stands.low[2]>1.4&&stands.high[2]<2.6,String([stands.low,stands.high]))
+  // The soles stand on the floor.
+  assert.ok(Math.abs(stands.low[1]-3)<.03&&Math.abs(tall(stands)-1.76)<.15,String([stands.low,stands.high]))
+  assert.ok(tall(sits)<tall(stands)-.2)
+  assert.ok(stands.count>1000)
+  // Shapes are seen from outside only, so their volume has to come out above zero.
+  let volume=0
+  for(let i=0;i<stands.count;i++){
+    const [p,u,v]=[0,4,8].map(k=>new Vector3().fromArray(stands.shapes,i*12+k))
+    volume+=p.sub(new Vector3(4,3.9,2)).dot(u.cross(v))/6
+  }
+  assert.ok(volume>.03&&volume<.2,String(volume))
+  // Who has left is gone, and so is a hall that nobody sees.
+  assert.equal(draw({x:1}).length,1)
+  group.visible=false
+  assert.equal(draw({x:1}).length,0)
+  people.dispose();pool.dispose()
+})
+
+test('painted shade is no surface and no light where the light is followed',()=>{
+  assert.ok('shades' in contactShade()&&'shades' in new Undershade(1).mesh.material)
 })

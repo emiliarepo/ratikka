@@ -198,6 +198,8 @@ export function createBehind(tiles:ReadonlyMap<string,Roofs>,ground:(x:number,z:
     return it.answer=it.hidden=!!it.box&&(fine(o,it)||open&&concealed(it.box))
   }
   return {
+    /** Counts what stands below this, which came later, as part of the city. */
+    admit(root:Object3D){allowed.add(root)},
     /** Before each picture of the city. `all` takes the time to look at everything, behind a loading cover. `aboard`
      * when the eye is in a vehicle and not on foot. `mirror` is the glass that this eye looks out of, with the street before it. */
     begin(camera:Camera&{far?:number},all=false,aboard=false,mirror?:Plane){

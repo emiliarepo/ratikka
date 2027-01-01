@@ -683,7 +683,8 @@ interface Platform {
 
 export interface DeferredPlatform {
   fixtures?:Obstacle[]
-  ensure():Obstacle[]
+  /** Nothing while its doors are still to come. */
+  ensure():Obstacle[]|undefined
 }
 
 /** What a station's own doors and rooms change on its platform. */
@@ -693,6 +694,8 @@ export interface PlatformFittings {
   /** The room that the city already draws. */
   readonly tapiola?:ReturnType<typeof createTapiola>
   readonly sornainen?:SornainenNorthApron
+  /** Whether the doors of a station are still to come. Its platform waits for them, because they open its ceiling. */
+  waits?(station:string):boolean
 }
 
 /** Metres around a street door from where its stairs can be seen. */
@@ -737,11 +740,13 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
       return live
     },builder,()=>{host.visible=false})
     const entry:DeferredPlatform={ensure(){
+      if(fittings.waits?.(station.id))return
       if(!entry.fixtures)room.finish()
       return entry.fixtures??[]
     }}
     deferred.set(station.id,entry)
     return [{group:host,dispose(){room.drop()},update(x:number,y:number,z:number,aboard:boolean){
+      if(fittings.waits?.(station.id))return
       const distance=Math.hypot(x-centre[0],z-centre[2])
       const near=Math.abs(y-centre[1])<range&&distance<NEED
       // Nobody sees a deep platform from the street. A walker can reach it, and has the way down for building it.

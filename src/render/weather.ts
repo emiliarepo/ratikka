@@ -249,7 +249,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   /** How low the pale air lies: 0 for a dusk, a grey day and the small steps, 1 for a clear day. */
   sheer:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
-  daylit:number(),
+  daylit:number(),/** How far the eye is in the open, and not below ground or a roof. */outdoors:number(1),
   /** One by day where the grid of bounced light knows the shade. Whatever a surface guesses of its own surroundings ends there. */
   bounced:number(),
   /** One where rays find the light on every surface, so that a wall has no need to guess what stands above and in front of it. */
@@ -275,7 +275,7 @@ export type SkyUniforms=ReturnType<typeof skyUniforms>
 const webGPU=(renderer:SkyRenderer):renderer is Display=>'api' in renderer&&renderer.api==='WebGPU'
 
 /** `seaMask` is the text of the openings in the sea, and `hollows` are those that a level sea looks up. */
-export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:readonly Hollow[]=[]){
+export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows?:readonly Hollow[]){
   const lightDir=v3(0,0,0)
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
@@ -448,7 +448,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       const clear=lighting?look.open*smooth((h-.14)/.26)*(1-white):0
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
       u.sheer.value=initialLevel.passes>=2?sheer(degrees)*(1-grey)*(1-mist)*(1-.6*(own?.pale??0)*(1-closed)):0
-      const daylit=u.daylit.value=clearDay*(1-Math.max(below,roof))
+      const daylit=u.daylit.value=clearDay*(u.outdoors.value=1-Math.max(below,roof))
       const milk=u.milk.value=own?own.veil*(1-closed):0
       u.ice.value=own?own.ice*1.15*(1-closed):1
       u.trails.value=own?own.trails*(1-closed)*(1-night):0
@@ -681,7 +681,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       streetAir=u.air.value
       if(gloom){
         fill.intensity*=1-.74*gloom
-        fill.color.lerp(color(0xa9c4c4),.55*(storm?.gloom??0))
+        fill.color.lerp(color(0xb2bfcc),.55*(storm?.gloom??0))
         sun.intensity*=1-.9*gloom
       }
       // What the city threw up at the sky came down on every roof.

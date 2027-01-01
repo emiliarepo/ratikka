@@ -83,18 +83,22 @@ device. Ship this client together with the city containing the access rules and 
   On start and after a jump the
   initial spacing uses 68% of posted speed on these roads to allow for signals.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
-  lower settings. When a queue lasts over 15 seconds, fewer drivers set off towards it.
+  lower settings. When somebody has waited over 40 seconds, fewer drivers set off towards that queue. An ordinary wait
+  for a gap keeps nobody away.
   Six passes spread this reduction back along the approaches. Waiting on one road
   does not cut off departures on unconnected roads. Unmeasured side streets near tram
   lines can start local trips beyond view even when all their approaches are loaded.
-- Cars that turn off a main street with trams are replaced there, not only at the rim. Each of
-  these streets keeps count of the cars that its daily count asks for and that did not drive in.
-  Such a car starts beyond the view, over 345 m away at High, and only behind a building that hides
-  it from the player. None starts on a street that already holds its share, in a block of 250 m that
-  does, or where the nine blocks around do together, since it would soon join their queues.
-  Around a driver who has stood on tram tracks for more than eight seconds, none starts either.
-  A car that waits counts twice, so a street with a queue gets fewer, and no car starts on a street that a driver at a
-  junction needs to be empty.
+- A car that is due to drive in waits up to 20 seconds for a gap. It used to be dropped, and so was every car from a side
+  street beyond a main street that is loaded farther out than its side streets. Only half of the counted cars came. Now these
+  start over 345 m away at High, behind a building that hides them from the player. None joins a main street that already
+  holds what its count asks for. A car that waits counts twice there, so a street with a queue gets fewer.
+  Measured over 16 rides, 3.0 cars are in view in Kaisaniemenkatu at noon and 16:30, where the count asks for 3.3.
+- [`kerb.ts`](../src/life/traffic/flow/kerb.ts) brings the surveyed parking bays to life in the whole region. Nobody stands anywhere
+  else, so tracks, pavements, crossings and cycle lanes stay free, and a street without bays, such as Kaisaniemenkatu, has none.
+  From 7 to 18 a van within 18 m of a shop can have its hazard lights on, at most one to 90 m. A taxi can wait with its driver.
+  Each car leaves once in 25 minutes by day and once in 100 at night, if it gets out in one go past whoever is parked ahead. The driver signals for
+  six seconds and then waits until nobody on the road would have to brake, with 90 m of free track behind for a tram.
+  A car keeps the body, paint and place it had while parked, so nothing changes in view.
 - Where drivers turn follows the counts. Habits alone sent 2 % of them off a busy street into Kaisaniemenkatu, whose
   count asks for a quarter. `balance` scales the turns of each junction until every street gives and gets its share.
   Roundabouts are left out. Few drivers turn into a street that is jammed. A main street that is short of cars draws up to three times as many, one with a queue fewer.
@@ -176,7 +180,7 @@ device. Ship this client together with the city containing the access rules and 
 - A road whose queue reaches back to the junction before it goes before its equals.
 - Between one-way roads no driver takes a hairpin turn, and nobody goes straight back to the road
   they came from while there is another way.
-- Fewer drivers set out for a queue whose first cars have waited over 15 seconds. The roads that
+- Fewer drivers set out for a queue whose first cars have waited over 40 seconds. The roads that
   lead there pass this on.
 - Paths of one-way roads that join take turns by their distance to the join. Every second of waiting counts as five
   metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
@@ -216,7 +220,7 @@ a tram section at both ends of each track segment, even across a search cell bou
 - The driver in front goes first, also when the one behind has already reserved the turn.
 - A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
   is still winding round a terminal loop. Its braking room at its speed there stays free. A tram that is early
-  for its next stop drives slowly, and drivers know from its driving plan when it will pass. A tram that a player drives may be faster.
+  for its next stop drives slowly, and drivers know from its driving plan when it will pass. That holds for the tram the player rides in too. Only one that a player drives may be faster.
 - A driver takes only the bends slowly and the street between them at its own speed, so a long way out does not
   count as a slow one.
 - **The queue in front of a tram goes first.** Twenty seconds before the tram arrives, the first driver on its track gets
@@ -226,6 +230,8 @@ a tram section at both ends of each track segment, even across a search cell bou
     them free for three seconds after each refusal.
   - If another tram drives past in front of them, the others leave them the gap behind it.
   - They need no place to stand off the tracks: they may drive on along them as far as the next junction.
+  - After six seconds they, and whoever else stands on tracks, take whichever exit beyond the tracks has room, also past a short street, instead of waiting for the one they wanted.
+  - While a queue stands on the tracks, no car drives in from beyond view within the 250 m blocks around it.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
 and a road blocker once a second. The first count covers the ridden tram up to arrival. The second covers

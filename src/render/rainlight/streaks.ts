@@ -17,8 +17,8 @@ const TAPS=16,LEVELS=7
 const SIDE=.35
 
 /** How far a light outshines a sky as bright as `sky`. By day a lit shop hardly does, and only a lamp counts. Otherwise the shop lies on wet
- * slabs like a fire. */
-export const outshines=(light:F,sky:F)=>light.sub(sky.mul(.9)).sub(.2).sub(smoothstep(.42,.7,sky)).max(0)
+ * slabs like a fire. A low sun shines on white walls while the sky is dim already, so no wall counts as a lamp while the `sun` shines. */
+export const outshines=(light:F,sky:F,sun:F=float(0))=>light.sub(sky.mul(.9)).sub(.2).sub(max(smoothstep(.42,.7,sky),smoothstep(0,.25,sun))).max(0)
 
 /** What a wet night leaves of the light of a plain wall in the road, and how many times more a white light counts there. */
 const WALL=.12,LAMP=24
@@ -34,8 +34,8 @@ const COMES=.1
  * as many rows as the one before, and a little aside. In rough wet stone a lamp is a long soft line.
  * A view is several pictures old before its next turn, and the lamps of a tram would jump along the street. So the old view fades into the
  * new one. The last picture of the eye would be newer, but it holds these very streaks, and the street would light itself until it burns.
- * `sky` is the light of the sky over the roofs. */
-export function createStreaks(sky:V3){
+ * `sky` is the light of the sky over the roofs, and `sun` how much of the sun there is. */
+export function createStreaks(sky:V3,sun:F){
   // Half as many points each way, as stone smears them anyway. They read a smaller copy of the views, or lamps would flicker.
   const across=LONG/2,make=()=>{
     const flat=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
@@ -76,7 +76,7 @@ export function createStreaks(sky:V3){
     const q=aroundEye.add(way.div(near.mul(cos(tilt)).max(1/FAR))).toVar()
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
     // only so much light still shows when a stone spreads it over its own height many times.
-    const strong=max(light.r,max(light.g,light.b)).toVar(),over=outshines(strong,max(sky.r,max(sky.g,sky.b)))
+    const strong=max(light.r,max(light.g,light.b)).toVar(),over=outshines(strong,max(sky.r,max(sky.g,sky.b)),sun)
     // Tail lamps and signals are small, and nothing else in the street has their colour. A window is far less pure.
     const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),green=smoothstep(1.5,2.2,light.g.div(max(light.r,.01))).mul(smoothstep(.35,.6,light.g)).mul(underLamps.wet)
     // The lens of a green signal is paler than a red one. By night nothing else is that green and that bright.
@@ -128,17 +128,18 @@ export function createStreaks(sky:V3){
 /** The copy that tells how far off the street is. */
 const AWAY=5
 /** The light that wet stone at `p` gathers from above and below the direction `way`, over about `tall` radians. How far off that is comes from
- * a smeared copy too. A search along the ray would jump at every outline of the street, and cut the line there. */
-export function streakAt(map:TextureNode,p:V3,way:V3,tall:F){
+ * a smeared copy too. A search along the ray would jump at every outline of the street, and cut the line there. `above` is the lowest angle at
+ * which it asks that. From far along a road the ray starts so flat that it found the road itself, and the road mirrored its own grey. */
+export function streakAt(map:TextureNode,p:V3,way:V3,tall:F,above?:F){
   // `ahead` leads one metre along the ground.
   const from=p.sub(aroundEye).toVar(),ahead=way.div(max(length(way.xz),.05)).toVar(),along=dot(from.xz,ahead.xz).toVar(),aside=dot(from.xz,from.xz).sub(along.mul(along)).toVar()
   const t=float(14).toVar(),d=from.add(ahead.mul(t)).toVar()
-  const at=(level:F)=>{
-    const rows=exp2(level.negate()).mul(ROWS).toVar(),down=float(1).sub(atan(d.y,length(d.xz)).sub(LOW).div(HEIGHT))
+  const at=(level:F,least?:F)=>{
+    const high=atan(d.y,length(d.xz)),rows=exp2(level.negate()).mul(ROWS).toVar(),down=float(1).sub((least?max(high,least):high).sub(LOW).div(HEIGHT))
     return smooth(map,vec2(atan(d.z,d.x).div(2*Math.PI).add(.5).mul(LONG),float(2*HIGH+ROWS).sub(rows.mul(2)).add(clamp(down.mul(rows),.5,rows.sub(.5)))))
   }
   for(let i=0;i<2;i++){
-    const gap=at(float(AWAY)).a.max(1/FAR).reciprocal().toVar()
+    const gap=at(float(AWAY),above).a.max(1/FAR).reciprocal().toVar()
     t.assign(gap.mul(gap).sub(aside).max(0).sqrt().sub(along).max(.3))
     d.assign(from.add(ahead.mul(t)))
   }

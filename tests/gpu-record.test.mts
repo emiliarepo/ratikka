@@ -99,6 +99,20 @@ test('a square is recorded again when a shape comes or goes, and far squares are
   assert.equal(s.frame([...still.slice(0,3),...far]),'ground house kerb [far ground far house far kerb far lamp]')
 })
 
+test('what may have holes is drawn after all that is solid, in a recording and outside of one',()=>{
+  const s=setup(),still=street(s),far=street(s).map(({object})=>s.item('far '+object.name,900)),tram=s.item('tram')
+  // Leaves are cut out by their picture, and a front by its shader.
+  const leaves=(still[1].object as Mesh).material=still[1].material=Object.assign(new MeshBasicMaterial(),{alphaTest:.5})
+  ;(far[0].object as Mesh).material=far[0].material=Object.assign(new MeshBasicNodeMaterial(),{maskNode:color(1)})
+  const items=[still[0],still[1],tram,...still.slice(2),...far]
+  assert.equal(s.frame(items),'ground tram kerb lamp far house far kerb far lamp house far ground')
+  for(let i=0;i<20;i++){s.moved.add(tram.object);s.frame(items)}
+  s.moved.add(tram.object)
+  const drawn=s.frame(items).replace(/[[\]]/g,'')
+  assert.equal(drawn,'tram ground kerb lamp far house far kerb far lamp house far ground')
+  leaves.dispose()
+})
+
 test('sorting anew keeps a recording',()=>{
   const s=setup(),still=street(s)
   settle(s,still)
@@ -332,7 +346,7 @@ for(const [what,change] of Object.entries(brief))test('what changes for one view
 test('a shape hidden behind houses does not keep the others from being recorded',async()=>{
   const {display,recorder,shapes,draw}=await square(true)
   const hides=(o:object)=>o===shapes[0]
-  display.behind={hides,clear:list=>list.filter(({object})=>!hides(object)),under:()=>false,begin(){},riding:false,above:0}
+  display.behind={hides,clear:list=>list.filter(({object})=>!hides(object)),admit(){},under:()=>false,begin(){},riding:false,above:0}
   for(let i=0;i<24;i++)draw()
   assert.equal(recorder.repeated,5)
 })

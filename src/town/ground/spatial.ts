@@ -78,6 +78,8 @@ export interface Tile extends WallTile, Record<string,unknown> {
   stoneRuns?:readonly (readonly RunPoint[])[]
   buildings:Building[]
   emptyBays?:ReadonlySet<string>
+  /** Bays whose car is drawn with the traffic, as its lamps are lit or it drives off. */
+  liveBays?:ReadonlySet<string>
   props:Prop[]
   kerbParking?:boolean
   plants:Plant[]

@@ -65,8 +65,14 @@ export const stormShade=(p:V2)=>{
 
 /** What is left of the current of the lamps at a place in the city. */
 
-/** The colour of the rain below the cloud: grey, and green where the light comes through all that water. */
-const rainColour=(u:SkyUniforms,up:F)=>mix(u.cloudShade.mul(.82),u.horizon.mul(smoothstep(.09,0,up).mul(storm.level.oneMinus().max(0)).mul(.9).add(.66)),smoothstep(.3,0,up)).mul(vec3(.76,.97,.92)).mul(storm.level) as unknown as V3
+/** The same light in the colour of a storm: blue-grey, with `kept` of the tone that the hour gives. Some real storms are green, but over a warm evening
+ * that green made the whole sky olive. */
+const slate=(c:V3,kept:F|number=.25)=>mix(vec3(.85,.99,1.2).mul(dot(c,LUMA)),c,kept) as unknown as V3
+/** The colour of the rain below the cloud. Low over the ground the bright air behind it shines through. */
+function rainColour(u:SkyUniforms,up:F){
+  const low=smoothstep(.09,0,up),c=mix(u.cloudShade.mul(.82),u.horizon.mul(low.mul(storm.level.oneMinus().max(0)).mul(.9).add(.66)),smoothstep(.3,0,up)).toVar() as unknown as V3
+  return slate(c,low.mul(.35).add(.2) as unknown as F).mul(storm.level).mul(.93) as unknown as V3
+}
 /** What the strikes throw on something at a place. */
 function struck(p:V3,near:number,far:number){
   const sum=float(0).toVar()
@@ -206,13 +212,13 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,towers
         // The open sky before the storm lights its face, and nothing lights what hangs under it.
         const above=n.y.mul(.5).add(.5).toVar(),face=max(dot(n.xz,way),0).mul(smoothstep(2600,200,a)).toVar(),deep=smoothstep(150,1500,a).mul(smoothstep(900,100,y)).toVar()
         const under=above.mul(above).mul(.17).add(.16).add(face.mul(.15)).mul(deep.mul(.35).oneMinus()).mul(storm.level)
-        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under.add(low.mul(.2)),above.mul(.3).add(.38),rear)))
+        rgb.assign(mix(slate(u.cloudShade).mul(.92),u.cloudShade.mul(vec3(.80,.95,1.0)),rear).mul(mix(under.add(low.mul(.2)),above.mul(.3).add(.38),rear)))
         // Between two heads it is blue and grey.
         const folds=smoothstep(-.02,.34,lumps.r.sub(.3).mul(1.1).add(shape(churned,500).g.sub(.3).mul(.5))).mul(.72).add(.28)
-        rgb.addAssign(u.cloudLight.mul(mix(max(dot(n,u.sunDir).mul(.7).add(.3),0),smoothstep(-.35,1.2,dot(n,u.sunDir)).mul(folds),rear)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),.5,rear)))
-        // Light that has gone through kilometres of water and ice comes out yellow and green below the edge.
-        const green=smoothstep(120,700,a).mul(smoothstep(2200,700,a)).mul(smoothstep(700,0,y)).mul(above.oneMinus().mul(.6).add(.4))
-        rgb.addAssign(vec3(.31,.42,.25).mul(dot(u.horizon,LUMA)).mul(green).mul(storm.level).mul(1.1))
+        rgb.addAssign(slate(u.cloudLight,rear.mul(.45).add(.55) as unknown as F).mul(mix(max(dot(n,u.sunDir).mul(.7).add(.3),0),smoothstep(-.35,1.2,dot(n,u.sunDir)).mul(folds),rear)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),.5,rear)))
+        // Light that has gone through kilometres of water and ice comes out pale below the edge.
+        const pale=smoothstep(120,700,a).mul(smoothstep(2200,700,a)).mul(smoothstep(700,0,y)).mul(above.oneMinus().mul(.6).add(.4))
+        rgb.addAssign(vec3(.32,.39,.46).mul(dot(u.horizon,LUMA)).mul(pale).mul(storm.level).mul(1.1))
         rgb.addAssign(vec3(...STRIKE).mul(struck(p.sub(eye),330,2000).mul(1.6)))
         // Air lies before what is far.
         rgb.assign(mix(u.horizon.mul(storm.level.mul(.5).add(.3)),rgb,exp(at.div(-19000))))
@@ -247,7 +253,7 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,towers
       const beyond=leftAt(roof).toVar(),threads=shape(vec3(beyond.mul(.22),0,storm.along.add(roof.y.mul(storm.inward.x)).sub(roof.x.mul(storm.inward.y))),4000).r
       const ends=mix(smoothstep(-600,1800,beyond.add(veined.r.sub(.4).mul(1500))),smoothstep(-2600,3800,beyond.add(threads.sub(.4).mul(5200))).mul(.83),storm.clear)
       const ice=smoothstep(0,3600,ahead.add(veined.b.sub(.5).mul(2600))).mul(ends).mul(storm.grown).mul(.96).mul(smoothstep(.03,.12,up)).toVar()
-      const dark=u.cloudShade.mul(vec3(.86,.96,1.05)).mul(storm.level).mul(mix(1.9,.8,smoothstep(600,6500,ahead))),bright=u.cloudShade.mul(.55).add(u.cloudLight.mul(.45))
+      const dark=slate(u.cloudShade).mul(.95).mul(storm.level).mul(mix(1.9,.8,smoothstep(600,6500,ahead))),bright=u.cloudShade.mul(.55).add(u.cloudLight.mul(.45))
       const grey=mix(dark,bright,storm.clear).mul(veined.a.sub(.5).mul(.35).add(1)).add(vec3(...STRIKE).mul(struck(d.mul(2600),1500,4500)).mul(.4))
       out.addAssign(vec4(grey,1).mul(ice).mul(out.a.oneMinus()))
       // Drops that the sun reaches hang in the clear air behind the storm too.

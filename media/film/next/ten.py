@@ -562,9 +562,48 @@ FILMS += [dict(name=name, label=label, mode=METRO, film=True, hz=15, take=4, sho
     ('sea-metro', 'The Metro over the sound', 1285, 8.8, {}), ('ice-metro', 'The Metro over the ice', 1225, 11.5, dict(sky=SNOWY)))]
 
 
+# The short cut: something happens in every shot, and by day the sun lies on the ground.
+def placed(key, at, speed, hour, eye, aim, fov=58, seconds=14, **more):
+    """A tram drives and the camera stands: eye and aim are x and z of the city, and metres up. An eye below two metres stands on the ground."""
+    return dict(glide(key, at, speed, hour, more.pop('weather', 'clear'), more.pop('season', 'summer'), seconds, [(t, eye, aim, fov) for t in (0, seconds)], **more), world=True)
+
+
+KAIVO = lambda s, off, aim: glide('9-0', 3560, 6, 21.2, 'rain', 'autumn', 10, [(t, (s, off, 1.6), (s-28, aim, 2.2), 50) for t in (0, 10)], stock='x34')
+OCTOBER = lambda hour: dict(RIDES['row-october'], hour=hour)
+SHORT = [
+    # The Cathedral on the left and the tram on Aleksanterinkatu from the right, with the sun in the back.
+    reel('square-1', 'Senate Square at one, the tram on the right', placed('4-0', 1425, 8, 13, (290, 84, 1.7), (336, 45, 16)), .5, 18, hz=15),
+    reel('turn-7', 'Senate Square, the tram turns towards the eye', placed('7-1', 7385, 6, 13.5, (386, 77, 1.7), (412, 60, 8.2), 50), .5, 20, hz=15),
+    reel('doors-dusk', 'The tram stops, the doors open, people get on', RIDES['stop-dusk'], 5, 21, hz=15),
+    *[moment(f'kruunu-{h}', f'Kruununhaka at {h}', front('7-1', 7330, 8, h, side=-1, air=ROWS), 3.4) for h in (10, 12, 14, 16)],
+    *[moment(f'gold-{h}', f'The avenue in gold at {h}', OCTOBER(h), 7) for h in (11, 13, 16)],
+    moment('kaivo-left', 'Kaivokatu in the rain, from the other side', KAIVO(3612, -4.6, 0), 4.5),
+    moment('kaivo-far', 'Kaivokatu in the rain, further on', KAIVO(3650, 4, 0), 7),
+    # Turned a little to the tram, away from the fence.
+    moment('kaivo-left-2', 'Kaivokatu in the rain, turned to the tram', KAIVO(3612, -4.6, 1.6), 4.5),
+    # South of the square the arcades begin at z 97, so the eye stands at the kerb.
+    reel('square-5', 'Senate Square, the tram comes round the corner', placed('7-1', 7395, 6, 14, (392, 95.5, 1.7), (399, 45, 15), 60), 1, 20, hz=15),
+    reel('square-6', 'Senate Square, the tram goes by before the Cathedral', placed('7-1', 7465, 8, 14, (322, 96.6, 1.7), (345, 20, 20), 62), 1, 20, hz=15),
+    reel('square-4', 'Senate Square, people on the setts', placed('4-0', 1425, 8, 14, (322, 78, 1.7), (343, -20, 26), 52), 1, 8, hz=15),
+    # Between two limes, close to the rails: the tram comes and the leaves begin to fly. From 3.6 s of the ride on its windows pass as 11 flashes a second.
+    reel('limes', 'The avenue in gold, the leaves fly after the tram', glide('4-1', 780, 8, 13, 'clear', 'autumn', 12, [(t, (829, 3, 1.5), (797, .8, 3.2), 52) for t in (0, 12)], wet=.3), 2, 12, hz=15),
+    # The same while the eye walks along the kerb.
+    reel('square-walk', 'Senate Square on foot, the tram comes round the corner', dict(placed('7-1', 7395, 6, 13.5, (392, 95.5, 1.7), (399, 45, 15), 58), path=[(t, (401-1.3*t, 95.5, 1.7), (408-1.3*t, 45, 15), 58) for t in (0, 14)]), 1, 20, hz=15),
+    # The shade of the houses on the south side takes the lowest quarter of that picture. Once the eye looks higher, and once it walks in the sun.
+    reel('square-walk-2', 'Senate Square on foot, looking higher', dict(placed('7-1', 7395, 6, 13.5, (392, 95.5, 1.7), (399, 45, 15), 58), path=[(t, (401-1.3*t, 95.5, 1.7), (408-1.3*t, 45, 19.5), 55) for t in (0, 14)]), 1, 20, hz=15),
+    reel('square-sun', 'Senate Square on foot, in the sun', dict(placed('7-1', 7385, 6, 13.5, (392, 78, 1.7), (399, 45, 15), 58), path=[(t, (400-1.3*t, 78, 1.7), (409-1.3*t, 32, 13), 58) for t in (0, 14)]), 1, 20, hz=15),
+    # One picture of each storm from the cab, before the whole films are made.
+    moment('3g-look', 'Rainbow from the bridge, the cloud', RIDES['storm-bow'], 6.4),
+    moment('3b-look', 'The wall of rain from the cab, the cloud', RIDES['storm-wall'], 4),
+    # Near the middle door, with the lane of the cars outside the picture.
+    moment('doors-near', 'The doors open and people get off and on', dict(RIDES['stop-dusk'], path=[(t, (290.4, 4.2, 1.65), (280, .6, 1.6), 38) for t in (0, 27)]), 13.5),
+    *[cycled(f'bike-{h}', f'Handlebar: Kaivopuisto at {h}', [780, 2, 1682.6, 1.079], None, h) for h in (13, 15, 17)],
+]
+
+
 def final(name, start, beats, **more):
     """The film of a picked still at full size: from the second `start` of its ride, for so many oom-pahs."""
-    shot = next(s for s in COUNT+PARTS+FILMS if s['name'] == name)
+    shot = next(s for s in COUNT+PARTS+FILMS+SHORT if s['name'] == name)
     return dict(shot, name='f-'+name, still=name, film=True, hz=60, wide=1920, take=start, beats=beats, **more)
 
 
@@ -582,8 +621,10 @@ FINAL = [
     *[dict(final(n, .5, 4), wide=2560) for n in ('6c-4', '6c-5')],
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
+    # The short cut.
+    final('2d-bike', 1, 4, air=ROWS), final('bike-15', 1, 4), final('3g', 5.5, 6), final('limes', 1.5, 4), final('square-walk', 5.9, 6), final('square-walk-2', 5.9, 6), final('kruunu-14', 2.05, 4), final('kaivo-left-2', 2.7, 4), final('7a-hush', 8.5, 4), final('doors-near', 12, 9),
 ]
-SHOTS = COUNT+PARTS+FILMS+FINAL
+SHOTS = COUNT+PARTS+FILMS+SHORT+FINAL
 CITY = None
 
 

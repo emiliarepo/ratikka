@@ -2,13 +2,13 @@ import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from '../people/budget.js'
 import type {Midnight} from '../../core/midnight.js'
 import {createSkywatch,gather,watchingTogether,type Gathering} from '../people/skywatch.js'
-import {accompany,act,campuses,errandOf,localPlaces,RUN,type Errand} from './routines.js'
+import {accompany,handInHand,act,campuses,errandOf,localPlaces,RUN,type Errand} from './routines.js'
 import {SIZE,type Tile} from '../../town/ground/spatial.js'
 import {readBarriers} from '../../town/streets/roads/record.js'
 import {readEnclosures} from '../../town/streets/fences/record.js'
 import type {Upright} from '../../town/ground/solids.js'
 import {ageOf} from '../people/body/look.js'
-import type {Layout,Sitting} from './exchange.js'
+import type {Layout,Sitting,WaitingPlace} from './exchange.js'
 import type {Sill} from './pose.js'
 import type {StreetPerson} from '../people/index.js'
 
@@ -103,7 +103,7 @@ interface Frame {
   /** Metres from the edge of the picture, from `besideOf`. Whoever is in the picture is drawn before those beside it. */
   beside?:(p:Point)=>number
 }
-type Visible=StreetPerson & {d:number;rank:number;leader?:number}
+type Visible=StreetPerson & {d:number;rank:number;leader?:number;family?:boolean}
 import {sparakoffSections} from '../../vehicles/sparakoff/spec.js'
 import {isTrain} from '../../vehicles/train-type.js'
 import {isWork,type Stock,type SceneryStock} from '../../vehicles/stock.js'
@@ -118,7 +118,7 @@ import {JUMP,UNSEEN} from './fade.js'
 import {keep,meets,past,type Company} from './company.js'
 import {manner,step,type Manner,type Other} from './manners.js'
 import {lane,pause,reads,tempo,word} from './whims.js'
-import {createExchange,createExchangeSteps,x54,valmet,x34,type Rolling,type Roads} from './exchange.js'
+import {withCase,createExchange,createExchangeSteps,x54,valmet,x34,type Rolling,type Roads} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {angle,clamp,mod} from '../../core/route.js'
 import {complete} from '../../core/works.js'
@@ -137,6 +137,7 @@ const COMPANY=.7
 /** Where the first and the second companion walk, metres ahead of the other and to the right: side by side, a little behind,
  * or in single file where a wall or somebody else leaves no room. Many children walk behind, and a sled is pulled. */
 type Slots=readonly (readonly [ahead:number,right:number])[]
+const FAMILY:Slots=[[-.055,.61],[-.91,.19],[-1.3,0]]
 const RIGHT:Slots=[[-.16,.87],[-.95,.22],[-1.9,0]],LEFT:Slots=[[-.12,-.84],[-1.02,-.31],[-1.1,0]],FLOCK:Slots=[[-.97,-.29],[-1.7,.1]],SLED:Slots=[[-1.14,0]]
 const BEHIND_RIGHT:Slots=[[-1.18,.63],[-2.85,0]],BEHIND_LEFT:Slots=[[-1.24,-.62],[-3.8,0]]
 /** Metres from the middle of a body to a wall that it does not touch. */
@@ -551,7 +552,8 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(!hidden&&last.has(id)&&plain(p,d,o))return d*.02
       return (hidden?4:1)*d*(framed(p,d,o)?beside?.2:.47:1)*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)
     }
-    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads,weather==='rain'&&initialLevel.deep&&!smallCrowd())
+    const detailed=initialLevel.deep&&!smallCrowd()
+    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads,weather==='rain'&&detailed,detailed&&density>.5)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
       const cycle=car.kind==='cycle'
@@ -589,15 +591,26 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(isTrain(t.stock))continue
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point,covered?:boolean,settle?:Sitting){
+    function submit(id:number,p:WaitingPlace,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point,covered?:boolean,settle?:Sitting){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
       // Nobody turns up inside the eye or the player. Whoever is there already stays.
       if(!last.has(id)&&d<(riding?.24:.72))return
       if(walker&&dist(walker,p)<.77**2&&Math.abs(walker.y-p.y)<2&&(!last.has(id)||!hadWalker))return
       if(!inView(p,d))return
-      people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
-        aboard:riding,hand,grip,sill,...settle?{settle:settle.down,windowSide:settle.side,seat:.48}:{},rank:rank(id,p,d),...watch?{watch,covered}:{}})
+      const person:Visible={id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',
+        aid,hold:rolling?.hold,climb:rolling?.climb,aboard:riding,hand,grip,sill,rank:rank(id,p,d)}
+      if(watch){person.watch=watch;person.covered=covered}
+      if(detailed){
+        if(p.shelter&&!aid&&watch){person.shelter=p.shelter.gap;person.yaw=p.shelter.yaw}
+        if(!aid&&withCase(id)){
+          person.routine='suitcase'
+          person.hands={right:[.31,.86,.06]}
+        }
+        if(speed>1.65&&id>=510000&&id<600000)person.footing={effort:1,run:clamp(speed-1.65,0,1)}
+        if(settle){person.settle=settle.down;person.windowSide=settle.side;person.seat=.48}
+      }
+      people.push(person)
     }
     exchange.platform(submit,dt)
     /** The way and the speed of the last step, so that no foot slides over the ground. A step aside turns nobody away
@@ -817,6 +830,8 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
           const roll=rand(id+73)
           a.errand.friends=Math.max(a.errand.friends,roll<.08?4:roll<.22?3:roll<.37?2:roll<.55?1:0)
         }
+        if(detailed&&!a.errand.routine&&!group&&!person.dog&&!person.aid&&
+          hour>=7&&hour<21&&rand(id+824)<.095&&ageOf(id)>=26&&ageOf(id)<49)a.errand={family:true,friends:1}
         if(a.errand.routine==='run')person.speed*=RUN
       }
       const {errand}=a
@@ -829,7 +844,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       act(person,errand)
       for(let n=0;n<errand.friends;n++){
         const sled=errand.routine==='pulkka'
-        const slots=sled?SLED:n===0?RIGHT:errand.stage?FLOCK:n===1?LEFT:n===2?BEHIND_RIGHT:BEHIND_LEFT
+        const slots=errand.family?FAMILY:sled?SLED:n===0?RIGHT:errand.stage?FLOCK:n===1?LEFT:n===2?BEHIND_RIGHT:BEHIND_LEFT
         const place=(along:number,side:number)=>ground.surface(person.x+dx*along-dz*side,person.z+dz*along+dx*side)
         const fits=([along,side]:readonly [number,number],reach=0)=>{
           const foot=place(along+reach,side)
@@ -851,8 +866,12 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
           }
         }
         // Nobody keeps an exact distance, and children least of all.
-        const own=friend*1.7,drift=sled?0:errand.stage?.32:.17
-        const along=slots[taken.at][0]+drift*Math.sin(clock*.31+own),side=slots[taken.at][1]*(1+.6*drift*Math.sin(clock*.23+own*1.3))
+        const own=friend*1.7,drift=errand.family?.045:sled?0:errand.stage?.32:.17
+        // A pair keeping abreast match one another's pace, with separate
+        // footfalls. Let them close the gap normally after passing a post.
+        const abreast=detailed&&errand.friends===1&&!errand.routine&&taken.at===0
+        const along=slots[taken.at][0]+(abreast?0:drift*Math.sin(clock*.31+own))
+        const side=slots[taken.at][1]*(1+.6*drift*Math.sin(clock*.23+own*1.3))
         let foot:ReturnType<typeof place>
         if(was&&dt&&!sled){
           const direction={x:dx,z:dz},shy=upright?.(was,dx,dz)??[]
@@ -869,6 +888,13 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
           if(pause){
             const p=keep(taken,was,was,direction,0,dt)
             foot=ground.surface(p.x,p.z)
+          }else if(abreast&&!shy.length&&known&&taken.fits&&walked>.35){
+            const x=was.x+dx*walked*dt,z=was.z+dz*walked*dt
+            const gap=Math.hypot(x-(person.x+dx*along-dz*side),z-(person.z+dz*along+dx*side))
+            if(gap<.095){
+              foot=ground.surface(x,z)
+              taken.on=walked;taken.over=0
+            }else foot=follow(along,side)
           }else foot=follow(along,side)
           // Where a wall is in the way they fall in behind the other.
           if(!good(foot)){
@@ -901,6 +927,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         companion.aid=undefined
         companion.rank=person.rank+.01
         accompany(companion,person,errand)
+        if(errand.family)companion.family=true
         if(sled)continue
         companion.mate={x:person.x,y:person.y,z:person.z}
         if(!n||!person.mate)person.mate={x:foot.x,y:foot.y,z:foot.z}
@@ -941,9 +968,11 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     next.clear()
     for(const p of people){
       if(visible.length>=limit)break
-      if(p.leader!==undefined&&!next.has(p.leader))continue
+      const leader=p.leader===undefined?undefined:next.get(p.leader)
+      if(p.leader!==undefined&&!leader)continue
       // Newcomers take no place that is taken. Whoever is here already steps aside instead.
-      if(!last.has(p.id)&&visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2))continue
+      if(!last.has(p.id)&&visible.some(q=>dist(p,q)<(p.family&&q===leader?.45:.72)**2&&Math.abs(p.y-q.y)<2))continue
+      if(p.family&&leader)handInHand(leader,p)
       if(p.sill)p.passage=last.get(p.id)?.passage??{}
       visible.push(p);next.set(p.id,p)
     }

@@ -2,6 +2,7 @@ import {DoubleSide,MeshBasicMaterial,MeshLambertMaterial,MeshPhongMaterial,MeshS
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {abs,attribute,cross,dFdx,dFdy,dot,float,floor,fwidth,length,materialColor,materialEmissive,max,mix,normalViewGeometry,normalize,positionView,positionWorld,select,sign,sin,smoothstep,varying,vec2,vec4} from 'three/tsl'
 import {headGlare} from './gpu/lamplight.js'
+import {paintsShade} from './gpu/marks.js'
 import {steady} from './gpu/nodes.js'
 import {initialLevel} from './levels.js'
 import {tracedHere} from './optics/rooms.js'
@@ -39,7 +40,7 @@ const LAMPLIT=.5
 const contactOpacity=smoothstep(ink.b.mul(.56),1,radius).oneMinus().mul(ink.b.mul(.22).add(.52))
 /** `depth` makes it darker, for a body so wide and low that no sky reaches the road below it. */
 export function contactShade(depth=1){
-  const m=new MeshBasicNodeMaterial({color:0x101523,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  const m=paintsShade(new MeshBasicNodeMaterial({color:0x101523,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
   const own=depth===1?contactOpacity:contactOpacity.mul(depth).min(.95)
   m.opacityNode=initialLevel.passes===3?own.mul(mix(1,LAMPLIT,tracedHere())):own
   return m

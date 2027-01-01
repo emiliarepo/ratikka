@@ -81,6 +81,12 @@ export class ShopAir {
     const off=abs(p.xz.sub(this.eye.xz)).toVar()
     return select(this.count.greaterThan(0),smoothstep(SURE,ENDS,max(off.x,off.y)).oneMinus(),0)
   }
+  /** What a leaf at `p` gets of it, which glows on both sides and is too small to show from which eighth of the street its light comes. */
+  through(p:V3,n:V3):V3{
+    const g=p.div(GAP).sub(this.corner).toVar(),row=clamp(g.y,.5,HIGH-.5).toVar(),way=floor(atan(n.z,n.x).div(2*Math.PI).add(1).mul(AROUND).add(.5)).toVar()
+    const face=(k:F)=>this.map.sample(vec3(g.x.div(WIDE),row.add(SHOPS_FROM).add(k.mul(HIGH)).div(this.around.rows),g.z.div(WIDE))).level(float(0)).rgb
+    return max(face(mod(way,AROUND)),face(mod(way.add(AROUND/2),AROUND))).mul(length(n.xz)).mul(smoothstep(HIGH-.5,HIGH+3,g.y).oneMinus())
+  }
   /** What a surface at `p` that faces `n` gets of it. */
   at(p:V3,n:V3):V3{
     const g=p.div(GAP).sub(this.corner).toVar(),row=clamp(g.y,.5,HIGH-.5).toVar(),sum=vec3(0).toVar()

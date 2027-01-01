@@ -46,7 +46,7 @@ export class MetroClient {
     }
     const visible=(portals?.mapPoints(approaches)??approaches).filter(p=>west.has(p.station)||stage.eastScenery?.walks.has(p.station)||
       stage.sourceEast?.canEnter(p.entrance)||[...stage.joinedDoors].some(d=>d.entrance===p.entrance)||
-      mountedNativeStreetEntry(portals,stage.scene,data,p.entrance))
+      mountedNativeStreetEntry(portals,stage.scene,data,p.entrance)).concat(stage.doorsToCome())
     this.network=underground(data,this.service,app.settings,this.caption,Math.floor(Math.random()*0x1000000),stage)
     app.pages.installMetro(this,app.pages.map.setMetro(data,visible))
   }
@@ -93,6 +93,8 @@ export class MetroClient {
     if(index===undefined)return
     this.cityJourney.start({mode:'walk',time:game.clock,index,direction,entrance},{person:p,velocity:game.velocity})
     this.occupy(true)
+    // A train may take them to any other station.
+    void this.app.stage.openAllStations()
   }
   private leaveStation(from:XYZ,w:Underground){
     const {stage,game}=this.app,j=w.journey,p=j.person,station=j.station.id
@@ -146,6 +148,7 @@ export class MetroClient {
     return this.app.stage.prepareEmergence({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
   }
   async continueJourney(save:MetroSave){
+    await this.app.stage.openAllStations(true)
     const j=this.cityJourney,{surface}=save
     if(this.world||!j.hasRoom(save.station))return false
     if(surface&&(!isSessionSave(surface,this.app.stage.routes)||surface.mode!=='walk'||surface.time!==save.time))return false
@@ -177,6 +180,7 @@ export class MetroClient {
     if(!this.world)a.save()
     a.calm()
     void a.loadJourney('Preparing your Metro journey',async()=>{
+      await a.stage.openAllStations(true)
       this.cityJourney.start(start)
       const leg=start.shift&&this.cityJourney.shiftLeg()
       a.shift=leg?new DriverShift([leg]):null
@@ -193,6 +197,7 @@ export class MetroClient {
   /** Run a train for a film. The game takes nobody aboard, and saves nothing. */
   async film(start:MetroStart){
     const a=this.app,w=this.network,j=w.journey,{display,sound}=a.stage,ctx=sound.context()
+    await a.stage.openAllStations(true)
     j.start(start)
     await this.preparePosition()
     if(ctx){w.attachAudio(ctx);a.score.attach(ctx)}

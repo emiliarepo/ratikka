@@ -4,7 +4,7 @@
     python scripts/restore_ground.py STAGE CITY after
     python scripts/restore_ground.py STAGE CITY finish
     python scripts/restore_ground.py STAGE PREVIOUS_CITY ways
-    python scripts/restore_ground.py STAGE PREVIOUS_CITY banks
+    python scripts/restore_ground.py STAGE PREVIOUS_CITY banks --walls-from WALL_CITY
 
 compiler/overrides/restored_places.json lists the places as x, z, metres and why. `before` runs on the packed stage, and
 `after` runs when the last step that makes ramps and walls is done, because those steps change the ground again.
@@ -247,8 +247,35 @@ def restore_skyline(target, source, key, house, put):
         put(name, gzip.compress(square, compresslevel=9, mtime=0))
 
 
+def wall_ground(tile):
+    """The pieces that have to agree at a retaining wall, independent of paving and houses."""
+    return [tile.get(k) for k in ('hPlanes', 'shift', 'retaining')] + [
+        [w for w in tile.get('walls', ()) if w[0].startswith('rw')]]
+
+
+def restore_wall_ground(tile, old, expected):
+    """Carry over the released ground, including the surveyed shore, without blending across wall faces."""
+    current, repaired = wall_ground(tile), wall_ground(old)
+    if current == repaired:
+        return 0
+    if hashlib.sha256(json.dumps(current, separators=(',', ':')).encode()).hexdigest() != expected:
+        raise ValueError(f"Review changed ground in {tile['i']}_{tile['k']} before restoring walls")
+    target = unpack_heights(old['hPlanes'])
+    changed = int(np.count_nonzero(unpack_heights(tile['hPlanes']) != target))
+    if changed:
+        move(tile, target)
+    for field in ('shift', 'retaining'):
+        if field in old:
+            tile[field] = old[field]
+        else:
+            tile.pop(field, None)
+    if current[-1] != repaired[-1]:
+        tile['walls'] = [w for w in tile.get('walls', ()) if not w[0].startswith('rw')] + repaired[-1]
+    return changed
+
+
 def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=(), landing=(), houses=(),
-          finished=False, keep_matching_walls=False, profiles=False):
+          finished=False, keep_matching_walls=False, profiles=False, wall_tiles=None):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -261,6 +288,11 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         os.replace(part, path)
     cells = {(i, k) for x, z, r in places for i in range(int((x-r)//T), int((x+r)//T)+1)
              for k in range(int((z-r)//T), int((z+r)//T)+1)}
+    for key, expected in (wall_tiles or {}).items():
+        name = f'tiles/{key}.rc'
+        tile = read(stage/'city'/name)
+        moved[name] = restore_wall_ground(tile, read(city/name), expected)
+        put(name, tile)
     checks = {}
     for i, k in sorted(cells):
         name = f'tiles/{i}_{k}.rc'
@@ -356,12 +388,23 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
     return moved
 
 
-def restore(stage, city, when):
+def restore(stage, city, when, *, walls_from=None):
     """Restore one phase and report its edge checks on the final surface."""
-    places, edges = json.loads(PLACES.read_text())[when], []
+    if when == 'banks' and not walls_from:
+        raise ValueError('Restoring banks requires the city with the repaired wall feet')
+    plan = json.loads(PLACES.read_text())
+    if when == 'banks':
+        marker_path = Path(walls_from).parent/'release.json'
+        if hashlib.sha256(marker_path.read_bytes()).hexdigest() != plan['wall_feet']['source']:
+            raise ValueError('Use the released ground and wall faces from 21f43c22')
+    places, edges = plan[when], []
     circles = [tuple(row[:3]) for row in places.pop('at')]
     lift = [tuple(row[:6]) for row in places.pop('raise', ())]
     changed = apply(stage, city, circles, found=edges, lift=lift, finished=when in ('finish', 'ways', 'banks'), **places)
+    if when == 'banks':
+        walls = apply(stage, walls_from, [], finished=True, wall_tiles=plan['wall_feet']['tiles'])
+        for name, count in walls.items():
+            changed[name] = changed.get(name, 0)+count
     return changed, edges
 
 
@@ -370,8 +413,11 @@ if __name__ == '__main__':
     parser.add_argument('stage', type=Path)
     parser.add_argument('city', type=Path)
     parser.add_argument('when', choices=('before', 'after', 'finish', 'ways', 'banks'))
+    parser.add_argument('--walls-from', type=Path, help='City with the repaired wall feet (21f43c22), required for banks')
     args = parser.parse_args()
-    changed, edges = restore(args.stage, args.city, args.when)
+    if (args.when == 'banks') != bool(args.walls_from):
+        parser.error('Supply --walls-from with banks only, and always with banks')
+    changed, edges = restore(args.stage, args.city, args.when, walls_from=args.walls_from)
     for name, points in changed.items():
         print(name, points)
     for step, x, z in edges:

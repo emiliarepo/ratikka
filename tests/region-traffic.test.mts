@@ -539,6 +539,8 @@ test('a car at the start of a ride never comes again as one that drives in later
   const roads:Way[]=[]
   for(let x=-600;x<600;x+=60)roads.push(way([x,0,x+60,0],4,{daily:16000}),way([x,0,x,600],1))
   const flow=new Flow(build(roads,[-700,-700,700,700]),flat)
+  // Only those who are there from the start.
+  flow['feed']=()=>{}
   flow.begin();flow.advance(at,0,0)
   let cars=0
   for(const {link} of flow['mains']){

@@ -78,6 +78,8 @@ export interface StreetPerson extends MovingActor {
   watch?:Position
   /** Waiting under a roof or carrying the umbrella from there to the door. */
   covered?:boolean
+  /** Signed lateral distance to the end panel beside a waiting shoulder, in metres. */
+  shelter?:number
   /** How far the shoulders have followed an arriving tram, in radians to the left. */
   shoulders?:number
   /** One short step away from the platform edge, drawn inside the standing pose. */
@@ -95,6 +97,8 @@ export interface StreetPerson extends MovingActor {
   windowSide?:number
   /** Metres to the inside of the wall from a window seat. */
   windowGap?:number
+  /** Height of a ledge wide enough for an elbow, above the passenger’s floor. */
+  windowLedge?:number
   /** Height of the seat in metres. */
   seat?:number
   /** Lowering onto a seat, from upright (0) to resting on the cushion (1). */
@@ -128,6 +132,7 @@ interface LifeFrame {
   people?:readonly StreetPerson[]
   cars?:readonly StreetVehicle[]
   eye?:Position|null
+  camera?:THREE.Camera
   /** Who cannot be in any picture of this frame. They keep their body, but not the pose of the moment. */
   unseen?:(person:StreetPerson)=>boolean
 }
@@ -178,10 +183,10 @@ export function createLife(glide?:Glide,light?:Shape) {
   return {
     group,pedestrians,
     footfalls:people.footfalls,feet:people.feet,
-    update({time,clock=time,midnight,sofa,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
+    update({time,clock=time,midnight,sofa,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,camera,unseen}:LifeFrame) {
       pool.reset()
       if(sofa)(couch??=pool.part(1,sofaShape))(origin,undefined,sofa.x,sofa.y,sofa.z,0,sofa.yaw)
-      people.begin(night,rain,time)
+      people.begin(night,rain,time,camera)
       const detailed=initialLevel.deep&&!smallCrowd()
       const watching=skywatch.begin(detailed?midnight:undefined,clock)
       if(detailed)waitingTogether(actors,eye)

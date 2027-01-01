@@ -11,6 +11,8 @@ The published city is immutable and players depend on it. The owner has approved
 
 Prove a compiler change on a handful of tiles before a full bake. [Bake a few tiles](../../../docs/rebuilding.md#bake-a-few-tiles) shows how to do it in minutes on top of a finished stage. Set `RATIKKA_OUT` to a new folder in your worktree. Never write into `web/city`, a stage folder or another agent's bake. Trial areas can look right while a rule breaks places elsewhere, so before a full bake also [lay the ground of the whole region](../../../docs/rebuilding.md#lay-only-the-ground-of-the-whole-region) and run `qa.world` on it. Prefer a rule that fixes the whole city over a patch for one place, and include ordinary tiles that must stay the same.
 
+For ground or wall changes, include the eight tiles in `qa.ground_trial.CELLS` and their neighbours in the trial. Run `python3 qa/turn.py heavy .venv/bin/python -m qa.ground_trial TRIAL/city LIVE/city` before the regional bake. It checks the railway cutting, walls below bridges, a bank in Pasila, the Ilmala steps, two footways and an ordinary street. It stops for missing stretches of railway wall over 5 m, new spikes over 1 m at wall feet, bridges that leave too little room above trains or trams compared with live, and ways newly blocked in the [street scan](../../../docs/street-scan.md). Use the same mapped ways as that scan. This check needs no graphics chip. Run again with `--cells` for other trial tiles.
+
 **When several compiler changes ship together, try them together.** Changes that are good alone can close a path when they meet.
 
 1. Merge all of them into one branch and bake about 50 places with it: the places each change should fix, the worst places of the last city, stations, bridges, and ordinary streets.

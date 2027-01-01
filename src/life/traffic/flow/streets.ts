@@ -8,6 +8,8 @@ import {createClearance,trainBody} from '../clearance.js'
 import {overlaps,createTrafficSteps,type createTraffic,type TrafficData,type Foreign} from '../index.js'
 import {halves} from '../hitch.js'
 import {beyond,type Body,Flow,type FlowCar} from './index.js'
+import {Kerb} from './kerb.js'
+import type {Tile} from '../../../town/ground/spatial.js'
 import {createSite,reserveMotorway} from './site.js'
 import type {Net} from './net.js'
 import {Tracks,kerbed,type Track,type TrackTram} from './tracks.js'
@@ -74,7 +76,9 @@ export class Streets {
   private bodies:Body[]=[]
   /** Whoever else stands or walks on the roads, for the next step. */
   others:readonly Body[]=[]
-  constructor(readonly flow:Flow,private readonly routes:Record<string,Route>,readonly cycles?:ReturnType<typeof createTraffic>){
+  readonly kerb
+  constructor(readonly flow:Flow,private readonly routes:Record<string,Route>,readonly cycles?:ReturnType<typeof createTraffic>,tiles:ReadonlyMap<string,Tile>=new Map()){
+    this.kerb=new Kerb(flow,{tiles})
     flow.tracks=new Tracks(tramTracks(routes))
     this.clearance=createClearance<User,Route>(routes,lengths,bodySections,overlaps,a=>a.p)
     this.room=(t,dir=1)=>{
@@ -124,7 +128,7 @@ export class Streets {
   }
   /** Who stands in front of a tram. */
   blocker(t:Tram,dir=1){const id=this.clearance.blocker(t,dir)?.id;return id===undefined?this.cycles?.blocker(t,dir):Math.floor(id/2)}
-  begin(){this.others=[];this.cycles?.around([]);this.cycles?.begin();this.flow.begin();this.users=[];this.stopped.length=0;this.clearance.refresh([])}
+  begin(){this.kerb.begin();this.others=[];this.cycles?.around([]);this.cycles?.begin();this.flow.begin();this.users=[];this.stopped.length=0;this.clearance.refresh([])}
   inspect(focus:{x:number;z:number},radius:number){
     return this.users.map(u=>u.p).filter(p=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
   }
@@ -176,7 +180,7 @@ export class Streets {
           const offset=t.service?t.service.offset:t.offset
           const departure=depart?.[index]
           if(offset!==undefined&&departure!==undefined)tram.depart=departure+offset-clock
-          if(!current&&depart&&offset!==undefined)this.plan(tram,route,index,t.run,offset-clock)
+          if(!current&&depart&&offset!==undefined)this.plan(tram,route,index,t.service?.run??t.run,offset-clock)
         }
         near.push(tram)
         if(distance>far)continue
@@ -204,6 +208,7 @@ export class Streets {
       if(!flowIdle)this.cycles.cyclists(bike=>this.bodies.push(bike))
     }
     this.flow.advance(clock,focus.x,focus.z,flowIdle?EMPTY_BODIES:this.bodies,near)
+    if(!flowIdle)this.kerb.update(clock,focus)
     const was=this.prevUsers
     was.clear()
     for(let i=0;i<this.users.length;i++){const u=this.users[i];was.set(u.id,u.p)}
@@ -250,5 +255,5 @@ export function* createStreetsSteps(net:Net,data:TrafficData,routes:Record<strin
   ground.parking=flow.parking
   yield
   const cycles=yield* createTrafficSteps({version:data.version,modes:{cycle:data.modes.cycle}},ground,routes)
-  return new Streets(flow,routes,cycles)
+  return new Streets(flow,routes,cycles,ground.tiles)
 }

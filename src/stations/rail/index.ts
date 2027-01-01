@@ -5,6 +5,7 @@ import {lightPlatforms,platformPaint} from '../../render/platform-light.js'
 import {NEED,works} from '../../core/works.js'
 import {centralHall} from './central-hall.js'
 import {centralPassage} from './central-passage.js'
+import {centralCuts} from './central-tunnel-plan.js'
 import {pasila,pasilaOpening,pasilaPlatforms,insidePasilaRamp} from './pasila.js'
 import {haaga,haagaRoofs} from './haaga.js'
 import {atVehkala,northIsland,northOpenings,northVantaa,stations,vehkalaBands} from './north-vantaa.js'
@@ -721,28 +722,32 @@ const APPROACH=12,PER_METRE=4
 // The same for planning the switches, once after loading.
 const PLAN=3
 type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Station,job?:Work<Station>,cuts?:readonly Cut[],shown?:boolean
+  /** All openings known from the plan, without waiting for the model. */
+  planned?:readonly Cut[]
   /** Compiles its shaders and uploads it. */
   priming?:ReturnType<typeof works.add>,primed?:boolean}
 
 function stationSites(data:RataData,central:StationData['central'],berths:readonly Berth[]){
   const sites:Site[]=[]
   // Join adjacent halves of a station before computing seams and access.
-  function site(points:Point[]){
+  function site(points:Point[],planned?:readonly Cut[]){
     const xs=points.map(p=>p[0]),zs=points.map(p=>p[2])
     const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
     const existing=sites.find(s=>x0<s.x1+250&&x1>s.x0-250&&z0<s.z1+250&&z1>s.z0-250)
     if(existing){
+      // Neither plan alone describes both halves.
+      existing.planned=undefined
       existing.x0=Math.min(existing.x0,x0);existing.x1=Math.max(existing.x1,x1)
       existing.z0=Math.min(existing.z0,z0);existing.z1=Math.max(existing.z1,z1)
       return existing.data
     }
     const result:StationData={islands:[],access:[],berths:[]}
-    sites.push({x0,x1,z0,z1,data:result})
+    sites.push({x0,x1,z0,z1,data:result,planned})
     return result
   }
   for(const island of data.islands)site(island.points).islands.push(island)
   for(const path of data.access??[])site(path.points).access.push(path)
-  if(central)site([[-200,0,-100],[-340,0,-490]]).central=central
+  if(central)site([[-200,0,-100],[-340,0,-490]],centralCuts).central=central
   if(data.myyrmaki)site([data.myyrmaki.hall.center]).myyrmaki=data.myyrmaki
   if(data.dixi){
     const row=site([data.dixi.hall.center])
@@ -1124,7 +1129,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     let code=plainCuts(portals,x,z,size)
     for(const site of sites){
       if(x!==undefined&&z!==undefined&&distance(site,x,z,size)>accessMargin)continue
-      code+=plainCuts(site.cuts??load(site).cuts,x,z,size)
+      code+=plainCuts(site.cuts??site.planned??load(site).cuts,x,z,size)
     }
     return code
   }
@@ -1134,15 +1139,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   /** A distant patch can catch up with the survey. Keep its remaining work inside the patch budget. */
   function* finishSurvey(x:number,z:number,size:number){
-    for(const site of sites)if(!site.cuts&&distance(site,x,z,size)<=accessMargin){
+    for(const site of sites)if(!site.cuts&&!site.planned&&distance(site,x,z,size)<=accessMargin){
       surveys.add(site)
       const work=prepare(site)
-      // Helsinki Central has well over a thousand steps, most of them tiny. Take them together.
-      let from=performance.now()
-      while(!site.cuts&&!work.next().done)if(performance.now()-from>=.4){
-        yield
-        from=performance.now()
-      }
+      while(!site.cuts&&!work.next().done)yield
       surveys.delete(site)
     }
   }

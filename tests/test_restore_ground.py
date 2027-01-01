@@ -302,3 +302,41 @@ def test_region_build_restores_around_the_last_steps_with_the_same_doors(tmp_pat
     monkeypatch.setattr(stage_region, 'last_steps', lambda *args: order.append('fit'))
     stage_region.finish(tmp_path, ['0_0'], doors, tmp_path/'old')
     assert order == ['before', 'fit', 'after']
+
+
+def test_banks_require_and_finish_with_the_wall_repairs(monkeypatch, tmp_path):
+    import pytest
+
+    stage = city(tmp_path/'new', 1500, 1, [[60, 15, 60]])
+    old = city(tmp_path/'released', 1000, 2, [])
+    path = stage/'city/tiles/0_0.rc'
+    tile = read(path)
+    tile['walls'] = [['house', []], ['rw0_0_1', []]]
+    tile['props'] = [['light', 62, 15, 60, 0, 1, 'pole']]
+    path.write_bytes(restore_ground.packed(tile))
+    lamps = stage/'city/lamps.rc'
+    lamps.write_bytes(restore_ground.packed(dict(kinds=[], tiles={})))
+    source = old/'city/tiles/0_0.rc'
+    fixed = read(source)
+    fixed['walls'] = [['old-house', []], ['rw0_0_2', []]]
+    fixed['retaining'] = [[0, [10, 0, 0, 3, 10, 60, 0, 3]]]
+    source.write_bytes(restore_ground.packed(fixed))
+    plan = tmp_path/'places.json'
+    digest = hashlib.sha256(json.dumps(restore_ground.wall_ground(tile), separators=(',', ':')).encode()).hexdigest()
+    marker = hashlib.sha256((old/'release.json').read_bytes()).hexdigest()
+    plan.write_text(json.dumps(dict(banks=dict(at=[]), wall_feet=dict(source=marker, tiles={'0_0': digest}))))
+    monkeypatch.setattr(restore_ground, 'PLACES', plan)
+    with pytest.raises(ValueError, match='wall feet'):
+        restore_ground.restore(stage, old/'city', 'banks')
+    with pytest.raises(ValueError, match='released ground'):
+        restore_ground.restore(stage, old/'city', 'banks', walls_from=stage/'city')
+    with pytest.raises(ValueError, match='changed ground'):
+        restore_ground.restore_wall_ground(tile, fixed, 'wrong')
+    changed, edges = restore_ground.restore(stage, old/'city', 'banks', walls_from=old/'city')
+    assert changed == {'tiles/0_0.rc': 193**2} and not edges
+    after = read(path)
+    assert restore_ground.wall_ground(after) == restore_ground.wall_ground(fixed)
+    assert after['walls'] == [['house', []], ['rw0_0_2', []]]
+    assert after['ground'] == tile['ground'] and after['plants'] == [[60, 10, 60]]
+    assert read(lamps)['tiles']['0_0'] == [0, 310, 50, 300, 0]
+    assert restore_ground.restore_wall_ground(after, fixed, digest) == 0

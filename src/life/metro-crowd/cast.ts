@@ -150,7 +150,7 @@ export function cast(
   });
 }
 
-export function pose(p: Person, clock: number, side: number, attention: number) {
+export function pose(p: Person, clock: number, side: number, attention: number, detailed = false) {
   const { role, phase } = p;
   const t = clock + phase;
   let x = p.x,
@@ -159,7 +159,14 @@ export function pose(p: Person, clock: number, side: number, attention: number) 
     walking = 0,
     gesture = 0;
   if (role.kind === 'wait') {
-    turn = -side * (Math.PI / 2 - side * role.turn * (1 - attention) + attention * 0.28 * side);
+    if (detailed) {
+      // Neighbours keep their feet angled towards each other. A train
+      // draws their eyes at different times, then their shoulders.
+      turn = -side * Math.PI / 2 + 0.68 * role.turn;
+      const delay = (p.style % 11) * 0.035;
+      const glance = ramp(3 * Math.sin(t * 0.39) - 1.94);
+      gesture = Math.max(0.52 * glance, ramp((attention - delay) / 0.62) * (0.66 + 0.34 * (phase % 1)));
+    } else turn = -side * (Math.PI / 2 - side * role.turn * (1 - attention) + attention * 0.28 * side);
   } else if (role.kind === 'walk') {
     const travel = role.run / (1.13 + (phase % 0.31)),
       leg = travel + 5;

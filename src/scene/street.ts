@@ -68,6 +68,7 @@ import {Glide} from '../life/people/glide.js'
 import {wildlifeSteps,type Wildlife,type WildlifeThreat} from '../life/wildlife/index.js'
 import type {Line} from '../life/wildlife/tracks.js'
 import type {Streets} from '../life/traffic/flow/streets.js'
+import {shopNear} from '../town/buildings/shopfronts/spots.js'
 import {createFleet} from '../life/traffic/flow/fleet.js'
 import {underfoot} from '../life/traffic/flow/underfoot.js'
 import {createVaihto} from '../life/tripla/index.js'
@@ -337,7 +338,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     // Traffic may arrive after the street. Rebuild the shared contact shade
     // only when the set of occupied bays changes, keeping the lamp footprints.
     const lamps={p:shade.p.slice(),c:shade.c.slice(),i:shade.i.slice()}
-    let empty=tile.emptyBays,parked=parkedCars(tile,shade),shadow=shade.add(root,contact,'contact shade')
+    const missing=()=>[...new Set([...tile.emptyBays??[],...tile.liveBays??[]])].sort().join()
+    let empty=tile.emptyBays,live=tile.liveBays,without=missing(),parked=parkedCars(tile,shade),shadow=shade.add(root,contact,'contact shade')
     function install(){
       if(parked){
         parked.userData.dispose=parked.dispose
@@ -348,8 +350,10 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     install()
     root.userData.parking=true
     root.userData.approach=(...args:Parameters<NonNullable<typeof parked>['approach']>)=>{
-      if(empty!==tile.emptyBays){
-        empty=tile.emptyBays
+      const changed=empty!==tile.emptyBays||live!==tile.liveBays,now=changed?missing():without
+      empty=tile.emptyBays;live=tile.liveBays
+      if(now!==without){
+        without=now
         parked?.removeFromParent();parked?.dispose()
         shadow?.removeFromParent();shadow?.userData.dispose()
         shade.p=lamps.p.slice();shade.c=lamps.c.slice();shade.i=lamps.i.slice()
@@ -587,6 +591,7 @@ export class Neighbours{
     metro:readonly Line[]=[],wildlife:Wildlife=complete(wildlifeSteps(city.ground,wildlifeLines(city.rata,routes,metro)))){
     this.routes=routes
     this.traffic=traffic
+    if(traffic)this.join(traffic)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
     const surface=(x:number,z:number,y:number)=>city.ground.surface(x,z,y)
@@ -604,8 +609,10 @@ export class Neighbours{
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
   }
+  private join(traffic:Streets){traffic.kerb.shop=(tile,x,z,reach)=>shopNear(this.shops?.fronts,tile,x,z,reach)}
   installTraffic(traffic:Streets){
     this.traffic=traffic
+    this.join(traffic)
     this.windows=undefined
     this.lastClock=NaN
     return traffic
@@ -700,6 +707,8 @@ export class Neighbours{
     wiperClock.value=clock%1200
     this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
     for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
+    if(!this.blur)for(const a of traffic?.kerb.visible(clock,focus)??[])
+      if((a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z>-.25*Math.sqrt(a.d)-12)this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()
     // The walking routes can load after the journey starts, and nobody may stand on them.
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
@@ -745,7 +754,7 @@ export class Neighbours{
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
-    this.life.update({...sky,sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
+    this.life.update({...sky,sofa,eye:focus,camera:eye,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
     this.light(game,ctx.night,eye.position,trams,ctx.mains)
     this.threats.length=0

@@ -1,8 +1,9 @@
-import {initialLevel} from '../../render/levels.js'
+import {standsIn} from '../../render/bodies.js'
+import {initialLevel,streetPortrait} from '../../render/levels.js'
 import {onPhone} from './aboard.js'
 import {errands,purchase} from './errands.js'
 import {leads,Pet,type Dog} from './dog.js'
-import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
+import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Camera,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import {ease,type Form} from './body/clay.js'
 import {ANKLE,buildFigure,type Detail} from './body/figure.js'
@@ -58,6 +59,7 @@ interface Drawn {
   owner:number
   make:(level:Detail)=>Form
   pending?:boolean
+  previous?:{slot:Slot;row:number;start:number}
 }
 interface Leashed extends Drawn {pet:Pet}
 interface Body extends Drawn {
@@ -68,13 +70,24 @@ interface Body extends Drawn {
   walker?:StreetPerson;time:number;distance:number
   /** Whether they dressed for rain before they came. */
   wet:boolean
+  /** People who arrived with a hood react to a change after the first few drops. */
+  hoodDelay?:number
 }
 
+const rainDelay=(id:number)=>.6+seed(id+71)%32/9
 const ground=new Matrix4(),frame=new Matrix4()
 /** Where somebody stands, in metres. */
 const standing=({x,y,z,yaw}:StreetPerson)=>transform(null,x,y,z,0,yaw,0,1,1,1,ground)
 /** A pram follows the slope, and it can stand beside its owner. */
 const pushed=(p:StreetPerson)=>standing(p).multiply(pramFrame(p,frame))
+
+// Pair neighbouring seat numbers, not visible riders. Taking a seat or
+// looking away must never change what somebody else is carrying.
+export function passengerBag(id:number,look:Look):Look['bag']{
+  if((seed((id+1)>>1)^id)&1)return 'none'
+  if(look.age<17)return 'school'
+  return look.bag==='none'?(['backpack','tote','crossbody'] as const)[seed(id+8)%3]:look.bag
+}
 
 /** Pre-cached keys for ordinary pedestrians without special flags, avoiding per-person string concatenation. */
 const plainKeys=new Map<string,readonly [string,string,string,string]>()
@@ -99,11 +112,22 @@ function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolea
 }
 
 interface CastEntry {
-  away:number;body?:Drawn;id:number;grouped?:boolean;leashed?:boolean
+  away:number;size?:number;body?:Drawn;id:number;grouped?:boolean;leashed?:boolean
   person?:StreetPerson;time:number;season:string;distance:number;suit:boolean;slot:number;key:string
 }
 const rankOf=(c:CastEntry)=>c.away/(c.body?.level?SLACK**2:1)
-const byRank=(a:CastEntry,b:CastEntry)=>rankOf(a)-rankOf(b)
+const byRank=(a:CastEntry,b:CastEntry)=>(b.size??0)-(a.size??0)||rankOf(a)-rankOf(b)
+
+/** Project the standing height at the chest. A person behind the eye
+ * or outside the picture should not take a place from one in view. */
+function projected(camera:Camera,p:StreetPerson,height:number){
+  const m=camera.matrixWorldInverse.elements,k=camera.projectionMatrix.elements
+  const {x,z}=p,y=p.y+.5*height
+  const depth=-(m[2]*x+m[6]*y+m[10]*z+m[14])
+  if(depth<=0||Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])>depth/k[0]+.35||
+    Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])>depth/k[5]+height*.5)return 0
+  return height*k[5]/(2*depth)
+}
 
 /** People of any number and kind. Call `begin`, then `draw` for each, then `finish`.
  * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made
@@ -111,6 +135,7 @@ const byRank=(a:CastEntry,b:CastEntry)=>rankOf(a)-rankOf(b)
 export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|undefined=initialLevel.compact?onPhone:undefined){
   const skins=new Skins(group,light),bodies=new Map<number,Body>(),pets=new Map<number,Leashed>(),drawn:readonly Map<number,Drawn>[]=[bodies,pets],spare:number[]=[]
   const last={x:0,y:0,z:0},here=new Set<number>()
+  let camera:Camera|undefined
   let hasLast=false
   /** Since when it rains, or since when it is dry. Before the first look at the street it was already so. */
   let turned=-Infinity,now=-Infinity
@@ -161,8 +186,17 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     }
     return made
   }
-  function free({slot:{page,at}}:Drawn){page.clear(at)}
+  function free({slot:{page,at}}:Pick<Drawn,'slot'>){page.clear(at)}
+  function releasePrevious(body:Drawn){
+    const old=body.previous
+    if(!old)return
+    free(old)
+    spare.push(old.row)
+    skins.hide(old.row)
+    body.previous=undefined
+  }
   function forget(from:Map<number,Drawn>,id:number,body:Drawn){
+    releasePrevious(body)
     free(body)
     spare.push(body.row)
     from.delete(id)
@@ -194,6 +228,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     slot.page.write(slot.at,row,form)
     return slot
   }
+  standsIn(group,close=>skins.shapes(close))
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null,unseen=false){
     if(person.cityBike==='saddle'){
       const base=standing(person).multiply(frame.makeRotationZ(-(person.bank??0)))
@@ -208,8 +243,9 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling&&!person.driving
-    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
-    const cup=sitting&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
+    const reading=person.routine==='book'
+    const appearance=(reading?'book ':person.routine==='suitcase'?'case ':person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
+    const cup=sitting&&!reading&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
       !person.reads&&!person.drowsy&&!person.hands&&!person.aid&&!person.grip&&!person.driving&&!person.towel&&
       (seed(id+533)>>>11)%9===0
     const key=!sitting||person.windowSide===undefined?appearance:(cup?'coffee ':'carriage ')+appearance
@@ -225,15 +261,19 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
       body=bodies.get(id)
     }else if(body)show(person,body,time,distance,unseen)
     const entry=enter(id,away,body)
+    if(camera&&!sitting&&!cycling&&!person.aboard&&!person.sunbath&&!person.aid){
+      const size=unseen||away>=EDGES[0]**2?0:projected(camera,person,1.76*(body?.look.height??1))*(body?.level===2?SLACK:1)
+      entry.size=size>=streetPortrait.height?size:0
+    }
     entry.grouped=person.routine==='school'||person.routine==='shopping'
-    if(!body||sculpt&&!unseen&&(body.slot.fit||away<EDGES[1]**2||body.pending)){
+    if(!body||!unseen&&(camera&&(entry.size||body.level===2)||sculpt&&(body.slot.fit||away<EDGES[1]**2||body.pending))){
       entry.person=person;entry.time=time;entry.season=season;entry.distance=distance
       entry.suit=suit;entry.key=key
     }
   }
   function enter(id:number,away:number,body:Drawn|undefined){
     const entry=castPool[cast.length]??={away,id,time:0,season:'',distance:0,suit:false,slot:-1,key:''}
-    entry.away=away;entry.id=id;entry.body=body;entry.person=undefined;entry.slot=glide?.slot??-1
+    entry.size=undefined;entry.away=away;entry.id=id;entry.body=body;entry.person=undefined;entry.slot=glide?.slot??-1
     entry.grouped=entry.leashed=false
     cast.push(entry)
     return entry
@@ -269,6 +309,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     const proportions=initialLevel.deep&&!smallCrowd()&&!person.sunbath&&!person.aid
     const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{proportions,driving:person.driving,rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
+    if(person.routine==='book'||person.routine==='suitcase')look.bag='none'
     if(person.routine==='shopping'){
       const item=purchase(id)
       look.bag=item===0?'backpack':item===1?'tote':'none'
@@ -291,19 +332,23 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
     const detailed=quality==='portrait'&&initialLevel.deep&&!person.sunbath&&!wears&&!person.singing
-    if(detailed&&key.startsWith('coffee ')&&look.age>=18&&look.bag==='none')look.cup=true
+    if(detailed&&pose==='sit'&&person.windowSide!==undefined&&!suited&&!towel&&!person.aid&&!person.driving){
+      if(key.startsWith('coffee ')&&look.age>=18&&look.bag==='none')look.cup=true
+      else if(!person.routine)look.bag=passengerBag(id,look)
+    }
     const make=(level:Detail)=>{
       const close=level===2&&detailed?sculpt:undefined
-      return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))
+      return form(`${id} ${level} ${close?'model':quality} ${key} ${look.hat}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))
     }
     const body:Body={row,level,slot:build(row,level,make),make,key,look,seen:round,owner:-1,gait:gaitOf(id,look,person),footing:{},time,distance,wet}
+    if(look.hat==='hood')body.hoodDelay=rainDelay(id)
     if(detailed&&!sculpt){body.pending=true;void prepareSculptor()}
     bodies.set(id,body)
     show(person,body,time,distance)
   }
   /** The weather as this person feels it. Umbrellas open one after the other when it starts to rain. */
   function weather({id,pose,aboard,hands,aid,grip,dog,cityBike,officer,watch,covered,sill}:StreetPerson,{look,wet,key}:Body,time:number){
-    const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=.6+seed(id+71)%32/9
+    const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=rainDelay(id)
     air.cold=outside&&key.includes('winter')?1:0
     const waiting=!!(watch||sill)&&initialLevel.deep&&!smallCrowd()
     air.stop=waiting?(covered||sill?'folded':'raised'):undefined
@@ -332,9 +377,16 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     body.seen=round
     body.owner=glide?.slot??-1
     body.walker=undefined
-    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade)
+    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade,body.slot.fit&&pose==='sit'?person.windowSide:undefined)
     // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
     if(unseen)return
+    if(body.hoodDelay!==undefined&&now-turned>=body.hoodDelay&&rain!==(look.hat==='hood')){
+      // Fold the same coat at the neck without restarting the walk.
+      look.hat=rain?'hood':'none'
+      const form=body.make(body.level),{slot}=body
+      slot.page.write(slot.at,body.row,form)
+      slot.fit=form.fit
+    }
     const at=poseFor(person,body,time,distance,true),size=look.head
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
@@ -388,7 +440,9 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
       // At the back of a group the plain body still carries its bags. Keep the
       // closest faces detailed without opening another page for the whole group.
       // The middle body of a dog is enough on a phone.
-      const level:Detail=within(1)&&(!groups||i<3)&&!(small&&entry.leashed)?2:within(0)&&(!entry.grouped||i<12)?1:0
+      const close=entry.size===undefined?within(1)&&(!groups||i<3)&&!(small&&entry.leashed):
+        entry.size>0&&i<streetPortrait.count
+      const level:Detail=close?2:within(0)&&(!entry.grouped||i<12)?1:0
       if(person&&!body){
         if(quota-->0){
           if(glide)glide.slot=entry.slot
@@ -400,7 +454,14 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
       }else if(body&&(body.level!==level||level===2&&body.pending&&sculpt)){
         const change=()=>{
           const fit=body.slot.fit
-          free(body)
+          releasePrevious(body)
+          // During the handover the two meshes draw complementary dots.
+          // Reuse the pose, the umbrella and the contacts at both shoes.
+          if(camera&&person&&!opening&&body.level+level===3&&(person.fade??1)>=1){
+            body.previous={slot:body.slot,row:body.row,start:round}
+            body.row=newRow()
+            skins.copyPose(body.previous.row,body.row)
+          }else free(body)
           if(sculpt)body.pending=false
           body.level=level
           body.slot=build(body.row,level,body.make)
@@ -418,8 +479,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     if(!made)(up??down)?.()
     if(!waiting)opening=false
     here.clear()
-    for(const list of drawn)for(const [id,body] of list)if(body.seen===round)here.add(body.row)
-    else{
+    for(const list of drawn)for(const [id,body] of list){
+      if(body.previous){
+        const share=(round-body.previous.start+1)/8
+        if(share>=1||body.seen!==round||!skins.cross(body.row,body.previous.row,share))releasePrevious(body)
+        else here.add(body.previous.row)
+      }
+      if(body.seen===round){here.add(body.row);continue}
       skins.hide(body.row)
       if(round-body.seen>600)forget(list,id,body)
     }
@@ -427,7 +493,9 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     if(here.size)skins.send()
   }
   return {
-    begin(dark=0,wet=false,time=now){
+    begin(dark=0,wet=false,time=now,view?:Camera){
+      camera=initialLevel.deep&&!smallCrowd()?view:undefined
+      skins.street=!!camera
       // A new clock belongs to another visit. There is no transition
       // from its future, even when both visits have the same weather.
       if(time<now)turned=-Infinity
@@ -454,6 +522,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
           const {x,y,z,yaw}=walker,[u,v,w,c,s]=rest,at={...walker,x:x+u,y:y+v,z:z+w,yaw:yaw+Math.atan2(s,c)}
           strike(at,body.look,body.time,body.distance,skins.data,skins.bones(row),stepping(body.gait,at.y,body.footing),weather(walker,body,body.time),body.slot.fit)
         }
+        if(body.previous)skins.copyPose(row,body.previous.row,true)
         moved=true
       }
       for(const {seen,owner,row,pet} of pets.values())if(seen===round&&owner>=0){

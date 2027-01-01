@@ -1130,10 +1130,10 @@ test('a tram on slow points gives drivers the time it really takes, and a fast o
 test('drivers know how long a tram that is early for its next stop takes',()=>{
   const points=Array.from({length:401},(_,i):[number,number,number]=>[i*2-400,10,1.675])
   const route=new Route('1-0',{length:800,first:0,last:800,points,speed:points.map(()=>40),stops:[{s:50,side:1},{s:700,side:1}]})
-  const waits=(duration:number,own=false)=>{
+  const waits=(duration:number,own=false,ride=false)=>{
     const flow=new Flow(net([road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]])]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
     const run={depart:[at,at+duration+20],arrive:[at-20,at+duration]}
-    for(const more of [0,.1])streets.advance(.1,[{uid:'one',key:'1-0',s:100,speed:3,stock:'x54' as const,own,offset:0,run} as never],{x:0,z:0},at+duration*.1+more)
+    for(const more of [0,.1])streets.advance(.1,[{uid:'one',key:'1-0',s:100,speed:3,stock:'x54' as const,own,...ride?{service:{run,offset:0}}:{offset:0,run}} as never],{x:0,z:0},at+duration*.1+more)
     const [tram]=flow['trams']
     return reaches(tram,500)
   }
@@ -1141,8 +1141,9 @@ test('drivers know how long a tram that is early for its next stop takes',()=>{
   assert.ok(slow>fast+50,JSON.stringify({fast,slow}))
   // Two thirds of the way in 200 s, less the room to brake.
   assert.ok(slow>75&&slow<130,'slow: '+slow)
-  // A player may drive as they like.
-  assert.ok(waits(200,true)<fast)
+  // The tram that the player rides in keeps to its timetable too, unless the player drives it as they like.
+  assert.equal(waits(200,false,true),slow)
+  assert.ok(waits(200,true)<fast&&waits(200,true,true)<fast)
 })
 
 test('others keep a way free for the driver in front of a tram, but not for long for anybody else',()=>{

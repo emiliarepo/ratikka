@@ -60,7 +60,7 @@ test('a Metro ride readies the whole of its own train before the cover lifts, se
         const asked:unknown[]=[],group={},network={car:undefined as unknown,sealedStart:()=>sealed,journey:{start(){}}}
         const app={loading:false,shift:null,save(){},calm(){},done:undefined as Promise<void>|undefined,
             loadJourney(_:string,work:()=>Promise<void>){return app.done=work()},
-            stage:{hold:{end(){}},display:{},async prepareStreets(...args:unknown[]){asked.push(args)}}}
+            stage:{hold:{end(){}},display:{},async openAllStations(){},async prepareStreets(...args:unknown[]){asked.push(args)}}}
         const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{app,network,
             async preparePosition(){},occupy(){},
             // The train exists from the first picture on.

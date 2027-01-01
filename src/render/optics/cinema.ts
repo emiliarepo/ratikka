@@ -321,7 +321,9 @@ export function sidePane(p:V3,{carSide,carAhead,carUp,pane}:CinemaUniforms){
   return vec4(near.negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),select(out,select(within,float(1),float(0)),step(t,.985)),near.negate())
 }
 
-export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,eyeAt,pixel,outside}:Space,disc:Texture){
+/** So many places in the disc of the sun tell how much of it is seen. They are all for one point, so they cost next to nothing. */
+const LOOKS=64
+export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,eyeAt,pixel,beside:turned,outside}:Space,disc:Texture){
   const {blade,pane,carLocal,sunLens,aspect,smear}=u,raindrops=dropNodes(u,grains)
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
 
@@ -354,16 +356,18 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
   const visibility=Fn(()=>{
     const seen=float(0).toVar()
     If(sunLens.z.greaterThan(0),()=>{
-      Loop(24,({i})=>{
-        const a=float(i).mul(2.39996).toVar(),r=sqrt(float(i).add(.5).div(24)).mul(.011)
-        const q=sunLens.xy.add(vec2(cos(a).div(aspect),sin(a)).mul(r)).toVar(),edge=min(q,vec2(1).sub(q))
+      // The turn of the lens comes back every third picture. Left in, a sun behind masts flickers with it.
+      const middle=sunLens.xy.sub(turned).toVar()
+      Loop(LOOKS,({i})=>{
+        const a=float(i).mul(2.39996).toVar(),r=sqrt(float(i).add(.5).div(LOOKS)).mul(.011)
+        const q=middle.add(vec2(cos(a).div(aspect),sin(a)).mul(r)).toVar(),edge=min(q,vec2(1).sub(q))
         // The sky leaves the depth buffer clear.
         If(min(edge.x,edge.y).greaterThanEqual(0).and(rangeAt(q).greaterThan(outside)),()=>{
           seen.addAssign(min(1,dot(look(image,q).rgb,vec3(.3,.6,.1)).mul(.42)))
         })
       })
       const edge=min(sunLens.xy,vec2(1).sub(sunLens.xy))
-      seen.mulAssign(sunLens.z.div(24).mul(smoothstep(-.005,.05,min(edge.x,edge.y))))
+      seen.mulAssign(sunLens.z.div(LOOKS).mul(smoothstep(-.005,.05,min(edge.x,edge.y))))
     })
     return vec4(vec3(seen),sunLens.w)
   })()
@@ -576,7 +580,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       const x=(p[0]*v.x/facing-p[8])*.5+.5,y=(p[5]*v.y/facing-p[9])*.5+.5
       const reset=cut||!sunLens.z||Math.hypot(x-sunLens.x,y-sunLens.y)>.08
       // A mast crosses the disc in a few frames. A cut or a quick turn must leave no ghost.
-      sunLens.set(x,y,sky.u.sunBright.value*(1-sky.u.mist.value),reset?1:1-Math.exp(-dt/.055))
+      sunLens.set(x,y,sky.u.sunBright.value*(1-sky.u.mist.value),reset?1:1-Math.exp(-dt/.12))
     }else sunLens.set(0,0,0,1)
 
     const cab=ctx.cabin,c=cab??ctx.carriage

@@ -4,7 +4,7 @@ import {ageOf} from '../people/body/look.js'
 import type {StreetPerson} from '../people/index.js'
 import {apart,hash,type Pavement,type Spot} from './windows.js'
 
-export type Routine='school'|'run'|'poles'|'shopping'|'sweep'|'shovel'|'pulkka'|'kick'
+export type Routine='book'|'suitcase'|'school'|'run'|'poles'|'shopping'|'sweep'|'shovel'|'pulkka'|'kick'
 const sports=[0xf8462c,0x04b3bc,0xc0e32a,0xd1368c]
 const snowPath=new Set(['pavement','asphalt pavement','gravel','meadow','ground','soil','garden'])
 const greenEdge=new Set(['water','meadow','trees','garden','sand','shrub'])
@@ -31,7 +31,7 @@ export function campuses(ground:Ground,focus:{x:number;z:number}){
 }
 
 /** What somebody is out for. They keep it, with their clothes and their company, as long as they can be seen. */
-export interface Errand {routine?:Routine;stage?:'child';friends:number}
+export interface Errand {family?:boolean;routine?:Routine;stage?:'child';friends:number}
 export function errandOf(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>,local:boolean):Errand{
   const {id}=p,age=ageOf(id)
   // Half of the people walk in twos and threes, and fewer on the way to work.
@@ -50,6 +50,21 @@ export function errandOf(p:StreetPerson,ground:Ground,hour:number,winter:boolean
   }
   return {routine:age>48||winter?'poles':'run',friends:id%3!==0||hour>=16&&hour<19?1:0}
 }
+/** Leave go when a post or another pedestrian makes a pair walk single file. */
+export function handInHand(parent:StreetPerson,child:StreetPerson){
+  child.stage='child'
+  const dx=child.x-parent.x,dz=child.z-parent.z
+  const gap=Math.hypot(dx,dz)
+  if(gap>.82||gap<.36||Math.abs(child.y-parent.y)>.15)return
+  const local=(yaw:number)=>Math.cos(yaw)*dx-Math.sin(yaw)*dz
+  if(local(parent.yaw)<gap*.8||local(child.yaw)<gap*.8)return
+  const y=Math.max(parent.y,child.y)+.885
+  const hold=(p:StreetPerson,k:number):[number,number,number]=>[local(p.yaw)*k,y-p.y+(k>0?.019:-.019),(Math.sin(p.yaw)*dx+Math.cos(p.yaw)*dz)*k-.04]
+  parent.hands={right:hold(parent,.55)}
+  child.hands={left:hold(child,-.47)}
+  parent.reach=child.reach=Math.min(1,(.82-gap)/.10)
+}
+
 /** How much faster a runner is than somebody who walks. */
 export const RUN=1.65
 /** Dress somebody for their errand and put things in their hands. */

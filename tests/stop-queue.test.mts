@@ -7,8 +7,8 @@ import {startGraphics} from '../web/render/levels.js'
 import {occupied,seats} from '../web/vehicles/saloon/layout.js'
 import {Route} from '../web/core/route.js'
 
-function stop(width:number,code:string,random:(n:number)=>number,two=false){
-  const platform:Platform={track:'4-0',code,side:1,width,start:45,end:95,s:70,
+function stop(width:number,code:string,random:(n:number)=>number,two=false,centre=70){
+  const platform:Platform={track:'4-0',code,side:1,width,start:45,end:95,s:centre,
     points:Array.from({length:17},(_,i)=>[45+i*50/16,10,0,1,0])}
   const platforms=[platform]
   if(two)platforms.push({...platform,code:'next',start:150,end:200,s:175,points:platform.points.map(([,y,z,u,v],i)=>[150+i*50/16,y,z,u,v])})
@@ -141,5 +141,53 @@ test('a short stop, the player in the aisle or the player in the seat leaves the
       exchange.platform(()=>{},1/15)
       assert.ok(!reserved.has(13))
     }
+  }
+})
+
+test('a late passenger runs along the platform and walks over the sill only if there is time',()=>{
+  for(const hz of [15,60])for(const [dwell,blocked] of [[4,false],[10,true],[10,false]] as const){
+    const {exchange,route}=stop(3.6,'first',n=>n===510003+79?.1:.5)
+    const parts=bodySections(route,70,x54.lengths),dt=1/hz
+    let peak=0,crossed=false,aboard=false,distance=0
+    let last:{x:number;z:number}|undefined
+    const put=(id:number,p:{x:number;z:number},_yaw:number,speed:number,inside:boolean)=>{
+      if(id!==510003)return
+      if(last){
+        const moved=Math.hypot(p.x-last.x,p.z-last.z)
+        assert.ok(moved<3.1*dt)
+        distance+=moved
+      }
+      last=p
+      if(speed>2)assert.ok(p.z>1.86)
+      peak=Math.max(peak,speed)
+      if(inside)crossed=true
+      aboard=inside
+    }
+    for(let i=0;i<12*hz;i++){
+      const until=dwell-i*dt
+      // A new obstruction half way to the door leaves the waiting place free.
+      const roads=blocked&&i>0?{revision:2,waitingRoom:()=>({x}:{x:number})=>Math.abs(x-53)>.4}:undefined
+      exchange.begin(route.pose(70),1,x54,roads,false,true)
+      exchange.vehicle('a',{s:70,key:'4-0',speed:0,doors:until>0?1:0,doorSide:1,until},parts,x54,dt,put)
+      exchange.platform(put,dt)
+    }
+    assert.ok(last)
+    if(dwell===4||blocked)assert.ok(!crossed&&distance<.01)
+    else assert.ok(peak>2.45&&aboard&&distance>5.8,JSON.stringify({peak,aboard,distance}))
+  }
+})
+
+test('only the flat part of the end pane can take a shoulder, including the poster case',()=>{
+  for(const [centre,id,offset] of [[58.6,510003,.408],[73.4,510001,-.376]]){
+    const {exchange,route}=stop(3.6,'stop',()=>.5,false,centre)
+    exchange.begin(route.pose(70),1,x54)
+    const supported:number[]=[]
+    exchange.platform((who,p)=>{
+      if(!p.shelter)return
+      supported.push(who)
+      assert.ok(Math.abs(p.shelter.gap-offset)<.001)
+      assert.ok(Math.abs(p.shelter.yaw)<.001)
+    },0)
+    assert.deepEqual(supported,[id])
   }
 })

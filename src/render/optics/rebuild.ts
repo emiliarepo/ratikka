@@ -45,6 +45,8 @@ const CROSS=[0,2,4,5,7] as const
 const BESIDE=[[0,0],[-1,0],[1,0],[0,-1],[0,1]] as const
 /** Metres from the side of a vehicle to the street that it mirrors. */
 const ACROSS=12
+/** So many points of the screen, along each side, does a drawn point stand for at most while the picture moves. */
+const APART=1.4
 /** A drawn picture has changed here when its points differ from what was seen there by more than this share of all contrast around. */
 const ANEW=[.18,.4] as const
 
@@ -167,6 +169,9 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     // A point drawn now speaks for the points of the screen close to it. At the strong edge of a rail or a wire that moves it speaks for all
     // around: read more sharply, that edge would show the steps of the smaller picture. Without a past every edge would, so look wider still.
     const share=min(screen.x.div(inner.x),select(known,select(mesh,1,1.99),.65)).toVar()
+    // With half of the points a new one took the whole place of one point of the screen and left nothing for the next. In motion that stood as a web of
+    // dots along every edge, so there it is read wider and counts as much as with three quarters.
+    share.assign(mix(share,min(share,APART),clamp(speed.div(.4),0,1)))
     const strong=smoothstep(.5,.9,hi.x.sub(lo.x).div(hi.x.add(.05))).mul(clamp(speed.div(2),0,1)),narrow=mix(share,min(share,1),strong).toVar()
     const sum=vec3(0).toVar(),weight=float(0).toVar()
     for(const [i,[x,y]] of AROUND.entries()){
