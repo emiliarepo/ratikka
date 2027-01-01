@@ -30,6 +30,8 @@ export interface BirdPlayer {
 export interface Sky {hour:number;season:Season;weather:Weather}
 /** What a camera shows for which hours pass in seconds, while the journey waits. */
 export interface Hours {
+  /** The player's own vehicle is not drawn. */
+  readonly hollow?:boolean
   /** The journey as it is at the hour of the picture. */
   readonly shown:Session
   /** Whether the eye is still inside the vehicle. */
