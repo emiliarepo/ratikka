@@ -23,10 +23,11 @@ type Loose=Record<string,unknown>
     made.set(done,[...of.bindGroupLayouts].map(group=>group&&made.get(group)))
     return done
   }
-  const keep=({label,layout,vertex,fragment,...rest}:GPURenderPipelineDescriptor)=>{
+  const keep=({layout,vertex,fragment,...rest}:GPURenderPipelineDescriptor)=>{
     const stage=(of:GPUProgrammableStage)=>({...plain({...of,module:null}) as Loose,module:made.get(of.module)})
-    orders.push({at:performance.now(),name:(label??'').replace(/^renderPipeline_|_\d+$/g,''),
-      order:{...plain(rest) as Loose,layout:typeof layout==='string'?layout:made.get(layout),vertex:stage(vertex),...fragment?{fragment:stage(fragment)}:{}}})
+    // The name counts materials, so it is another one in every start.
+    delete rest.label
+    orders.push({...plain(rest) as Loose,layout:typeof layout==='string'?layout:made.get(layout),vertex:stage(vertex),...fragment?{fragment:stage(fragment)}:{}})
   }
   device.createRenderPipeline=function(of){
     keep(of)

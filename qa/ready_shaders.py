@@ -16,9 +16,9 @@ from qa.trip import go, press
 
 WINTER, SUMMER = dict(season='winter', time=77400, weather='clear'), dict(season='summer', time=43200, weather='clear')
 RAIN = dict(season='autumn', time=61200, weather='rain')
-# The line, and the day outside. Trams of other makes and the trains have shaders of their own.
-STARTS = {'tram-winter': ('12', WINTER), 'tram-summer': ('12', SUMMER), 'tram-rain': ('12', RAIN),
-          'old-tram-winter': ('6', WINTER), 'old-tram-summer': ('4', SUMMER), 'metro': ('M1', WINTER), 'train': ('P', SUMMER)}
+# One file for each start, named after the list that it belongs to (listFor in src/render/ready-made.ts) and its line.
+DAYS = {'winter': (WINTER, '12 6 4'), 'summer': (SUMMER, '12 6 4'), 'rain': (RAIN, '12 6'), 'train': (WINTER, 'P I')}
+STARTS = {f'{name}.{line}': (line, day) for name, (day, lines) in DAYS.items() for line in lines.split()}
 PHONE = dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
 
 

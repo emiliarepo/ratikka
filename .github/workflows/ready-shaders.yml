@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        start: [tram-winter, tram-summer, tram-rain, old-tram-winter, old-tram-summer, metro, train]
+        starts: [winter.12 winter.6 winter.4, summer.12 summer.6 summer.4, rain.12 rain.6 train.P train.I]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,11 +36,13 @@ jobs:
       - name: Start the phone page
         env:
           STAGE: ${{ steps.city.outputs.stage }}
-          START: ${{ matrix.start }}
-        run: python -u -m qa.ready_shaders "$STAGE" .local/shaders --starts "$START"
+          STARTS: ${{ matrix.starts }}
+        run: |
+          read -ra starts <<< "$STARTS"
+          python -u -m qa.ready_shaders "$STAGE" .local/shaders --starts "${starts[@]}"
       - uses: actions/upload-artifact@v4
         with:
-          name: ready-shaders-${{ matrix.start }}
+          name: ready-shaders-${{ strategy.job-index }}
           path: .local/shaders
           include-hidden-files: true
           retention-days: 7
