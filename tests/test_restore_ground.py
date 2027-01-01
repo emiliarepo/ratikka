@@ -302,3 +302,24 @@ def test_region_build_restores_around_the_last_steps_with_the_same_doors(tmp_pat
     monkeypatch.setattr(stage_region, 'last_steps', lambda *args: order.append('fit'))
     stage_region.finish(tmp_path, ['0_0'], doors, tmp_path/'old')
     assert order == ['before', 'fit', 'after']
+
+
+def test_banks_require_and_finish_with_the_wall_repairs(monkeypatch, tmp_path):
+    import pytest
+
+    calls = []
+
+    def apply(stage, city, places, **options):
+        calls.append((city, places, options))
+        return {'same': 1}
+
+    monkeypatch.setattr(restore_ground, 'apply', apply)
+    with pytest.raises(ValueError, match='wall feet'):
+        restore_ground.restore(tmp_path, 'older', 'banks')
+    assert not calls
+    changed, edges = restore_ground.restore(tmp_path, 'older', 'banks', walls_from='repaired')
+    assert changed == {'same': 2} and not edges
+    assert [city for city, _, _ in calls] == ['older', 'repaired']
+    _, places, options = calls[-1]
+    assert {(-1022, -3928, 18), (3668, -6542, 12), (-1399, -4231, 32)} <= set(places)
+    assert options['walls'] and options['keep_matching_walls'] and options['finished']
