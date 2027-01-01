@@ -39,7 +39,7 @@ export function doorways(wells:readonly Well[],shafts:readonly {pose:LinePose}[]
 }
 
 /** Colours of a stair house. Dots are single black tiles along the way down instead of a coloured row. */
-export interface Tiled {wall:number,row:number,frame:number,dots?:true}
+export interface Tiled {wall:number,row:number,frame:number,dots?:true,handrails?:readonly number[]}
 const plain:Tiled={wall:tile,row:band,frame}
 /** Stair houses with tiles of their own. */
 export const tiled:Partial<Record<string,Tiled>>={
@@ -47,7 +47,7 @@ export const tiled:Partial<Record<string,Tiled>>={
   Huopalahti:{wall:0x3b2b22,row:0x232d52,frame:0xa9b0b3}}
 
 /** Draw a stair house with tiled walls and glass sides. Under a platform canopy it has no roof of its own. */
-export function stairwell(well:Well,m:StationBatch,glass:Batch,roofed:boolean,look=plain){
+export function stairwell(well:Omit<Well,'house'>,m:StationBatch,glass:Batch,roofed:boolean,look=plain){
   const {wall:tile,row:band,frame}=look
   const {id,points:[a,b],width,steps,open,vault}=well,{pose:p,length,at}=wellPose(well)
   const top=a[1],fall=b[1]-a[1],floor=(s:number)=>top+fall*Math.min(1,Math.max(0,s/length))
@@ -66,8 +66,9 @@ export function stairwell(well:Well,m:StationBatch,glass:Batch,roofed:boolean,lo
     // A blue row of tiles follows the handrail down.
     if(look.dots)for(let s=.3;s<length;s+=.5)for(const h of [.25,.85,1.45])
       m.axis(p,e*(width/2-.004),floor(s)+h+(s%1<.5?.2:0),s,.012,.13,.13,band)
-    else if(!vault)m.beam(xyz(p,e*(width/2-.006),top+.28),xyz(p,e*(width/2-.006),b[1]+.28,length),.02,.2,band)
-    if(!steps)m.beam(xyz(p,e*(width/2-.07),top+.95),xyz(p,e*(width/2-.07),b[1]+.95,length),.045,.045,frame)
+    else if(!vault&&band!==tile)m.beam(xyz(p,e*(width/2-.006),top+.28),xyz(p,e*(width/2-.006),b[1]+.28,length),.02,.2,band)
+    if(!steps)for(const h of look.handrails??[.95])
+      m.beam(xyz(p,e*(width/2-.07),top+h),xyz(p,e*(width/2-.07),b[1]+h,length),.045,.045,frame)
     m.solid.axis(p,e*side,top+.45,open/2,WALL,.94,open,wall)
     if(vault){m.axis(p,e*side,top+1.02,open/2,.05,.05,open,frame);continue}
     glass.axis(p,e*side,top+1.65,open/2,.02,1.36,open-.1,0x91bbc7)
