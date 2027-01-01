@@ -300,6 +300,37 @@ def travel(name, label, beats, eye, look, fov, mode, hz=15, key='15-0', s=11600,
                 shot=kit.shot('p-'+name, beats, key, s, 12 if key == '15-0' else 0, 13, fov, **{'warm': 2, **more}, cam=dict(**kit.WORLD, eye=eye, look=look)))
 
 
+# One summer day passes over the six ways: each a little later than the one before, from sunrise to dusk.
+ROWS = dict(pressure=1013, damp=[.4, .84, .35], wind=[4, 9, 22], front=30)
+DAY = [
+    moment('y-tram-seat', 'Seat: the lime avenue at sunrise', RIDES['row-cab'], 5.2, hour=5.6),
+    moment('y-tram-front', 'Outside: Kruununhaka, early', front('7-1', 7330, 8, 6.2, side=-1), 3.6),
+    moment('y-rail-seat', 'Seat: line 15 in the wood, morning', drive('15-0', 6180, 7.4, speed=14), 4, LIGHT),
+    moment('y-rail-front', 'Outside: line 15 in the wood, morning', front('15-0', 6270, 14, 7.4, side=-1, half=17), 2.7, LIGHT),
+    below('y-metro-seat', 'Seat: over the bridge at noon', 'Kulosaari', 1, 967, 'cab', 13),
+    moment('y-train-front', 'Outside: the K train, late afternoon', front('K-0', 11392, 30, 18.8, half=38, reach=14, off=4), 3.4, TRAIN),
+    moment('y-train-front-2', 'Outside: the K train, evening', front('K-0', 11392, 30, 20.6, half=38, reach=14, off=4, side=-1), 3.4, TRAIN),
+    moment('y-foot-seat', 'Own feet: to the Cathedral, rows of clouds at dusk', walk([318, 48], [345, -56], 18.75, 'clouds', 'autumn', air=ROWS), 3, FOOT),
+    moment('y-foot-seat-2', 'Own feet: to the Cathedral, June night', walk([318, 48], [345, -56], 21.9, 'clouds', air=ROWS), 3, FOOT),
+    still('y-foot-out', 'Outside: Senate Square, rows of clouds at dusk', fly([315, 1.65, 50], [345, 32, -56], 58, 18.75, 'clouds', 'autumn', air=ROWS), FOOT),
+    still('y-foot-out-2', 'Outside: Senate Square, June night', fly([315, 1.65, 50], [345, 32, -56], 58, 21.9, 'clouds', air=ROWS), FOOT),
+]
+# Places that others found while they worked on light, trees and sky, with a tram of our own in them.
+STOP = dict(key='8-0', at=1886, open=True, stock='x34')
+FINDS = [
+    still('x-kallio-dawn', 'Kallio before sunrise, October', fly([448, 1.7, -1908], [395, 13, -1962], 62, 6.5, 'clear', 'autumn', **STOP)),
+    still('x-october-tram', 'October crowns over a tram', fly([448, 1.7, -1908], [412, 17, -1947], 62, 14, 'clear', 'autumn', **STOP)),
+    still('x-october-low', 'October crowns, low sun', fly([448, 1.7, -1908], [412, 17, -1947], 62, 16.8, 'clear', 'autumn', **STOP)),
+    still('x-wet-stop', 'The wet stop, two trams', SCENES['hero-still']),
+    still('x-front-sea', 'A front over the sea', fly([445, 1.7, 1728], [400, 22, 1800], 62, 16, 'clouds', front=11000, air=dict(pressure=1008, damp=[.5, .5, .7], wind=[7, 14, 28], front=-6)), FOOT),
+    still('x-sea-evening', 'Evening sky over the sea', fly([445, 1.7, 1728], [400, 22, 1800], 62, 21.3, 'clouds'), FOOT),
+    still('x-january-rails', 'Helsinginkatu, January, low sun', fly([700, 1.7, -1962], [790, 6, -1975], 50, 11, 'clear', 'winter', key='8-1', at=3082, stock='x34')),
+    still('x-january-square', 'Railway Square, January', fly([-55, 1.7, -156], [-151, 34, -175], 60, 13, 'clear', 'winter', air=dict(pressure=1028, damp=[.5, .3, .42], wind=[5, 9, 24], front=36)), FOOT),
+    moment('x-cab-night', 'Cab in night rain', RIDES['drive-rain-night'], 7),
+]
+PARTS += DAY+FINDS
+
+
 # The gold from 56 s after midnight on, from three distances: which of them stays under the flash limit?
 FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride, hz=60 if name == 'gold-water' else 30) for name, label, ride in [
     ('gold-near', 'Cab, end of the bridge towards the town', drive('12-1', 4000, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),

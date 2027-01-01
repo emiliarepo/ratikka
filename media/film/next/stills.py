@@ -34,12 +34,21 @@ assert LINE in RIDE
 REST = 'if(v.night)return {}'
 OFF = "  if(v.speed)g.train.speed=v.speed\n  if(v.stands)"
 assert REST in RIDE and OFF in RIDE
+DAY = "  if(v.mode==='walk'){"
+assert DAY in RIDE
+# The air of one day, and a front so many metres away.
+RIDE = RIDE.replace(DAY, "  if(s.days&&v.air){s.days.fixed=s.photoDays.fixed=true;s.days.held=s.photoDays.held=v.air;s.passing.chance=0}\n"+DAY, 1)
 RIDE = RIDE.replace(REST, 'if(v.night||v.stays)return {}').replace(OFF, '''  if(v.open){
     const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-g.train.s)<3)
     Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})
   }
-'''+OFF)
-RIDE = RIDE.replace(LINE, 'if(v.world)return {x:smooth(t,k),z:smooth(t,k+1),y:smooth(t,k+2)}\n    '+LINE)
+'''+OFF.replace('  if(v.speed)', '  if(v.front&&s.days){s.passing.step(0,a.settings);s.passing.begin(190-v.front/13)}\n  if(v.speed)', 1))
+RIDE = RIDE.replace(LINE, '''if(v.world){
+      // As for a still: an eye below two metres stands on the ground.
+      const x=smooth(t,k),z=smooth(t,k+1),h=smooth(t,k+2)
+      return {x,z,y:k===0&&h<2?s.city.ground.surface(x,z,s.city.ground.height?.(x,z)??3).y+h:h}
+    }
+    '''+LINE)
 # The joke that a player gets by typing a word. Its first letter also changes the camera of a game.
 WORD = """async word=>{
  const a=player,{game:g}=a,{view}=g,{createAntics}=await import('/scene/antics/index.js')
