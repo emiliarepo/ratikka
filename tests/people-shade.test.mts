@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,clothRoll,darkHair,legCloth,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,sunSpread,warmShade,workwear} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,clothRoll,darkHair,legCloth,eyeRoll,hairRoll,lampSpread,riderLight,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,sunSpread,warmShade,workwear} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -66,6 +66,24 @@ test('ceiling strips light the cheek above the jaw while daytime fill stays even
   const jaw=receive(.74,-.55),cheek=receive(.74,0),brow=receive(.74,.55)
   assert.ok(jaw>.2&&jaw<cheek*.6&&cheek<1&&brow>1&&brow<1.4)
   assert.ok(receive(.45,-.55)>jaw&&receive(.45,.55)<brow)
+})
+
+test('night light falls across a rider’s face without whitening the window side',()=>{
+  const receive=(red:number,strip:number,level=.74,skin=1,height=1.56)=>{
+    const light=riderLight(float(level),float(0),float(skin),float(height),float(strip),float(red))
+    return [valueOf(light.ceiling)[0],valueOf(light.window)[0]]
+  }
+  for(const red of [.065,.36,.72]){
+    for(const side of [-.4,.4])assert.deepEqual(receive(red,side,.19),[1,1])
+    const [aisle,fill]=receive(red,.4),[glass,other]=receive(red,-.4)
+    assert.ok(aisle>glass&&fill===other&&fill>0&&fill<1)
+    // The scarf and hands keep their own lighting.
+    for(const [skin,height] of [[0,1.56],[1,1.08]]){
+      const plain=valueOf(ceilingLight(float(.74),float(0),float(skin),float(height)))[0]
+      assert.deepEqual(receive(red,.4,.74,skin,height),[plain,1])
+    }
+  }
+  assert.ok(receive(.065,0)[1]>receive(.72,0)[1])
 })
 
 test('the lower edge of a sole mirrors the floor it stands on and not the sky',()=>{
