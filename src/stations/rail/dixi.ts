@@ -253,6 +253,13 @@ export function* dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group,berths:r
       m.axis(q,r+.14,(base+h)/2,s,.35,h-base,.77,silver)
       if(f===d.shops)m.axis(q,r+.15,9,s,.39,3.8,.78,s<0?0xc55334:0xb6b8bf)
     }
+    // The ends have the windows and fins of the long sides. The one in the north closes the view along the street.
+    for(const end of [-1,1]){
+      for(let y=base+1;y<h;y+=3.5)m.axis(q,0,y,end*l,f.width,1.8,.1,glass)
+      if(f===d.offices&&end>0)continue
+      for(let x=-r+.5;x<r;x+=1.35)m.axis(q,x,(base+h)/2,end*(l+.14),.77,h-base,.35,silver)
+      if(f===d.shops)m.axis(q,-4.5,2.3,end*l,f.width-10,3,.12,glass)
+    }
     if(f===d.offices){
       for(let x=-r+.5;x<r;x+=1.35)m.axis(q,x,31,l,.83,28,.32,silver)
       m.axis(q,r-4.1,40.5,l+.2,8.2,8.9,1,iron)

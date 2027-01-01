@@ -314,7 +314,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       display.setRenderTarget(hdr)
       space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
-      rebuilt?.shake(camera,hdr.width,hdr.height)
+      space.beside.value.set(...rebuilt?.shake(camera,hdr.width,hdr.height)??[0,0])
       if(rebuilt)later?.before(scene,camera)
       u.turn.value=(u.turn.value+.618034)%1
       try{

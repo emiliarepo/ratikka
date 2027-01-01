@@ -16,7 +16,7 @@ export const middleOf=(uv:V2,size:V2)=>floor(uv.mul(size)).add(.5).div(size),poi
  * from the lower left corner, 0 to 1. */
 export function createSpace(picture:Texture,ranges:Texture){
   const image:TextureNode=pictureNode(picture),range=pictureNode(ranges)
-  const pixel=pair(),size=pair(1,1),frustum=four(1,1),outside=number()
+  const pixel=pair(),size=pair(1,1),/** How far beside its own place each drawn point looks, because the lens turns a little from picture to picture. */beside=pair(),frustum=four(1,1),outside=number()
   const ray=(uv:V2)=>vec3(uv.mul(2).sub(1).add(frustum.zw).mul(frustum.xy),-1)
   const rangeAt=(uv:V2):F=>pick(range,uv,size).r
   const eyeAt=(uv:V2):V3=>ray(uv).mul(rangeAt(uv))
@@ -32,7 +32,7 @@ export function createSpace(picture:Texture,ranges:Texture){
   const normalAt=facing(pixel),fromFiner=facing(pointOf(size))
   /** The same for whatever is drawn over the finished picture. That has more points than the metres have. */
   const normalUnder=(uv:V2)=>{const at=middleOf(uv,size).toVar();return fromFiner(eyeAt(at),at)}
-  return {image,pixel,size,frustum,outside,ray,rangeAt,eyeAt,normalAt,normalUnder}
+  return {image,pixel,size,beside,frustum,outside,ray,rangeAt,eyeAt,normalAt,normalUnder}
 }
 export type Space=ReturnType<typeof createSpace>
 

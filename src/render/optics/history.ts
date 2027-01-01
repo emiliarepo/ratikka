@@ -82,6 +82,7 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms,fine
     e[8]+=2*x/w
     e[9]-=2*y/h
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    return [x/w,-y/h] as const
   }
   function straight(camera:PerspectiveCamera){
     const {elements:e}=camera.projectionMatrix
