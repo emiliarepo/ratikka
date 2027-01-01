@@ -1,5 +1,5 @@
 import {DataTexture,LinearFilter,Mesh,MeshLambertMaterial,MeshPhongMaterial,Vector3,type Group,type MeshLambertMaterialParameters} from 'three'
-import type {Node} from 'three/webgpu'
+import type {Node,NodeBuilder} from 'three/webgpu'
 import {Fn,faceDirection,materialColor,abs,cameraPosition,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionWorld,smoothstep,uniform,vec3,vec4} from 'three/tsl'
 import {dress,ink,painted} from './dress.js'
 import {ownTexture,ownTriple} from './gpu/nodes.js'
@@ -106,9 +106,13 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
       const laid=laidIn(m.map),close=initialLevel.passes===3&&!m.alphaTest&&(laid||!m.map&&m.vertexColors),outside=smoothstep(-.8,0,p.y)
       const tint=uniform(m.color) as unknown as Node<'vec3'>,wet=rainOn(outside)
       const pigment=!close?m.vertexColors?painted:texel.rgb:laid&&m.map?paving(m.map,laid,m.vertexColors?tint.mul(ink):tint,wet):wornPaint(tint,wet)
-      const skin=initialLevel.compact||close?pigment:wetted(pigment,wet)
+      const skin=initialLevel.compact||close?pigment:wetted(pigment,wet),colour=skin.mul(shade)
+      // Three already takes the print's alpha from its map for shadows. The wet colour
+      // would read the roof depth texture while this pass is still drawing it.
+      const colorNode=m.alphaTest?Fn(({material}:NodeBuilder)=>
+        material&&'isShadowPassMaterial' in material?vec4(1):vec4(colour,texel.a))():colour
       m.userData.powered=true
-      dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(skin.mul(shade),texel.a):skin.mul(shade),emissiveNode:close?glow.add(standingWater()):glow})
+      dress(Object.assign(m,{field}),{colorNode,emissiveNode:close?glow.add(standingWater()):glow})
     }
   })
   return ()=>field.map.dispose()

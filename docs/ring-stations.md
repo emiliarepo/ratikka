@@ -485,6 +485,11 @@ of the join 98 m north of the bridge. At Martinlaakso, face the stairs to
 the buses. The line should run along each track and leave the turn to the
 stairs and the lift clear.
 
+For the bicycle lane and signs in Pasila's northern passage, check the
+I train cab 65 m beyond the stop on Ultra. The roof pass needs only the
+cutout from each print. Shading the wet paint there would read the same
+depth texture the pass is writing.
+
 The [access plan](../src/stations/rail/airport-plan.ts) follows OpenStreetMap in the
 local EPSG:3879 frame. At Aviapolis, ways 462123857 and 462128913 trace the
 corridors. The inclined cars follow the banks beside 462123855 and 462128907.
