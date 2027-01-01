@@ -11,6 +11,8 @@ const HAZARD=2
 const VAN=4,TAXI=5
 /** Metres from a shop door to the van that serves it, and up to which the lamps of a car at the kerb are drawn. */
 const SHOP=18,SEEN=300
+/** Metres of street that have only one such van. */
+const ROUND=90
 /** Seconds between two departures from a bay by day, how long before one the traffic takes the car over, and how long its driver signals. */
 const STAY=1500,SOON=420,READY=6
 /** Seconds after which the cars of a tile are looked over again, and metres from the player at which that may be. */
@@ -64,13 +66,14 @@ export class Kerb {
     // Wait for the streets, which come after the ground.
     if(bays.length&&this.flow.parking.lanes(tile.key)[Symbol.iterator]().next().done)return
     const hour=clock/3600%24,day=hour>=7&&hour<21,open=hour>=7&&hour<18,cars:Standing[]=[]
+    const others=({x,z}:Car)=>[cars,...[...this.rows.values()].map(row=>row.cars)].some(row=>row.some(a=>a.role==='van'&&Math.hypot(a.car.x-x,a.car.z-z)<ROUND))
     for(const bay of bays){
       const id=bay[6],old=was?.cars.find(a=>a.id===id)
       if(old){if(old.role!=='leaver'||old.due-clock<SOON)cars.push(old);continue}
       if(tile.emptyBays?.has(id)||tile.liveBays?.has(id)&&was)continue
       const car=carInBay(tile,bay),{h}=car,base={id,number:(h&0x3fffffff)+0x40000000,car}
       const stay=day?STAY:STAY*4,due=Math.ceil((clock-h%stay)/stay)*stay+h%stay
-      if(car.shape===VAN&&open&&!(h>>>9&3)&&this.beside(car)&&this.shop(tile,car.x,car.z,SHOP))cars.push({...base,role:'van',due:0})
+      if(car.shape===VAN&&open&&!(h>>>9&3)&&!others(car)&&this.beside(car)&&this.shop(tile,car.x,car.z,SHOP))cars.push({...base,role:'van',due:0})
       else if(car.shape===TAXI&&!(h>>>9&3)&&this.beside(car))cars.push({...base,role:'taxi',due:0})
       else if(due-clock<SOON&&this.beside(car)&&this.room(tile,bay,car))cars.push({...base,role:'leaver',due})
     }
