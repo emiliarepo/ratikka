@@ -139,10 +139,10 @@ def tiles():
             [train('Huopalahti', 'P-0', 4.6), metro('Itäkeskus', 26, -7, 2.65, hide=[]), metro('Lauttasaari', 32), tram('Huutokonttori', '9-0', hour=16)],
             [metro('Tapiola', 27, -7), tram('Karhupuisto', '9-0', hour=22, weather=WET), train('Pasila', 'P-0', 4.2), metro('Urheilupuisto')],
             [train('Leppävaara', 'E-0', 4.6), metro('Aalto-yliopisto', 40), tram('Nihti', '12-0', hour=20), train('Tuomarila', 'U-0', -4)],
-            [metro('Kamppi', 32), train('Kivistö', 'P-0', 3.3), tram('Kaivopuisto', '3-1', hour=18, weather=SUN), metro('Hakaniemi', 30, -5.4, 3, stock='M100')],
+            [metro('Kamppi', 32), train('Kivistö', 'P-0', 3.3), tram('Kaivopuisto', '3-1', hour=18, weather=SUN), metro('Hakaniemi', 30, -5.4, 3, stock='M100', seed=8)],
             [tram('Maari', '15-0'), metro('Matinkylä', 30), train('Myyrmäki', 'P-0', -3.6, hour=17, weather=SUN), metro('Kulosaari', 26, 5, 3, hide=[], hour=18)],
             [metro('Espoonlahti', 30), tram('Linnanmäki', '3-0', weather=FALL), metro('Sörnäinen', 30, -5.4, 3), train('Malmi', 'K-0', 4.4)],
-            [train('Vehkala', 'P-0', 4.6), metro('Ruoholahti', 8), metro('Vuosaari', 22, -4.5, 3, hide=[], hour=17), tram('Arabiankatu', '6-0', weather=SNOW, hour=16)]]
+            [train('Vehkala', 'P-0', 4.6), metro('Ruoholahti', 8), metro('Vuosaari', 22, -4.5, 3, hide=[], hour=17, seed=8), tram('Arabiankatu', '6-0', weather=SNOW, hour=16)]]
     return [(n, corner, t) for n, row in enumerate(grid) for corner, t in enumerate(row)]
 
 
