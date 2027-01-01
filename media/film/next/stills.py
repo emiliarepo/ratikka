@@ -3,7 +3,7 @@
 STILLS.py STAGE OUT WEB NAME...     within a browser turn, as the studio calls a script
 
 A shot of ten.py with `ride` is one of qa/ride.py, stopped at the second `take`. One with `view` goes through qa/immersion.py,
-one with `film` is filmed whole with its sound, and one with `shot` is a shot of the recorder in media/film/trailer, taken at the beat `take`.
+`cycle` is a bicycle ride of cycles.py and `below` a Metro train from the inside, one with `film` is filmed whole with its sound, and one with `shot` is a shot of the recorder in media/film/trailer, taken at the beat `take`.
 """
 import base64
 from pathlib import Path
@@ -13,6 +13,7 @@ from time import monotonic
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(HERE.parent/'trailer'), str(ROOT)]
+import cycles  # noqa: E402
 import match_cut  # noqa: E402
 import ten  # noqa: E402
 import shoot  # noqa: E402
@@ -24,6 +25,31 @@ HZ = 30
 # A ride of qa/ride.py knows neither the type of the tram nor another seat.
 RIDE = START.replace('s:v.at,view:v.view}', 's:v.at,view:v.view,stock:v.stock,seat:v.seat}', 1)
 assert RIDE != START
+# The joke that a player gets by typing a word. Its first letter also changes the camera of a game.
+WORD = """async word=>{
+ const a=player,{game:g}=a,{view}=g,{createAntics}=await import('/scene/antics/index.js')
+ createAntics(a).toggle(word);g.view=view
+}"""
+BELOW = """async b=>{
+ const a=player,{subway,stage:s}=a
+ if(subway.world)subway.end()
+ a.loading=true;a.playing=false
+ Object.assign(a.settings,{live:false,season:b.season,weather:b.weather,inspectors:false,captions:false})
+ s.lens.operator=undefined
+ const j=subway.cityJourney,index=j.routes[b.direction].stations.findIndex(p=>p.fi===b.station)
+ if(index<0)throw Error('No station '+b.station)
+ j.start({mode:'ride',index,direction:b.direction,time:b.hour*3600})
+ const from=j.train.s
+ for(let n=0;n<900&&j.train.s<from+b.past;n++)j.advance(.1,{},1)
+ if(j.train.s<from+b.past)throw Error('The train stands at '+j.train.s)
+ await subway.preparePosition()
+ subway.occupy(false)
+ subway.world.choose(b.view)
+ let now=performance.now()
+ for(let i=0;i<70||i<1500&&s.display.missed;i++){subway.frame(now+=1,1e-3,{});await new Promise(requestAnimationFrame)}
+ subway.frame(now+=1,1e-3,{})
+ return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
+}"""
 
 
 def rides(stage, out, web, shots, began):
@@ -37,6 +63,8 @@ def rides(stage, out, web, shots, began):
                         page.close()
                     page, used = open_game(browser, url, errors, ten.WIDTH, level=5, height=ten.HEIGHT), 0
                 used += 1
+                if used > 1 and page.evaluate('()=>!!player.subway?.world') and 'below' not in shot:
+                    page.evaluate('()=>player.subway.end()')
                 errors.clear()
                 if shot.get('film'):
                     # Of a ride's sound every page keeps one copy.
@@ -48,9 +76,19 @@ def rides(stage, out, web, shots, began):
                     continue
                 if 'ride' in shot:
                     page.evaluate(RIDE, [shot['ride'], 5])
+                    if 'word' in shot['ride']:
+                        page.evaluate(WORD, shot['ride']['word'])
                     last = round(shot['take']*HZ)
                     for i in range(last+1):
                         data = page.evaluate('([i,hz,p])=>rideStep(i,hz,p)', [i, HZ, i == last])
+                    picture = base64.b64decode(data)
+                elif 'below' in shot:
+                    picture = base64.b64decode(page.evaluate(BELOW, shot['below']))
+                elif 'cycle' in shot:
+                    page.evaluate('()=>{player.stage.lens.operator=undefined}')
+                    page.evaluate(cycles.START, shot['cycle'])
+                    for _ in range(round(shot['take']*28)):
+                        data = page.evaluate('()=>rideFrame()')
                     picture = base64.b64decode(data)
                 else:
                     page.evaluate('()=>{player.stage.lens.operator=undefined}')

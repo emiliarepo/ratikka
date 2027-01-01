@@ -14,6 +14,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'trailer'), str(HERE.parents[2])]
+import cycles  # noqa: E402
 import match_cut  # noqa: E402
 import shots as kit  # noqa: E402
 from qa.immersion import SCENES, fly  # noqa: E402
@@ -24,25 +25,25 @@ WIDTH, HEIGHT = 960, 540
 
 def tram(name, label, key, s, hour, weather='clear', season='summer', kind=None, sky=None, **match):
     """A hit of the countdown. Its camera comes from match_cut.py."""
-    return dict(name=name, label=label, key=key, at=s, hour=hour, weather=weather, season=season, kind=kind, match=match, more=sky or {})
+    return dict(name=name, label=label, mode='tram', key=key, at=s, hour=hour, weather=weather, season=season, kind=kind, match=match, more=sky or {})
 
 
 COUNT = [
     tram('n10a', '10 June noon, Parliament', '10-0', 1804, 12.5, side=-19),
     tram('n10b', '10 June noon, St John', '10-0', 560, 12.5),
-    tram('n9a', '9 rain at night, Kallio church', '9-1', 4960, 22.8, 'rain', 'autumn', 'valmet'),
+    tram('n9a', '9 rain at night, Kallio church', '9-1', 4960, 22.8, 'rain', 'autumn', 'x34'),
     tram('n9b', '9 rain at night, Central', '9-0', 3580, 22.8, 'rain', 'autumn', 'valmet'),
     tram('n8a', '8 October, Botanical garden', '8-0', 760, 15.5, 'clear', 'autumn'),
     tram('n8b', '8 October, Linnanmäki', '8-1', 4500, 15.5, 'clear', 'autumn'),
     tram('n7a', '7 morning fog, Cathedral', '7-0', 4108, 8.6, 'mist', 'autumn', 'valmet', side=-19),
     tram('n7b', '7 morning fog, Cathedral', '7-1', 7408, 8.6, 'mist', 'autumn', 'valmet', side=28),
-    tram('n6a', '6 evening sun, Eiranranta', '6-0', 140, 21.2),
-    tram('n6b', '6 evening sun, Pitkäsilta', '6-0', 3800, 21.2),
+    tram('n6a', '6 evening sun, Eiranranta', '6-1', 7860, 20, side=-19),
+    tram('n6b', '6 evening sun, Pitkäsilta', '6-0', 3760, 20, side=28),
     tram('n5a', '5 grey rain, Uspenski', '5-0', 4900, 13, 'rain', 'autumn', side=-19),
     tram('n5b', '5 grey rain, Crusell bridge', '5-0', 980, 13, 'rain', 'autumn'),
     tram('n4a', '4 white night, Uspenski', '4-1', 7204, 22.7, 'clouds'),
     tram('n4b', '4 white night, Munkkiniemi', '4-1', 760, 22.7, 'clouds'),
-    tram('n3a', '3 violet dusk, Kallio church', '3-1', 4216, 19.2, 'clear', 'autumn', 'valmet'),
+    tram('n3a', '3 violet dusk, Kallio church', '3-1', 4216, 19.2, 'clear', 'autumn', 'x34'),
     tram('n3b', '3 violet dusk, Kaivopuisto', '3-0', 420, 19.2, 'clear', 'autumn', 'valmet'),
     tram('n2a', '2 heavy snow, Cathedral', '2-1', 5380, 12.5, 'snow', 'winter', side=-19),
     tram('n2b', '2 heavy snow, Kauppatori', '2-0', 840, 12.5, 'snow', 'winter'),
@@ -51,20 +52,69 @@ COUNT = [
 ]
 
 
-def moment(name, label, ride, take, **more):
+LIGHT, METRO, TRAIN, BIKE, FOOT = 'light rail', 'Metro', 'commuter train', 'city bike', 'on foot'
+
+
+def moment(name, label, ride, take, mode='tram', **more):
     """One second of a ride of qa/ride.py."""
-    return dict(name=name, label=label, ride={**ride, **more}, take=take)
+    return dict(name=name, label=label, ride={**ride, **more}, take=take, mode=mode)
 
 
-def still(name, label, view, **more):
-    return dict(name=name, label=label, view={**view, **more})
+def still(name, label, view, mode='tram', **more):
+    return dict(name=name, label=label, view={**view, **more}, mode=mode)
 
 
-def recorded(name, label, shot, take):
+def recorded(name, label, shot, take, mode='tram'):
     """One beat of a shot of the recorder."""
-    return dict(name=name, label=label, shot=shot, take=take)
+    return dict(name=name, label=label, shot=shot, take=take, mode=mode)
 
 
+def below(name, label, station, direction, past, view, hour, weather='clear', season='summer'):
+    """Aboard a Metro train, `past` metres after it has left a station."""
+    return dict(name=name, label=label, mode=METRO, below=dict(station=station, direction=direction, past=past, view=view, hour=hour, weather=weather, season=season))
+
+
+def cycled(name, label, start, camera, hour, season='summer', weather='clear'):
+    """A bicycle ride of cycles.py, from the handlebar without a `camera`."""
+    return dict(name=name, label=label, mode=BIKE, cycle=cycles.ride('p-'+name, 4, start, camera, season, weather, hour), take=2)
+
+
+def front(key, at, speed, hour, weather='clear', season='summer', side=1, half=14, reach=13, off=4.6, take=3, **more):
+    """Stand beside the track while the front comes. At `take` it is `reach` metres from the eye. `half` is half the length of the vehicle."""
+    nose = at+speed*take+half
+    eye, aim = (nose+reach, side*off, 1.6), (nose-1, 0, 2.1)
+    return glide(key, at, speed, hour, weather, season, take+1, [(0, eye, aim, 38), (take+1, eye, aim, 38)], **more)
+
+
+def curling(key, stop, hour):
+    """The tram is the stone and the next stop is the house. Stop, rings, sweepers and tram are all in the picture."""
+    path = [(t, (stop+34, -6.5, 2.6), (stop-2, 0, 1.2), 44) for t in (0, 8)]
+    return dict(glide(key, stop-62, 7, hour, 'clear', 'winter', 8, path, stock='x34'), word='curling')
+
+
+def display(key, stop, side):
+    """The screen of a stop, from across the track, in the last minute of the year."""
+    path = [(t, (stop+2.5, -2.5*side, 2), (stop+.3, 3.2*side, 2.3), 27) for t in (0, 6)]
+    return glide(key, stop-90, 2, SOON(-40), 'snow', 'winter', 6, path)
+
+
+def metro(name, direction, s, eye, look, hour, **more):
+    """A Metro train in the open. Places are metres from its middle: ahead, right and up."""
+    return kit.station(name, 2, None, [[0, *eye], [2, *eye]], [[0, *look], [2, *look]], hour, meet=dict(direction=direction, s=s), **more)
+
+
+def platform(key, stop, eye, look, sky=kit.SUN, back=30):
+    """A commuter train comes to a platform. Places are metres from `stop`: along, right and up."""
+    at = lambda p: [[t, p[0]+back, *p[1:]] for t in (0, 2)]
+    return kit.platform('p-'+key, 2, stop-back, 0 if back > 99 else 14, at(eye), at(look), line=key, sky=sky)
+
+
+def koivusaari(s, h, d=0):
+    """Metres from the head of the long escalator: outwards, up and across."""
+    return -5017.32+.95*s+.315*d, .34+h, 725.4+.3127*s-.95*d
+
+
+RAIN = dict(season='autumn', weather='rain')
 GREAT = dict(frost=True, aloft={'lights': 1, 'age': 150})
 SOON = lambda t: (24+t/3600) % 24  # Seconds from midnight to an hour.
 STATION = dict(key='12-0', at=245)
@@ -73,16 +123,31 @@ PARTS = [
     moment('1a', 'Wet setts, headlamps come', RIDES['hero'], 2.5),
     moment('1b', 'The tram stops beside us', RIDES['hero'], 9),
     still('1c', 'Doors open, warm light', SCENES['hero-doors']),
-    # 2 Drive, ride, walk, cycle
-    moment('2a', 'Drive: the lime avenue in Munkkiniemi, June', RIDES['row-cab'], 6),
-    moment('2b', 'Drive: up the long bridge', drive('12-0', 3450, 15.5, 'clouds', speed=12), 4),
-    moment('2c', 'Ride: Helsinginkatu, new cars', drive('8-0', 1760, 17.6, view='saloon', speed=8, stock='valmet'), 5),
-    moment('2d', 'Ride: Sörnäinen, new cars', drive('6-1', 2900, 17.6, view='saloon', speed=8, stock='x34'), 5),
-    still('2e', 'Walk: Senate Square, evening', SCENES['cathedral-noon'], hour=20),
-    moment('2f', 'Walk: old fronts, Katajanokka', glide('4-1', 7350, 6, 20.2, 'clear', 'summer', 8, [(0, (7440, 5, 1.7), (7380, 1, 3.5), 58), (8, (7436, 5, 1.7), (7376, 1, 3.5), 58)]), 4),
-    moment('2g', 'Walk: Helsinginkatu, morning', walk([700, -1962], [640, -1950], 7.2), 4),
-    still('2h', 'Cycle: the shore at Kaivopuisto', fly([445, 1.7, 1728], [400, 1, 1800], 62, 20.6, 'clouds')),
-    still('2i', 'Cycle: Töölönlahti', fly([-512, 2.6, -1029], [-484, 1.6, -1043], 62, 19.6, key='6-0', at=120)),
+    # 2 Six ways to travel, one bar from the seat and one from outside. Fronts look left and right in turn.
+    moment('2a-tram', 'Seat: the lime avenue in Munkkiniemi, June', RIDES['row-cab'], 6),
+    moment('2b-tram', 'Seat: up the long bridge', drive('12-0', 3450, 15.5, 'clouds', speed=12), 4),
+    moment('2c-tram', 'Outside: Helsinginkatu, June', front('8-0', 1760, 9, 10.5, stock='x34'), 3),
+    moment('2d-tram', 'Outside: Kruununhaka, June', front('7-1', 7330, 8, 17.5, side=-1), 3),
+    moment('2a-rail', 'Seat: line 15 through the wood at Viikinmäki', drive('15-0', 6180, 17, speed=14), 4, LIGHT),
+    moment('2b-rail', 'Seat: line 15 beside the rock', drive('15-0', 15300, 10, speed=14), 4, LIGHT),
+    moment('2c-rail', 'Outside: line 15 in the wood', front('15-0', 6270, 14, 17, side=-1, half=17), 3, LIGHT),
+    moment('2d-rail', 'Outside: line 15 and the rock', front('15-0', 5290, 12, 10, side=-1, half=17), 3, LIGHT),
+    below('2a-metro', 'Seat: out of the tunnel at Kalasatama', 'Sörnäinen', 0, 471, 'cab', 15),
+    below('2b-metro', 'Seat: over the bridge towards the town', 'Kulosaari', 1, 967, 'cab', 19.8),
+    recorded('2c-metro', 'Outside: the bridge at Kulosaari', metro('p-bridge', 1, 6050, [104, 30, -5.5], [30, 0, 1], 19.8), 1, METRO),
+    recorded('2d-metro', 'Outside: the front on the bridge', metro('p-front', 0, 15100, [68, 7, 1.2], [44, 0, 1.6], 15, fov=40), 1, METRO),
+    moment('2a-train', 'Seat: at speed past another train, Malmi', drive('Z-1', 11080, 14.0553, speed=30), 3, TRAIN),
+    moment('2b-train', 'Seat: two trains side by side at Ilmala', drive('R-0', 4239, 15.2736, speed=21), 3, TRAIN),
+    moment('2c-train', 'Outside: the front at speed', front('R-0', 9000, 30, 17, half=38, reach=22, off=6.5), 3, TRAIN),
+    still('2d-train', 'Outside: two trains by the bay, June', fly([-520, 2.6, -1029], [-385, 7, -1080], 50, 15.625, key='6-0', at=120), TRAIN),
+    cycled('2a-bike', 'Handlebar: the shore at Hietaniemi', [-1880, 2, -89, -1.417], None, 20.3),
+    cycled('2b-bike', 'Handlebar: the shore at Kaivopuisto', [780, 2, 1682.6, 1.079], None, 10),
+    cycled('2c-bike', 'Outside: Hietaniemi, evening', [-1880, 2, -89, -1.417], [1.2, 3.2, 1.2, 1], 20.3),
+    cycled('2d-bike', 'Outside: Kaivopuisto, the sea behind', [780, 2, 1682.6, 1.079], [1.2, -3.2, 1.2, 1], 10),
+    moment('2a-foot', 'Own feet: Helsinginkatu, morning', walk([700, -1962], [640, -1950], 7.2), 4, FOOT),
+    moment('2b-foot', 'Own feet: to the Cathedral', walk([300, 40], [345, -30], 19.5), 3, FOOT),
+    still('2c-foot', 'Outside: Senate Square, evening', SCENES['cathedral-noon'], FOOT, hour=20),
+    moment('2d-foot', 'Outside: old fronts, Katajanokka', glide('4-1', 7350, 6, 20.2, 'clear', 'summer', 8, [(0, (7440, 5, 1.7), (7380, 1, 3.5), 58), (8, (7436, 5, 1.7), (7376, 1, 3.5), 58)]), 4, FOOT),
     # 3 Weather
     moment('3a', 'Gust front in the avenue', RIDES['storm-gust'], 5),
     moment('3b', 'The wall of rain from the cab', RIDES['storm-wall'], 4),
@@ -92,22 +157,45 @@ PARTS = [
     moment('3f', 'The cloud over the sea', glide('12-0', 3500, 10, 18.7, 'clear', 'summer', 10, [(0, (3560, 30, 12), (3680, -10, 14), 60), (10, (3560, 30, 12), (3700, -10, 14), 60)], storm=190), 6),
     moment('3g', 'Rainbow from the bridge', RIDES['storm-bow'], 4),
     moment('3h', 'Rainbow over the bridge', glide('12-0', 3680, 10, 18.7, 'clear', 'summer', 10, [(0, (3640, 36, 2), (3760, 0, 12), 62), (10, (3640, 36, 2), (3780, 0, 12), 62)], storm=412, wet=1), 5),
-    # 4 Inside
-    still('4a', 'Helsinki Central, entrance hall', fly([-247.79, 6.4, -104.42], [-249.36, 8, -134.48], 72, 13, **STATION)),
-    still('4b', 'The long hall', fly([-217.9, 5.8, -145.73], [-282.3, 6.6, -142.18], 66, 13, **STATION)),
-    still('4c', 'The shopping passage', fly([-297.26, 5.85, -175.55], [-299.17, 5.6, -220.01], 68, 13, **STATION)),
-    still('4d', 'The tunnel under the tracks', fly([-296.28, 2.01, -295.26], [-286.54, 1.6, -319.8], 62, 13, 'clear', 'winter', **STATION)),
-    *[recorded(name, stop, kit.station('p-'+name, 2, stop, eye, look, hide=['water']), 1) for name, stop, eye, look in [
-        ('4e', 'Helsingin yliopisto', [[0, 26, -5.4, 3], [2, 20, -5.4, 3]], [[0, -20, -4, 3.4], [2, -26, -4, 3.4]]),
-        ('4f', 'Keilaniemi', [[0, 30, -8, 4.2], [2, 24, -8, 4.2]], [[0, -20, -6, 5.4], [2, -26, -6, 5.4]]),
-        ('4g', 'Soukka', [[0, 30, -8, 4.2], [2, 24, -8, 4.2]], [[0, -20, -6, 5.4], [2, -26, -6, 5.4]]),
-        ('4h', 'Rastila', [[0, 24, -4.4, 2.8], [2, 18, -4.4, 2.8]], [[0, -20, -3, 3], [2, -26, -3, 3]])]],
+    below('3i-metro', 'The Metro in the rain, bridge', 'Kalasatama', 0, 300, 'cab', 17.2, 'rain', 'autumn'),
+    recorded('3j-metro', 'Grey rain on the Metro bridge', metro('p-rain', 0, 15100, [90, 24, -4], [34, 0, 1], 13, sky=RAIN), 1, METRO),
+    moment('3k', 'Wipers, on the beat', drive('9-0', 3300, 16, 'rain', 'autumn', speed=8, stock='x34'), 4),
+    # 4 Stations
+    still('4a-central', 'Entrance hall', fly([-247.79, 6.4, -104.42], [-249.36, 8, -134.48], 72, 13, **STATION), FOOT),
+    still('4b-central', 'The long hall', fly([-217.9, 5.8, -145.73], [-282.3, 6.6, -142.18], 66, 13, **STATION), FOOT),
+    still('4c-central', 'West wing hallway', fly([-297.26, 5.85, -175.55], [-299.17, 5.6, -220.01], 68, 13, **STATION), FOOT),
+    still('4d-central', 'West wing hallway, north end', fly([-300.11, 5.85, -226.57], [-301.05, 5.75, -259.96], 68, 13, **STATION), FOOT),
+    still('4e-central', 'East restaurant', fly([-234.5, 5.95, -116.43], [-218.48, 5.9, -128.08], 70, 13, **STATION), FOOT),
+    still('4f-central', 'West restaurant', fly([-262.22, 5.95, -114.19], [-282.35, 6, -123.75], 70, 13, **STATION), FOOT),
+    still('4g-central', 'Tunnel under the tracks', fly([-296.28, 2.01, -295.26], [-286.54, 1.6, -319.8], 62, 13, 'clear', 'winter', **STATION), FOOT),
+    still('4h-central', 'Tunnel, the other way', fly([-286.54, 2.01, -319.8], [-296.28, 1.6, -295.26], 62, 13, 'clear', 'winter', **STATION), FOOT),
+    *[recorded(name, label, kit.shot('p-'+name, 2, '15-0', 11600, 12, 12, 70, warm=2, hide=['water'], cam=dict(**kit.WORLD, eye=[[0, *eye], [2, *eye]], look=[[0, *look], [2, *look]])), 1, METRO) for name, label, eye, look in [
+        ('4a-deep', 'Koivusaari, top of the long escalator', koivusaari(2, 1.8), koivusaari(-35, -17)),
+        ('4b-deep', 'Koivusaari, half-way down', koivusaari(-20, -9.3), koivusaari(-54, -28)),
+        ('4c-deep', 'Helsingin yliopisto, top of the escalator', (90.3, 1.5, -206), (102, -15, -230)),
+        ('4d-deep', 'Helsingin yliopisto, on the way down', (95.7, -5, -217.2), (107, -21.5, -240.5))]],
+    *[recorded(name, stop, kit.station('p-'+name, 2, stop, [[0, *eye], [2, eye[0]-6, *eye[1:]]], [[0, *look], [2, look[0]-6, *look[1:]]], hide=hide), 1, METRO) for name, stop, eye, look, hide in [
+        ('4e-deep', 'Helsingin yliopisto', (26, -5.4, 3), (-20, -4, 3.4), ['water']),
+        ('4f-deep', 'Koivusaari', (30, -8, 4.2), (-20, -6, 5.4), ['water']),
+        ('4a-east', 'Rastila', (24, -4.4, 2.8), (-20, -3, 3), []),
+        ('4b-east', 'Myllypuro', (30, -5, 3.2), (-20, -3, 3.4), []),
+        ('4a-west', 'Keilaniemi', (30, -8, 4.2), (-20, -6, 5.4), ['water']),
+        ('4b-west', 'Soukka', (30, -8, 4.2), (-20, -6, 5.4), ['water'])]],
+    recorded('4a-airport', 'Lentoasema, a train comes in', platform('I-0', 24003, [38, 5, 2.2], [0, 1, 3.4]), 1, TRAIN),
+    recorded('4b-airport', 'Lentoasema, along the rock', platform('I-0', 24003, [-24, 6.5, 3.6], [50, 2, 3.6]), 1, TRAIN),
+    recorded('4a-suburb', 'Tapanila, autumn rain', platform('I-0', 12091, [38, 4.6, 2.2], [0, 0, 3], RAIN), 1, TRAIN),
+    recorded('4b-suburb', 'Puistola, autumn rain', platform('I-0', 13673, [38, 4.6, 2.2], [0, 0, 3], RAIN), 1, TRAIN),
+    recorded('4c-suburb', 'Louhela, nobody moves: the dead stop', platform('I-0', 37433, [30, 5.2, 2], [-20, 4.4, 2], RAIN, back=420), 1, TRAIN),
     # 5 October
     moment('5a', 'The avenue in gold', RIDES['row-october'], 7),
     moment('5b', 'The avenue from the cab', drive('4-1', 760, 14.5, 'clear', 'autumn', speed=10), 6),
     moment('5c', 'The sea from a seat', drive('12-0', 3500, 16.2, 'clouds', 'autumn', 'saloon', speed=12), 5),
     moment('5d', 'The pub tram in a snowstorm', glide('2-0', 1120, 5, 14, 'overcast', 'winter', 10, [(0, (1164, 4.4, 1.6), (1130, 0, 1.9), 46), (10, (1172, 4.4, 1.6), (1150, 0, 1.9), 46)], stock='sparakoff', blizzard=220), 5),
     moment('5e', 'The pub tram in a snowstorm, Kauppatori', glide('2-0', 800, 5, 14, 'overcast', 'winter', 10, [(0, (846, -4.6, 1.6), (810, 0, 1.9), 46), (10, (850, -4.6, 1.6), (825, 0, 1.9), 46)], stock='sparakoff', blizzard=220), 5),
+    cycled('5f-bike', 'The bay in October', [-588, 2.83, -603.6, 1.521], [1.2, -3.2, 1.2, 1], 15.5, 'autumn'),
+    still('5g-train', 'Two trains by the bay, October', fly([-520, 2.6, -1029], [-385, 7, -1080], 50, 15.625, season='autumn', key='6-0', at=120), TRAIN),
+    moment('5h-curling', 'The inspectors curl, Kauppatori', curling('2-0', 787, 14), 6),
+    moment('5i-curling', 'The inspectors curl, Korkeasaari', curling('12-0', 2902, 17.5), 6),
     # 6 Winter
     moment('6a', 'First flakes', walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', still=True, blizzard=45), 5),
     moment('6b', 'Blizzard from the cab', RIDES['blizzard-cab-220'], 5),
@@ -116,19 +204,24 @@ PARTS = [
     moment('6e', 'January noon, Helsinginkatu', walk([700, -1962], [640, -1950], 12.2, season='winter'), 4),
     moment('6f', 'Frost on the window', drive('12-0', 3300, 10.2, 'clear', 'winter', 'saloon', speed=8, frost=True), 5),
     moment('6g', 'Breath at dawn', glide('12-0', 240, 7, 9.1, 'clear', 'winter', 12, [(0, (291, 6.4, 1.65), (300, 2.6, 1.5), 40), (12, (291, 6.4, 1.65), (300, 2.6, 1.5), 40)], frost=True), 6),
+    moment('6h-train', 'A train through the blizzard', front('R-0', 9000, 24, 14, 'overcast', 'winter', half=38, reach=22, off=6.5, blizzard=220), 3, TRAIN),
+    recorded('6i-metro', 'The Metro over the ice', metro('p-ice', 1, 6050, [104, 30, -5.5], [30, 0, 1], 11.5, sky=dict(season='winter', weather='clear')), 1, METRO),
     # 7 Hush
     moment('7a-hush', 'Northern lights over the bridge', RIDES['lights-bridge'], 9),
     moment('7b-hush', 'Northern lights from the cab', drive('12-0', 3600, 23.7, 'clear', 'winter', speed=10, **GREAT), 4),
     still('7c-hush', 'The town under snow, 23:59', SCENES['roofs'], hour=23.985, season='winter'),
+    moment('7d-hush', '23:59 at Korkeasaari', display('12-0', 2902, 1), 2),
+    moment('7e-hush', '23:59 at Kaisaniemenkatu', display('12-0', 295, 1), 2),
     # 9 Midnight
     moment('9a-fire', 'Bridge, the first wall', RIDES['midnight-bridge'], 14),
     moment('9b-fire', 'Bridge, in the gold', RIDES['midnight-crown'], 16.5),
     moment('9c-fire', 'Snowy street, people from behind', RIDES['midnight-people'], 5),
     still('9d-fire', 'Above the roofs', SCENES['roofs'], hour=SOON(24), season='winter', midnight=True),
     moment('9e-fire', 'The gold in the water', glide('12-1', 3300, 9, SOON(50), 'clear', 'winter', 16, [(0, (3420, 60, -12), (3600, 0, 24), 66), (16, (3420, 60, -12), (3600, 0, 24), 66)], midnight=True), 12.5),
+    moment('9f-train', 'Rockets from a commuter train, Töölönlahti', drive('K-1', 20700, SOON(44), 'clear', 'winter', speed=10, midnight=True), 14, TRAIN),
 ]
 # The gold from 56 s after midnight on, from three distances: which of them stays under the flash limit?
-FILMS = [dict(name=name, label=label, film=True, take=0, ride=ride) for name, label, ride in [
+FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride) for name, label, ride in [
     ('gold-near', 'Cab, end of the bridge towards the town', drive('12-1', 4000, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
     ('gold-middle', 'Cab, middle of the bridge', drive('12-1', 3380, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
     ('gold-far', 'Cab, before the bridge', drive('12-1', 2900, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
@@ -226,15 +319,15 @@ def main():
 
 
 def sheet(folder, to, shots, columns=3, wide=640):
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageFont
     found = [(s, folder/f"{s['name']}.jpg") for s in shots if (folder/f"{s['name']}.jpg").exists()]
     high = wide*HEIGHT//WIDTH
     page = Image.new('RGB', (columns*(wide+4)-4, -(-len(found)//columns)*(high+22)), 'white')
-    draw = ImageDraw.Draw(page)
+    draw, font = ImageDraw.Draw(page), ImageFont.truetype('arial.ttf' if sys.platform == 'win32' else 'DejaVuSans.ttf', 14)
     for i, (shot, file) in enumerate(found):
         x, y = i % columns*(wide+4), i//columns*(high+22)
         page.paste(Image.open(file).convert('RGB').resize((wide, high)), (x, y+20))
-        draw.text((x+4, y+2), f"{shot['name']}  {shot['label']}", fill='black', font_size=14)
+        draw.text((x+4, y+2), f"{shot['name']}  [{shot['mode']}]  {shot['label']}", fill='black', font=font)
     page.save(to, quality=88)
 
 
