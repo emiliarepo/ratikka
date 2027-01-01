@@ -26,7 +26,8 @@ const PARCEL=32
 const EARLY=900,SOME=24
 /** Numbers in `Now`. */
 const NUMBERS=76
-/** How far the shade is lifted: 0 leaves it as dark as it is, and at 1 there would be none. */
+/** How far the shade is lifted: 0 leaves it as dark as it is, and at 1 there would be none. In a room there is no sun to make up for. Lit signs get next to no
+ * light themselves and pulled the mean down there, so all that lamps lit came out a third too dark. */
 const LIFT=.2
 /** Bytes of what the light meter reads. */
 const METER=32*32*16
@@ -258,7 +259,7 @@ export class RealLight {
     n.set([size.x,size.y,row,rows,this.samples,this.samples%4,BOUNCES,lamps?.lit?1:0,lamps?.corner.x??0,lamps?.corner.y??0,lamps?.lamps??0,lamps?.panes??0],28)
     n.set(sun.shadow.matrix.elements,40)
     const {r,g,b}=u.hazeTint.value
-    n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT,opens.value||1],56)
+    n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT*(1-eyeInRoom.value),opens.value||1],56)
     n.set(this.street,68)
     n.set([...this.indoors,u.lid.value,u.pale.value],72)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
