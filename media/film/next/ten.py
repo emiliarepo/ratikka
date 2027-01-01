@@ -455,6 +455,8 @@ FILMS += [
     travel('glide-hall-2', 'Central: through the great hall', 12, *hall(way=15, first=-36.5), 70, FOOT, key='12-0', s=245, warm=4),
     # Three oom-pahs longer: the light settles and the nearest people leave the picture before the cut begins.
     travel('glide-hall-3', 'Central: through the great hall', 15, *hall(15, 16.5, first=-36.5), 70, FOOT, key='12-0', s=245, warm=4),
+    # Longer again: until 2.3 s somebody on the right is half transparent, a fault of the game.
+    travel('glide-hall-4', 'Central: through the great hall', 18, *hall(18, 17.5, first=-35.5), 70, FOOT, key='12-0', s=245, warm=4),
     travel('glide-deep', 'Helsingin yliopisto, further down', 4, *[[[b, *(o+d*way for o, d in zip(at, STEP))] for b, way in ((0, 0), (4, 7.5))] for at in ((92.4, -1, -210.3), (103.7, -17.5, -233.6))], 70, METRO, hide=['water']),
 ]
 
@@ -560,7 +562,7 @@ FINAL = [
     dict(final('7m-hush', 1, 6), wide=3200), final('7c-hush', 0, 6),
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b', 'n6a')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4), final('5g-train', 0, 4), final('5a', 4.9, 4),
-    final('glide-central', 0, 12), final('glide-hall', 0, 12), final('glide-hall-2', 0, 12), final('glide-hall-3', 0, 15), final('sea-metro', 0, 4), final('ice-metro', 0, 4), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
+    final('glide-central', 0, 12), final('glide-hall', 0, 12), final('glide-hall-2', 0, 12), final('glide-hall-3', 0, 15), final('glide-hall-4', 0, 18), final('sea-metro', 0, 4), final('ice-metro', 0, 4), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
     final('6b-16', 2.8, 4), final('6c', 1.5, 4), final('6c-2', .5, 4), dict(final('6c-3', .5, 4), wide=2912), final('3k', 3.1, 4), final('5b', 5.1, 4), dict(final('5b-2', 5.1, 4), wide=2560), final('6f', 3.2, 4), final('6f-2', 1.5, 6), final('3n', 12.7, 4), dict(final('3a', 4.1, 4), wide=2592), final('3f', 5.8, 4), final('3r', 5.6, 4), final('3o', 5.6, 4), final('3b', 3.1, 4), final('3d', 2.45, 4), final('3h', 4, 4),
     # At 15.27 s of this ride the snow on the bridge gets brighter in one picture, so the film ends before it.
     final('film-9a', 11.45, 8), final('film-9d-2', .4, 6), final('film-9e-2', 2.3, 12), final('5h-sweep', 5.75, 4), final('2b-bike', 1, 4, air=ROWS), final('2b-bike-2', 1, 4, air=ROWS), final('2c-bike', 1, 4, air=ROWS), final('y-metro-seat-2', 0, 4), final('y-train-front-4', 1.15, 4), final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
