@@ -186,8 +186,7 @@ def board():
         ]),
         (5, 'Everything that moves', [
             shot('sea', 4, *IDLE, 20.4, 48, sky=sky('summer', 'clear', hour=[[0, 4.6]], wind=.25), meet=dict(direction=0, s=26455, lead=1), cam={'in': 'metro', 'eye': [[0, -40, -17, 14], [4, -8, -9.5, 5]], 'look': [[0, 20, 0, 2], [4, 34, 0, 2]]}),
-            # The light rail in a snowstorm, without a straight step in the deep snow below.
-            ten('snowstorm', 4, 'f-6c-4', closer=(.74, 0, .12)),
+            shot('white', 4, '4-0', stop('4-0', 'Kansallismuseo', 90), 10, 8.1, 40, sky=SNOW, hide=['people'], cam={'in': 'track', 'eye': [[0, 45, 2.7, 1.7], [4, 43.5, 2.7, 1.7]], 'look': [[0, 18, 0, 2.2], [4, 32, 0, 2.1]]}),
             # Close to the rails: a pole stands where the camera of the first trailer passed.
             shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', seed=8, hide=['people'], cam={'in': 'work', 'eye': [[0, 30, 1.5, 1.1], [2, 19, 1.7, 1], [4, 6.5, 2.3, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
         ]),
@@ -210,8 +209,8 @@ def board():
         ]),
         (19, 'Ticket?', [
             # Kauppatori. The landing comes with the tenth beat of the music, and the fine with the hit on the twelfth.
-            kit.gag('ticket', 'tram', 13, [['asking', 3], ['searching', 1], ['windup', 2, .8], ['stunt', 4], ['after', 2, 1.715], ['after', 2]], key='2-1', hour=13, season='winter', weather='clear',
-                    throw=dict(kind='snow', far=22, toward=[325, -20], up=4.2, fov=48)),
+            kit.gag('ticket', 'tram', 13, [['asking', 3], ['searching', 1], ['windup', 2, .8], ['stunt', 4], ['after', 2, 1.715], ['after', 2]], key='2-1', hour=13, season='winter', weather='clear', white=True,
+                    throw=dict(kind='snow', far=22, toward=[345, -70], up=4.2, fov=48)),
             station('kaitaa', 2, 'Kaitaa', [[0, 25, -8, 3.6], [2, 21, -8.1, 4.6]], [[0, -14, -5, 5.6], [2, -24, -4, 6]], hide=['water']),
         ]),
         (23, 'Stations and stops', [
@@ -253,7 +252,7 @@ def board():
             shot('pub', 2, '2-0', stop('2-0', 'Senaatintori', 30), 7, 20.5, 62, sky=sky('summer', 'clear', hour=[[0, 22.4]]), stock='sparakoff', view='saloon', seat=6, angle=[.5, -.04], pan=[-.22, 0]),
             station('doors', 1, 'Kalasatama', [[0, 11.06, 3.7, 2.2], [1, 11.06, 3.5, 2.2]], [[0, 11.06, 0, 2.1]], 17, 42, meet=dict(direction=0, station='Kalasatama', lead=1.2, stock='M300')),
             shot('brass', 1, *IDLE, 14, 50, story='brass-parade', sky=CLOUDS, warm=8, cam=dict(**WORLD, eye=[[0, 71.6, 3.8, 109], [1, 71, 3.7, 109.3]], look=[[0, 65.5, 3.3, 111.2]])),
-            shot('steps', 1, '2-0', stop('2-0', 'Senaatintori', -96), 9, 12.2, 62, sky=sky('summer', 'clouds', hour=[[0, 17.6]]), cam=dict(**WORLD, eye=[[0, 317, 11.4, 99.4], [1, 320, 11.4, 99.2]], look=[[0, 324, 14, -10]])),
+            shot('steps', 1, '2-0', stop('2-0', 'Senaatintori', -96), 9, 12.2, 62, sky=SUN, cam=dict(**WORLD, eye=[[0, 317, 11.4, 99.4], [1, 320, 11.4, 99.2]], look=[[0, 324, 14, -10]])),
             shot('late', 1, '4-0', stop('4-0', 'Lasipalatsi', 60), 13, 19.92, 66, view='cab', angle=[0, 0], sky=WET),
             # Its last two beats melt into the map.
             shot('bridge', 14, '12-0', bridge, 14, 21.6, 56, tail=2*kit.BEAT, sky=sky('summer', 'clouds', hour=[[0, 21.95]], air=[[0, 1], [7, 1], [13, .2]], wind=.75), shade=dict(at=[*rail('12-0', bridge+90)], half=330), cam=dict(**WORLD, **up)),
@@ -298,7 +297,7 @@ WORDS = [
 ]
 # The 30-second cut: bar of its music, shot, first beat in it, beats.
 SHORT = [
-    (1, 'rise', 0, 16), (5, 'sea', 0, 4), (6, 'snowstorm', 0, 2), (6, 'banaani', 2, 2), (8, 'cycle', 0, 2), (8, 'walk', 0, 2),
+    (1, 'rise', 0, 16), (5, 'sea', 0, 4), (6, 'white', 0, 2), (6, 'banaani', 2, 2), (8, 'cycle', 0, 2), (8, 'walk', 0, 2),
     (11, 'niittykumpu', 0, 1), (11, 'finnoo', 0, 1), (11, 'mosaic', 0, 2), (18, 'ticket', 0, 3), (18, 'ticket', 5, 1), ('wind', 'ticket', 6, 4),
     (35, 'korkeasaari', 0, 2), (35, 'koff', 0, 2), (36, 'spring', 0, 1), (36, 'summer', 0, 1), (36, 'autumn', 0, 1), (36, 'winter', 0, 1), (39, 'bridge', 0, 8), ('up', 'bridge', 10, 4), ('home', 'home', 14, 4),
 ]

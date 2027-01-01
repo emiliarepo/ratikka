@@ -37,6 +37,15 @@ CALM = """()=>{
  if(s.spells)s.spells.fixed=0
  if(s.calendar)s.calendar.fixed=false
 }"""
+# A cold day in February, with the snow of the night on everything. Streets are ploughed otherwise, and half of the ground is wet and dark.
+WHITE = """async()=>{
+ const s=ratikka.stage
+ s.calendar.fixed={yday:35,warmer:-9}
+ s.spells.fixed=.5
+ const root=document.querySelector('script[type=module]').src
+ const {fresh,laden}=await import(new URL('render/winter-day.js',root).href)
+ for(const one of [fresh,laden])Object.defineProperty(one,'value',{get:()=>1,set(){}})
+}"""
 # After a jump the light of the new place builds up over many pictures, or shade grows dark while one watches.
 SETTLE = """async n=>{
  const s=ratikka.stage
@@ -100,6 +109,8 @@ def film(args, rows):
             at = time.monotonic()
             try:
                 page.evaluate(CALM)
+                if shot.get('white'):
+                    page.evaluate(WHITE)
                 info = page.evaluate(cycles.START, shot) if shot['kind'] == 'cycle' else shoot.start(page, shot)
                 settings = page.evaluate('[ratikka.stage.display.api, ratikka.settings.graphics, ratikka.stage.level.deep]')
                 assert settings == ['WebGPU', 5, True], settings
