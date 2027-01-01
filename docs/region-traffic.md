@@ -230,7 +230,7 @@ a tram section at both ends of each track segment, even across a search cell bou
     them free for three seconds after each refusal.
   - If another tram drives past in front of them, the others leave them the gap behind it.
   - They need no place to stand off the tracks: they may drive on along them as far as the next junction.
-  - After six seconds they take whichever exit beyond the tracks has room, also past a short street, instead of waiting for the one they wanted.
+  - After six seconds they, and whoever else stands on tracks, take whichever exit beyond the tracks has room, also past a short street, instead of waiting for the one they wanted.
   - While a queue stands on the tracks, no car drives in from beyond view within the 250 m blocks around it.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
