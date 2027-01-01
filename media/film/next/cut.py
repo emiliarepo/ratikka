@@ -41,11 +41,11 @@ CUT = [
 
 # The short cut, on the bars that SHORT in media/film/keskiyo/form.py keeps: 64.4 s, and something happens in every shot.
 BRIEF = [
-    (0, '1d', .93), (112, 'doors-near', 1.2),
-    (224, 'kruunu-14', 0), (336, '2e-tram', 0), (448, 'y-rail-front', 0), (560, 'square-3|square-1', 0), (672, 'y-metro-seat-2', 0), (784, 'y-train-front-4', 0), (896, '2b-train', 0), (1008, 'bike-15|2d-bike', 0),
+    (0, '1d', .93), (112, 'doors-near', 1.35),
+    (224, 'kruunu-14', 0), (336, '2e-tram', 0), (448, 'y-rail-front', 0), (560, 'square-walk|square-5|square-4', .3), (672, 'y-metro-seat-2', 0), (784, 'y-train-front-4', 0), (896, '2b-train', 0), (1008, 'bike-15|2d-bike', 0),
     (1120, 'kaivo-left-2', 0), (1232, '3b', 0), (1344, '3g|3h', 0),
     (1456, 'glide-hall-4|glide-hall-3', 0), (1568, 'hit-soukka', 0), (1680, 'hit-airport-3', 0), (1792, 'hit-puistola-7', 0),
-    (2016, 'limes-comes|limes-near|5a', 0), (2128, '5h-sweep', 0), (2240, '6b-16', 0), (2352, '6c-4', 0),
+    (2016, 'limes|5a', .1), (2128, '5h-sweep', 0), (2240, '6b-16', 0), (2352, '6c-4', 0),
     (2464, '7m-hush', 0), (2576, '7a-hush|7c-hush', 0),
     (2688, 'n10a', 0), (2744, 'n9a', 0), (2800, 'n8b', 0), (2856, 'n7b', 0), (2912, 'n6a', 0), (2968, 'n5b', 0), (2996, 'n4a', 0), (3024, 'n3b', 0), (3052, 'n2a', 0), (3080, 'n1a', 0),
     (3136, 'film-9a', 0), (3248, 'film-9d-2', 0), (3360, 'film-9s-2', 0), (3472, 'film-9e-2', 0), (3696, 'end', 0),

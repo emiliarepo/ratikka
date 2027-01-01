@@ -1,8 +1,9 @@
-"""Shorten a finished render by whole bars: FULL.m4a OUT.m4a. Which bars stay is SHORT in form.py.
+"""Shorten a finished render by whole bars: FULL.m4a CUES.json OUT.m4a. Which bars stay is SHORT in form.py.
 
 Nothing is played again. At a seam the sound changes over in 15 ms around the first beat, and the hall goes on ringing with what
-was there before: the last second of the bar, through a soft echo of the same colour. The list of cues is written beside it.
+was there before: the last second of the bar, through a soft echo of the same colour. Its cues go to OUT.json.
 """
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -70,10 +71,12 @@ def shorten(sound, runs):
 def write(sound, path):
     peak = abs(sound).max()
     print('peak', round(20*np.log10(peak), 2), 'dB')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '2', '-i', '-', '-af', 'alimiter=limit=0.87:level=0:attack=2:release=40', '-c:a', 'aac', '-b:a', '256k', path],
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '2', '-i', '-', '-af', 'alimiter=limit=0.84:level=0:attack=2:release=40', '-c:a', 'aac', '-b:a', '256k', path],
                    input=sound.astype(np.float32).tobytes(), check=True)
 
 
 if __name__ == '__main__':
-    full, out = map(Path, sys.argv[1:3])
+    full, cues, out = map(Path, sys.argv[1:4])
     write(shorten(load(full), form.runs()), out)
+    short = form.shorter(json.loads(cues.read_text(encoding='utf8')))
+    out.with_suffix('.json').write_text(json.dumps(short, ensure_ascii=False, indent=1)+'\n', encoding='utf8', newline='\n')
