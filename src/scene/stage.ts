@@ -303,7 +303,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let calm=()=>true
   if(launch)void launch.then(()=>{busy=true})
   if(limitedMemory){
-    keepTidy(()=>busy?100:1500)
+    keepTidy(()=>1500,undefined,()=>document.hidden||busy)
     sweep(20000,undefined,undefined,undefined,()=>calm())
   }
   let metroUnavailable=false
