@@ -4,6 +4,7 @@ import {MeshBasicMaterial,DoubleSide,ShapeUtils,Vector2,Vector3} from 'three'
 import {Batch,group,paint,lerp3,xyz,type Point} from '../../../render/mesh.js'
 import {list,numbers,record} from '../../../core/rc.js'
 import {inDoorway,onSouthStair} from '../../landmarks/tripla/stairs.js'
+import {plainSides} from '../../track/platform.js'
 import {onMains} from '../../../render/dress.js'
 
 type OutlinePoint=[u:number,v:number]
@@ -175,18 +176,21 @@ function markings(m:Batch,{crossings,rows}:Pick<Pasila,'crossings'|'rows'>){
   }
 }
 
-function platforms(m:Batch,islands:Island[]){
+function platforms(m:Batch,{islands,lines}:Pasila){
+  const tracks=lines.filter(line=>line.kind==='rail').map(line=>line.points)
   for(const {outline,plane} of islands){
     const border=outline.slice(0,-1).map(([u,v])=>new Vector2(u,v))
     const faces=ShapeUtils.triangulateShape(border,[])
     const top=border.map(({x,y}):Point=>[x,plane[0]+y*plane[1],y])
+    // The railway draws the northern halves. The cut between the two is not a platform edge.
+    const plain=plainSides([...top,top[0]],tracks,3.4)
     const offset=m.p.length/3
     for(const p of top)m.vertex(p,0xb4afa4)
     for(const [a,b,c] of faces)m.i.push(offset+a,offset+c,offset+b)
     for(let i=0;i<top.length;i++){
       const a=top[i],b=top[(i+1)%top.length]
       m.quad(a,b,lift(b,-.84),lift(a,-.84),0x75736e)
-      m.beam(a,b,.19,.04,0xe2c069)
+      if(!plain.includes(i))m.beam(a,b,.19,.04,0xe2c069)
     }
   }
 }
@@ -272,7 +276,7 @@ export function createPasilansilta(paths:unknown,weather?:PavingWeather|null,ope
   root.updateMatrix()
   root.userData.posts=piers.map(([u,v,base,top])=>{const {x,y,z}=new Vector3(u,base,v).applyMatrix4(root.matrix);return {x,y,z,top:y+top-base,r:.8}})
   for(const line of lines)lower(yard,line)
-  platforms(yard,data.islands)
+  platforms(yard,data)
   retainingWall(yard,lights,data.wall)
   const solid=paint(),glow=onMains(new MeshBasicMaterial({side:DoubleSide,vertexColors:true}))
   const pavingMaterial=deckMaterial(weather)
