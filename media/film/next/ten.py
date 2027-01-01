@@ -398,10 +398,10 @@ def calls(name, station, eyes, look, fov=66, doors=1, **more):
         'p-'+name, 4, station, [[t, *eye] for t, eye in zip((0, 4), eyes)], [[0, *look], [4, *look]], fov=fov, meet=dict(direction=0, station=station, lead=doors*28/60), **more))
 
 
-def comes(name, label, key, stop, eyes, look, beats=4, back=60, sky=kit.SUN):
+def comes(name, label, key, stop, eyes, look, beats=4, back=60, sky=kit.SUN, **more):
     """A commuter train comes in while the eye moves. Places are metres from `stop`."""
     move = lambda places: [[t, p[0]+back, *p[1:]] for t, p in zip((0, beats), places)]
-    return dict(name=name, label=label, mode=TRAIN, film=True, hz=15, take=beats, shot=kit.platform('p-'+name, beats, stop-back, 14, move(eyes), move((look, look)), line=key, sky=sky))
+    return dict(name=name, label=label, mode=TRAIN, film=True, hz=15, take=beats, shot=kit.platform('p-'+name, beats, stop-back, 14, move(eyes), move((look, look)), line=key, sky=sky, **more))
 
 
 FILMS += [
@@ -416,8 +416,8 @@ FILMS += [
     # The music stands still from picture 42 to 98 of this shot. The cut holds one picture there, and the train goes on after it.
     comes('hit-puistola', 'Puistola, with the dead stop', 'I-0', 13673, ((38, 4.6, 2.2), (36, 4.6, 2.2)), (0, 0, 3), 6, 55, RAIN),
     # The nose is nine metres away when everything stands still, and afterwards the whole train goes past.
-    comes('hit-puistola-2', 'Puistola, the train held before the eye', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 19, dict(RAIN, hour=18.2)),
-    comes('hit-puistola-3', 'Puistola, the same against a low sun', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 19, dict(season='autumn', weather='clear', hour=17.4)),
+    comes('hit-puistola-2', 'Puistola, the train held before the eye', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 19, RAIN, hour=18.2),
+    comes('hit-puistola-3', 'Puistola, the same against a low sun', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 19, dict(season='autumn', weather='clear'), hour=17.4),
 ]
 
 
