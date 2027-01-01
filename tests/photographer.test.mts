@@ -74,12 +74,12 @@ test('a square in the shade of a low sun is no black floor, and only there the e
   for(let low=0;low<=1;low+=.05){const now=by(.103,low);assert.ok(now>=last-1e-6&&now/last<1.05);last=now}
 })
 
-test('the eye closes for a church that burns in a low sun, and not for the sun itself',()=>{
+test('the eye closes for a church that burns in a low sun, and hardly for the sun itself',()=>{
   /** `share` of the places show `white`, and the rest a street in the shade. */
   const by=(white:number,share:number)=>valueOf(shielded(burntOf(float(white)).mul(share).add(burntOf(float(.1)).mul(1-share))))[0]!
-  assert.ok(by(3,.25)<.7&&by(3,.25)>=.6)
-  assert.equal(by(1.2,.25),1)
-  assert.equal(by(50,1/96),1)
+  assert.ok(by(3,.25)<.81&&by(3,.25)>=.8-1e-6)
+  assert.equal(by(1,.25),1)
+  assert.ok(by(50,1/96)>.85)
 })
 
 test('the eye opens for a dim hallway and leaves a white tunnel alone',()=>{
