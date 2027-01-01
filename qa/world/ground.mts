@@ -95,7 +95,7 @@ function fences(tile:Tile):Fences{
 }
 
 /** Signs and boards draw text on a canvas. What they draw does not matter here. */
-function fakeCanvas(){
+export function fakeCanvas(){
   const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):key==='getImageData'?(_x:number,_y:number,w:number,h:number)=>({data:new Uint8ClampedArray(4*w*h)}):
     key==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(4*w*h)}):
     String(key).includes('Gradient')||key==='createPattern'?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
