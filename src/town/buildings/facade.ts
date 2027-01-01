@@ -1896,6 +1896,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     light.directDiffuse.mulAssign(facing.mul(5).clamp(-.75,.42).mul(u.raking).add(1))
     // The walls of a passage have the light of their own lamp already. The lamps of the street and the shop next door do not know that
     // a house stands between, so at night these walls take none of theirs.
+    // Glass lets the light of a lamp through and scatters hardly any of it. Lit like plaster, every pane in the beam of a car was filled with white fog.
+    if(initialLevel.passes===3)light.directDiffuse.mulAssign(glassShare.mul(smoothstep(0,.3,night)).mul(-.85).add(1))
     If(house.x.greaterThan(-3.5),()=>{deepLamps(light)}).Else(()=>{
       light.directDiffuse.mulAssign(one.sub(night))
       light.directSpecular.mulAssign(one.sub(night))
