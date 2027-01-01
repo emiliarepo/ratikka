@@ -144,12 +144,14 @@ def recorded(stage, out, web, shots, began):
     bad = 0
     shoot.ROOT = web.parent
     with shoot.studio(stage, web, ten.WIDTH) as pages:
-        page = None
-        for shot in shots:
+        page, again, line = None, set(), list(shots)
+        while line:
+            shot = line.pop(0)
             try:
                 page = page or pages()
                 meet = shot['shot'].get('meet', {})
                 if 'beyond' in meet:
+                    # A second try finds the place already worked out.
                     meet['s'] = page.evaluate(ALONG, [meet['direction'], *meet.pop('beyond')])
                 shoot.start(page, shot['shot'])
                 if shot.get('film'):
@@ -165,8 +167,14 @@ def recorded(stage, out, web, shots, began):
                 (out/f"{shot['name']}.jpg").write_bytes(base64.b64decode(data))
                 print(shot['name'], round(monotonic()-began), flush=True)
             except Exception as problem:
-                bad += 1
-                print('FAILED', shot['name'], str(problem)[:500], flush=True)
+                # On a busy computer a connection breaks off now and then. A new page gets its tiles.
+                if 'Missing city tiles' in str(problem) and shot['name'] not in again:
+                    print('AGAIN', shot['name'], flush=True)
+                    again.add(shot['name'])
+                    line.insert(0, shot)
+                else:
+                    bad += 1
+                    print('FAILED', shot['name'], str(problem)[:500], flush=True)
                 if page:
                     page.close()
                 page = None

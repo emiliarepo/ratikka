@@ -16,7 +16,7 @@ RATE = 60
 # The pictures where the music stands still, with the one picture that is held meanwhile.
 HOLDS = [(3626, 3682)]
 CUT = [
-    (0, '1a', 0), (168, '1b', 0), (336, '1c', 0),
+    (0, '1a', 0), (168, '1d', 0), (336, '1c', 0),
     (448, '2e-tram', 0), (560, '2f-tram', 0), (672, '2a-rail', 0), (784, '2c-rail', 0), (896, '2b-metro', 0), (1008, '2c-metro', 0),
     (1120, '2b-train', 0), (1232, '2g-train', 0), (1344, '2a-bike', 0), (1456, '2c-bike', 0), (1568, '2a-foot', 0), (1680, '2c-foot', 0),
     (1792, '3a', 0), (1904, '3b', 0), (2016, '3k', 0), (2128, '3d', 0), (2240, '3e', 0), (2352, '3f', 0), (2464, '3i-metro', 0), (2576, '3g', 0),

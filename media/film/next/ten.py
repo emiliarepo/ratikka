@@ -265,7 +265,7 @@ def through(beats=12, slow=2.6, calm=4):
         marks.append(marks[-1]+hypot(*(q-p for p, q in zip(a, b))))
     first, goal = marks[1], marks[-2]+2.2
     # Looks: share of the way, turn to the right of north, tilt up, in degrees.
-    looks = [(-1, 283, 5), (.04, 283, 5), (.42, 182, 7), (.6, 180, 9), (.72, 180, 2), (.94, 180, -32.5), (2, 180, -32.5)]
+    looks = [(-.1, 289, 5), (0, 282, 5), (.2, 241, 5.5), (.4, 192, 7), (.5, 181, 8), (.6, 180, 9), (.72, 180, 2), (.94, 180, -32.5), (2, 180, -32.5)]
 
     def along(pace):
         """The way at each eighth of a beat, from half a beat before the first to half a beat after the last."""
@@ -311,6 +311,8 @@ FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride,
 STEP = (5.4/14, -6.5/14, -11.2/14)
 FILMS += [
     travel('glide-central', 'Central: long hall, great hall, down', 12, *through()[:2], 70, FOOT, key='12-0', s=245),
+    # The turn alone at the full 60: a draft of 15 makes the windows and pillars jump, so its flashes say nothing.
+    travel('glide-turn', 'Central: the turn through the arch', 6, *through()[:2], 70, FOOT, hz=60, key='12-0', s=245),
     travel('glide-deep', 'Helsingin yliopisto, further down', 4, *[[[b, *(o+d*way for o, d in zip(at, STEP))] for b, way in ((0, 0), (4, 7.5))] for at in ((92.4, -1, -210.3), (103.7, -17.5, -233.6))], 70, METRO, hide=['water']),
 ]
 
