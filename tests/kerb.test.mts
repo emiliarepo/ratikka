@@ -120,6 +120,17 @@ test('a van flashes by a shop in working hours only, one to a stretch of street,
   assert.ok(parkedLook(0,0,0))
 })
 
+test('a car whose street comes later than its bay is looked at again before the tram is there',()=>{
+  const all=stage([100]),car=carInBay(all.tile,all.tile.props[0]),due=Math.ceil((noon-car.h%1500)/1500)*1500+car.h%1500
+  const flow=all.streets.flow,beside=flow.laneBeside.bind(flow),far={x:-120,z:0},clock=due-200
+  const look=(from:number,to:number)=>{for(let t=from;t<to;t+=.5)all.streets.kerb.update(t,far);return [...all.streets.kerb.visible(to,focus)].length}
+  flow.advance(clock,0,0)
+  flow.laneBeside=()=>undefined
+  assert.equal(look(clock,clock+5),0)
+  flow.laneBeside=beside
+  assert.equal(look(clock+5,clock+30),1)
+})
+
 test('a driver who finds the way in taken waits for the next gap, and gives up after a while',()=>{
   const flow=new Flow(build([way([-1500,0,1500,0],4,9000)],[-1500,-1500,1500,1500]),site,{fast:480,street:330})
   flow.advance(noon,0,0)

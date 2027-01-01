@@ -15,8 +15,9 @@ const SHOP=18,SEEN=300
 const ROUND=90
 /** Seconds between two departures from a bay by day, how long before one the traffic takes the car over, and how long its driver signals. */
 const STAY=1500,SOON=420,READY=6
-/** Seconds after which the cars of a tile are looked over again, and metres from the player at which that may be. */
-const AGAIN=300,AWAY=60
+/** Seconds after which the cars of a tile are looked over again, and metres from the player at which that may be.
+ * At first sight of a tile many of its streets are still too far off to have cars. */
+const AGAIN=20,AWAY=60
 /** Metres from the middle of a car to its axles, and those it drives until it is in its lane. */
 export const AXLE=1.4,PULL=8
 /** How much of the way to its lane is left for an axle after so many metres. */

@@ -158,5 +158,13 @@
     "to": "",
     "check": "tests/kerb.test.mjs",
     "fails": "a driver who finds the way in taken waits for the next gap, and gives up after a while"
+  },
+  {
+    "name": "a bay is looked at only once",
+    "file": "life/traffic/flow/kerb.js",
+    "from": "AGAIN = 20",
+    "to": "AGAIN = 300",
+    "check": "tests/kerb.test.mjs",
+    "fails": "a car whose street comes later than its bay is looked at again before the tram is there"
   }
 ]
