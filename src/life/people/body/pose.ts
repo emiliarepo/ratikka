@@ -9,7 +9,7 @@ import {initialLevel} from '../../../render/levels.js'
 import {HOOP} from '../../../vehicles/saloon/layout.js'
 import {standX,shoulder,footRise} from '../../walkers/pose.js'
 import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb,smile,type Fit} from './clay.js'
-import {ANKLE,FORE,KNUCKLE,SHOULDER,SPREAD,THIGH,THUMB,TIPS,UPPER,handSize,hip,shoulderOf} from './figure.js'
+import {ANKLE,FORE,KNUCKLE,SHOULDER,SPREAD,THIGH,THUMB,TIPS,UPPER,lapBag,handSize,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
 import {EYES,headPivot} from './head.js'
 import type {Look} from './look.js'
@@ -402,9 +402,13 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     }
     if(aid==='chair')footY+=.084/h
     if(sitting){
-      // The feet of a small child hang.
+      // A short rider's lower leg hangs from the edge of the cushion.
+      // Reaching down with the whole leg would put the knee inside it.
       footZ*=Math.min(1,.4+.6*h**2+.15)
-      footY=Math.max(footY,hipY-Math.sqrt(Math.max(.1,(leg-.012)**2-footZ*footZ)))
+      if(seated&&fit){
+        const shin=leg/2,drop=.02+.056*ease((shin*h-.32)/.115)
+        footY=Math.max(footY,hipY-drop-Math.sqrt(shin*shin-(footZ+shin)**2))
+      }else footY=Math.max(footY,hipY-Math.sqrt(Math.max(.1,(leg-.012)**2-footZ*footZ)))
     }
     if(stands){
       // A shoe that a sudden stop or turn has left too far away comes along.
@@ -446,7 +450,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const clearance=byWall&&s===side?0:broad
     const atEar=atStop&&calls&&s===-bias
     const cup=fit&&sitting&&look.cup&&s===1
-    let pocket=0,fold=0
+    let pocket=0,fold=0,onBag=false,holdSide=false
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
     if(goal&&actor.driving){
       // Knuckles over the controller, fingers around the far side.
@@ -501,13 +505,28 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       goal=[.127*h,(hipY+.234+Math.max(0,fit.lap-.09)+.004*sway)*h,-.266*h];elbowOut=.18
     }
     else if(lap){
-      const top=look.bag==='crossbody'?.173:.215
-      goal=[s*(s===bias?.096:.064)*h,(hipY+top+.023)*h,-(.259+.029*s*bias)*h]
-      palm=1.28;curl=.42;elbowOut=.16+.09*clearance;elbowBack-=.28*clearance
+      const {y:top,w,d}=lapBag(look)
+      if(fit){
+        // The elbow can hang below the bag. Aim at the wrist, then let
+        // the fingers lie along its top and curl over the nearer seam.
+        onBag=true
+        holdSide=s!==bias&&(b>>>13)%3!==0
+        if(holdSide){
+          goal=[(shift+s*(w+.021))*h,(hipY+top-.032)*h,(-.266+d)*h]
+          palm=.1;curl=.54
+        }else{
+          goal=[(shift+s*w*.61)*h,(hipY+top+.023)*h,-(.184+.013*s*bias+.022*own)*h]
+          palm=1.54;curl=s===bias?.23:.12
+        }
+      }else{
+        goal=[s*(s===bias?.096:.064)*h,(hipY+top+.023)*h,-(.259+.029*s*bias)*h]
+        palm=1.28;curl=.42
+      }
+      elbowOut=.16+.09*clearance;elbowBack-=.28*clearance
     }else if(sitting&&fit){
       // In the seat the thigh can slope down or up with the height of the
       // passenger. Rest the centre of the palm above that particular leg.
-      bar.set(0,-.265-.028*Number(s===bias)-.048*ease((broad-.5)/.98),-fit.lap-.014).applyMatrix4(thigh[i])
+      bar.set(0,-.265-.028*Number(s===bias)-.048*ease((broad-.5)/.98),-fit.lap-.014-.007*ease((footY-ANKLE)/.05)).applyMatrix4(thigh[i])
       goal=[bar.x-inset,bar.y,bar.z];palm=1.57;curl=.078;elbowOut=.2+.09*clearance;elbowBack-=.28*clearance
     }else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
@@ -606,7 +625,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         const fx=-e[4]*.318+e[12]-inset,fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
         goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
-      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle,atEar?FORE:undefined)
+      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle,atEar||onBag?FORE:undefined)
       if(curl>1){
         // The palm goes beside what it holds, so that the fingers can close around it.
         // Near full extension the wrist turns as the elbow opens.
@@ -627,6 +646,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       palm=s*Math.atan2(s*over(8),-s*over(0))
     }
     transform(fore[i],0,-FORE,0,-.95*pocket,s*palm,0,1,1,1,hand[i])
+    if(onBag){
+      const rest=transform(scaleOnly,0,0,0,0,holdSide?0:s*(.13+.23*other),0,1,1,1,relaxed[0])
+      transform(rest,0,0,0,holdSide?1.39:Math.PI/2,s*palm,0,1,1,1,relaxed[1])
+      hand[i].copy(relaxed[1].copyPosition(hand[i]))
+    }
     if(atEar){
       // Keep the glass towards the cheek as the head moves.
       transform(head,0,0,0,Math.PI+.27,0,0,1,1,1,relaxed[0]).copyPosition(hand[i])

@@ -157,7 +157,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }
   const solid=Object.assign(new SheenMaterial(light=>{
     masonryLight(light,u,n)
-    if(!shop)light.directDiffuse.mulAssign(mix(1,shaft(),flags.x))
+    // The shaft is that of the sun. By night all direct light is that of lamps in the street, and with the same gain a curtain was white fog in the beam of a car.
+    if(!shop)light.directDiffuse.mulAssign(mix(1,mix(shaft(),.4,smoothstep(0,.3,u.night)),flags.x))
     addLamplight(light,positionWorld,n)
   }),{maskNode,dry:true},shop?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
   // Cloth and leaves have no thickness.

@@ -15,8 +15,10 @@ function house(c:CanvasRenderingContext2D,x:number,w:number,floor:number,tall:nu
     c.fillRect(k,y,5,7)
   }
 }
-/** The city as a painter with a broad brush sees it. */
-export const mural=(seed:number):Paint=>(c,[,,w,h])=>{
+/** The city as a painter with a broad brush sees it. A `fine` picture has so many times the pixels and shows the same houses. */
+export const mural=(seed:number,fine=1):Paint=>(c,[,,across,down])=>{
+  const w=across/fine,h=down/fine
+  c.scale(fine,fine)
   const d=dice(seed),[top,low]=skies[seed%3],sky=c.createLinearGradient(0,0,0,h)
   sky.addColorStop(0,top);sky.addColorStop(1,low)
   c.fillStyle=sky;c.fillRect(0,0,w,h)

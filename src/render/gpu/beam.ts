@@ -12,7 +12,9 @@ export const DIPS=55
 export const BEAM=90
 /** A dipped beam has no edge to the sides. Most of its light lies within ten degrees, and a little of it reaches the snow banks beside the track.
  * The film shows bright light only a little brighter, so even a hundredth of the beam is seen on snow. `aside` is the cosine of the angle. */
-const CORE=.035,WIDE_LIGHT=.05,LAST=.72
+const CORE=.035,WIDE_LIGHT=.05
+/** Nothing of a dipped beam lies further to the side than this. */
+export const LAST=.72
 /** The lamps of a car are made to spread: twice as far for half of the light. */
 const SPREAD=.13
 export const beamSide=(cos:number)=>{
