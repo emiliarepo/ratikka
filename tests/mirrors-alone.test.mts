@@ -8,6 +8,7 @@ import {boxOf,fragmentOf} from './fixtures/shader-uniforms.mjs'
 startGraphics(5)
 await import('../web/render/rainlight/index.js')
 const [{glassMirror,groundMirrors,lacquerMirror,paintMirror},{around},{cityTree}]=await Promise.all([import('../web/render/rainlight/trace.js'),import('../web/render/rainlight/around.js'),import('../web/render/optics/rays.js')])
+const {ROUND}=await import('../web/render/rainlight/walked.js')
 const {mirrorsStreet}=await import('../web/render/gpu/marks.js')
 const away=vec3(0,.6,.8)
 const shaderOf=(image:()=>ReturnType<typeof glassMirror>)=>{
@@ -36,4 +37,14 @@ test('the picture of rays tells which surfaces mirror the street, and a plain on
   assert.doesNotMatch(plain,/mirrorWay = vec3/)
   // The ray is noted before the colour of the point is written.
   assert.ok(glass.indexOf('mirrorWay = vec3')<glass.lastIndexOf('mirrorWay'))
+})
+
+// The gold trim along a tram broke into loose bright pieces: each pixel of it holds a whole street, and had the answer of a single ray.
+test('round trim far away shows the soft views and not what single rays met',()=>{
+  const written=(turning?:Parameters<typeof lacquerMirror>[3])=>shaderOf(()=>lacquerMirror(positionWorld,away,float(.01),turning))
+  const faded=new RegExp(`smoothstep\\( ${String(ROUND/3).slice(0,8)}\\d*, ${String(ROUND).slice(0,8)}\\d*, `)
+  assert.match(written(float(.05)),faded)
+  assert.doesNotMatch(written(),faded,'a coat that is flat, as steel is, keeps its rays')
+  // A tram 25 m away with trim rounded at 3 cm: a pixel of 2.5 cm there turns the ray by more than a radian. A flat side 10 m away turns it by a thousandth.
+  assert.ok(ROUND>.05&&ROUND<.2,`${ROUND}`)
 })
