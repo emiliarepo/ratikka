@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A piece of computing on Ultra asked for nine lists, and every graphics card has to grant only eight, so the traced light went out | `tests/storage-lists.test.mts` writes the shaders of that light and counts their lists. They are at eight now, so a new list must share the buffer of another. |
 | Fixed portraits in the Valmet mirror stayed on empty seats. | `tests/tram-windows.test.mts` checks the driver’s mirror against the occupied front rows, then empties individual seats and the whole tram. |
 | Passing trams showed flat passengers and bars for seats beside the platform. | The nearest Artics on Ultra share an instanced interior. `tests/tram-windows.test.mts` checks the two-car limit, the change to transparent panes and the return to opaque glass. |
 | Drops from a wire beside a street lamp flashed white over the whole picture, four times a second | Whatever flies through lamplight takes it through `glint` in `src/render/glint.ts`. `tests/glint.test.mts` finds each such effect and refuses one without that limit. Before a release, measure the flashes of a wet ride at night. |
