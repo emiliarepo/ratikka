@@ -36,6 +36,11 @@ VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast', 'shop
     'park-shore': fly([2627.6, 3, -982], [2604.2, 7, -1037.3], 62, 14), 'park-overcast': fly([2627.6, 3, -982], [2604.2, 7, -1037.3], 62, 14, 'overcast'),
 } | {f'limes-{name}': fly([-3560, 1.7, -3046], [-3680, 9, -3089], 58, 13, weather, season, '4-0', 7060)
      for name, weather, season in (('noon', 'clear', 'summer'), ('overcast', 'overcast', 'summer'), ('october', 'clear', 'autumn'))}
+# Open ground in the shade while the sky and white stone are bright.
+CATHEDRAL = [315, 1.65, 50], [345, 32, -56], 58
+VIEWS |= {'square-evening': fly(*CATHEDRAL, 21.9, 'clouds'), 'square-noon': fly(*CATHEDRAL, 13),
+          'kruununhaka-morning': fly([418.95, 8.69, 31.87], [416.32, 9.75, 17.96], 38, 6.2, 'clear', 'summer', '7-1', 7340),
+          'street-morning': fly(*STREET_VIEW, 9), 'street-evening': fly(*STREET_VIEW, 19)}
 # Fields of the picture, from its upper left corner: x, y, width and height as shares.
 STREET = {
     'road in the shade': (.4, .85, .12, .1), 'the same further on': (.38, .6, .08, .04), 'road in the sun': (.05, .8, .12, .1), 'pavement in the shade': (.75, .75, .12, .06),
@@ -49,6 +54,10 @@ SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {
                    'yellow wall': (.835, .2, .02, .1), 'in the arch': (.96, .38, .03, .05)},
     'doorway': {'paving in the sun': (.4, .78, .1, .1), 'grass': (.1, .62, .06, .05), 'ground in the shade': (.6, .9, .06, .05), 'pillar': (.925, .5, .015, .2)},
 }
+SPOTS |= {name: {'setts close by': (.4, .88, .2, .08), 'setts further on': (.36, .7, .08, .04), 'steps': (.56, .59, .1, .04), 'terrace wall': (.1, .6, .2, .05), 'white front': (.02, .44, .08, .08),
+                 'blue sky': (.72, .06, .08, .1)} for name in VIEWS if name.startswith('square-')}
+SPOTS |= {'kruununhaka-morning': {'road close by': (.55, .88, .2, .08), 'road further on': (.12, .83, .1, .04), 'granite wall': (.05, .62, .1, .06), 'church in the sun': (.03, .3, .08, .1)},
+          'street-morning': STREET, 'street-evening': STREET}
 # Rooms of Helsinki Central, each by day and by night.
 HALLS = {
     'west-hallway': ([-297.7, 5.9, -196.1], [-299.6, 5.4, -220]), 'great-hall': ([-247.7, 6.1, -131.6], [-249.1, 8.6, -101.4]),
