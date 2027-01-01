@@ -2,15 +2,18 @@
 
 Each line of CUT is the first picture of a shot at 60 a second, its name in ten.py, and the second of the film at which it starts.
 A film NAME.mp4 is taken before a still NAME.jpg, and the first folder that has one wins. What is missing is shown by name on
-grey, so that the cut can be watched from the first day. --wide 960 is the rough cut. --part 4 cuts one part alone.
+a dark card, so that the cut can be watched from the first day. --wide 960 is the rough cut. --part 4 cuts one part alone.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+import ten
 
 RATE = 60
 # The pictures where the music stands still, with the one picture that is held meanwhile.
@@ -26,10 +29,17 @@ CUT = [
     (4256, '6a', 0), (4368, '6h-train', 0), (4480, '6c', 0), (4592, '6i-metro', 0), (4704, '6f', 0), (4816, '6g', 0),
     (4928, '7d-hush', 0), (5096, '7c-hush', 0),
     (5264, 'n10a', 0), (5320, 'n9a', 0), (5376, 'n8b', 0), (5432, 'n7b', 0), (5488, 'n6b', 0), (5544, 'n5b', 0), (5572, 'n4a', 0), (5600, 'n3b', 0),
-    (5628, 'n2a', 0), (5656, 'n1a', 0), (5684, None, 0),
+    (5628, 'n2a', 0), (5656, 'n1a', 0), (5684, 'n1a', 0),
     (5712, 'film-9a', 0), (5936, 'film-9c', 0), (6160, 'film-9d', 0), (6272, 'film-9e', 0),
     (6496, 'end', 0),
 ]
+
+# Plain words on one cut: a mode of travel, or the station. The dead stop, the countdown and midnight have none.
+WORDS = {448: 'Tram', 560: 'Tram', 672: 'Light rail', 784: 'Light rail', 896: 'Metro', 1008: 'Metro', 1120: 'Commuter train', 1232: 'Commuter train',
+         1344: 'City bike', 1456: 'City bike', 1568: 'On foot', 1680: 'On foot', 2688: 'Helsinki Central', 3024: 'Helsingin yliopisto', 3136: 'Helsingin yliopisto',
+         3248: 'Rastila', 3360: 'Soukka', 3472: 'Lentoasema'}
+MODES = dict(tram='Tram')
+FONTS = Path(__file__).resolve().parents[3]/'web/identity/fonts'
 
 
 def find(name, folders):
@@ -38,12 +48,35 @@ def find(name, folders):
     return next((folder/n for n in names for folder in folders if name and (folder/n).exists()), None)
 
 
-def card(folder, name, wide, high):
-    picture = Image.new('RGB', (wide, high), '#50565c' if name else 'black')
-    if name:
-        ImageDraw.Draw(picture).text((wide/2, high/2), name, 'white', ImageFont.load_default(high/9), 'mm')
-    picture.save(folder/f'{name}.jpg')
-    return folder/f'{name}.jpg'
+def font(name, size, weight):
+    face = ImageFont.truetype(FONTS/f'{name}.ttf', round(size))
+    face.set_variation_by_axes([weight])
+    return face
+
+
+def card(name, wide, high):
+    """The end card, or the name of a shot that is not there yet."""
+    picture = Image.new('RGB', (wide, high), '#1b2026')
+    pen = ImageDraw.Draw(picture)
+    if name == 'end':
+        pen.text((wide/2, high*.45), 'RATIKKA', 'white', font('Finlandica', high*.17, 700), 'mm')
+        pen.text((wide/2, high*.63), 'ratikka.emiliarepo.dev', '#c9d1d8', font('Manrope', high*.04, 500), 'mm')
+        return picture
+    shot = next((s for s in ten.SHOTS if s['name'] == name), dict(label=name, mode='tram'))
+    mode = MODES.get(shot['mode'], shot['mode'])
+    pen.text((wide/2, high*.47), shot['label'], '#dfe5ea', font('Manrope', high*.05, 600), 'mm')
+    pen.text((wide/2, high*.56), f'{mode[:1].upper()}{mode[1:]} · still to come', '#8b969f', font('Manrope', high*.03, 500), 'mm')
+    return picture
+
+
+def caption(words, wide, high):
+    """White words at the lower left, with a soft shadow that reads on snow as well."""
+    face, at = font('Manrope', high*.046, 600), (wide*.045, high*.92)
+    shade = Image.new('RGBA', (wide, high))
+    ImageDraw.Draw(shade).text(at, words, (0, 0, 0, 230), face, 'ls', stroke_width=max(1, high//360), stroke_fill=(0, 0, 0, 230))
+    shade = shade.filter(ImageFilter.GaussianBlur(high/180))
+    ImageDraw.Draw(shade).text(at, words, 'white', face, 'ls')
+    return shade
 
 
 def main():
@@ -58,6 +91,7 @@ def cut(cards):
     parser.add_argument('folders', type=Path, nargs='+')
     parser.add_argument('--wide', type=int, default=960)
     parser.add_argument('--part', type=int)
+    parser.add_argument('--crf', type=int, default=21)
     args = parser.parse_args()
     cues = json.loads(args.cues.read_text(encoding='utf8'))
     end, high = cues['length']['picture'], args.wide*9//16
@@ -66,29 +100,46 @@ def cut(cards):
     loose = {c['picture'] for c in cues['cuts']+cues['hits']}-{at for at, *_ in CUT}
     if loose:
         print('no picture on the cuts of the music at', sorted(loose))
-    missing, graph, sources = [], [], []
+    missing, graph, sources, lengths = [], [], [], []
     for (at, name, start), (to, *_) in zip(CUT, [*CUT[1:], (end,)]):
         if at < low or at >= top:
             continue
         count, held = to-at, next((h for h in HOLDS if at <= h[0] < to), None)
         found = find(name, args.folders)
         i, size = len(graph), f'scale={args.wide}:{high}:flags=lanczos,setsar=1,format=yuv420p'
-        if not found:
-            if name:
+        words = caption(WORDS[at], args.wide, high) if at in WORDS else None
+        if not found or found.suffix == '.jpg':
+            if not found and name != 'end':
                 missing.append(name)
-            found = card(Path(cards), name, args.wide, high)
-        if found.suffix == '.jpg':
-            sources += ['-i', found]
-            graph.append(f'[{i}:v]{size},loop=loop=-1:size=1,fps={RATE},trim=end_frame={count},setpts=N/{RATE}/TB[v{i}]')
+            picture = Image.open(found).convert('RGB').resize((args.wide, high), Image.LANCZOS) if found else card(name, args.wide, high)
+            if words and found:
+                picture.paste(words, (0, 0), words)
+            picture.save(Path(cards)/f'{at}.png')
+            sources.append(['-loop', '1', '-framerate', str(RATE), '-i', Path(cards)/f'{at}.png'])
+            graph.append(f'[{i}:v]setsar=1,format=yuv420p,trim=end_frame={count},setpts=N/{RATE}/TB[v]')
         else:
-            sources += ['-ss', str(start), '-i', found]
+            sources.append(['-ss', str(start), '-i', found])
             still = f',loop=loop={held[1]-held[0]}:size=1:start={held[0]-at}' if held else ''
-            # A film that is too short keeps its last picture, and says so.
-            graph.append(f'[{i}:v]{size},fps={RATE}{still},setpts=N/{RATE}/TB,tpad=stop_mode=clone:stop_duration=9,trim=end_frame={count},setpts=N/{RATE}/TB[v{i}]')
-    graph.append(''.join(f'[v{i}]' for i in range(len(graph)))+f'concat=n={len(graph)}:v=1[v]')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', *sources, '-ss', str(low/RATE), '-t', str((top-low)/RATE), '-i', args.music, '-filter_complex', ';'.join(graph),
-                    '-map', '[v]', '-map', f'{len(graph)-1}:a', '-r', str(RATE), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '192k',
-                    '-movflags', '+faststart', args.out], check=True)
+            # A film that is too short keeps its last picture.
+            line = f'[{i}:v]{size},fps={RATE}{still},setpts=N/{RATE}/TB,tpad=stop_mode=clone:stop_duration=9,trim=end_frame={count},setpts=N/{RATE}/TB'
+            graph.append(line+'[v]')
+            if words:
+                words.save(Path(cards)/f'{at}.png')
+                sources[-1] += ['-i', Path(cards)/f'{at}.png']
+                graph[-1] = line+f'[film];[film][1:v]overlay=format=auto,format=yuv420p[v]'
+        lengths.append(count)
+    # Each shot by itself, several at a time, and then one after the other without coding them again.
+    def code(i):
+        part = Path(cards)/f'{i:03}.mp4'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', *sources[i], '-filter_complex', graph[i].replace(f'[{i}:v]', '[0:v]', 1), '-map', '[v]', '-frames:v', str(lengths[i]), '-r', str(RATE),
+                        '-threads', '2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', str(args.crf), '-video_track_timescale', '15360', part], check=True)
+        return part
+    with ThreadPoolExecutor(3) as pool:
+        parts = list(pool.map(code, range(len(graph))))
+    listed = Path(cards)/'all.txt'
+    listed.write_text(''.join(f"file '{part.as_posix()}'\n" for part in parts))
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listed, '-ss', str(low/RATE), '-t', str((top-low)/RATE), '-i', args.music,
+                    '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', args.out], check=True)
     seen = int(subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v', '-count_packets', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', args.out], text=True).strip().strip(','))
     print(seen, 'pictures, wanted', top-low, '; missing:', ' '.join(missing) or 'nothing')
     if seen != top-low:
