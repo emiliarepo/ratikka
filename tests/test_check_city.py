@@ -2,14 +2,14 @@ import json
 
 import pytest
 
-from qa.check_city import CLIENT, check
+from qa.check_city import CLIENT, PRODUCER, check
 
 OLD, NEW = 'a'*64, 'b'*64
 
 
 @pytest.fixture
 def repo(tmp_path):
-    for name, text in {'deploy/city.sha256': NEW+'\n', CLIENT: f"export const reviewedRegional:readonly string[]=['{OLD}',\n  '{NEW}']\n",
+    for name, text in {'deploy/city.sha256': NEW+'\n', 'deploy/metro-release.sha256': f'{NEW} {PRODUCER}\n', CLIENT: f"export const reviewedRegional:readonly string[]=['{OLD}',\n  '{NEW}']\n",
                        'tests/baselines/rata.json': json.dumps({'city': NEW, 'results': {}})}.items():
         (tmp_path/name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path/name).write_text(text)
@@ -29,3 +29,10 @@ def test_baselines_of_the_previous_city_fail(repo):
 def test_a_city_known_to_one_side_fails(repo):
     assert any('reviewed in only one place' in p for p in check(repo, (OLD,)))
     assert any('does not name' in p for p in check(repo, (OLD,)))
+
+
+def test_a_wrong_producer_or_city_in_the_second_pin_fails(repo):
+    for line in (f'{NEW} {OLD}', f'{OLD} {PRODUCER}'):
+        (repo/'deploy/metro-release.sha256').write_text(line+'\n')
+        problem, = check(repo, (OLD, NEW))
+        assert 'deploy/metro-release.sha256 must be' in problem

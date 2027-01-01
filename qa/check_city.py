@@ -2,7 +2,7 @@
 
     python3 -m qa.check_city
 
-A new city changes deploy/city.sha256, the reviewed cities of the packager and the client,
+A new city changes both pins in deploy/, the reviewed cities of the packager and the client,
 and the recorded results in tests/baselines/. City checks would notice only hours later.
 """
 import json
@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import sys
 
-from scripts.city_release_v3 import reviewed_cities
+from scripts.city_release_v3 import PRODUCER, reviewed_cities
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT = 'src/stations/metro/admission/release.ts'
@@ -24,6 +24,8 @@ def check(root, reviewed):
                 f'scripts/city_release_v3.py and reviewedRegional in {CLIENT}.' for city in sorted(client ^ set(reviewed))]
     if pin not in reviewed:
         problems.append(f'deploy/city.sha256 pins {pin[:8]}, which reviewed_cities() in scripts/city_release_v3.py does not name.')
+    if (root/'deploy/metro-release.sha256').read_text().split() != [pin, PRODUCER]:
+        problems.append(f'deploy/metro-release.sha256 must be "{pin} {PRODUCER}". Without it the beta and a release refuse to deploy.')
     old = [path.name for path in sorted((root/'tests/baselines').glob('*.json')) if json.loads(path.read_text())['city'] != pin]
     if old:
         problems.append(f'{", ".join(old)} in tests/baselines/ were not recorded with the pinned {pin[:8]}. With that city as '
