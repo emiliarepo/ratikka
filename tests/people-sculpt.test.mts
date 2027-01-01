@@ -210,6 +210,36 @@ test('the headscarf clears a dress neckline and a broad shirt collar at the nape
   }
 })
 
+test('children have a longer forehead, larger eyes and a shorter nose than the same face grown up',()=>{
+  for(const id of [67,5,17]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const heights=(age:number)=>{
+      const {position,skin}=sculpt(model,{...look,age})!
+      const y=(i:number)=>(position[i+1]/UNIT-headPivot[1])/look.head
+      let low=Infinity,high=-Infinity
+      for(let i=0;i<skin.length;i+=4)if(skin[i]===gazing.eyes){
+        low=Math.min(low,y(i));high=Math.max(high,y(i))
+      }
+      const eye=(low+high)*.5
+      return {eye,iris:high-low,nose:eye-y(landmark(0,81))}
+    }
+    const young=heights(look.age),adult=heights(32)
+    assert.ok(young.eye<adult.eye-.009)
+    assert.ok(young.iris>adult.iris*1.14)
+    assert.ok(young.nose<adult.nose*.8)
+  }
+})
+
+test('relaxed lips turn slightly upwards even on a short jaw and a lined face',()=>{
+  for(const id of [5,17,67,144,184,96,105,128,390]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const {position}=sculpt(model,look)!
+    const lip=(x:number)=>position[landmark(x,48)+1]/UNIT/look.head
+    const lift=(lip(-22)+lip(22))*.5-lip(0)
+    assert.ok(lift>.0007&&lift<.004,`resting lip of ${id} rises ${lift} m`)
+  }
+})
+
 test('a pale child keeps two continuous brows darker than the forehead',()=>{
   const look=lookOf(16304914,'summer',{proportions:true})
   const {color,grain,skin,position}=sculpt(model,look)!
