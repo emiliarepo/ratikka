@@ -18,7 +18,7 @@ import {PANE,WINDSCREEN} from '../web/vehicles/saloon/glass.js'
 
 const noop=()=>{}
 Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{
-  createElement:()=>({getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop})},{
+  createElement:()=>({getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},{
     get:(target,key)=>Reflect.get(target,key)??noop,
   })}),
 }})
@@ -289,4 +289,41 @@ test('the two nearest passing Artics share one saloon per type on Ultra and clos
     for(const {train} of cars)train.dispose()
     startGraphics(previous)
   }
+})
+
+test('the Valmet mirror shows the seated people in the first section and clears a vacated seat',async()=>{
+  const {startGraphics,initialLevel,levels}=await import('../web/render/levels.js')
+  const {seatedFace}=await import('../web/life/people/portraits.js')
+  const {firstPassenger}=await import('../web/vehicles/saloon/layout.js')
+  const {CELL,ROW}=await import('../web/vehicles/saloon/portraits.js')
+  const previous=levels.indexOf(initialLevel)
+  try{
+    if(!startGraphics(5).deep)return
+    const tram=createValmet({detail:'high',number:109}),first=firstPassenger(109)
+    const mirror=tram.reflected
+    assert.ok(mirror)
+    const {data,width}=mirror.map.image
+    assert.ok(data)
+    const filled=()=>tram.seats.flatMap(({section},i)=>{
+      if(section!==0)return []
+      for(let y=0;y<ROW;y++){
+        const at=((Math.floor(i/3)*ROW+y)*width+i%3*CELL)*4
+        if(data.subarray(at,at+CELL*4).some(Boolean))return [i]
+      }
+      return []
+    })
+    mirror.show([{id:first-1},{id:first+18}],seatedFace)
+    assert.deepEqual(filled(),[])
+    const riders=[{id:first+4},{id:first+17}]
+    mirror.show(riders,seatedFace)
+    assert.deepEqual(filled(),[4,17])
+    const version=mirror.map.version
+    mirror.show(riders,seatedFace)
+    assert.equal(mirror.map.version,version)
+    mirror.show(riders.slice(1),seatedFace)
+    assert.deepEqual(filled(),[17])
+    mirror.show([],seatedFace)
+    assert.deepEqual(filled(),[])
+    tram.dispose()
+  }finally{startGraphics(previous)}
 })

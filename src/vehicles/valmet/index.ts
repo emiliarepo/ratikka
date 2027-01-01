@@ -1,3 +1,4 @@
+import { reflection } from './reflection.js';
 import { bowls } from './bowl.js';
 import { CORD } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
@@ -35,6 +36,7 @@ export interface Valmet extends Vehicle {
   livery: 'valmet';
   spec: typeof spec;
   seats: ValmetSeat[];
+  reflected?: ReturnType<typeof reflection>;
   desk?: ReturnType<typeof cab>['desk'];
   place(route: Route, s: number): Section[];
   update(state?: VehicleState): void;
@@ -240,8 +242,9 @@ export function* valmetSteps({
   yield;
   const wire = collector(a.group, materials, spec.collector.z, false);
   const heaps = !low && modelled() ? [bumperSnow(a.group, materials, -1, number)] : [];
+  const reflected = !low && initialLevel.deep ? reflection(number) : undefined;
   const screen = low ? undefined : {
-    ...cab(body, a.group, materials, number),
+    ...cab(body, a.group, materials, number, reflected?.map),
     wipe: blade(a.group, materials),
   };
   yield* body.finishing();
@@ -344,6 +347,7 @@ export function* valmetSteps({
     place,
     update,
     spec,
+    reflected,
     desk: screen?.desk,
     driverEye,
     // Shunting changes the running direction, never the driving position.
@@ -354,6 +358,7 @@ export function* valmetSteps({
     },
     passengerEye: { section: 0, position: new T.Vector3(0.855, 2.09, 1.43), yaw: -1.13, pitch: -0.055 },
     dispose() {
+      reflected?.map.dispose();
       group.removeFromParent();
       group.traverse((o) => {
         if (o instanceof T.Mesh) {

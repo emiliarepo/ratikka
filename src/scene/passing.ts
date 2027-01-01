@@ -11,8 +11,9 @@ import {PANEL} from '../vehicles/artic/polish.js'
 import * as short from '../vehicles/x34/interior.js'
 import * as long from '../vehicles/saloon/layout.js'
 import {PANE} from '../vehicles/saloon/glass.js'
+import * as valmet from '../vehicles/valmet/interior.js'
 
-type Stock='x34'|'x54'
+type Stock='x34'|'x54'|'valmet'
 type Car={group:T.Group;stock:string;seats:readonly unknown[];sections:readonly {group:T.Group;length:number}[]}
 const limit=2
 
@@ -70,7 +71,7 @@ function openWindows(root:T.Group){
  * Local positions stay in metres of their section. The small matrix
  * palette moves the room with the springs, including on tight curves. */
 function saloon(stock:Stock){
-  const artic=stock==='x54',layout=artic?long:short
+  const artic=stock==='x54',old=stock==='valmet',layout=old?valmet:artic?long:short
   const p:number[]=[],colours:number[]=[],parts:number[]=[],index:number[]=[]
   let section=0
   const rgb=new T.Color()
@@ -107,14 +108,31 @@ function saloon(stock:Stock){
     }
     for(const i of triangles)index.push(start+i)
   }
-  const ceiling=artic?2.66:2.645,steel=0x9ca6a8
+  const ceiling=old?2.975:artic?2.66:2.645,steel=0x9ca6a8
+  function post(x:number,z:number){
+    solid(x,1.825,z,.036,1.91,.036,0x939998,.013)
+    solid(x,2.13,z,.057,.14,.057,0xc8862a,.018)
+  }
   for(const [i,length] of layout.lengths.entries()){
     section=i
     const skip=i===0||artic&&i===layout.lengths.length-1?1.79:0
     const centre=i===0?skip/2:-skip/2,span=length-skip-.04
-    solid(0,.334,centre,2.24,.05,span,0x44464a)
+    if(old){
+      const floor=i===1?.39:.91
+      solid(0,floor-.026,centre,2.16,.05,span,0x333738)
+      if(i===1)for(const sign of [-1,1]){
+        for(const [step,edge] of [1.53,1.79,2.05].entries()){
+          const run=length/2-edge
+          solid(0,.47+step*.173,sign*(edge+run/2),2.16,.173,run,0x44464a)
+        }
+      }
+      for(let z=centre-span/2+.68;z<centre+span/2;z+=1.36)
+        solid(0,ceiling-.047,z,.132,.054,1.27,0xffeed9,0,1)
+      for(const x of [-.188,.59])solid(x,2.743,centre,.034,.034,span,steel)
+    }else solid(0,.334,centre,2.24,.05,span,0x44464a)
     solid(0,ceiling,centre,2.24,.06,span,0xb8bbba)
     if(skip)solid(0,1.42,centre+(i===0?-1:1)*span/2,2.23,2.12,.04,0x36393e)
+    if(old)continue
     for(const s of [-1,1]){
       solid(s*.52,ceiling-.044,centre,.115,.033,span-.1,0xefe9d8,0,1)
       solid(s*.412,2.35,centre,.034,.034,span,steel)
@@ -124,7 +142,24 @@ function saloon(stock:Stock){
   for(const [i,seat] of layout.seats.entries()){
     const {z,facing}=seat
     section=seat.section
-    const y=artic?.36:short.seats[i].floor,at=z-layout.centres[section]
+    const at=z-layout.centres[section]
+    if(old){
+      const {x,floor:y,fold}=valmet.seats[i],green=0x0b5546
+      if(fold){
+        solid(x-.067,y+.64,at,.074,.52,.396,green,.031)
+        continue
+      }
+      solid(x,y+.2,at,.075,.4,.075,steel)
+      solid(x,y+.415,at,.4,.07,.39,green,.03)
+      solid(x,y+.68,at+facing*.23,.392,.52,.04,steel,.019,0,facing*.019)
+      solid(x,y+.70,at+facing*.182,.38,.51,.063,green,.03,0,facing*.019)
+      solid(x,y+1.008,at+facing*.244,.4,.032,.036,0x0f6a56,.015)
+      for(const sign of [-1,1])solid(x+sign*.182,y+.956,at+facing*.244,.031,.117,.034,green,.015)
+      if(section!==1&&i%6===1)for(const rail of [-.188,.59])post(rail,at+.255)
+      if(long.occupied(109,i))rider((i*3+section)%8,true,x,y,at,facing)
+      continue
+    }
+    const y=artic?.36:short.seats[i].floor
     const aisle=Math.abs(seat.x)<.8
     const x=aisle?seat.x:Math.sign(seat.x)*(artic?places[1][0]:.885)
     const w=artic&&!aisle?.32:.36,cloth=artic?0xe29b38:0x59626d,cap=artic?cloth:0x8a3035
@@ -146,6 +181,11 @@ function saloon(stock:Stock){
   for(const [i,door] of layout.doors.entries()){
     section=door.section
     const at=door.z-layout.centres[section],side=door.side
+    if(old){
+      for(const sign of [-1,1])post(.59,at+sign*(door.width/2+.045))
+      if(i!==0)rider((i+2)%8,false,.07,section===1?.39:.91,at+.18,1)
+      continue
+    }
     for(const sign of [-1,1]){
       const z=at+sign*(door.width/2+.065),x=side*.593
       solid(x,1.355,z,.036,1.99,.036,steel,.011)
@@ -204,7 +244,7 @@ export class PassingRooms{
     const near:{train:Car;stock:Stock;distance:number}[]=[]
     for(const {train,dist} of cars){
       const stock=train.stock
-      if(dist>42**2||train.seats.length||stock!=='x54'&&stock!=='x34')continue
+      if(dist>42**2||train.seats.length||stock!=='x54'&&stock!=='x34'&&stock!=='valmet')continue
       let distance=Infinity
       for(const {group,length} of train.sections){
         const {x,y,z}=group.position,dx=eye.x-x,dz=eye.z-z

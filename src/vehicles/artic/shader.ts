@@ -578,6 +578,7 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
 export function passingGlass(paint:unknown){
   if(!(paint instanceof TramMaterial))return
   const pane=new TramMaterial(paint.coat,interiorLight)
+  pane.userData.valmet=paint.userData.valmet
   pane.roughnessNode=finish
   pane.metalnessNode=metal
   pane.colorNode=coat
