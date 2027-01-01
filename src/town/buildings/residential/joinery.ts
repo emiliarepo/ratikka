@@ -11,7 +11,7 @@ import {burning,occupied} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {initialLevel} from '../../../render/levels.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
-import {SOAKS,deepened,rainedOn} from '../../../render/soak.js'
+import {SOAKS,deepened,rainedOn,filmed} from '../../../render/soak.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
 import {behindGlass,mirroring,sheetOver,withPane} from '../../../render/gpu/marks.js'
 import type {SkyUniforms} from '../../../render/weather.js'
@@ -191,7 +191,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       // Dry dirt from the street, in grains, up to where the splashes reach.
       const splash=smoothstep(.3,.62,low.mul(.75).add(grit(metres.mul(31)).x.sub(.5).mul(.5)).add(.02))
       out.assign(mix(out,vec3(.105,.089,.072).mul(grit(metres.mul(27).add(5)).y.mul(.7).add(.65)),splash.mul(.6)))
-      rough.assign(stone.rough.sub(damp.mul(.36)))
+      rough.assign(filmed(stone.rough,damp.mul(.36)))
       bent.assign(stone.lean)
     })
     if(shop){

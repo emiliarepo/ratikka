@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {vec3} from 'three/tsl'
-import {SOAKS,deepened,rainedOn} from '../web/render/soak.js'
+import {float,vec3} from 'three/tsl'
+import {DULLEST,SOAKS,deepened,filmed,rainedOn} from '../web/render/soak.js'
 import {underLamp} from '../web/render/gpu/lamplight.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -25,6 +25,15 @@ test('rain wets what looks up and leaves the underside of a ledge dry',()=>{
   assert.equal(up,1)
   assert.ok(wall>.2&&wall<.8)
   assert.equal(below,0)
+})
+
+test('on Ultra rain never makes a wall so smooth that it mirrors the open sky, and a smooth wall stays as it was',()=>{
+  const rough=(dry:number,less:number,ultra:boolean)=>three(filmed(float(dry),float(less),ultra))[0]
+  near(rough(.82,.1,true),.72);near(rough(.82,.54,true),DULLEST);near(rough(.3,.2,true),.3);near(rough(.82,.54,false),.28)
+  // Twice wet is no smoother than once.
+  near(three(filmed(filmed(float(.8),float(.36),true),float(.5),true))[0],DULLEST)
+  // `environment` in `sky-light.ts` shows the surroundings in full from here on.
+  assert.ok(DULLEST>=.42)
 })
 
 // Channel by channel, wet autumn grass took all the green out of an amber lamp and glowed scarlet.

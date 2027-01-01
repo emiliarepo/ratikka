@@ -21,7 +21,7 @@ import {trueMirror} from '../../render/rainlight/trace.js'
 import {withPane} from '../../render/gpu/marks.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
-import {SOAKS,deepened,rainedOn,wetSheen} from '../../render/soak.js'
+import {SOAKS,deepened,filmed,rainedOn,wetSheen} from '../../render/soak.js'
 import {GREY,RED,SAWN} from '../ground/stones.js'
 import {COPING,ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived} from './soot.js'
@@ -412,7 +412,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         if(!aged){
           const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.3,3.2,foot))).toVar()
           wall.mulAssign(one.sub(damp.mul(.34)))
-          rough.subAssign(damp.mul(.36))
+          rough.assign(filmed(rough,damp.mul(.36)))
         }
       })
     }
@@ -466,7 +466,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.mulAssign(one.add(clamp(slope.y.mul(.71),-.46,.36)))
           })
         })
-        rough.assign(mix(.82,sample.w.mul(.14).add(.73),strength).sub(damp.mul(.32)))
+        rough.assign(filmed(mix(.82,sample.w.mul(.14).add(.73),strength),damp.mul(.32)))
       }).ElseIf(masonry.not().and(finer).and(style.notEqual(11)),()=>{weathered(wall,metres,n,seed,dist,headRoom.mul(3.2),rise.mul(3.2),brick.or(wood).or(newbuild))})
       If(homes.or(wood).and(scanned.greaterThan(0)).and(dist.lessThan(48)).and(house.z.greaterThanEqual(0)).and(brick.not()).and(wp.y.greaterThan(footed)),()=>{
         const resolved=one.sub(smoothstep(19,48,dist))
@@ -1644,7 +1644,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         // The rain darkens a wall where it has always run, and there it stands as a film.
         const wet=rain.mul(one.sub(snow)).mul(bared).mul(rainedOn(n)).toVar(),runs=smoothstep(.1,.75,skin.path).toVar(),film=wet.mul(runs).mul(falling.mul(.6).add(.4)).toVar()
         wall.assign(deepened(wall,wet.mul(runs.mul(.75).add(.25)).mul(mix(SOAKS.plaster,SOAKS.granite,skin.stone))))
-        rough.subAssign(film.mul(shineOf(skin.stone)).add(wet.mul(.1)))
+        rough.assign(filmed(rough,film.mul(shineOf(skin.stone)).add(wet.mul(.1))))
         relief.mulAssign(film.mul(.6).oneMinus())
       })
       if(aged)If(unskinned(house.z.greaterThanEqual(0).and(style.lessThan(13)).and(dist.lessThan(190))),()=>{
@@ -1653,10 +1653,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           share:bared.mul(smoothstep(120,190,dist).oneMinus()).mul(select(newbuild,.6,1)).mul(select(wood.or(office),.6,1))})
         // Each wall drinks as its material does. What still runs down it is water on top, and that a granite foot shows as well as brick.
         wall.assign(deepened(seen.wall,seen.dark.mul(select(max(base,step(wp.y,stoneTop)).greaterThan(.5),SOAKS.granite,select(metal,SOAKS.enamel,select(brick,SOAKS.brick,select(wood,SOAKS.wood,select(office.or(newbuild),SOAKS.concrete,SOAKS.plaster))))))))
-        rough.subAssign(seen.dark.mul(.12).add(seen.film.mul(shineOf(max(base,step(wp.y,stoneTop))))))
+        rough.assign(filmed(rough,seen.dark.mul(.12).add(seen.film.mul(shineOf(max(base,step(wp.y,stoneTop)))))))
         // Hands, coats and bags have rubbed the granite smooth for a hundred years, from the knee to the shoulder.
         const up=rise.mul(size.y),rubbed=max(base,step(wp.y,stoneTop)).mul(smoothstep(.35,.7,up)).mul(smoothstep(1.2,1.6,up).oneMinus()).mul(worn.mul(.5).add(.5)).toVar()
-        rough.subAssign(rubbed.mul(.2))
+        rough.assign(filmed(rough,rubbed.mul(.2)))
         // A grain that is full of water is smooth.
         relief.mulAssign(max(seen.film.mul(.6),rubbed.mul(.45)).oneMinus())
       })

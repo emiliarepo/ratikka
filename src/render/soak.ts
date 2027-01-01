@@ -1,5 +1,6 @@
 import type {Node} from 'three/webgpu'
-import {dot,max,mix,smoothstep,vec2} from 'three/tsl'
+import {dot,max,min,mix,smoothstep,vec2} from 'three/tsl'
+import {initialLevel} from './levels.js'
 import {lying,surfaceWater} from './materials.js'
 
 type F=Node<'float'>
@@ -17,6 +18,12 @@ export const SOAKS={brick:1,concrete:.95,tile:.9,wood:.9,plaster:.8,felt:.7,gran
 export const deepened=(dry:V3,amount:F|number):V3=>mix(dry,dry.mul(1-KEPT).div(dry.mul(KEPT).oneMinus()),amount) as unknown as V3
 /** The same as a factor, for a coat whose colour Three multiplies in later. It goes by the middle of plaster, stone and zinc. */
 export const dulled=(amount:F)=>amount.mul((1-KEPT)/(1-KEPT*.4)-1).add(1)
+
+/** The smoothest that rain makes a wall on Ultra. Only what is this dull mirrors the houses opposite (`environment` in `sky-light.ts`). Anything smoother shows
+ * the open sky there, and brown stone at the foot of a narrow street was blue-grey and paler than when dry. */
+export const DULLEST=.44
+/** How rough a wall is that the rain makes smoother by `less`. One that was smoother than `DULLEST` when dry stays as it was. */
+export const filmed=(dry:F,less:F,ultra=initialLevel.passes===3):F=>ultra?max(dry.sub(less),min(dry,DULLEST)):dry.sub(less)
 
 /** Which way the rain comes from, east and south. */
 const FROM=vec2(-.91,.41)
