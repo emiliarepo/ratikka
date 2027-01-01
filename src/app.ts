@@ -214,7 +214,7 @@ export class Player{
     return metro.stations.some(({entrances,platform})=>entrances.some(e=>near(e.x,e.z))||platform.some(([x,,z])=>near(x,z)))
   }
   private connectMetro(){
-    return this.connecting??=part(import('./scene/metro-client.js')).then(m=>m.connectMetro(this)).then(client=>{
+    return this.connecting??=Promise.all([part(import('./scene/metro-client.js')),this.stage.openAllStations()]).then(([m])=>m.connectMetro(this)).then(client=>{
       this.subway=client
       this.metroFailed=false
       this.stale=true
@@ -1326,7 +1326,8 @@ async function boot(shell?:BootShell){
         pages.installMetro({service:metroService(metro),launch:options=>shell.departMetro(options)},pages.map.setMetro(metro,points))
       }
       return pages
-    }),shell?.launch,shell?.light,shell?.planning,taken>0,shell?.begins)
+    }),shell?.launch,shell?.light,shell?.planning,taken>0,shell?.begins,
+    ()=>shell?.begins()?.key??(isTramTrip(shell?.departure)?shell?.departure?.key:undefined))
   if(halted)return
   // Checks and their pictures choose every weather themselves.
   if(qa){

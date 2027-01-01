@@ -306,17 +306,27 @@ export interface StreetMapApproach {
 export type StreetPortalFactory=(quality:'high'|'light',stations:readonly Station[],artwork:{vuorikatuCover:boolean;deferInteriors?:boolean})=>readonly StreetPortal[]
 const portalCell=(x:number,z:number)=>Math.floor(x/32)+':'+Math.floor(z/32)
 export class StreetPortals {
-  readonly doors:readonly StreetPortal[]
-  readonly components:readonly StreetPortal[]
-  private readonly animations:{owner:StreetPortal;points:Point[]}[]
+  private readonly allDoors:StreetPortal[]=[]
+  private readonly owners=new Map<Group,StreetPortal>()
+  private readonly allComponents:StreetPortal[]=[]
+  /** Both lists grow when a station opens during the ride. */
+  get doors():readonly StreetPortal[]{return this.allDoors}
+  get components():readonly StreetPortal[]{return this.allComponents}
+  private readonly ids=new Set<string>()
+  private readonly exitOnly=new Set<string>()
+  private readonly geometryOnly=new Set<string>()
+  private readonly animations:{owner:StreetPortal;points:Point[]}[]=[]
   streetConcourse?:Required<Pick<StreetGeometry,'contact'|'streetMove'|'streetSurface'|'fitTile'>>
   private readonly bins=new Map<string,StreetPortal[]>()
   /** One door of each building, because the doors of a building share its surface. */
   private readonly floors=new Map<string,StreetPortal[]>()
-  constructor(doors:readonly StreetPortal[],allowed:ReadonlySet<string>,surfaceKeys:ReadonlySet<string>,
-    private readonly exitOnly:ReadonlySet<string>=new Set(),
-    private readonly geometryOnly:ReadonlySet<string>=new Set()){
-    const ids=new Set<string>(),components=new Map<Group,StreetPortal>()
+  constructor(doors:readonly StreetPortal[],private readonly allowed:ReadonlySet<string>,private readonly surfaceKeys:ReadonlySet<string>,
+    exitOnly:ReadonlySet<string>=new Set(),geometryOnly:ReadonlySet<string>=new Set()){
+    this.add(doors,exitOnly,geometryOnly)
+  }
+  /** Opens more doors. Returns those that stand for a component of their own. */
+  add(doors:readonly StreetPortal[],exitOnly:ReadonlySet<string>=new Set(),geometryOnly:ReadonlySet<string>=new Set()):readonly StreetPortal[]{
+    const {ids,allowed,surfaceKeys}=this,components=this.owners,had=components.size
     for(const door of doors){
       if(!door.entrance||!door.label||ids.has(door.entrance)||!allowed.has(door.station)||!surfaceKeys.has(door.surfaceKey))
         throw Error('Invalid or overlapping public street portal: '+door.entrance)
@@ -346,9 +356,13 @@ export class StreetPortals {
     }
     if([...exitOnly].some(id=>!ids.has(id)||geometryOnly.has(id))||[...geometryOnly].some(id=>!ids.has(id)))
       throw Error('Unknown or conflicting Metro threshold access')
-    this.doors=Object.freeze([...doors])
-    this.components=Object.freeze([...components.values()])
-    this.animations=this.components.map(owner=>({owner,points:doors.filter(d=>d.group===owner.group).map(d=>d.threshold.point)}))
+    for(const id of exitOnly)this.exitOnly.add(id)
+    for(const id of geometryOnly)this.geometryOnly.add(id)
+    const fresh=[...components.values()].slice(had)
+    this.allDoors.push(...doors)
+    this.allComponents.push(...fresh)
+    this.animations.push(...fresh.map(owner=>({owner,points:doors.filter(d=>d.group===owner.group).map(d=>d.threshold.point)})))
+    return fresh
   }
   // Several thresholds can share a lift bank. Animate once near any
   // entrance, using absolute time so a return has no catch-up.

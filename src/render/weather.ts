@@ -275,7 +275,7 @@ export type SkyUniforms=ReturnType<typeof skyUniforms>
 const webGPU=(renderer:SkyRenderer):renderer is Display=>'api' in renderer&&renderer.api==='WebGPU'
 
 /** `seaMask` is the text of the openings in the sea, and `hollows` are those that a level sea looks up. */
-export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:readonly Hollow[]=[]){
+export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows?:readonly Hollow[]){
   const lightDir=v3(0,0,0)
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={

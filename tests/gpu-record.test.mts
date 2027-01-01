@@ -332,7 +332,7 @@ for(const [what,change] of Object.entries(brief))test('what changes for one view
 test('a shape hidden behind houses does not keep the others from being recorded',async()=>{
   const {display,recorder,shapes,draw}=await square(true)
   const hides=(o:object)=>o===shapes[0]
-  display.behind={hides,clear:list=>list.filter(({object})=>!hides(object)),under:()=>false,begin(){},riding:false,above:0}
+  display.behind={hides,clear:list=>list.filter(({object})=>!hides(object)),admit(){},under:()=>false,begin(){},riding:false,above:0}
   for(let i=0;i<24;i++)draw()
   assert.equal(recorder.repeated,5)
 })
