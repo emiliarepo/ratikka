@@ -127,6 +127,14 @@ export function gathers(look:Look,seated:boolean){
 }
 const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',robe:'knit',towel:'knit',jacket:'shell',puffer:'shell',parka:'shell',raincoat:'shell',uniform:'shell',coat:'wool',blazer:'wool'}
 
+// Keep the same weave when a passenger crosses the five metre boundary.
+// Coated rainwear still catches the sky along its folds.
+export function topFabric(look:Look):Stuff{
+  const {top}=look
+  if(look.legs&&(top==='jacket'||top==='parka'||top==='puffer'))return 'cloth'
+  return stuffOf[top]??'cloth'
+}
+
 /** The whole person as one mesh, standing straight with the arms a little out. A `spare` one leaves out what nobody sees on the screen of a phone. */
 export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,quality:'spare'|'normal'|'portrait'='normal'):Form{
   const clay=new Clay()
@@ -991,7 +999,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   }
   // Cotton twill that was dyed blue is denim, also when it is black by now.
   clay.of(furry?'cloth':look.bottom==='jeans'||look.bottom==='shorts'&&look.bottomInk%2?'denim':skirt&&look.scarf!==undefined?'wool':'cloth',legs)
-  clay.of(!furry&&stuffOf[look.top]||'cloth',top)
+  clay.of(furry?'cloth':topFabric(look),top)
   if(suit)buildRuff(clay,suit,detail,surface,TORSO,!furry)
   else if(!adultTee)clay.of('skin',neck)
   if(look.scarf!==undefined&&!suit)clay.of('knit',()=>scarf(ink(look.scarf??0)))
