@@ -122,16 +122,16 @@ test('a change of turn returns the old exit and reserves only the new one',()=>{
   }
 })
 
-// The bus over the first track has reserved the turn past the second one. Since then a car came in front of it.
+// The second driver reserved the turn at an earlier crossing and then came up behind the first.
 test('a driver who got in front of the one with the reservation goes first',()=>{
-  for(const rail of [-24,-26,-28])for(const gap of [1,3])for(const type of ['car','bus'] as const){
-    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{'1-0':track('1-0',rail),'2-0':track('2-0',rail-20)})
+  for(const rail of [-14,-15,-16])for(const gap of [1,3])for(const type of ['car','bus'] as const){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{'1-0':track('1-0',rail)})
     streets.advance(0,[],focus,at)
-    const front=900+rail-6
+    const front=flow['zones'][flow['lanes'].get(0)!][0].from-5
     assert.ok(flow.accept(0,3,'car',front,0)&&flow.accept(0,2,type,front-(type==='bus'?8.5:4.5)-gap,0))
     const i=flow['id'].indexOf(2),car=flow['id'].indexOf(3),lane=flow.cars.link[i]
     flow['pick'][car]=flow['pick'][i]
-    const turn=flow['goalOf'](i),zones=new Set(flow['zones'][lane].map((z:{id:number})=>z.id))
+    const turn=flow['goalOf'](i),zones=new Set([99999])
     flow['plans'].set(i,{start:-1,zones,turns:[turn],behind:new Set(),holds:[],round:0,firm:new Set(zones)})
     flow['claims'].set(turn,i);flow['users'][turn]++
     for(let tick=1;tick<=600;tick++)streets.advance(.1,[],focus,at+tick/10)
