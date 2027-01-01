@@ -38,7 +38,9 @@ export const street=probe(),pane=probe(),hall=probe()
 /** For the ground, which has no room for another picture. On Ultra `street` holds the sheet of all mirrors. */
 const groundMirror=groundMirrors(street.image),nearMirror=nearMirrors(street.image)
 /** The light over a place on the ground, as rough wet things show it. */
-export const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
+export const groundStreak=(way:V3,tall:F,above?:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall,above)
+/** Radians above the eye at which a road by day looks for the houses. A house is as far off there as at its foot, and the road is not in the way. */
+const OVER=.12
 /** Light for a rough wet stone that gives back `share` of it. A lamp or a window stays below white on stone, so its colour shows up to its middle. */
 const tempered=(light:V3,share:F)=>light.div(max(light.r,max(light.g,light.b)).mul(share).div(.6).add(1))
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
@@ -358,7 +360,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     const tall=away.mul(away).mul(mix(.25,.025,damp)).mul(one.sub(day.mul(closed).mul(.75))).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(rough.mul(mix(.035,mix(.05,.006,closed),night.oneMinus()))).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus()).toVar()
     // No light comes out of the road itself. Seen flat, the lower half of what a rough place gathers would, so its stones turn to what stands higher:
     // the walls and the sky. Half of a far road's own grey in its mirror hid all that differs in it.
-    env.assign(groundStreak(normalize(vec3(way.x,mix(way.y,way.y.mul(way.y).add(tall.mul(tall).mul(.25)).sqrt(),day),way.z)),tall))
+    env.assign(groundStreak(normalize(vec3(way.x,mix(way.y,way.y.mul(way.y).add(tall.mul(tall).mul(.25)).sqrt(),day),way.z)),tall,mix(-1.5,OVER,day)))
   })
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
   // Without drops a puddle is a plain mirror: houses and sky stand in it upside down, and no lamp is drawn out.
@@ -417,7 +419,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // By night the mirror counts for more than water really gives back, so that lamps draw their lines. The stone below loses only the true share of its
   // light. When it lost as much as the mirror gained, paving that mirrored only the dark sky was black right under its lamp, and a red path was gone.
   const covered=mix(min(shine,.94),min(shine,flat),underLamps.wet)
-  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(deeper()),film.mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(DAMP,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
+  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(deeper()),film.mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(DAMP,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(mix(vec3(.95,.95,1),vec3(1),day)).mul(min(shine,.94))).toVar()
   // What falls on the road there, without its paint. Grey asphalt stays grey in the rain: only red and green paths grow deeper. The points of the sky are as
   // bright as the light at that place, so there are none below a car.
   if(setts)If(day.greaterThan(.01),()=>{
