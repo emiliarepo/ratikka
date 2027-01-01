@@ -16,8 +16,9 @@ folder, portrait, after, out = (Path(p) for p in sys.argv[sys.argv.index('--')+1
 first, last, width, step = (int(v) for v in (sys.argv[sys.argv.index('--')+5:]+['1'])[:4])
 BEATS = 8
 W, H = 7, 7*662/306
-# How much of its first wildness the scene keeps. All of it was more than five flashes a second, and three are the limit.
-WILD = .4
+# How much of its first wildness the scene keeps. All of it was more than five flashes a second, and three are the limit. A glass that
+# lights up with every blow is a flash, and when the lens punches in, every lit window of the city is one more.
+WILD = .1
 
 # The phone. It stands on its lower edge, and the glass is the plane y = 0.
 def phone():
@@ -86,7 +87,7 @@ def phone():
         x, _, z = o.data.vertices[loop.vertex_index].co
         layer.data[loop.index].uv = (x/W+.5, z/H+.5)
     tree = screen.node_tree
-    for name, keys in (('swap', ((5.5, 0.), (5.7, 1.))), ('shine', ((6, .5), (7, 0.))), ('power', ((0, 1.), *((b+d, p) for b in (1.95, 3.2, 4.1) for d, p in ((0, 1.), (.08, 1+1.2*WILD), (.6, 1.)))))):
+    for name, keys in (('swap', ((5.5, 0.), (5.7, 1.))), ('shine', ((6, .5), (7, 0.))), ('power', ((0, .85),))):
         s = tree.nodes[name].outputs[0]
         for beat, value in keys:
             s.default_value = value
@@ -104,22 +105,23 @@ def stance(t):
     """Where the phone is at a beat. It falls, squashes, rocks on its corners, then jumps, flips and lies on its side."""
     if t < 1:
         u = t*t
-        return Matrix.Translation((-5*(1-u), -3*(1-u), mid+19*(1-u)))@Matrix.Rotation(radians(-560*(1-t)), 4, 'Z')@Matrix.Rotation(radians(28*(1-t)), 4, 'X')
-    dent = .34*exp(-3.4*(t-1))*np.cos(2*pi*1.5*(t-1))
-    for beat, hard in ((2, .1), (3.2, .13), (4.1, .13), (4.75, .24)):
+        return Matrix.Translation((-5*(1-u), -3*(1-u), mid+19*(1-u)))@Matrix.Rotation(radians(-200*(1-t)), 4, 'Z')@Matrix.Rotation(radians(28*(1-t)), 4, 'X')
+    # It springs slowly, or the bright glass goes up and down three times a second.
+    dent = .2*exp(-3*(t-1))*np.cos(2*pi*.8*(t-1))
+    for beat, hard in ((3.2, .06), (4.75, .1)):
         if t > beat:
-            dent += hard*exp(-4*(t-beat))*sin(2*pi*1.5*(t-beat))
+            dent += hard*exp(-3*(t-beat))*sin(2*pi*.8*(t-beat))
     if t < 5:
-        tilt = radians(11)*sin(pi*(t-1))*min(1, (t-1)*2)
+        tilt = radians(5)*sin(pi/2*(t-1))*min(1, (t-1)*2)
         tall = 1-dent
         # It stands on the corner it leans to.
-        rise = mid*tall+W/2*abs(sin(tilt))*.8+.9*abs(sin(pi*(t-1)))*min(1, (t-1)*2)
+        rise = mid*tall+W/2*abs(sin(tilt))*.8+.5*abs(sin(pi/2*(t-1)))*min(1, (t-1)*2)
         return Matrix.Translation((-sin(tilt)*2.4, 0, rise))@Matrix.Rotation(tilt, 4, 'Y')@Matrix.Diagonal((1+dent*.55, 1, tall, 1))
     u = min(1, (t-5)/1.15)
-    turn = -(pi/2+2*pi)*float(spring((t-5)*.95, .62, 4.2))
+    turn = -pi/2*float(spring((t-5)*.95, .62, 4.2))
     calm = max(0, min(1, (7.1-t)/.8))
-    turn = turn*calm+(-pi/2-2*pi)*(1-calm)
-    return Matrix.Translation((0, 0, mid+3*u+5.5*sin(pi*u)))@Matrix.Rotation(turn, 4, 'Y')
+    turn = turn*calm-pi/2*(1-calm)
+    return Matrix.Translation((0, 0, mid+3*u+3*sin(pi*u)))@Matrix.Rotation(turn, 4, 'Y')
 
 
 def road(keys):
@@ -151,8 +153,8 @@ def ride(cars, way, begin, speed, colour, hop=0.):
         return Matrix.Translation((a+b)/2+up*jump)@Matrix((-side, -ahead, up)).transposed().to_4x4()
     for car, middle in cars:
         bake(car, BEATS, lambda t: stand(speed*(t-begin)*28/60-middle, t))
-    # The rails begin at the glass.
-    skip = next(i for i, p in enumerate(way) if p[1] <= 0)
+    # The rails begin at the glass, or where the way begins.
+    skip = next((i for i, p in enumerate(way) if p[1] <= 0), 0)
     long = (len(way)-skip)/2
     for side in (-.5, .5):
         points = []
@@ -164,7 +166,7 @@ def ride(cars, way, begin, speed, colour, hop=0.):
         line = c.splines.new('POLY')
         line.points.add(len(points)-1)
         line.points.foreach_set('co', [v for p in points for v in (*p, 1)])
-        c.materials.append(glow('rail', colour, 3))
+        c.materials.append(glow('rail', colour, 1.1))
         scene.collection.objects.link(bpy.data.objects.new('rail', c))
         for i in range(BEATS*BEAT+1):
             head = speed*(i/BEAT-begin)*28/60-skip/2
@@ -226,19 +228,26 @@ def shot(t):
 
 sky()
 _, lines, town = city(folder, (-185, -40), 1900, clear)
+# Lit windows melt into an even glow nearer by than on the map, or thousands of them twinkle round the phone.
+for node in bpy.data.materials['house'].node_tree.nodes:
+    if node.type == 'MAP_RANGE' and node.inputs[1].default_value == 35:
+        node.inputs[1].default_value, node.inputs[2].default_value = 20, 60
+    elif node.type == 'BSDF_PRINCIPLED':
+        node.inputs['Emission Strength'].links[0].from_node.inputs[1].default_value = .8
 for kind, points in lines:
     points = [p for p in points if max(map(abs, p)) < 85]
     if len(points) > 1:
         tube(kind, points, .055, glow(kind, COLOURS[kind], 1.6))
 pivot, mid = phone()
 bake(pivot, BEATS, stance)
-# Round the phone and over the camera, away along the street in hops, and up into the sky.
-ride(vehicle(folder, 'artic', (-5, 5)), road([(0, 30, 1), (0, 14, 1), (0, 0, 1), (0, -7, 1.2), (-5, -13, 2.6), (-12.5, -11, 6), (-14, -1, 9.5), (-8, 8, 12.5), (3, 9.5, 14), (12, 3, 12), (12.5, -8, 8), (8, -18, 6), (3, -30, 7), (0, -48, 10), (0, -90, 16)]), 1.4, 58, (.1, 1, .45))
-ride(vehicle(folder, 'valmet', (-3.2, 3.2)), road([(0, 30, 1), (0, 14, 1), (0, 0, 1), (0, -6, 1), (-3, -13, 1), (-9, -20, 1.2), (-18, -26, 2), (-34, -32, 3), (-70, -44, 5)]), 2.6, 60, (1, .75, .1), hop=1.5)
-ride(vehicle(folder, 'm300'), road([(0, 30, 1), (0, 14, 1), (0, 0, 1), (0, -6, 1.4), (4, -12, 3.4), (12, -13, 8), (20, -5, 14), (24, 8, 21), (20, 24, 27), (0, 40, 34), (-40, 50, 40)]), 3.5, 60, (1, .3, .04))
+# One comes out of the glass and bends away round the phone. The two others pass behind it. Nearer than some 45 to the camera
+# the windows and gaps of a tram fill enough of the picture to flash, and three near ones in a row flashed eight times a second.
+ride(vehicle(folder, 'artic', (-5, 5)), road([(0, 30, 1), (0, 14, 1), (0, 0, 1), (0, -5, 1.2), (-4, -9, 2.6), (-11, -7.5, 5), (-16, 0, 7.5), (-17, 12, 9.5), (-8, 24, 11), (8, 28, 12), (24, 25, 12), (42, 34, 14), (64, 60, 18)]), 1.4, 36, (.1, 1, .45))
+ride(vehicle(folder, 'valmet', (-3.2, 3.2)), road([(-90, 42, 2), (-60, 35, 2), (-34, 27, 3), (-14, 22, 4.5), (6, 21, 6), (24, 24, 7), (48, 36, 6), (84, 62, 4)]), -1.2, 44, (1, .75, .1), hop=1.5)
+ride(vehicle(folder, 'm300'), road([(92, 56, 15), (56, 38, 16), (28, 28, 18), (4, 25, 20), (-20, 28, 23), (-46, 40, 27), (-84, 62, 33)]), -.2, 46, (1, .3, .04))
 tickets()
-light('key', (22, -26, 30), (0, -8, 5), 14, 9000, (1, .93, .82))
-light('rim', (-26, 22, 20), (0, 0, 7), 12, 11000, (.45, .8, 1))
+light('key', (22, -26, 30), (0, -8, 5), 14, 7000, (1, .93, .82))
+light('rim', (-26, 22, 20), (0, 0, 7), 12, 8500, (.45, .8, 1))
 light('low', (-20, -30, 7), (0, -12, 3), 8, 3200, (1, .5, .45))
 LONG = 24
 near = LONG/36*W*16/9
