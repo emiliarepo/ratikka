@@ -297,7 +297,8 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       }).ElseIf(came.greaterThan(0),()=>{
         const sum=vec3(float(atomicLoad(inbox.element(o))),float(atomicLoad(inbox.element(o.add(1)))),float(atomicLoad(inbox.element(o.add(2))))).div(FINE).toVar()
         const had=min(floor(mine.w),memory).toVar(),now=had.add(came).add(fract(mine.w)).toVar()
-        mine.assign(vec4(mine.rgb.mul(had).add(sum).div(now),now))
+        // By the rays alone. With the part behind the point in it, a cell that few rays reach went dark while one stood and looked, down to half its light.
+        mine.assign(vec4(mine.rgb.mul(had).add(sum).div(had.add(came)),now))
         age.assign(turn)
         for(let k=0;k<4;k++)atomicStore(inbox.element(o.add(k)),uint(0))
       }).ElseIf(turn.sub(age).greaterThan(PATIENCE),()=>{
