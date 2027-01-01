@@ -58,6 +58,13 @@ test('the joints of the blocks are those that the wall paints',()=>{
   }
 })
 
+test('a house whose frame is of brick has blocks where it has plaster, as five in six have',()=>{
+  for(const kind of ['classic','jugend','functional']){
+    assert.ok(front(kind,13,0,'brick').units.filter(stone).length>30,kind)
+    assert.equal(front(kind,18,0,'brick').units.filter(stone).length,0,`bare ${kind}`)
+  }
+})
+
 test('brick has no blocks, and dirt lies along the foot except before doors and shops',()=>{
   const {units,wall,shops,span}=front('classic',12,4,'brick'),dirt=units.filter(u=>u.part.startsWith('soil'))
   assert.equal(units.filter(stone).length,0)

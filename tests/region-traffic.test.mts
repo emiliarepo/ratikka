@@ -534,6 +534,20 @@ test('a main street with short blocks starts with the cars its count asks for',(
   assert.ok(room>50&&cars>room*.67,`${cars} of ${room.toFixed(1)}`)
 })
 
+test('a car at the start of a ride never comes again as one that drives in later',()=>{
+  const roads:Way[]=[]
+  for(let x=-600;x<600;x+=60)roads.push(way([x,0,x+60,0],4,{daily:16000}),way([x,0,x,600],1))
+  const flow=new Flow(build(roads,[-700,-700,700,700]),flat)
+  flow.begin();flow.advance(at,0,0)
+  let cars=0
+  for(const {link} of flow['mains']){
+    const ids=new Set<number>()
+    for(let i=flow['tail'][link];i>=0;i=flow.cars.ahead[i]){ids.add(flow['id'][i]);cars++}
+    if(ids.size)for(let m=0;m<20000;m++)assert.ok(!ids.has(flow['draw'](flow['owner'][link],m).id),`car ${m}`)
+  }
+  assert.ok(cars>10)
+})
+
 test('cars that join a road never wait for each other in a circle',()=>{
   const fast={oneway:true,back:0,speed:22.2,daily:45000,forward:3}
   const roads=[way([800,-140,121.1,-22.5,62.6,-12.8,-3.2,-3.3],4,fast),

@@ -78,5 +78,21 @@
     "to": "",
     "check": "tests/region-traffic.test.mjs",
     "fails": "more drivers turn into a main street that is short of cars, and fewer into one that has too many"
+  },
+  {
+    "name": "a car from the start of the ride comes again",
+    "file": "life/traffic/flow/index.js",
+    "from": "main ? (1 << 25) + m : m",
+    "to": "m",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "a car at the start of a ride never comes again as one that drives in later"
+  },
+  {
+    "name": "a driver waits for the reservation of the one behind them",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.follows(held, i) ? undefined : held",
+    "to": "held < -1 ? undefined : held",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver who got in front of the one with the reservation goes first"
   }
 ]

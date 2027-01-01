@@ -13,9 +13,10 @@ import {SETTLE,TRACE} from './wgsl.js'
 
 /** The most points of a picture. A larger screen gets them spread out. */
 const POINTS=3.8e6
-/** Samples of a finished picture, and how often a ray may meet something before its light is given up. */
+/** Samples of a finished picture, and how often a ray may meet something before its light is given up. White rooms need many: after five, a tunnel of
+ * white tiles had lost a quarter of its light. In a street chance ends most rays far sooner. */
 export const ENOUGH=768
-const BOUNCES=5
+const BOUNCES=12
 /** Milliseconds of work for the card between two frames, and workers that sort the shapes. */
 const BUSY=40,HANDS=3
 /** Rows of points in one parcel for the card. Between two parcels it can turn to others. A system takes a card that is busy with one thing for two seconds
