@@ -319,6 +319,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   if(swells)sky.material.addEventListener('dispose',swells.dispose)
   scene.add(sky,water,sun,sun.target,fill)
   let last='',streetHaze=0,streetAir=0,exposure=1,film=0,wider=0
+  /** How strong the sun or the moon and the open sky are by themselves, before a rocket or a strike stands in for them. */
+  const own={sun:0,fill:0}
   const mirrorCamera=new T.PerspectiveCamera()
   /** What stands still while nobody sees it. The waves follow the clock, so they go on as if they had never stopped. */
   const rests={sea:false}
@@ -767,9 +769,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     }
     sun.position.copy(aim).addScaledVector(d,160)
     if(d.y<.09)sun.position.y=aim.y+14.4
+    own.sun=sun.intensity
+    own.fill=fill.intensity
     return u.night.value
   }
-  return {u,update,rests,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen,/** The sky as light, where WebGPU draws one. */around:panorama?.picture}
+  return {u,update,rests,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,own,reflect,sharpen,/** The sky as light, where WebGPU draws one. */around:panorama?.picture}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end

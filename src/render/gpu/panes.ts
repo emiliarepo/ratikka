@@ -1,6 +1,6 @@
 import type {Node} from 'three/webgpu'
 import {boxShade} from './box-shade.js'
-import {abs,atan,clamp,cross,dot,float,fract,inverseSqrt,length,max,min,mix,normalize,pow,select,smoothstep,vec2,vec3} from 'three/tsl'
+import {abs,atan,clamp,cos,cross,dot,float,fract,inverseSqrt,length,max,min,mix,normalize,pow,select,sin,smoothstep,sqrt,vec2,vec3} from 'three/tsl'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -25,15 +25,17 @@ const THROWN=.08
 
 /** A way in the world as a window that faces `front` has it: along the glass, up and towards the glass. */
 export const turned=(v:V3,front:V2):V3=>vec3(dot(v.xz,vec2(front.y,front.x.negate())),v.y,dot(v.xz,front).negate())
-/** How much of what a surface sees is a window: 0 for none of it and 1 for all. The middle of the window is `delta` away and the surface
- * faces `normal`, both as `turned` gives them. The window counts as a bright line as long as it is wide, which is exact from some way off
- * and costs a third of the sum over its four edges. */
-export function seen(delta:V3,normal:V3,wide:F,tall:F):F{
+/** The way that the light of a window comes from, as `turned` gives it, and as long as the share of its sight that the window takes from a surface that faces it straight.
+ * The middle of the window is `delta` away. The window counts as a bright line as long as it is wide, which is exact from some way off and costs a third of the sum over
+ * its four edges. */
+export function sight(delta:V3,wide:F,tall:F):V3{
   const off=delta.y.mul(delta.y).add(delta.z.mul(delta.z)).add(tall.mul(tall).mul(.4)).toVar(),near=inverseSqrt(off).toVar()
   const from=delta.x.sub(wide).toVar(),to=delta.x.add(wide).toVar(),a=float(1).div(off.add(from.mul(from))).toVar(),b=float(1).div(off.add(to.mul(to))).toVar()
-  const middle=to.mul(b).sub(from.mul(a)).add(atan(wide.mul(2).div(near),off.add(from.mul(to))).mul(near)).mul(near).mul(near)
-  return max(normal.z.mul(delta.z).add(normal.y.mul(delta.y)).mul(middle).add(normal.x.mul(a.sub(b))),0).mul(delta.z).mul(tall).div(Math.PI)
+  const middle=to.mul(b).sub(from.mul(a)).add(atan(wide.mul(2).div(near),off.add(from.mul(to))).mul(near)).mul(near).mul(near).toVar()
+  return vec3(a.sub(b),delta.y.mul(middle),delta.z.mul(middle)).mul(delta.z.mul(tall).div(Math.PI))
 }
+/** How much of what a surface sees is a window: 0 for none of it and 1 for all. The surface faces `normal`, as `turned` gives it. */
+export const seen=(delta:V3,normal:V3,wide:F,tall:F):F=>max(dot(normal,sight(delta,wide,tall)),0)
 /** How much of what a rough stone mirrors is a window: the share of its small faces that show the glass to the eye, and what each of them gives back. `view` is the way
  * to the eye, and all ways are as `turned` gives them. The slopes of the faces along the view and across are taken each for itself, which keeps the sum within a third
  * of the exact one. */
@@ -52,6 +54,13 @@ export function gleam(delta:V3,normal:V3,view:V3,wide:F,tall:F,rough:F):F{
   const hidden=met.mul(2).div(met.mul(past(up)).add(up.mul(past(met))).add(.00001))
   return share.mul(hidden).mul(pow(turn.oneMinus().max(0),5).mul(.96).add(.04)).mul(turn).div(dot(half,normal).max(.1))
 }
+/** The way that a window of the list looks, by the last number of its light. */
+export const frontOf=(turn:F):V2=>vec2(sin(turn),cos(turn))
+/** Metres from the glass of a shop over which its light passes from each pixel to the points of `shop-air.ts`, which are too far apart for what is sharp beside it. */
+const HANDS=[3,10] as const
+export const NEAR_SHOP=HANDS[1]
+/** How much of the light of a shop each pixel still adds up by itself. `gap` is the square of the metres to it. */
+export const nearby=(gap:F):F=>smoothstep(...HANDS,sqrt(gap)).oneMinus()
 /** The square of the metres to the nearest point of the window, taken as a level line. */
 export function away({x,y,z}:V3,wide:F){
   const past=max(abs(x).sub(wide),0)

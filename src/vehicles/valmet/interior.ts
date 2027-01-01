@@ -45,6 +45,8 @@ export function seatLayout() {
   return result.sort((a, b) => a.z - b.z || a.x - b.x);
 }
 export const seats = seatLayout();
+/** Six rows of three between the front doors, in the order used by Fleet. */
+export const frontRows = seats.filter(s => s.section === 0 && s.x < -.6);
 const folding = seats.flatMap((s, i) => s.fold ? [i] : []);
 /** The three seats across from the low door are up in a tram where nobody sits on them. Prams and wheelchairs stand there. */
 export const foldedUp = (number:number) => folding.every(i => !occupied(number, i));
