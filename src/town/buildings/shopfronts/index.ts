@@ -585,7 +585,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
       if(mesh)meshes.push(mesh)
       return sign
     })
-    group.add(...meshes)
+    if(meshes.length)group.add(...meshes)
     group.userData.shops=lights
     group.userData.blades=blades
     if(fitter?.units.length)units?.offer('shops '+tile.key,fitter.units)
