@@ -1,1 +1,1 @@
-In the view from above the camera rises and comes down more calmly: your vehicle fades away around you, the gaze goes up to the sky, and on the way down the vehicle appears around your seat.
+The view from above is calmer on the way up and down: your seat and the sky above the roofs melt into each other, and the camera turns to the city slowly.

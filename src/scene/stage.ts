@@ -1755,8 +1755,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!inMetro)enter(indoors&&fleet.player.livery!=='train'?fleet.player.group:null)
     fleet.player.springs.stir=indoors&&!lapse?happenings.add:undefined
     fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird&&!lapse?.inside?camera.position:undefined)
-    // The vehicle that the eye is rising out of has melted away.
-    if(lapse?.hollow)fleet.player.group.visible=false
     // Behind the menu too the calendar decides, if the game follows the real clock.
     flags?.update(light&&settings.live?{...ctx,date:new Date}:ctx.year?{...ctx,date:undefined}:ctx,camera.position,forward,city.active.values())
     if(gives&&!covered){
