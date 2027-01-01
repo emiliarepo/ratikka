@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,complexion,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,UNIT,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {buildBag,dressFigure,topFabric,neckVertex,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildBag,dressFigure,seatedTrouser,topFabric,neckVertex,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {bagVertices,bagFaces,behindEar,crop,dressHair,growBeard,type Whisker,knot,napeDepth,looseHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
@@ -294,7 +294,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         x*=1+(lipWidth-1-(.013+.019*softFace)*grown)*mouth
         const part=.00067*face.parted*Math.tanh(seam/.0018)
         const turn=(.0037*child+(.0007*(1-relaxed)+.00155*mature)*grown)*bump(seam,0,.006)
-        const lift=(.00065+.00115*relaxed)*grown+turn
+        const lift=(.00065+.00115*relaxed)*grown+turn+.00081*(face.cheek-.5)*Math.sign(x)
         y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+lift*corner*ease((.036-a)/.012))
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
       }
@@ -385,8 +385,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
     const flush=blend(warm,rose,.42*Math.max(nose*(1-.34*pale),(.64+.25*face.cheek)*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
-    const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
-    const nostril=bump(a,.0094,.0035)*bump(y,.0722+.002*grown+.18*(a-.0089),.00265)
+    const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.27*line)
+    const nostril=bump(a,.0094,.0028)*bump(y,.0722+.002*grown+.18*(a-.0089),.002)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
     const fold=bump(a,.019+.38*(.072-y),.004)*bump(y,.06,.021)
     const hollow=bump(a,.032,.018)*bump(y,.095+12*(a-.035)**2,.0038)
@@ -401,7 +401,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const bridge=bump(a,.013,.006)*bump(y,.096,.018)
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
-    const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.22*jaw-cap-brow-(.55-.19*child)*nostril-
+    const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.22*jaw-cap-brow-(.35-.11*child)*nostril-
       .20*old*fold-.12*old*hollow-(.075+.044*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.95-.22*jaw-cap,value,front)),bone=onHead
@@ -418,7 +418,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const plane=bump(a,.0105,.005)*bump(y,.096,.018)
       const underside=bump(y,.072+13*a*a,.0047)*bump(a,0,.013)
       const tip=bump(y,.081,.0065)*bump(a,0,.009)
-      paint=shade(paint,1+grown*(.08*bridge-.063*plane-.14*underside*(1-.5*transmission)+.12*tip))
+      paint=shade(paint,1+grown*(.08*bridge-.063*plane+.055*underside*(1-transmission)+.075*tip))
       const part=face.parted*bump(seam,.0027,.0038)*ease((.018-a)/.009)
       const arc=.26+.74*Math.min(1,(a/.0255)**2.4)
       const lift=Math.max(mouth*arc*ease((.046-a)/.021),.38*part,.38*cheeks*ease((.069-a)/.023)*ease((.107-y)/.019))
@@ -479,8 +479,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // The broad curve of a young cheek continues into the nose.
       // Keep the tip round without carrying a sharp fold out to the ear.
       const plane=(.46-.34*nose)*soft+.31*outer+.18*bag
-      const roll=child*front*bump(y,.073,.023)
-      clay.comb(v,[x*9,(y-.08)*4,-1],lerp(plane,.93-.27*nose,roll))
+      // Soften the downward-facing triangles under the nose, especially
+      // where the night lights leave only the dark bounce from the floor.
+      const base=bump(a,0,.019)*bump(y,.073,.009)
+      const roll=front*Math.max(child*bump(y,.073,.023),base)
+      clay.comb(v,[x*9,(y-.08)*4,-1],lerp(plane,.93-.27*nose+.29*base,roll))
     }
   })
   clay.of('hard',()=>{
@@ -821,7 +824,10 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const bone:Skin=down>.3?joint(down-.44,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin')):
       Math.abs(x)<.023&&down<.11?[limb(-1,'hip'),limb(1,'hip'),ease((x+.023)/.046)]:
       joint(down-.05,.10,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
-    clay.vertex([x,y,z],shade(bottom,.96-.18*ease((y-.76)/.15)),bone,.018+.06*bump(y,.53,.077)+.075*bump(y,.15,.07))
+    const dye=shade(bottom,.96-.18*ease((y-.76)/.15))
+    const slack=.018+.06*bump(y,.53,.077)+.075*bump(y,.15,.07)
+    if(seated)seatedTrouser(clay,side,[x,y,z],dye,bone,slack,look.shoes==='boots')
+    else clay.vertex([x,y,z],dye,bone,slack)
   })
   const gloves=look.gloves!==undefined
   const handStart=base,pad=blend(skin,rose,.24)

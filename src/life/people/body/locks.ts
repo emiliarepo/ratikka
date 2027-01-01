@@ -77,7 +77,8 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const ear=tied?103+28*bump(r,1.53,.28):taper?101+(capped?31:36)*bump(r,1.54,.24)-17*bump(r,1.24,.105):93+38*bump(r,1.55,.183)
     const nape=taper?(fade?64:58)+17*bump(r,1.96,.29)+6*bump(r,2.43,.31)+4*face.round:
       (tied?75+11*bump(r,1.94,.39):64)+4*face.round-5*bump(r,2.08,.38)
-    const hem=lerp(lerp(ear,line,front),nape,back)+wave*(back?.47:taper?1.32:2.35)-6*bump(a,-.21,.43)+4*bump(a,.28,.18)
+    const wisps=tied||taper?front*(3*bump(a*dir,-.39,.24)-1.9*Math.sin(a*6+salt))+back*(tied?.42:2.7)*wave:0
+    const hem=lerp(lerp(ear,line,front),nape,back)-wisps+wave*(back?.47:taper?1.32:2.35)-6*bump(a,-.21,.43)+4*bump(a,.28,.18)
     const split=bump(a*dir,.49,.14)*front
     const comb=tied?0:((part?.63:.26)*dir*front+Math.sign(a)*.147*bump(r,1.46,.63))*Math.sin(Math.PI*v)
     // Place a ring half way through the taper instead of cutting a
@@ -133,7 +134,10 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const blendAtEdge=Math.min(.94,.13*divide+short+.38*hairline+.46*napeFade+.52*earFade+.21*rootFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
     // Blend in the complexion before strand highlights are added.
     // The short roots at the nape return less light than the crown.
-    const roots=lerp(blendAtEdge,.92,Math.max(fadeOut,taper?.37*hairline:0))
+    // Tied hair exposes the fine roots across the forehead. Carry the
+    // fade through the penultimate ring so the edge survives filtering.
+    const feather=tied||taper?(.72+.13*wave)*end**2*Math.max(front,back):0
+    const roots=lerp(blendAtEdge,.92,Math.max(fadeOut,feather,taper?.37*hairline:0))
     const tone=shade(blend(colour,skin,roots),(.91+(tied||fade?.042:.086)*wave)*(1-(part?.45:0)*split)*(1-.24*fadeOut))
     // In the plan of the crown each comb line runs from the perimeter
     // towards the tie. Lines below it climb from the nape.
@@ -143,7 +147,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const along=tied?.084*Math.atan2(Math.abs(v*8*Math.sin(delta)),radius-v*8*Math.cos(delta)):
       (fade?.014:.011)*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
     const thinness=(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade+(receding?.63:taper?.46:.32)*hairline
-    const point=clay.vertex(hairPoint(look,p),tone,crown,along,tied?lerp(thinness-.19*napeFade,.76,rootFade**3):Math.max(thinness,.69*fadeOut))
+    const point=clay.vertex(hairPoint(look,p),tone,crown,along,Math.max(feather,tied?lerp(thinness-.19*napeFade,.76,rootFade**3):Math.max(thinness,.69*fadeOut)))
     return clay.comb(point,scalpNormal(x,y,z,false),curly?.76:.97)
   }))
   clay.sheet(rows,!bald)
