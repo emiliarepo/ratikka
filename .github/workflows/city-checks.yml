@@ -317,7 +317,7 @@ jobs:
           LINES: ${{ matrix.lines }}
         run: |
           read -ra lines <<< "$LINES"
-          for time in 08:00 12:00 16:30; do
+          for time in 07:30 08:00 12:00 16:30 17:15; do
             echo "At $time"
             node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" || failed=1
           done
