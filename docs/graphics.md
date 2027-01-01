@@ -329,6 +329,8 @@ The card gets the work in parcels of 32 rows (`parcels`), each sent by itself. A
 
 `joinTrees` must not write into what the workers sent, as it runs twice. It did once, and the houses across the street were gone.
 
+It ties the trees of up to 16,000 parts together with a small one. The squares of the city overlap, as each reaches from its tunnels to its roofs, and a ray has to leave through all that hold its start. In a model of such a city a ray from a platform took over a thousand steps and was given up after 400, which counts as light from nowhere. So the largest boxes are opened first and their branches sorted by surface. That takes a quarter of the steps, and `STEPS` in `wgsl.ts` lets a ray go on to its end. The name of a leaf has to stay below 2^24, or a float rounds it: `MOST` holds the triangles below that.
+
 ## Trees
 
 Trees near the camera are full models and distant ones are a single picture that turns to the eye. On High and Ultra it is made from the grown tree and takes the light in the same way (see below). No crown fills its outline: `parts` in `nursery.ts` gives each bough a cloud of leaves of its own. The city decides again after 34 m of movement, so full trees stay close even while a tile is loaded. Seasons change the leaves, and winter removes the grass blades. The compiler maps tree genera from the city register to the nearest model. All tree artwork is drawn by our own code.

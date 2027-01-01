@@ -9,8 +9,9 @@ const LEAF=4,BINS=12
 /** A leaf is named below zero by its first triangle and their number, a branch by its place. Whole numbers of this size are exact in half of a float. */
 export const NAMES=8
 
-/** Sorts `count` triangles of nine numbers each. `order` says which triangle stands at each place. */
-export function growTree(corners:Float32Array,count:number){
+/** Sorts `count` triangles of nine numbers each, or anything else that reaches over three such corners. `order` says which of them stands at each place, and
+ * `leaf` how many share one. */
+export function growTree(corners:Float32Array,count:number,leaf=LEAF){
   const low=new Float32Array(count*3),high=new Float32Array(count*3),middle=new Float32Array(count*3),order=new Uint32Array(count)
   for(let i=0;i<count;i++){
     order[i]=i
@@ -78,7 +79,7 @@ export function growTree(corners:Float32Array,count:number){
     }
     if(axis<0){
       // Many in one spot, or a heap that no plane parts well.
-      if(to-from<=LEAF)return 0
+      if(to-from<=leaf)return 0
       return from+to>>1
     }
     let i=from,j=to-1
@@ -96,7 +97,7 @@ export function growTree(corners:Float32Array,count:number){
     sides.forEach(([a,b],i)=>{
       const inner=bounds(a,b),row=o+i*8
       for(let k=0;k<3;k++){rows[row+k]=inner[k];rows[row+4+k]=inner[3+k]}
-      rows[o+3+i*4]=b-a>1||b-a>LEAF?grow(a,b,inner):name(a,b)
+      rows[o+3+i*4]=b-a>1?grow(a,b,inner):name(a,b)
     })
     return own
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Scene,Vector3} from 'three'
+import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Ray,Scene,Vector3} from 'three'
 import {vec3} from 'three/tsl'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {meanWith} from '../web/render/optics/cells.js'
@@ -14,6 +14,7 @@ import {batches} from '../web/life/people/kit.js'
 import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
 import {cityGlass} from '../web/town/buildings/glass.js'
 import {opened} from '../web/render/real/meter.js'
+import {STEPS} from '../web/render/real/wgsl.js'
 import {Still} from '../web/scene/still.js'
 import {parcels,type RealLight} from '../web/render/real/index.js'
 
@@ -57,6 +58,65 @@ test('every triangle around the eye hangs in the joined tree once, inside its bo
   }
   walk(0,[-1e9,-1e9,-1e9],[1e9,1e9,1e9])
   assert.equal(seen.size,count)
+})
+
+/** The walk of a ray as the card takes it: how many steps, and metres to the first shape. */
+function walked({rows,shapes}:ReturnType<typeof joinTrees>,from:readonly number[],way:readonly number[],reach:number){
+  const enter=(o:number)=>{
+    let near=0,far=best
+    for(let k=0;k<3;k++){
+      const a=(rows[o+k]-from[k])/way[k],b=(rows[o+4+k]-from[k])/way[k]
+      near=Math.max(near,Math.min(a,b))
+      far=Math.min(far,Math.max(a,b))
+    }
+    return near<=far?near:1e9
+  }
+  const stack:number[]=[],ray=new Ray(new Vector3(...from),new Vector3(...way)),[p,q,r,hit]=[0,0,0,0].map(()=>new Vector3())
+  let best=reach,at=0,steps=0,deep=0
+  for(;;){
+    steps++
+    let back=at<0
+    if(back){
+      const first=Math.floor(-at/NAMES)
+      for(let i=first;i<first-at-first*NAMES;i++){
+        p.fromArray(shapes,i*12);q.fromArray(shapes,i*12+4).add(p);r.fromArray(shapes,i*12+8).add(p)
+        if(ray.intersectTriangle(p,q,r,false,hit))best=Math.min(best,hit.distanceTo(ray.origin))
+      }
+    }else{
+      const o=at*BRANCH*4,one=enter(o),two=enter(o+8),names=[rows[o+3],rows[o+7]]
+      if(Math.min(one,two)>=1e8)back=true
+      else{
+        if(one>two)names.reverse()
+        if(Math.max(one,two)<1e8)deep=Math.max(deep,stack.push(names[1]))
+        at=names[0]
+      }
+    }
+    if(back){
+      if(!stack.length)return {steps,best,deep}
+      at=stack.pop()!
+    }
+  }
+}
+
+test('a ray from below a shoe reaches whoever stands there, though the squares of the city lie over one another',()=>{
+  let seed=7
+  const random=()=>(seed=seed*16807%2147483647)/2147483647
+  const heap=(name:string,boxes:readonly (readonly number[])[])=>growLump({name,pieces:boxes.map(([x,y,z,w,h,d])=>{
+    const {attributes:{position},index}=new BoxGeometry(w,h,d),at={array:position.array as Float32Array,stride:3,offset:0,scale:1}
+    return {at,index:index!.array as Uint16Array,first:0,end:36,both:true,places:new Float32Array(new Matrix4().makeTranslation(x,y,z).elements),tints:new Float32Array([1,1,1])}
+  })})
+  // Each square reaches from the tunnel to the roofs.
+  const squares=Array.from({length:300},(_,n)=>heap('square '+n,Array.from({length:60},(_,i)=>[(random()-.5)*300,i%3?random()*30:-5-random()*3,(random()-.5)*300,1+random()*3,1+random()*2,1+random()*3])))
+  const body=heap('person',[[0,-14,0,.5,1.8,.4]]),tree=joinTrees([body,...squares])
+  let most=0,sum=0
+  for(let i=0;i<300;i++){
+    const turn=random()*6.283,lean=.1+random()*.15,{steps,best,deep}=walked(tree,[.01,-15,.01],[Math.cos(turn)*lean,Math.sqrt(1-lean*lean),Math.sin(turn)*lean],200)
+    assert.ok(best<.2,'went past the person')
+    assert.ok(deep<64)
+    most=Math.max(most,steps)
+    sum+=walked(tree,[3,-15,3],[Math.cos(turn)*.6,.8,Math.sin(turn)*.6],200).steps
+  }
+  assert.ok(most<STEPS/4&&sum/300<STEPS/8,`${most} steps at most to the person, ${sum/300} on average to the roof`)
 })
 
 test('the same shapes can be joined again, as the first light starts with some of them',()=>{

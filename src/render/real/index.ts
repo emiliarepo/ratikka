@@ -57,7 +57,7 @@ export class RealLight {
   /** How many samples each point has. */
   samples=0
   /** What was gathered, for checks. */
-  known={triangles:0,lumps:0,ready:0,gain:1,falls:0}
+  known={triangles:0,lumps:0,people:0,ready:0,gain:1,falls:0}
   /** What the light meter last read, four numbers for each point. */
   read=new Float32Array(0)
   private readonly device:GPUDevice
@@ -98,7 +98,7 @@ export class RealLight {
     const all=await Promise.race([whole,(async()=>{while(!near&&!gone())await pause()})()])
     if(gone())return
     const tree=joinTrees(all??near!)
-    this.known={triangles:tree.count,lumps:tree.lumps,ready:performance.now()-began,gain:1,falls:0}
+    this.known={triangles:tree.count,lumps:tree.lumps,people:bodies.length,ready:performance.now()-began,gain:1,falls:0}
     display.getDrawingBufferSize(this.size)
     const by=Math.min(1,Math.sqrt(POINTS/(this.size.x*this.size.y)))
     this.size.multiplyScalar(by).round()

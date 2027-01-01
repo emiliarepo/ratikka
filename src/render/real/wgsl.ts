@@ -41,6 +41,8 @@ fn chance()->f32{
 }
 `
 /** The tree of boxes, see optics/tree.ts for its rows. */
+/** Steps before a ray is given up as lost, which lights what it came from. One that ends sooner than it needs to takes away the shade of whoever stands there. */
+export const STEPS=1600
 const TREE=`
 @group(0) @binding(1) var<storage,read> rows:array<vec4f>;
 @group(0) @binding(2) var<storage,read> shapes:array<vec4f>;
@@ -52,9 +54,9 @@ fn enter(low:vec3f,high:vec3f,start:vec3f,turned:vec3f,best:f32)->f32{
 }
 fn strike(start:vec3f,way:vec3f,reach:f32,any:bool)->Hit{
   let safe=select(way,vec3f(1e-7),abs(way)<vec3f(1e-7));let turned=1./safe;
-  var hit=Hit(reach,-1);var stack:array<f32,40>;var deep=0;var at=0.;
+  var hit=Hit(reach,-1);var stack:array<f32,64>;var deep=0;var at=0.;
   let luck=chance();
-  for(var n=0;n<400;n++){
+  for(var n=0;n<${STEPS};n++){
     var back=false;
     if(at<0.){
       let name=-at;let first=floor(name/8.);let many=i32(name-first*8.);
@@ -80,7 +82,7 @@ fn strike(start:vec3f,way:vec3f,reach:f32,any:bool)->Hit{
       if(min(one,two)>=1e8){back=true;}
       else{
         let first=one<=two;
-        if(max(one,two)<1e8&&deep<40){stack[deep]=select(a.w,b.w,first);deep++;}
+        if(max(one,two)<1e8&&deep<64){stack[deep]=select(a.w,b.w,first);deep++;}
         at=select(b.w,a.w,first);
       }
     }
