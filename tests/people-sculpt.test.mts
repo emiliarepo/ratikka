@@ -1807,6 +1807,51 @@ test('a caller keeps the screen against the ear and the elbow in front of the ch
   }
 })
 
+test('waiting neighbours share a conversation only within earshot at the same stop',()=>{
+  const level=levels.indexOf(initialLevel),compact=smallCrowd()
+  startGraphics(5)
+  setSmallCrowd(false)
+  const life=createLife()
+  try{
+    const watch={x:-25,y:2,z:0},eye={x:0,y:1.55,z:-7}
+    const turns=(distance:number,same:boolean,reverse=false)=>{
+      const face=[0,0]
+      const people:StreetPerson[]=[390,164].map((id,i)=>({
+        id,x:i*distance,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:same||!i?watch:{x:25,y:2,z:0},
+        worn:head=>{face[i]=new Vector3(0,0,-1).transformDirection(head).x}
+      }))
+      life.update({time:18.16,people:reverse?people.reverse():people,eye})
+      return face[0]-face[1]
+    }
+    assert.ok(turns(1.2,true)>1.5)
+    assert.ok(turns(1.2,true,true)>1.5)
+    assert.ok(turns(1.2,false)<1)
+    assert.ok(turns(3,true)<1)
+  }finally{
+    life.dispose()
+    startGraphics(level)
+    setSmallCrowd(compact)
+  }
+})
+
+test('waiting neighbours turn towards one another without shuffling their feet',()=>{
+  const b=new Float32Array(poseSize)
+  for(const [id,side] of [[390,1],[164,-1]]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    for(const fit of [form.fit,undefined]){
+      const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:-25,y:2,z:0},mate:{x:side*1.1,y:0,z:0}}
+      const facing=(time:number)=>{
+        const {head,torso,pelvis,foot}=strike(actor,look,time,0,b,0,undefined,undefined,fit)
+        const [face,chest,hips]=[head,torso,pelvis].map(m=>side*new Vector3(0,0,-1).transformDirection(m).x)
+        return {face,chest,hips,feet:foot.map(m=>m.elements.slice())}
+      }
+      const a=facing(18.16)
+      assert.ok(a.face>.75&&a.chest>.3&&a.hips>.08)
+      assert.deepEqual(facing(26).feet,a.feet)
+    }
+  }
+})
+
 test('a waiting passenger turns only the lifted shoe towards the tram, unless busy talking',()=>{
   const id=144,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
   const out=new Float32Array(poseSize)
