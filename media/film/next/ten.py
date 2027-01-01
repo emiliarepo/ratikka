@@ -356,7 +356,7 @@ SEEN = {s['name']: s['view'] for s in FINDS if 'view' in s}
 JANUARY = [(t, (x, z, y), (u, w, h), 50) for t in (0, 8) for (x, y, z), (u, h, w) in [(SEEN['x-january-rails']['eye'], SEEN['x-january-rails']['aim'])]]
 FINDS += [
     still('x-wet-stop-2', 'The wet stop, without the shop', turned(SCENES['hero-still'], 10)),
-    still('x-wet-stop-3', 'The wet stop', turned(SCENES['hero-still'], 18)),
+    still('x-wet-stop-3', 'The wet stop', turned(SCENES['hero-still'], 20)),
     still('x-front-sea-2', 'A front over the sea, without the pole', turned(SEEN['x-front-sea'], 11), FOOT),
     still('x-sea-evening-2', 'Evening sky over the sea, without the pole', turned(SEEN['x-sea-evening'], 11), FOOT),
     still('x-january-square-2', 'Railway Square, January, a step aside', turned(SEEN['x-january-square'], 2, (0, 3)), FOOT),
