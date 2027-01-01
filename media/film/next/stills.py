@@ -247,6 +247,7 @@ def main():
     stage, out, web = (Path(p).resolve() for p in sys.argv[1:4])
     out.mkdir(parents=True, exist_ok=True)
     ten.CITY = match_cut.City(stage)
+    ten.SHOTS.extend(ten.finale(stage))
     shots, began = ten.pick(sys.argv[4:]), monotonic()
     plain, own = [s for s in shots if 'shot' not in s], [s for s in shots if 'shot' in s]
     bad = rides(stage, out, web, plain, began) if plain else 0

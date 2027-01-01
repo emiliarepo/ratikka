@@ -116,6 +116,11 @@ def trip(points, beats, speeds):
     return glide([*keys, [marks[-1], *points[-1]]], pace, .5, 1.5, .8)
 
 
+def ten(name, beats, film, start=0, closer=None):
+    """A film that ten.py makes, from the second `start` on. `closer` is the share of the width that is shown, and where it begins from the left and from the top."""
+    return dict(name=name, kind='ten', frames=beats*kit.BEAT, film=film, start=start, closer=closer)
+
+
 def tiles():
     """Station after station for the grid: first beat, corner and shot. All four change on each beat."""
     def metro(name, at=30, side=-8, up=4.2, stock=None, **kw):
@@ -181,7 +186,8 @@ def board():
         ]),
         (5, 'Everything that moves', [
             shot('sea', 4, *IDLE, 20.4, 48, sky=sky('summer', 'clear', hour=[[0, 4.6]], wind=.25), meet=dict(direction=0, s=26455, lead=1), cam={'in': 'metro', 'eye': [[0, -40, -17, 14], [4, -8, -9.5, 5]], 'look': [[0, 20, 0, 2], [4, 34, 0, 2]]}),
-            shot('white', 4, '4-0', stop('4-0', 'Kansallismuseo', 90), 10, 8.1, 40, sky=SNOW, hide=['people'], cam={'in': 'track', 'eye': [[0, 45, 2.7, 1.7], [4, 43.5, 2.7, 1.7]], 'look': [[0, 18, 0, 2.2], [4, 32, 0, 2.1]]}),
+            # The light rail in a snowstorm, without a straight step in the deep snow below.
+            ten('snowstorm', 4, 'f-6c-4', closer=(.8, 0, .1)),
             shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', cam={'in': 'work', 'eye': [[0, 30, 1.7, 1.1], [2, 19, 2.4, 1], [4, 6.5, 2.9, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
         ]),
         (8, 'Drive, ride, walk, cycle', [
@@ -189,7 +195,7 @@ def board():
             shot('seat', 4, '12-0', bridge, 14, 20.6, 62, view='saloon', seat=11, angle=[1.43, -.14], sky=sky('summer', 'clear', hour=[[0, 17.4]])),
             shot('walk', 4, '4-0', stop('4-0', 'Lasipalatsi', 44), 8, 13-3.7/3600, 46, scene='person', tracksBehind=True, warm=4, sky=SUN,
                  cam={'in': 'person', 'eye': [[0, -.85, -3.2, 1.26]], 'look': [[0, .15, 0, 1]]}),
-            cycles.ride('cycle', 4, cycles.bridge),
+            ten('cycle', 4, 'f-bike-15'),
         ]),
         (12, 'On your phone', [
             # phone.py makes it from what is on its glass and the first two beats of the ride.
@@ -231,18 +237,15 @@ def board():
             shot('lamps', 4, street['key'], street['s']+14, 8, 19.92, 48, sky=WET, warm=4, effect='power',
                  effectArgs=dict(centre=[round(rail('9-0', street['s'])[0]), round(rail('9-0', street['s'])[2])], rings=lamps, dark=.06),
                  cam=dict(eye=[[0, 27, 3.2, 3], [4, 20, 2.8, 2.6]], look=[[0, 2, 0, 2.4]])),
-            # A discount, and then the station that sells it.
-            shot('advert', 4, *IDLE, 14, 46, sky=WET, warm=5, poster=dict(station='1000103', name='eikauppa', near=[-330, -20.4, -57.5]),
-                 cam={'in': 'poster', 'eye': [[0, .8, 0, .16], [1, .86, 0, .16], [2.4, 3.9, -.9, .1], [4, 4.9, -1.5, .12]], 'look': [[0, 0, 0, .16], [1, 0, 0, .16], [2.4, 0, .25, .1], [4, 0, .4, .1]]}),
-            kit.lux('orbit', 4, 372.34, 261.87, 1.85, -1.46),
+            ten('lightning', 4, 'f-3b'),
+            ten('aurora', 4, 'f-7a-hush'),
             platform('pasila', 4, 47336, 9.5, [[0, 18, 3.1, 2.7], [4, 29, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 95, 7, 3.2]], 19.4, sky=WET),
         ]),
         (40, 'A year in one drive', [cab('spring', 0, SPRING, 10), cab('summer', 1, SUN, 10), cab('autumn', 2, WET, 10), cab('winter', 3, SNOW, 10)]),
         (42, 'Flat out', [
-            shot('under', 2, '1-0', 4470, 12, 13, 58, sky=SUN, cam=dict(eye=[[0, 30, -4.6, 1.3], [2, 21, -4.4, 1.4]], look=[[0, 0, 0, 2.8]])),
-            # Along a kerb full of cars in Vallila, while a tram goes by.
-            shot('kerb', 2, '9-0', 5268, 10, 17.4, 50, sky=SUN, warm=4, hide=['people'],
-                 cam=dict(**WORLD, eye=[[0, *rail('9-0', 5303.5, 5.2, 1.75)], [2, *rail('9-0', 5299.5, 5.2, 1.65)]], look=[[0, *rail('9-0', 5281, .6, 1.3)], [2, *rail('9-0', 5277, .4, 1.3)]])),
+            ten('wood', 2, 'f-y-rail-front'),
+            # Later its windows pass as eleven flashes a second.
+            ten('limes', 2, 'f-limes', .1),
             shot('meeting', 2, 'I-0', stop('I-0', 'Käpylä', -20), 16, 11.2, 58, sky=CLOUDS, cam={'in': 'track', 'eye': [[0, 44, -3.6, 2.8], [2, 40, -3.4, 2.6]], 'look': [[0, 4, 0, 2.5], [2, 16, 0, 2.5]]}),
             shot('sauna', 2, *IDLE, 21, 50, story='sauna-raft', sky=sky('summer', 'clear', hour=[[0, 21.55]]), warm=8, cam=dict(**WORLD, eye=[[0, 1272.4, 1.9, -874.6], [2, 1274.6, 2, -877.6]], look=[[0, 1283.6, 2.6, -887.4]])),
             shot('koff', 2, '2-0', stop('2-0', 'Kauppatori', 60), 7, 20.3, 38, sky=sky('summer', 'clear', hour=[[0, 21.95]]), stock='sparakoff', cam=dict(eye=[[0, 17, -5.2, 1.3], [2, 8, -4.4, 1.7]], look=[[0, 1, 0, 1.9]])),
@@ -260,6 +263,16 @@ def board():
         ]),
     ]
     return rows
+
+
+def midnight(after):
+    """The bridge of the finale with the same camera on New Year's night, for stills.py. The film begins `after` seconds past midnight, and five seconds before it the tram sets off."""
+    shot_ = next(s for *_, shots in board() for s in shots if s['name'] == 'bridge')
+    path = [(0, *((x, z, y) for x, y, z in lens(shot_, 0)), shot_['fov'])]
+    for i in range(65):
+        path.append((5+i/4*28/60, *((x, z, y) for x, y, z in lens(shot_, i/4)), shot_['fov']))
+    return dict(mode='drive', key=shot_['key'], at=shot_['s']-5*shot_['speed'], hour=(after-5)/3600, weather='clear', season='winter', view='exterior',
+                seconds=14, speed=shot_['speed'], path=path, world=True, midnight=True)
 
 
 # Shot, beat in it, beats, kind, text, small. No beats: as long as the shot.
@@ -284,7 +297,7 @@ WORDS = [
 ]
 # The 30-second cut: bar of its music, shot, first beat in it, beats.
 SHORT = [
-    (1, 'rise', 0, 16), (5, 'sea', 0, 4), (6, 'white', 0, 2), (6, 'banaani', 2, 2), (8, 'cycle', 0, 2), (8, 'walk', 0, 2),
+    (1, 'rise', 0, 16), (5, 'sea', 0, 4), (6, 'snowstorm', 0, 2), (6, 'banaani', 2, 2), (8, 'cycle', 0, 2), (8, 'walk', 0, 2),
     (11, 'niittykumpu', 0, 1), (11, 'finnoo', 0, 1), (11, 'mosaic', 0, 2), (18, 'ticket', 0, 3), (18, 'ticket', 5, 1), ('wind', 'ticket', 6, 4),
     (35, 'korkeasaari', 0, 2), (35, 'koff', 0, 2), (36, 'spring', 0, 1), (36, 'summer', 0, 1), (36, 'autumn', 0, 1), (36, 'winter', 0, 1), (39, 'bridge', 0, 8), ('up', 'bridge', 10, 4), ('home', 'home', 14, 4),
 ]
