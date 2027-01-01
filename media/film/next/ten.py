@@ -355,6 +355,17 @@ DAY += [
     moment('y-foot-sea', 'Own feet: along the sea, evening', towards(walk([445, 1728], [400, 1800], 21.3, 'clouds'), 11), 2.5, FOOT),
     moment('y-foot-sea-2', 'Own feet: over the bridge to the island', walk([437, 1741], [405, 1790], 21.3, 'clouds'), 3, FOOT),
 ]
+K = lambda hour, side=-1: front('K-0', 11392, 30, hour, half=38, reach=14, off=4, side=side)
+DAY += [
+    moment('y-tram-seat-2', 'Seat: the lime avenue, early morning', RIDES['row-cab'], 5.2, hour=6.7),
+    moment('y-rail-seat-2', 'Seat: line 15 in the wood, morning, no pole', drive('15-0', 6180, 7.4, speed=14), 5.1, LIGHT),
+    below('y-metro-seat-2', 'Seat: out of the tunnel into the morning', 'Sörnäinen', 0, 471, 'cab', 8.6),
+    below('y-metro-seat-3', 'Seat: over the bridge in the morning', 'Kulosaari', 1, 967, 'cab', 8.6),
+    # This train is longer than the green one, so its nose comes half a second earlier.
+    moment('y-train-front-3', 'Outside: the K train, late afternoon', K(18), 2.75, TRAIN),
+    moment('y-train-front-4', 'Outside: the K train, closer', K(18), 2.95, TRAIN),
+    moment('y-train-front-5', 'Outside: the K train, sun behind it', K(18.8, 1), 2.85, TRAIN),
+]
 PARTS += DAY+FINDS
 
 
@@ -389,6 +400,9 @@ FILMS += [
     calls('hall-yliopisto', 'Helsingin yliopisto', ((35, -6, 2.8), (33, -6, 2.8)), (-20, -4.4, 2.8), 45, 2, hide=['water']),
     calls('hit-rastila', 'Rastila', ((17, -4.6, 2.8), (10, -4.6, 2.8)), (-25, -3.4, 3)),
     calls('hit-soukka', 'Soukka', ((22, -8, 4.2), (14, -8, 4.2)), (-28, -6, 5.4), hide=['water']),
+    # Over the heads, because people walk up to the camera.
+    calls('hall-yliopisto-2', 'Helsingin yliopisto', ((35, -5.4, 3.75), (33, -5.4, 3.75)), (-20, -5, 2.9), 45, 2, hide=['water']),
+    calls('hit-rastila-2', 'Rastila', ((17, -4.6, 3.7), (10, -4.6, 3.7)), (-25, -3.6, 3)),
     comes('hit-airport', 'Lentoasema', 'I-0', 24003, ((27, 5, 2.4), (23, 5, 2.4)), (-10, 1, 3.6)),
     # The music stands still from picture 42 to 98 of this shot. The cut holds one picture there, and the train goes on after it.
     comes('hit-puistola', 'Puistola, with the dead stop', 'I-0', 13673, ((38, 4.6, 2.2), (36, 4.6, 2.2)), (0, 0, 3), 6, 55, RAIN),
@@ -429,7 +443,7 @@ FINAL = [
     final('7c-hush', 0, 6),
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4),
-    final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-foot-out-2', 0, 4),
+    final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
 ]
