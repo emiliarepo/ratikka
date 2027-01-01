@@ -288,6 +288,10 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
         bag:w()<.45?bag:'none'}:look.top==='tee'||look.top==='dress'?{top:'hoodie',pattern:'plain'}:{}),
       ...(look.bottom==='shorts'||look.bottom==='skirt'?{bottom:'jeans'}:{})})
   }
+  // The heavier coats come with gloves. Draw them separately so that
+  // a passenger keeps the same clothes and bag in the other seasons.
+  if(cold&&!role.suit&&(look.top==='puffer'||look.top==='parka'||look.top==='coat'))
+    look.gloves??=pick(dice(id,9),muted)
   // Choose the dye once the final garment is known. A raincoat can
   // replace a T-shirt, and prescribed colours take precedence.
   if(warm&&role.proportions&&look.top==='tee'&&!role.dress){

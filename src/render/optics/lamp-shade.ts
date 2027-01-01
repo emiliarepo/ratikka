@@ -134,11 +134,13 @@ export function createLampShade(display:Display,space:Space,sky:SkyUniforms,u:Op
       const bright=(c:V3)=>dot(c,vec3(.2126,.7152,.0722)),lost=bright(hidden).toVar()
       If(lost.greaterThan(.0005),()=>{
         const all=bright(bounce.light(p,n,mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5)))).toVar()
+        const {air}=lamps,share=air?.share(p).toVar()
+        if(air&&share)If(share.greaterThan(0),()=>{all.addAssign(bright(air.at(p,n)).mul(share))})
         lamps.around(p,(at,light,size)=>{
           const to=at.xyz.sub(p).toVar(),d=dot(to,to).toVar(),reach=at.w.floor().div(16),free=max(float(1).sub(d.div(reach.mul(reach))),0).toVar(),l=to.div(sqrt(max(d,.0001))).toVar()
           const sent=float(0).toVar()
           If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,free,light.w).mul(max(0,dot(n,l))))})
-            .ElseIf(light.w.greaterThan(WINDOW),()=>{sent.assign(Lamplight.fromPane(at,light.w.sub(4+WINDOW),size(),p,n))})
+            .ElseIf(light.w.greaterThan(WINDOW),()=>{sent.assign(Lamplight.fromPane(at,light.w.sub(4+WINDOW),size(),p,n,share))})
             .ElseIf(light.w.greaterThan(0),()=>{
               const facing=max(0,dot(n,l)).toVar()
               sent.assign(free.mul(free).mul(beamOf(l,light.w,reach,to.y)).mul(POWER).div(d.add(8)).mul(facing).mul(select(ofCar(reach),taken(facing),1)))

@@ -5,7 +5,9 @@ import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {angle} from '../../../core/route.js'
-import {footRise} from '../../walkers/pose.js'
+import {initialLevel} from '../../../render/levels.js'
+import {HOOP} from '../../../vehicles/saloon/layout.js'
+import {standX,shoulder,footRise} from '../../walkers/pose.js'
 import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb,smile,type Fit} from './clay.js'
 import {ANKLE,FORE,KNUCKLE,SHOULDER,SPREAD,THIGH,THUMB,TIPS,UPPER,handSize,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
@@ -479,7 +481,14 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     else if(cycling){goal=[s*.268,1.055,-.287];curl=1.15;palm=1.2}
     else if(s===rail&&grip){
       // The grab pole stands .3 m in front of the shoulder line.
-      goal=[s*.21,(hipY+SHOULDER-.19)*h,-.303];curl=1.2;palm=0;share=grip
+      const height=(hipY+SHOULDER-.19)*h
+      if(actor.aboard&&initialLevel.passes===3){
+        // Leave half a fist below the turn of the hoop and keep off the stop button.
+        const bend=HOOP.top-(HOOP.outer-HOOP.inner)/2
+        const reach=h<.8?Math.min(.70,height):Math.max(.96,Math.min(height,bend-.36-.05))
+        goal=[s*(shoulder+HOOP.offset-.065),reach,standX-HOOP.inner]
+      }else goal=[s*shoulder,height,-.303]
+      curl=1.2;palm=0;share=grip
     }else if(texting&&s===readingSide){
       const lower=fit&&!sitting?.128*(calm-reading):0
       if(fit||atStop){

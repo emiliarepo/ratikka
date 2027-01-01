@@ -1,6 +1,9 @@
 import {BufferGeometry,Euler,Float32BufferAttribute,Matrix4,Mesh,Vector3} from 'three'
-import {Fn,If,abs,attribute,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,attribute,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,reflect,select,smoothstep,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
+import {initialLevel} from '../../render/levels.js'
+import {profiles,WIDTH,HEIGHT,CELL,ROW,PPM,BASE,facingCab} from '../saloon/portraits.js'
+import {lengths,seats} from '../valmet/interior.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
@@ -20,6 +23,10 @@ const houses=Fn(([at]:[Node<'vec3'>])=>{
   const day=vec3(skyIn).mul(.45).add(vec3(.3,.24,.17).mul(windowSun)).mul(mix(wall,float(.16),window)).mul(skyLight)
   return day.add(vec3(.02,.016,.012)).add(vec3(.55,.36,.17).mul(window).mul(step(.62,speck(cell))).mul(night))
 })
+
+const portraits=texture(profiles)
+// One rider in alternate rows, projected on the same seat centres as the saloon.
+const places=[1,6,14]
 
 /** The saloon through the panes over the partition, from a place in the cab along a ray that leads backwards. Metres from the tip. */
 export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
@@ -45,6 +52,18 @@ export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
   room.assign(mix(room,vec3(.5).mul(light),step(0,rail).mul(step(rail,far)).mul(under(float(.019).sub(min(abs(over.add(.188)),abs(over.sub(.59)))),soft))))
   for(let k=4;k>=0;k--){
     const t=float(2.39+1.484*k).sub(from.z).div(d.z.max(.05)).toVar(),at=from.add(d.mul(t)).toVar(),wide=t.mul(.003).add(.002).toVar(),there=step(t,far).mul(step(0,t)).toVar()
+    if(initialLevel.deep&&k<places.length){
+      const seat=seats[places[k]],z=seat.localZ+lengths[0]/2
+      const range=float(z).sub(from.z).div(d.z.max(.05)).toVar()
+      const rider=from.add(d.mul(range)).toVar()
+      // The pane over the cab partition only reveals shoulders and heads.
+      // Lower each standing portrait by the height lost on sitting down.
+      const u=rider.x.sub(seat.x).mul(PPM).add(CELL/2).clamp(.5,CELL-.5)
+      const v=rider.y.sub(seat.floor+BASE-[.37,.37,.42][k]).mul(PPM).clamp(.5,ROW-.5)
+      const ink=portraits.sample(vec2(u.add(facingCab[k]*CELL).div(WIDTH),v.add(ROW).div(HEIGHT))).level(float(0)).toVar()
+      const mask=step(0,range).mul(step(range,far))
+      room.assign(room.mul(ink.a.mul(mask).oneMinus()).add(ink.rgb.mul(light).mul(mask)))
+    }
     // Two backs beside each other on the left, one on the right.
     const row=select(at.x.lessThan(0),abs(abs(at.x.add(.66)).sub(.215)),abs(at.x.sub(.83))).toVar(),back=under(float(.2).sub(row),wide).mul(under(float(1.96).sub(row.mul(row).mul(2.2)).sub(at.y),wide)).mul(there)
     room.assign(mix(room,vec3(.012,.1,.075).mul(light).mul(smoothstep(1.3,1.96,at.y).mul(.7).add(.3)),back))
