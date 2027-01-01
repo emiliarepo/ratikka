@@ -95,7 +95,7 @@ export class Tracks {
       const lx=ax<bx?ax:bx,hx=ax>bx?ax:bx,lz=az<bz?az:bz,hz=az>bz?az:bz
       minX[seg]=lx;maxX[seg]=hx;minZ[seg]=lz;maxZ[seg]=hz
       minY[seg]=ay<by?ay:by;maxY[seg]=ay>by?ay:by
-      wide[seg]=wider(t,i)
+      wide[seg]=swing(t,i)
       if(lx<gMinX)gMinX=lx;if(hx>gMaxX)gMaxX=hx
       if(lz<gMinZ)gMinZ=lz;if(hz>gMaxZ)gMaxZ=hz
       this.districts.add(district(bx,bz))
@@ -339,6 +339,14 @@ function bend({x,z}:Path,j:number){
 // A section spans the bend even when the segment starts on the straight.
 const widest=.7
 const wider=(t:Track,k:number)=>Math.min(widest,12.5*Math.max(curve(t,k),curve(t,k+1)))
+// A nose still swings out, and a tail already does, while the middle of the tram is in the bend.
+const overhang=12
+function swing(t:Track,i:number){
+  let most=wider(t,i)
+  for(let k=i-1;k>0&&most<widest&&t.s[i-1]-t.s[k]<overhang;k--)most=Math.max(most,wider(t,k))
+  for(let k=i+1;k<t.x.length&&most<widest&&t.s[k-1]-t.s[i]<overhang;k++)most=Math.max(most,wider(t,k))
+  return most
+}
 // The same for a track around one of its points, over some twelve metres.
 function curve({x,z}:Track,k:number){
   const a=Math.max(0,k-2),b=Math.min(x.length-1,k+1),m=k-1,ux=x[m]-x[a],uz=z[m]-z[a],vx=x[b]-x[m],vz=z[b]-z[m],d=Math.hypot(ux,uz)+Math.hypot(vx,vz)
