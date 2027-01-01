@@ -230,6 +230,32 @@ test('children have a longer forehead, larger eyes and a shorter nose than the s
   }
 })
 
+test('the light rolls smoothly over both cheeks below a child’s eyes',()=>{
+  const {rest,groups,triangles}=model.get('head')!
+  // Compare neighbours in the rest mesh, before the sockets move.
+  // Allow the tighter curve around the wings of the nose.
+  const band=(v:number)=>{
+    const x=Math.abs(rest[3*v])/16,y=rest[3*v+1]/16
+    if(v>=groups[1].start||rest[3*v+2]>-55*16||y<72||y>90)return
+    if(x>=20&&x<=46)return 12
+    if(x>=6&&x<=16)return 50
+  }
+  for(const id of [67,5,17,7,9,56,30,78,98]){
+    const {normal}=sculpt(model,lookOf(id,'winter',{proportions:true}))!
+    const at=(v:number)=>new Vector3().fromArray(normal,4*v)
+    let edges=0
+    for(let i=0;i<triangles.length;i++){
+      const a=triangles[i],b=triangles[i%3===2?i-2:i+1]
+      const limit=band(a)
+      if(!limit||band(b)!==limit)continue
+      const angle=at(a).angleTo(at(b))*180/Math.PI
+      assert.ok(angle<limit,`child ${id} turns ${angle} degrees at ${a}–${b}`)
+      edges++
+    }
+    assert.ok(edges>50)
+  }
+})
+
 test('relaxed lips turn slightly upwards even on a short jaw and a lined face',()=>{
   for(const id of [5,17,67,144,184,96,105,128,390]){
     const look=lookOf(id,'winter',{proportions:true})

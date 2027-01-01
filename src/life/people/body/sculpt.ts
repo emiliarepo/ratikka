@@ -328,10 +328,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
     // Move the socket, lids and cornea together, including the shared
     // vertices at their boundaries. Ease out into the upper cheek.
-    if(z<-.035&&y>.072&&y<.152){
-      const orbit=ease((.065-a)/.015)*ease((a-.004)/.009)*ease((y-.081+.009*child)/(.018+.009*child))*ease((.152-y)/.022)
+    if(z<-.035&&y>.057&&y<.152){
+      const outer=ease((.065-a)/.015)*ease((.152-y)/.022)
+      const orbit=outer*ease((a-.004)/.009)*ease((y-.081)/.018)
       x+=(x-Math.sign(x)*.031)*(eyeSize-1)*orbit
-      y+=((y-.1125)*(eyeSize-1)-eyeDrop)*orbit
+      // Spread the drop over the whole cheek. Let the bridge carry
+      // part of it so the two sides of the nose stay together.
+      const cheek=outer*ease((y-.057)/.042)*ease(a/.021)
+      y+=((y-.1125)*(eyeSize-1)-eyeDrop)*lerp(orbit,cheek,child)
     }
     if(mature&&group.startsWith('eye')&&i<64){
       // Thicken the fold above and the pouch below, leaving the
@@ -472,7 +476,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       clay.comb(v,[x*9,-.08,-1],i<32?.52:.32)
     }else if(soft>.01){
       const bag=grown*bump(a,.029,.022)*bump(y,.094,.009)
-      clay.comb(v,[x*9,(y-.08)*4,-1],(.46-.34*nose)*soft+.31*outer+.18*bag)
+      // The broad curve of a young cheek continues into the nose.
+      // Keep the tip round without carrying a sharp fold out to the ear.
+      const plane=(.46-.34*nose)*soft+.31*outer+.18*bag
+      const roll=child*front*bump(y,.073,.023)
+      clay.comb(v,[x*9,(y-.08)*4,-1],lerp(plane,.93-.27*nose,roll))
     }
   })
   clay.of('hard',()=>{
