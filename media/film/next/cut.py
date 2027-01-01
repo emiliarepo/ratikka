@@ -133,7 +133,8 @@ def cut(cards):
             sources.append(['-loop', '1', '-framerate', str(RATE), '-i', Path(cards)/f'{at}.png'])
             graph.append(f'[{i}:v]setsar=1,format=yuv420p,trim=end_frame={count},setpts=N/{RATE}/TB[v]')
         else:
-            sources.append(['-ss', str(start), '-i', found])
+            # A full film begins at the pick. Only a draft is entered later.
+            sources.append(['-ss', str(0 if found.stem.startswith('f-') else start), '-i', found])
             still = f',loop=loop={held[1]-held[0]}:size=1:start={held[0]-at}' if held else ''
             # A film that is too short keeps its last picture.
             line = f'[{i}:v]{size},fps={RATE}{still},setpts=N/{RATE}/TB,tpad=stop_mode=clone:stop_duration=9,trim=end_frame={count},setpts=N/{RATE}/TB'
