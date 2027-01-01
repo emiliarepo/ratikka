@@ -26,10 +26,10 @@ CUT = [
     (1344, '2b-bike-2|2b-bike', 0), (1456, '2c-bike', 0), (1568, 'y-foot-sea', 0), (1680, 'y-foot-out-2', 0),
     # One storm: it stands over the sea, its wind arrives, it rains into the night, it strikes, and the sun comes out under it.
     (1792, '3r', 0), (1904, '3a', 0), (2016, '3k', 0), (2128, '3d', 0), (2240, '3n', 0), (2352, '3b', 0), (2464, 'x-cab-night-2', 0), (2576, '3h', 0),
-    (2688, 'glide-hall-4|glide-hall-3|glide-hall-2|glide-hall|glide-central', 0), (3024, 'glide-rider|glide-rider-2', 0), (3136, 'hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),
-    (3472, 'hit-airport-3|hit-airport-2', 0), (3584, 'hit-puistola-5|hit-puistola-4|hit-puistola-2', 0),
+    (2688, 'glide-hall-4|glide-hall-3|glide-hall-2|glide-hall|glide-central', 0), (3024, 'glide-rider|glide-rider-2', 0), (3136, 'hall-yliopisto-3|hall-yliopisto-4|hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),
+    (3472, 'hit-airport-3|hit-airport-2', 0), (3584, 'hit-puistola-7|hit-puistola-5|hit-puistola-4|hit-puistola-2', 0),
     (3808, 'x-kallio-dawn', 0), (3920, '5a', 0), (4032, '5b-2|5b', 0), (4144, '5h-sweep', 4.25),
-    (4256, '6b-16', 0), (4368, '6c-3|6c-2|6c', 0), (4480, 'x-january-tram-2', 0), (4592, 'x-january-square-2', 0), (4704, '6f-2|6f', 0), (4816, 'ice-metro|m-metro-ice', 0),
+    (4256, '6b-16', 0), (4368, '6c-4|6c-3|6c-2|6c', 0), (4480, 'x-january-tram-2', 0), (4592, 'x-january-square-2', 0), (4704, '6f-2|6f', 0), (4816, 'ice-metro|m-metro-ice', 0),
     (4928, '7m-hush|7k-hush|7j-hush', 0), (5096, '7c-hush', 0),
     (5264, 'n10a', 0), (5320, 'n9a', 0), (5376, 'n8b', 0), (5432, 'n7b', 0), (5488, 'n6a', 0), (5544, 'n5b', 0), (5572, 'n4a', 0), (5600, 'n3b', 0),
     # The last number is held through the silent beat.
@@ -42,9 +42,9 @@ CUT = [
 # Shots that are shown closer than they were filmed: share of the width, and where it begins from the left and from the top.
 # On the platform of Puistola the train passes the right edge as 3.5 flashes a second.
 # In the side windows of this cab the sunlit crowns pass as 4.5 flashes a second.
-# In front of the tram in the storm the deep snow ends in a straight step, a fault of the game, and it stays below the picture.
+# In the storm a thick post stays outside on the right. In the older 6c-3 the deep snow ends in a straight step, which stays below the picture.
 # At the first stop the blank back of a round sign stays outside on the left, in the storm the burnt-out white houses, and at 23:59 somebody who stood too near.
-CLOSER = {'hit-puistola-5': (.75, 0, .125), '1a': (.66, .315, .24), '3a': (.74, .26, .06), '7m-hush': (.6, .12, .01), '5b-2': (.78125, .109, .157), '6c-3': (.66, .3, 0)}
+CLOSER = {'hit-puistola-5': (.75, 0, .125), '1a': (.66, .315, .24), '3a': (.74, .26, .06), '7m-hush': (.6, .12, .01), '5b-2': (.78125, .109, .157), '6c-4': (.8, 0, .1), '6c-3': (.66, .3, 0)}
 
 # Full films that are longer than their place: the second where the clean part begins. Before this one a trunk stands in front of the sun, after it comes a railing. In the great hall the light settles first.
 LATER = {'f-glide-hall-4': 2.7, 'f-glide-hall-3': 1.35, 'f-6f-2': 25/60}
