@@ -18,19 +18,23 @@ import ten
 RATE = 60
 # The pictures where the music stands still, with the one picture that is held meanwhile.
 HOLDS = [(3626, 3682)]
+# Names with a bar between them: the first that is there wins, and the full film `f-NAME` comes before the draft and the still.
 CUT = [
-    (0, '1a', 0), (168, '1d', 0), (336, '1c', 0),
-    (448, '2e-tram', 0), (560, '2f-tram', 0), (672, '2a-rail', 0), (784, '2c-rail', 0), (896, '2b-metro', 0), (1008, '2c-metro', 0),
-    (1120, '2b-train', 0), (1232, '2g-train', 0), (1344, '2a-bike', 0), (1456, '2c-bike', 0), (1568, '2a-foot', 0), (1680, '2c-foot', 0),
-    (1792, '3a', 0), (1904, '3b', 0), (2016, '3k', 0), (2128, '3d', 0), (2240, '3e', 0), (2352, '3f', 0), (2464, '3i-metro', 0), (2576, '3g', 0),
-    (2688, 'glide-central', 0), (3024, 'glide-deep', 0), (3136, 'hall-yliopisto', 0), (3248, 'hit-rastila', 0), (3360, 'hit-soukka', 0),
-    (3472, 'hit-airport', 0), (3584, 'hit-puistola', 0),
-    (3808, '5a', 0), (4032, '5f-bike', 0), (4144, '5h-curling', 0),
-    (4256, '6a', 0), (4368, '6h-train', 0), (4480, '6c', 0), (4592, '6i-metro', 0), (4704, '6f', 0), (4816, '6g', 0),
-    (4928, '7d-hush', 0), (5096, '7c-hush', 0),
+    (0, '1a', 0), (168, '1d', 0), (336, 'x-wet-stop-3|x-wet-stop-2|1c', 0),
+    (448, 'y-tram-front', 0), (560, 'y-tram-seat-2|2e-tram', 0), (672, 'y-rail-front', 0), (784, 'y-rail-seat-2|2a-rail', 0),
+    (896, 'y-metro-seat-3|y-metro-seat-2|2b-metro', 0), (1008, '2c-metro|2d-metro', 0), (1120, '2b-train', 0), (1232, 'y-train-front-4|y-train-front-3', 0),
+    (1344, '2a-bike', 0), (1456, '2c-bike', 0), (1568, 'y-foot-sea-2|y-foot-sea|2a-foot', 0), (1680, 'y-foot-out-2', 0),
+    (1792, 'x-front-sea-2|3a', 0), (1904, '3b', 0), (2016, '3k', 0), (2128, 'x-cab-night-2', 0), (2240, '3e', 0), (2352, '3f', 0), (2464, '3i-metro', 0), (2576, '3g', 0),
+    (2688, 'glide-central', 0), (3024, 'glide-deep', 0), (3136, 'hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),
+    (3472, 'hit-airport-2|hit-airport', 0), (3584, 'hit-puistola-2|hit-puistola-3|hit-puistola', 0),
+    (3808, 'x-kallio-dawn', 0), (3920, 'x-october-low', 0), (4032, '5f-bike', 0), (4144, '5h-curling', 0),
+    (4256, 'x-january-square-2', 0), (4368, '6h-train', 0), (4480, '6c', 0), (4592, '6i-metro', 0), (4704, 'x-january-tram-2|6f', 0), (4816, '6g', 0),
+    (4928, '7l-hush|7k-hush|7j-hush', 0), (5096, '7c-hush', 0),
     (5264, 'n10a', 0), (5320, 'n9a', 0), (5376, 'n8b', 0), (5432, 'n7b', 0), (5488, 'n6b', 0), (5544, 'n5b', 0), (5572, 'n4a', 0), (5600, 'n3b', 0),
-    (5628, 'n2a', 0), (5656, 'n1a', 0), (5684, 'n1a', 0),
-    (5712, 'film-9a', 0), (5936, 'film-9c', 0), (6160, 'film-9d', 0), (6272, 'film-9e', 0),
+    # The last number is held through the silent beat.
+    (5628, 'n2a', 0), (5656, 'n1a', 0),
+    # The gold comes two oom-pahs after the change of the music: that is how long the ice under it keeps one colour.
+    (5712, 'film-9a', 0), (5936, 'film-9c', 0), (6160, 'film-9d-2|film-9d', 0), (6328, 'film-9e-2', .85),
     (6496, 'end', 0),
 ]
 
@@ -44,7 +48,9 @@ FONTS = Path(__file__).resolve().parents[3]/'web/identity/fonts'
 
 def find(name, folders):
     """The studio calls a view of the countdown n6a or 6a, and adds the graphics level."""
-    names = [f'{name}.mp4', f'{name}.jpg']+([f'{name}-5-after.jpg', f'{name[1:]}-5-after.jpg'] if name and name[0] == 'n' else [])
+    if '|' in name:
+        return next((found for one in name.split('|') if (found := find(one, folders))), None)
+    names = [f'f-{name}.mp4', f'{name}.mp4', f'{name}.jpg']+([f'{name}-5-after.jpg', f'{name[1:]}-5-after.jpg'] if name and name[0] == 'n' else [])
     return next((folder/n for n in names for folder in folders if name and (folder/n).exists()), None)
 
 
@@ -62,7 +68,7 @@ def card(name, wide, high):
         pen.text((wide/2, high*.45), 'RATIKKA', 'white', font('Finlandica', high*.17, 700), 'mm')
         pen.text((wide/2, high*.63), 'ratikka.emiliarepo.dev', '#c9d1d8', font('Manrope', high*.04, 500), 'mm')
         return picture
-    shot = next((s for s in ten.SHOTS if s['name'] == name), dict(label=name, mode='tram'))
+    shot = next((s for s in ten.SHOTS if s['name'] == name.split('|')[0]), dict(label=name, mode='tram'))
     mode = MODES.get(shot['mode'], shot['mode'])
     pen.text((wide/2, high*.47), shot['label'], '#dfe5ea', font('Manrope', high*.05, 600), 'mm')
     pen.text((wide/2, high*.56), f'{mode[:1].upper()}{mode[1:]} · still to come', '#8b969f', font('Manrope', high*.03, 500), 'mm')

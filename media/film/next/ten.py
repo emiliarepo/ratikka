@@ -350,6 +350,7 @@ SEEN = {s['name']: s['view'] for s in FINDS if 'view' in s}
 JANUARY = [(t, (x, z, y), (u, w, h), 50) for t in (0, 8) for (x, y, z), (u, h, w) in [(SEEN['x-january-rails']['eye'], SEEN['x-january-rails']['aim'])]]
 FINDS += [
     still('x-wet-stop-2', 'The wet stop, without the shop', turned(SCENES['hero-still'], 10)),
+    still('x-wet-stop-3', 'The wet stop', turned(SCENES['hero-still'], 10)),
     still('x-front-sea-2', 'A front over the sea, without the pole', turned(SEEN['x-front-sea'], 11), FOOT),
     still('x-sea-evening-2', 'Evening sky over the sea, without the pole', turned(SEEN['x-sea-evening'], 11), FOOT),
     still('x-january-square-2', 'Railway Square, January, a step aside', turned(SEEN['x-january-square'], 2, (0, 3)), FOOT),
@@ -450,7 +451,8 @@ FILMS += [
     reel('film-9c', 'Two people from behind, the rockets over them', towards(RIDES['midnight-people'], -22), 3.5, 8, up=.17),
     reel('film-9d', 'Above the roofs', above(SCENES['roofs'], SOON(24), midnight=True), .4, 4),
     reel('film-9e', 'The gold in the water', GOLD, 4.2, 8),
-    # The ice turns from gold to blue in one picture at 2.8, 6.68 and 7.35 s of the ride. This one lies between the first two.
+    reel('film-9d-2', 'Above the roofs, two oom-pahs longer', above(SCENES['roofs'], SOON(24), midnight=True), .4, 6),
+    # The ice turns from gold to blue in one picture at 2.8, 6.68 and 7.35 s of the ride. This one lies between the first two: clean from its picture 50 on.
     reel('film-9e-2', 'The gold in the water, before the ice changes', GOLD, 2.9, 8),
 ]
 
@@ -468,6 +470,7 @@ FINAL = [
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4),
     final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
+    final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
 ]
