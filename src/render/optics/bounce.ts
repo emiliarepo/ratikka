@@ -65,7 +65,7 @@ const BELOW=.68
 const BY_DAY=.5,SKY_COUNTS=.35
 /** The heights of the sun, as a sine, between which a street in the shade begins to be one of a low sun, those at which it no longer is, and those between which the camera of a noon takes over.
  * It is no such street when more than so many of its places lie in the sun. */
-const RISEN=[-.03,.03] as const,LOW=[.35,.6] as const,NOON=[.215,.485] as const,IN_SUN=[.15,.45] as const
+const RISEN=[-.03,.03] as const,LOW=[.25,.5] as const,NOON=[.215,.485] as const,IN_SUN=[.15,.45] as const
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
