@@ -6,7 +6,7 @@ from argparse import ArgumentParser
 import json
 from pathlib import Path
 
-from qa import frame_budget, immersion
+from qa import immersion
 from qa.regional_selector import chromium, pinned_city
 
 # Start at the preceding stop. Take pictures at the first, middle and last second.
@@ -17,7 +17,14 @@ RIDES = [
     ('Hämeentie', '6-0', 12, 59121, 59176),
 ]
 
-INSTALL = """async () => {
+INSTALL = """async journey => {
+  player.frame=()=>{}
+  Object.assign(player.settings,{season:'summer',weather:'clear',live:false,muted:true,resolution:1})
+  player.stage.resize()
+  await player.start(journey)
+  while(!player.playing||player.loading)await new Promise(requestAnimationFrame)
+  player.last=1e7
+  player.nextSave=Infinity
   const T=await import('three'), {uniform,vec2,vec4,float,instanceIndex,positionView,screenUV}=await import('three/tsl')
   const {metresOf,pick,depthOf}=await import('/render/gpu/passes.js')
   const {life,display,camera,optics}=player.stage, fleet=life.fleet
@@ -96,7 +103,7 @@ ADVANCE = """async goal=>{
   while(goal-game.clock>.02){
     const until=Math.min(goal,game.clock+2)
     while(until-game.clock>.02)game.advance(Math.min(.1,until-game.clock-1/60))
-    stepFrame()
+    player.step(player.last+1000/60)
     await frame()
     if(goal-game.clock<=.02)await settle()
   }
@@ -105,16 +112,17 @@ ADVANCE = """async goal=>{
 
 def ride(browser, url, out, name, key, index, start, first):
     errors = []
-    page = immersion.open_game(browser, url, errors, 1440, level=immersion.graphics_step(2))
+    page = immersion.open_game(browser, url, errors, 1440, level=immersion.graphics_step(1))
     try:
         journey = dict(mode='ride', key=key, index=index, time=start, view='cab')
-        page.evaluate(frame_budget.LOAD, [dict(start=journey, weather='clear', season='summer'), False, 2])
-        page.evaluate(INSTALL)
+        page.evaluate(INSTALL, journey)
+        print(name, 'ready', flush=True)
         counts = []
         with (out / f'{name}.jsonl').open('w') as log:
             for second in range(first, first + 21):
                 page.evaluate(ADVANCE, second)
                 if (second - first) % 10 == 0:
+                    print(name, second, flush=True)
                     page.screenshot(path=out / f'{name}-{second}.png', scale='css')
                 sample = page.evaluate('measureCab()')
                 if errors:
@@ -132,13 +140,11 @@ def main():
     parser.add_argument('stage', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--web', type=Path, default=Path('web'))
-    parser.add_argument('--street', choices=[r[0] for r in RIDES])
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
         for route in RIDES:
-            if args.street is None or args.street == route[0]:
-                ride(browser, url, args.out, *route)
+            ride(browser, url, args.out, *route)
 
 
 if __name__ == '__main__':
