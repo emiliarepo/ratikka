@@ -283,8 +283,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       resize()
     }
     // The traced light takes a second to settle after a jump. What the eye makes of the light does not wait for it, or the shade would brighten before one's eyes.
-    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{daylit,lid,noon,sunDir}=sky.u,now=performance.now()
-    street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
+    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{daylit,lid,noon,sunDir}=sky.u,now=performance.now(),passed=ctx.time>clock?(ctx.time-clock)*1000:undefined
+    street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp(-(passed??now-then)/200))
     then=now
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
     const closed=sky.clouds?street*lid.value:0,clear=known*daylit.value*noon.value
@@ -301,7 +301,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
       sun.value=loaded.sun.value=active?depth:noSun
       // Balanced takes the far grid only.
-      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0,!!cells&&tier===3,ctx.over?.lifted)
+      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0,!!cells&&tier===3,ctx.over?.lifted,passed)
       display.setRenderTarget(hdr)
       space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
