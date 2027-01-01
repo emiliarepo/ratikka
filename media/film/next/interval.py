@@ -153,7 +153,7 @@ def board():
     x, y, z = rail('9-0', first)
     # Down the street towards a tram that comes the other way and passes close by.
     # It keeps between the two tracks, where no pole and no tree stands.
-    fall = [[0, *rail('9-0', first+330, -1.45, 270)], [7.2, *rail('9-0', first+155, -1.45, 82)], [10.2, *rail('9-0', first+84, -1.6, 20)], [12.6, *rail('9-0', first+58, -1.95, 2.6)], [16, *rail('9-0', first+48, -1.95, 1.7)]]
+    fall = [[0, 302.37, 287.42, -1848.76], [4, 308.12, 139.14, -1723.93], [7.2, 312.12, 72.65, -1649.04], [10.2, 314.69, 37.9, -1599.09], [12.9, 318.38, 25.83, -1574.86], [16, 322.89, 24.17, -1567.74]]
     # Helsinki Central: down the long axis of the halls. The cut comes before the well of the stairs opens.
     # First metres east and south in the building.
     c, n = cos(.052), sin(.052)
@@ -182,7 +182,8 @@ def board():
         up['look'][i] = [b, *(round(l*q+(v+(p-v)*20/far)*(1-q), 2) for l, p, v in zip(up['look'][i][1:], tram, at))]
     rows = [
         (1, 'Out of the sky', [
-            shot('rise', 16, '9-0', first-37, 9.5, 8.2, 50, sky=sky('summer', 'clear', hour=[[0, 6.2]], air=.12), warm=3, shade=dict(at=[*rail('9-0', first+130)], half=330),
+            # Dawn, while the long row of houses still lies in the shade: in the sun its dark windows drift by as seven flashes a second.
+            shot('rise', 16, '9-0', first-37, 9.5, 8.2, 50, sky=sky('summer', 'clear', hour=[[0, 5]], air=2.5), warm=3, shade=dict(at=[*rail('9-0', first+130)], half=330),
                  cam=dict(**WORLD, eye=fall, look=[[0, *rail('9-0', first+75, 0, 0)], [5, *rail('9-0', first+40, 0, 0)], [8, *rail('9-0', first+20, 0, 2)], [12, *rail('9-0', first+6, 0, 2.6)], [16, *rail('9-0', first+28, -.6, 2)]])),
         ]),
         (5, 'Everything that moves', [
@@ -210,8 +211,8 @@ def board():
         ]),
         (19, 'Ticket?', [
             # Kauppatori. The landing comes with the tenth beat of the music, and the fine with the hit on the twelfth.
-            kit.gag('ticket', 'tram', 13, [['asking', 3], ['searching', 1], ['windup', 2, .8], ['stunt', 4], ['after', 2, 1.715], ['after', 2]], key='2-1', hour=13, season='winter', weather='clear',
-                    throw=dict(kind='snow', far=22, toward=[325, -20], up=4.2, fov=48)),
+            kit.gag('ticket', 'tram', 13, [['asking', 3], ['searching', 1], ['windup', 2, .8], ['stunt', 4], ['after', 2, 1.715], ['after', 2]], key='2-1', hour=13, season='winter', weather='clouds',
+                    throw=dict(kind='snow', far=22, toward=[325, -20], up=4.2, fov=42, still=True)),
             station('kaitaa', 2, 'Kaitaa', [[0, 24, -8, 4], [2, 23, -8, 4.1]], [[0, -16, -5, 5.7], [2, -18, -4.8, 5.8]], hide=['water']),
         ]),
         (23, 'Stations and stops', [
