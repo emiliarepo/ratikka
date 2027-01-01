@@ -44,7 +44,7 @@ CUT = [
 # In the side windows of this cab the sunlit crowns pass as 4.5 flashes a second.
 # In front of the tram in the storm the deep snow ends in a straight step, a fault of the game, and it stays below the picture.
 # At the first stop the blank back of a round sign stays outside on the left, in the storm the burnt-out white houses, and at 23:59 somebody who stood too near.
-CLOSER = {'hit-puistola-5': (.75, 0, .148), '1a': (.66, .315, .24), '3a': (.74, .26, .06), '7m-hush': (.6, .12, .01), '5b-2': (.78125, .109, .157), '6c-3': (.66, .3, 0)}
+CLOSER = {'hit-puistola-5': (.75, 0, .125), '1a': (.66, .315, .24), '3a': (.74, .26, .06), '7m-hush': (.6, .12, .01), '5b-2': (.78125, .109, .157), '6c-3': (.66, .3, 0)}
 
 # Full films that are longer than their place: the second where the clean part begins. Before this one a trunk stands in front of the sun, after it comes a railing. In the great hall the light settles first.
 LATER = {'f-glide-hall-4': 2.7, 'f-glide-hall-3': 1.35, 'f-6f-2': 25/60}
