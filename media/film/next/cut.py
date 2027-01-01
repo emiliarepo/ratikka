@@ -39,6 +39,10 @@ CUT = [
     (6496, 'end', 0),
 ]
 
+# Shots that are shown closer than they were filmed: share of the width, and where it begins from the left and from the top.
+# In the side windows of this cab the sunlit crowns pass as 4.5 flashes a second.
+CLOSER = {'5b-2': (.78125, .109, .157)}
+
 # Plain words on one cut: a mode of travel, or the station. The dead stop, the countdown and midnight have none.
 WORDS = {448: 'Tram', 560: 'Tram', 672: 'Light rail', 784: 'Light rail', 896: 'Metro', 1008: 'Metro', 1120: 'Commuter train', 1232: 'Commuter train',
          1344: 'City bike', 1456: 'City bike', 1568: 'On foot', 1680: 'On foot', 2688: 'Helsinki Central', 3024: 'Helsingin yliopisto', 3136: 'Helsingin yliopisto',
@@ -114,6 +118,9 @@ def cut(cards):
         count, held = to-at, next((h for h in HOLDS if at <= h[0] < to), None)
         found = find(name, args.folders)
         i, size = len(graph), f'scale={args.wide}:{high}:flags=lanczos,setsar=1,format=yuv420p'
+        near = next((v for k, v in CLOSER.items() if found and found.stem in (k, 'f-'+k)), None)
+        if near:
+            size = 'crop=iw*{0}:ih*{0}:iw*{1}:ih*{2},'.format(*near)+size
         words = caption(WORDS[at], args.wide, high) if at in WORDS else None
         if not found or found.suffix == '.jpg':
             if not found and name != 'end':
