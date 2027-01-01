@@ -60,3 +60,18 @@ test('how far the shoulder of a tram turns within a pixel comes from its shape a
   assert.ok(pairs.length>1&&!pairs.some(snaps))
 })
 interface Walked{traverse(look:(part:object)=>void):void;value?:unknown;method?:string}
+
+// One point of a wall seen at a slant stood for ten metres of it. Its windows and the edges of its shade made white blocks, in other places in each picture.
+test('a ray of a mirror takes the sun of all the wall that it stands for',async()=>{
+  const {streetMet}=await import('../web/render/rainlight/met.js'),none=vec3(0)
+  const shader=shaderOf(()=>streetMet(positionWorld,away,positionWorld,away,positionWorld,none).rgb)
+  assert.ok((shader.match(/textureSampleCompare/g)??[]).length>=8)
+})
+
+// In a low sun the paint gave back up to twice the light of the wall that it mirrored, and the side of a tram turned white.
+test('lacquer brightens lamps by night and nothing while the sun is up',async()=>{
+  const {DUSK,vivid}=await import('../web/vehicles/artic/polish.js')
+  // Trams count nine tenths of the night as dark. At the hour of the lowest sun in the films the night is .106.
+  assert.ok(DUSK[0]>.91*.106*1.5&&DUSK[1]<.91)
+  assert.match(shaderOf(()=>vivid(vec3(1.6),float(.1))),/smoothstep\( 0?\.2\d*, 0?\.[78]\d*, /)
+})

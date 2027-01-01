@@ -1,5 +1,6 @@
 import {Color,DepthTexture,FloatType,NearestFilter,Sphere,UnsignedIntType,Vector3,type BufferGeometry,type Material,type Object3D,type PerspectiveCamera,type Scene} from 'three'
-import {Fn,If,screenCoordinate,select,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,dot,screenCoordinate,select,step,vec2,vec3,vec4} from 'three/tsl'
+import type {Node} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
 import {WAY,mirrorsStreet} from '../gpu/marks.js'
 import {matrix,pair,triple} from '../gpu/nodes.js'
@@ -19,12 +20,18 @@ export function createWalk(display:Display,scene:Scene){
   Object.assign(notes.texture.userData,{marks:2,surface:WAY})
   notes.texture.name='Rays of mirrors'
   const found=passPicture({minFilter:NearestFilter,magFilter:NearestFilter})
-  const world=matrix(),eye=triple(),frustum=pair(),middle=pair(),{size}=walked,note=pick(pictureNode(notes.texture),place,size)
+  const world=matrix(),eye=triple(),frustum=pair(),middle=pair(),{size}=walked,noteAt=(at:Node<'vec2'>)=>wayOf(pick(pictureNode(notes.texture),at,size).rgb.toVar())
+  const aheadOf=(at:Node<'vec2'>)=>world.mul(vec4(vec3(at.mul(2).sub(1).add(middle).mul(frustum),-1),0)).xyz.normalize()
   const walk=new Pass('Mirrors, walked',Fn(()=>{
-    const out=vec4(0).toVar(),way=wayOf(note.rgb.toVar())
+    const out=vec4(0).toVar(),way=noteAt(place)
     If(way.far.greaterThan(-.5),()=>{
-      const ahead=world.mul(vec4(vec3(place.mul(2).sub(1).add(middle).mul(frustum),-1),0)).xyz.normalize().toVar(),away=way.away.normalize().toVar()
-      const met=streetMet(eye.add(ahead.mul(way.far)).add(away.mul(LEAVE)).toVar(),away).toVar()
+      const away=way.away.normalize().toVar(),from=(at:Node<'vec2'>,far:Node<'float'>)=>eye.add(aheadOf(at).mul(far)).toVar()
+      /** The ray of a texel beside this one, where that lies on the same surface. */
+      const beside=(x:number,y:number)=>{
+        const at=place.add(vec2(x,y).div(size)).toVar(),{away:r,far}=noteAt(at)
+        return [from(at,far),r.mul(step(abs(far.sub(way.far)),way.far.mul(.05).add(.2)).mul(step(.95,dot(r,away)))).toVar()] as const
+      }
+      const met=streetMet(from(place,way.far).add(away.mul(LEAVE)).toVar(),away,...beside(1,0),...beside(0,1)).toVar()
       // The metres count from the surface, and those of a crown below zero.
       out.assign(vec4(met.rgb,met.w.add(select(met.w.greaterThan(0),LEAVE,select(met.w.lessThan(0),-LEAVE,0)))))
     })

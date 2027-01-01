@@ -30,11 +30,15 @@ export const apart = told('apart', 0);
 /** 1 where the body points along -z, and -1 where it is turned. */
 export const heading = told('heading', 1);
 
+/** How dark it is when lamps begin to outshine the picture, and when they do so in full. With the sun on the horizon it is a tenth. */
+export const DUSK = [0.2, 0.8] as const;
+
 /** A picture holds a lamp or a lit window hardly brighter than white, and in the street it is a hundred times as bright as paint.
- * Lacquer gives back a twentieth of that, so it needs the light that the picture lost. */
+ * Lacquer gives back a twentieth of that, so it needs the light that the picture lost. By day the picture holds all there is, and a wall in the sun must
+ * not stand brighter in the paint than in the street. */
 export const vivid = (light: V3, dark: F) => {
   const over = max(light.x, max(light.y, light.z)).sub(0.3).max(0).toVar();
-  return light.mul(over.mul(mix(1.1, 7, dark)).min(9).add(1));
+  return light.mul(over.mul(smoothstep(...DUSK, dark).mul(6.5)).min(9).add(1));
 };
 
 interface Coat {

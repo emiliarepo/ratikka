@@ -33,7 +33,8 @@ export const wayOf=(note:V3)=>({
 
 /** What stands along `r` as its ray found it before the city was drawn, spread over `wide` metres for each metre on the way. Alpha is how far that is
  * known. A point of the picture has the answer of a texel beside it that belongs to the same surface. Where two texels met different things it takes
- * one of them, as nothing stands in between. */
+ * the way to one of them, as nothing stands in between, and blends their light. Along a front seen at a slant no two are equally far, and with the light of
+ * one alone each texel stood there as a block. */
 export const walkedAt=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
   const out=vec4(0).toVar(),far=distance(cameraPosition,p).toVar()
   If(walked.live.greaterThan(0).and(far.lessThan(NEARBY)),()=>{
@@ -54,17 +55,18 @@ export const walkedAt=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
       })
     }
     If(least.lessThan(1),()=>{
-      const sum=vec4(0).toVar(),total=float(0).toVar()
+      const sum=float(0).toVar(),total=float(0).toVar(),blend=vec4(0).toVar()
       for(const {met,near,off} of texels){
-        const same=step(off,1).mul(step(abs(met.w.sub(best.w)),abs(best.w).mul(.04).add(.1))).mul(near.add(1e-3)).toVar()
-        sum.addAssign(met.mul(same))
+        const own=step(off,1).mul(near.add(1e-3)).toVar(),same=own.mul(step(abs(met.w.sub(best.w)),abs(best.w).mul(.04).add(.1))).toVar()
+        sum.addAssign(met.w.mul(same))
         total.addAssign(same)
+        blend.addAssign(vec4(met.rgb,1).mul(own))
       }
-      const met=sum.div(total.max(1e-4)).toVar(),metres=abs(met.w).toVar(),light=met.rgb.toVar()
+      const way=sum.div(total.max(1e-4)).toVar(),metres=abs(way).toVar(),light=blend.rgb.div(blend.w.max(1e-4)).toVar()
       // A passing tram has its whole look from the ray, since the views are some pictures old.
       If(metres.greaterThan(.05),()=>{
         const q=p.add(r.mul(metres)).toVar(),away=length(q.sub(aroundEye)).toVar(),view=viewOf(q).toVar(),nearness=smooth(map,view.xy).a.toVar()
-        const loose=select(met.w.lessThan(0),CROWN,ALIKE).add(away.mul(.01)).toVar(),off=abs(away.sub(away.div(view.z.mul(nearness).max(1e-4))))
+        const loose=select(way.lessThan(0),CROWN,ALIKE).add(away.mul(.01)).toVar(),off=abs(away.sub(away.div(view.z.mul(nearness).max(1e-4))))
         // Past the last triangles stand houses that the views show, and above them the sky. A view that shows something nearer there looks at another place.
         // Where houses are still on their way to the triangles, the sky behind them is only a guess, and what the views show there counts.
         const seen=select(metres.greaterThan(LONGEST*.99),smoothstep(walked.whole.reciprocal().mul(.8),walked.whole.reciprocal().mul(1.4),nearness).oneMinus().mul(smoothstep(.2,.3,r.y).oneMinus()),smoothstep(loose,loose.mul(2),off).oneMinus()).toVar()
