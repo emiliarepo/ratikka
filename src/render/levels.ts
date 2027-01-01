@@ -98,6 +98,9 @@ export const driverReach=()=>initialLevel.deep?10:0
 export const shadowGrain=limitedMemory?.075:0
 /** Ultra only. Metres and texels across the close shadow shared by people. */
 export const portraitSun={width:3.2,size:1792}
+/** Street portraits on Ultra. Height as a fraction of the view, people
+ * across the street, and the spacing of points in the coarse shadow. */
+export const streetPortrait={height:.16,count:8,grain:.045}
 export const liveTitle=!limitedMemory
 /** From high above, the houses of the skyline stand at least this far out. They cost a phone about 15 MB more for a minute. */
 export const overlooked=(tiles:Level['tiles']):Level['tiles']=>({...tiles,coarse:Math.max(tiles.coarse,1300)})

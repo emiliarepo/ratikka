@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,InstancedMesh,Matrix4,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
+import {Box3,InstancedMesh,Matrix4,Mesh,PerspectiveCamera,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
 import {playerId} from '../web/town/ground/solids.js'
 import {shopping} from '../web/life/people/errands.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
@@ -273,6 +273,55 @@ test('a crowd takes a few draws, and nobody is drawn twice while the detail chan
   assert.equal(life.group.children.length,0)
 })
 
+test('street portraits follow the lens on Ultra and give each dot to just one body',()=>{
+  const previous=levels.indexOf(initialLevel),camera=new PerspectiveCamera(47,1.6,.1,100)
+  camera.position.set(0,1.57,6.48)
+  camera.updateMatrixWorld()
+  const people=Array.from({length:12},(_,i)=>person(i+140,{x:(i-5.5)*.57}))
+  people.push(person(999,{z:8}),person(998,{x:10,z:1}))
+  function scene(level:number,small:boolean){
+    startGraphics(level)
+    setSmallCrowd(small)
+    const life=createLife()
+    const draw=(fov:number,frames=32)=>{
+      camera.fov=fov
+      camera.updateProjectionMatrix()
+      for(let i=0;i<frames;i++)life.update({time:10,eye:camera.position,camera,people})
+      const rows=new Map<number,{close:boolean;fade:number;x:number;z:number}>()
+      for(const mesh of bodies(life.group)){
+        const {position,skin}=mesh.geometry.attributes
+        const {data,width}=(mesh.userData.pose as {value:DataTexture}).value.image as {data:Float32Array;width:number}
+        for(const v of used(mesh)){
+          const row=skin.getW(v),i=row*width*4
+          if(data[i+3]&&!rows.has(row))rows.set(row,{close:position.count%rooms[2].vertices===0,fade:data[i+7],x:data[i],z:data[i+2]})
+        }
+      }
+      return [...rows.values()]
+    }
+    try{
+      // High and compact crowds keep their distance rule, so only
+      // the person just behind the camera gets a close body on them.
+      const street=level===5&&!small
+      const wide=draw(112)
+      assert.deepEqual(wide.filter(p=>p.close).map(p=>p.z),street?[]:[8])
+      if(street){
+        const handover=draw(47,1).filter(p=>p.fade<1)
+        assert.equal(handover.length,2)
+        assert.equal(handover[0].x,handover[1].x)
+        assert.equal(handover[0].fade,-handover[1].fade)
+        assert.notEqual(handover[0].close,handover[1].close)
+      }
+      const narrow=draw(47)
+      assert.equal(narrow.length,people.length)
+      assert.equal(narrow.filter(p=>p.close).length,street?8:1)
+      assert.ok(narrow.every(p=>!p.close||(street?p.z===0&&p.x<5:p.z===8)))
+      assert.deepEqual(draw(112).filter(p=>p.close).map(p=>p.z),street?[]:[8])
+    }finally{life.dispose()}
+  }
+  try{scene(5,false);scene(4,false);scene(5,true)}
+  finally{setSmallCrowd(false);startGraphics(previous)}
+})
+
 test('the first rack drawn in follow view already carries the yellow panel',()=>{
   const life=createLife()
   try{
@@ -537,6 +586,33 @@ test('a commuter lowers the umbrella beside the leg under a roof and keeps the t
       }else assert.ok(props.max.y>1.8&&props.max.x-props.min.x>.95)
     }
   }finally{life.dispose();startGraphics(previous)}
+})
+
+test('a passenger who arrived in the rain lowers the hood and keeps the coat',()=>{
+  const level=levels.indexOf(initialLevel)
+  startGraphics(5)
+  const life=createLife(),people=[person(3,{watch:{x:10,y:2,z:0}})]
+  function shell(time:number,rain:boolean){
+    life.update({time,rain,season:'summer',people,eye:{x:0,y:1.55,z:2}})
+    let hood=0,coat=0
+    for(const mesh of bodies(life.group)){
+      const {position,color}=mesh.geometry.attributes
+      for(const v of used(mesh))if(color.array[v*4+3]===stuffs.shell){
+        if(position.getY(v)>1.58*UNIT)hood++
+        else if(position.getY(v)<1.2*UNIT)coat++
+      }
+    }
+    return {hood,coat}
+  }
+  try{
+    const wet=shell(390,true)
+    assert.ok(wet.hood&&wet.coat)
+    assert.deepEqual(shell(400,false),wet)
+    assert.deepEqual(shell(460,false),{hood:0,coat:wet.coat})
+    assert.deepEqual(shell(461,false),{hood:0,coat:wet.coat})
+    shell(500,true)
+    assert.deepEqual(shell(510,true),wet)
+  }finally{life.dispose();startGraphics(level)}
 })
 
 test('people open an umbrella when it starts to rain, in the hand that holds it, and keep their clothes',()=>{

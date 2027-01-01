@@ -2916,6 +2916,27 @@ test('a winter tap lifts one boot twice and keeps the supporting boot on the gro
   }
 })
 
+test('the edges of knitted bands change dye without a crease in the chest',()=>{
+  for(const id of [144,390]){
+    const look=lookOf(id,'summer',{proportions:true})
+    assert.equal(look.trim,'bands')
+    for(const {position,normal,color,vertices} of [buildFigure(look,1),sculpt(model,look)!]){
+      const seen=new Map<string,number>(),edges=new Set<number>()
+      for(let i=0;i<vertices*4;i+=4){
+        if(Math.abs(position[i])>.08*UNIT||position[i+2]>-.06*UNIT||position[i+1]<1.08*UNIT||position[i+1]>1.35*UNIT)continue
+        const key=position.slice(i,i+3).join()
+        const j=seen.get(key)
+        if(j!==undefined&&Math.abs(color[i]-color[j])>25){
+          assert.deepEqual(normal.slice(i,i+3),normal.slice(j,j+3))
+          edges.add(Math.round(position[i+1]/UNIT*20))
+        }
+        seen.set(key,i)
+      }
+      assert.ok(edges.size>=2,`both edges of the stripe on ${id}`)
+    }
+  }
+})
+
 test('dyed panels and worn knees reuse the same vertices at both distances',()=>{
   const sample=lookOf(164,'winter',{proportions:true})
   const plain={...sample,top:'puffer',bottom:'jeans',pattern:'plain',trim:undefined,wash:undefined} as const
