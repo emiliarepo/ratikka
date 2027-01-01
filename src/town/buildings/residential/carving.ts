@@ -202,7 +202,7 @@ export function* carved({materials,parts}:Model):Generator<undefined,Model,void>
       return to.shape()
     }))
   }
-  for(let i=0;i<BLOCKS;i++)for(const [name,kind,coarse] of [['block','plaster',.0032],['hewn','plaster',.011],['ashlar','granite',.0016]] as const){
+  for(let i=0;i<BLOCKS;i++)for(const [name,kind,coarse] of [['block','plaster',.0032],['hewn','plaster',.011],['ashlar','granite',.0034]] as const){
     make(`${name}-${i}`,to=>{block(to,kind,i*31+7,coarse,true)},to=>{block(to,kind,i*31+7,coarse,false)})
     yield
   }

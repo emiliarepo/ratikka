@@ -65,6 +65,13 @@ test('the lowest stones know that they stand in the dirt of the street, and no o
   for(const u of units.filter(stone))assert.ok(Math.abs(u.bay[0]-span(u)[2])<.01)
 })
 
+test('no sliver of a stone stays beside the phone of a door or a box',()=>{
+  for(let seed=1;seed<40;seed++){
+    const {units,span,wall}=front(seed%2?'classic':'functional',seed),all=units.filter(stone).map(span),door=wall.openings.find(o=>o.door)
+    if(door)for(const [l,r,y] of all)if(y<door.bottom+1.56&&y>door.bottom+.9&&l>door.right&&l<door.right+.7)assert.ok(r-l>.3,`${seed}: a stone of ${r-l} m`)
+  }
+})
+
 test('a front on the next tile lies on the ground of that tile, and waits until it is there',()=>{
   const [x,z]=[0,0],b={id:'edge',kind:'functional',facade:'plaster',year:1930,seed:3,floors:5,base:0,top:19,mesh:true,tri:new Int16Array([...quad([-X,0,9800],[X,0,9800],[X,TOP,9800],[-X,TOP,9800]),
     ...quad([X,0,8800],[-X,0,8800],[-X,TOP,8800],[X,TOP,8800]),...quad([X,0,9800],[X,0,8800],[X,TOP,8800],[X,TOP,9800]),...quad([-X,0,8800],[-X,0,9800],[-X,TOP,9800],[-X,TOP,8800])]),
