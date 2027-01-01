@@ -67,6 +67,8 @@ export function lampPool(more:V3,grid:boolean){
 const FEW=[.45,.18] as const
 export const underLamp=(more:V3,light:V3)=>initialLevel.compact?more:
   mix(more,light.mul(more.r.add(more.g).add(more.b)).div(max(light.r.add(light.g).add(light.b),.00001)),smoothstep(FEW[0],FEW[1],light.b.div(max(light.r,.00001))))
+/** The light of a lamp below which nobody sees it. White paper under it stays darker than the darkest step that a screen shows by night. */
+const FAINT=.0008
 /** Metres, squared, within which the light of a window on the ground hardly fades. */
 const NEARBY=8
 /** A window that does not tell its size. */
@@ -490,12 +492,13 @@ export class Lamplight implements ShopList {
             const met=dot(normalView,lightDirection).toVar(),level=initialLevel.passes>1&&!seesThrough?(loose?lumps(dot(normalWorldGeometry,l)):dot(normalWorldGeometry,l)).toVar():null,car=ofCar(reach)
             // The small slopes of snow that lean away from a car are lit by those beside them.
             If(bool(seesThrough).or(met.greaterThan(lightingModel?.lampEdge??0)).or(level?level.greaterThan(0).and(car):bool(false)),()=>{
-              const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
+              const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar(),beam=float(0).toVar()
               If(light.w.greaterThan(0),()=>{
                 const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(4+WINDOW),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
-                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),beamOf(l,light.w,reach,delta.y).mul(select(car,taken(max(met,0)),1))))
+                beam.assign(beamOf(l,light.w,reach,delta.y))
+                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),beam.mul(select(car,taken(max(met,0)),1))))
                 // Much of the light that grazes a wet street stays on the water and runs on.
                 if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(select(ofCar(reach),FILMED[1],FILMED[0])).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
@@ -510,21 +513,25 @@ export class Lamplight implements ShopList {
                   gloss.assign(glossOf(l.y,d,left,reach))
                 }
               })
-              const oldShine=shine.toVar(),oldSum=initialLevel.compact?null:sum.toVar()
-              lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
-              if(oldSum&&level)If(car,()=>{
-                const over=(loose?float(LOOSE):scattered(diffuseColor.rgb)).toVar()
-                const whole=diffuseColor.rgb.mul(light.rgb).mul(left.mul(left).mul(beamOf(l,light.w,reach,delta.y)).mul(taken(max(level,0))).mul(max(level,0)).div(d.add(near)).mul(over.mul(HELD-1).add(1)).mul(POWER/Math.PI))
-                sum.assign(oldSum.add(mix(sum.sub(oldSum),whole,over)))
-              })
-              if(oldSum)sum.assign(oldSum.add(underLamp(sum.sub(oldSum).toVar(),light.rgb)))
-              if(gloss)shine.assign(mix(oldShine,shine,gloss))
-              // Dipped beams meet wet stone at grazing incidence. A point
-              // source would leave an unbounded white patch on polished slabs.
-              If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
-                const glint=shine.sub(oldShine).mul(select(ofCar(reach),GLINT,1)).toVar()
-                shine.assign(oldShine.add(glint.div(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))))
-              })
+              const strength=left.mul(left).mul(shape).div(d.add(near)).mul(POWER).toVar(),add=()=>{
+                const oldShine=shine.toVar(),oldSum=initialLevel.compact?null:sum.toVar()
+                lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(strength).toVar()})
+                if(oldSum&&level)If(car,()=>{
+                  const over=(loose?float(LOOSE):scattered(diffuseColor.rgb)).toVar()
+                  const whole=diffuseColor.rgb.mul(light.rgb).mul(left.mul(left).mul(beam).mul(taken(max(level,0))).mul(max(level,0)).div(d.add(near)).mul(over.mul(HELD-1).add(1)).mul(POWER/Math.PI))
+                  sum.assign(oldSum.add(mix(sum.sub(oldSum),whole,over)))
+                })
+                if(oldSum)sum.assign(oldSum.add(underLamp(sum.sub(oldSum).toVar(),light.rgb)))
+                if(gloss)shine.assign(mix(oldShine,shine,gloss))
+                // Dipped beams meet wet stone at grazing incidence. A point
+                // source would leave an unbounded white patch on polished slabs.
+                If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
+                  const glint=shine.sub(oldShine).mul(select(ofCar(reach),GLINT,1)).toVar()
+                  shine.assign(oldShine.add(glint.div(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))))
+                })
+              }
+              // To work out what a stone gives back costs far more than to see that hardly anything arrives: behind a car, above its beam, and at the rim of a lamp's reach.
+              if(initialLevel.compact)add();else If(strength.mul(max(light.r,max(light.g,light.b))).greaterThan(FAINT),add)
             })
           })
         }
@@ -544,33 +551,33 @@ export class Lamplight implements ShopList {
                 const parts=pane.w.mod(16),way=lampWay(delta,pane.y,behind(parts)).toVar(),facing=turned(normalWorld,front).toVar()
                 // Leaves glow on both sides.
                 If(left.x.greaterThan(0).and(wanted).and(bool(seesThrough).or(facesWindow(delta,facing,way,pane.x))),()=>{
-                  const shades=floor(pane.w.div(16)).toVar(),first=int(floor(shades.div(32))).add(UPRIGHT*WIDE).toVar(),free=float(1).toVar()
-                  Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
-                    const one=this.at(first.add(i)).toVar()
-                    free.mulAssign(spared(way,turned(one.xyz.sub(p),front),floor(one.w).div(16),fract(one.w)))
-                  })
-                  const open=float(1).toVar(),{count,block}=this.blocks(pane.w)
-                  Loop(count,({i}:{i:Node<'int'>})=>{
-                    const {box,own}=block(i)
-                    open.mulAssign(past(p.sub(box.xyz),from,vec3(front.y,0,front.x.negate()).mul(pane.x),pane.x,box.w,own))
-                  })
-                  // Somebody before a shop hides only a small part of the long glass.
-                  const around=mix(1,free,select(shop,.35,.85)).toVar()
-                  const lit=(n:V3)=>{
-                    const whole=seen(delta,n,pane.x,pane.y).mul(around).mul(FACE).mul(left.x).mul(own).toVar()
-                    // Those of a shop have gone a few metres from the glass, and most places are further away.
-                    If(left.y.greaterThan(0),()=>{whole.addAssign(thrown(delta,n,way,pane.x,pane.y,parts).mul(free).mul(left.y))})
-                    return whole
-                  }
-                  const part=lit(facing).toVar()
-                  if(seesThrough)part.assign(max(part,lit(facing.negate())))
-                  // An awning and the edge above the glass keep the light off the houses opposite.
-                  // The frame around the glass shades what lies right beside it.
-                  sum.addAssign(body().mul(light.rgb).mul(pane.z.mul(open).mul(part).mul(shaded(delta,gap)).div(Math.PI)))
-                  // A lit front is wide enough to show in dry setts and slabs, stone by stone. In rain the film has its own mirror.
-                  if(shows)If(pane.x.greaterThan(1).and(shows.greaterThan(0)),()=>{
-                    const view=turned(normalize3(cameraPosition.sub(p)),front).toVar()
-                    shine.addAssign(light.rgb.mul(pane.z.mul(open).mul(around).mul(left.x).mul(shows).mul(framed(delta,gap)).mul(gleam(delta,facing,view,pane.x,pane.y,roughness)).mul(FACE*GLEAM/Math.PI)))
+                  // The light of the glass as a whole, and that of the lamps behind it, which ends a few metres from a shop.
+                  const face=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(FACE).mul(left.x).mul(own),bulbs=(n:V3)=>thrown(delta,n,way,pane.x,pane.y,parts).mul(left.y)
+                  const both=(of:(n:V3)=>F)=>seesThrough?max(of(facing),of(facing.negate())):of(facing),whole=both(face).toVar(),cast=float(0).toVar()
+                  If(left.y.greaterThan(0),()=>{cast.assign(both(bulbs))})
+                  const glossy=shows?pane.x.greaterThan(1).and(shows.greaterThan(0)).toVar():bool(false)
+                  // What stands before the window takes longest, so first see whether enough of its light comes this far.
+                  If(glossy.or(whole.add(cast).mul(pane.z).mul(max(light.r,max(light.g,light.b))).greaterThan(FAINT)),()=>{
+                    const shades=floor(pane.w.div(16)).toVar(),first=int(floor(shades.div(32))).add(UPRIGHT*WIDE).toVar(),free=float(1).toVar()
+                    Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
+                      const one=this.at(first.add(i)).toVar()
+                      free.mulAssign(spared(way,turned(one.xyz.sub(p),front),floor(one.w).div(16),fract(one.w)))
+                    })
+                    const open=float(1).toVar(),{count,block}=this.blocks(pane.w)
+                    Loop(count,({i}:{i:Node<'int'>})=>{
+                      const {box,own}=block(i)
+                      open.mulAssign(past(p.sub(box.xyz),from,vec3(front.y,0,front.x.negate()).mul(pane.x),pane.x,box.w,own))
+                    })
+                    // Somebody before a shop hides only a small part of the long glass.
+                    const around=mix(1,free,select(shop,.35,.85)).toVar()
+                    // An awning and the edge above the glass keep the light off the houses opposite.
+                    // The frame around the glass shades what lies right beside it.
+                    sum.addAssign(body().mul(light.rgb).mul(pane.z.mul(open).mul(whole.mul(around).add(cast.mul(free))).mul(shaded(delta,gap)).div(Math.PI)))
+                    // A lit front is wide enough to show in dry setts and slabs, stone by stone. In rain the film has its own mirror.
+                    if(shows)If(glossy,()=>{
+                      const view=turned(normalize3(cameraPosition.sub(p)),front).toVar()
+                      shine.addAssign(light.rgb.mul(pane.z.mul(open).mul(around).mul(left.x).mul(shows).mul(framed(delta,gap)).mul(gleam(delta,facing,view,pane.x,pane.y,roughness)).mul(FACE*GLEAM/Math.PI)))
+                    })
                   })
                 })
               })
@@ -646,6 +653,8 @@ export class Lamplight implements ShopList {
 }
 /** From where to where the light of a lamp fades behind the roof of a car, as shares of the way over it. */
 const SOFT=[.55,1.35] as const
+/** How far from the line of a lamp nothing of it is left, as a power of e. */
+const BESIDE_IT=13
 /** How much less wet stone spreads a lamp to the sides than towards the eye. */
 const NARROW=4
 /** How many times as much light of a street lamp a crown gets as of any other. */
@@ -673,12 +682,16 @@ export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2
     const tilt=half.xz.div(max(half.y,.05)),slope=(calm?tilt.sub(calm.lean):tilt).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()
     // In photographs each lamp stands alone in a wet road, with dark stone on both sides. Even all around, those of a crossing ran into one golden sheet.
     const across=slope.x.mul(flatWay.y).sub(slope.y.mul(flatWay.x)),spread=calm?dot(slope,slope).add(across.mul(across).mul(NARROW)):dot(slope,slope)
-    const share=exp(spread.div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
-    const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
-    // The road lies below the edge of a dipped beam, so its light reaches the eye by way of the stone even where the lamp itself does not dazzle. Beside the beam it
-    // fades to nothing, before the lamp leaves the list of this direction. The lamp map of phones knows no beam.
-    const beam=light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),way=initialLevel.passes<2?float(.07):beamOf(l,light.w,floor(place.w).div(16),delta.y,true).mul(DIPPED)
-    sum.addAssign(light.rgb.mul(select(beam,way,1).mul(fract(place.w).div(.9)).mul(calm?mix(1,smoothstep(SOFT[0],SOFT[1],delta.y.div(length(delta.xz)).div(calm.behind.x.max(.001))).mul(calm.behind.z),smoothstep(1,2.5,d.sqrt().sub(calm.behind.y))):1)).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
+    const away=spread.div(square).toVar(),draw=()=>{
+      const share=exp(away.negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
+      const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
+      // The road lies below the edge of a dipped beam, so its light reaches the eye by way of the stone even where the lamp itself does not dazzle. Beside the beam it
+      // fades to nothing, before the lamp leaves the list of this direction. The lamp map of phones knows no beam.
+      const beam=light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),way=initialLevel.passes<2?float(.07):beamOf(l,light.w,floor(place.w).div(16),delta.y,true).mul(DIPPED)
+      sum.addAssign(light.rgb.mul(select(beam,way,1).mul(fract(place.w).div(.9)).mul(calm?mix(1,smoothstep(SOFT[0],SOFT[1],delta.y.div(length(delta.xz)).div(calm.behind.x.max(.001))).mul(calm.behind.z),smoothstep(1,2.5,d.sqrt().sub(calm.behind.y))):1)).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
+    }
+    // A line is narrow, and most places lie beside all but one or two of them.
+    if(initialLevel.compact)draw();else If(away.lessThan(BESIDE_IT).and(abs(aside).lessThan(1)),draw)
   })
   // Bright streaks keep their colour.
   const bright=sum.mul(flat).mul(grit).mul(calm?LINES:STREAK).toVar()
