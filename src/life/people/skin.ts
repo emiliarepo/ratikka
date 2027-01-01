@@ -9,11 +9,12 @@ import type {Shape} from '../../render/gpu/lit.js'
 import {portraitPage} from '../../render/people-sun.js'
 import {frustumOf} from '../../render/depth.js'
 import {itsWay,movesItself,strode,type Asking} from '../../render/optics/limbs.js'
+import {exposure} from '../../render/optics/photographer.js'
 import {speckle} from '../../render/optics/space.js'
 import {markHere,roaming,unlessTraced} from '../../render/optics/rooms.js'
 import {initialLevel,shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {ceilingLight,contact,FleshLight,strands} from './flesh.js'
+import {ceilingLight,contact,FleshLight,strands,workwear} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
 import {boneCount,streetBones,drape,portraitRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
@@ -92,8 +93,10 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
   const ceiling=initialLevel.deep&&cloth&&!smallCrowd()?materialEmissive.mul(ceilingLight(materialEmissive.g,normalWorldGeometry.y,cloth.flesh.skin,rest.y)):materialEmissive
   const made=Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:unlessTraced<'vec3'>(ceiling.add(lamps)).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},roaming(light)),{positionNode})
+  if(!cloth)return made
+  const lit=cloth.worn?vec4(workwear(output.rgb,ink,cloth.worn,exposure),output.a):output
   // A strand that covers part of a pixel fills as many of its samples.
-  return cloth?Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light),alphaToCoverage:true,outputNode:initialLevel.passes===3?markHere(output,cloth.cover):vec4(output.rgb,cloth.cover)}):made
+  return Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light),alphaToCoverage:true,outputNode:initialLevel.passes===3?markHere(lit,cloth.cover):vec4(lit.rgb,cloth.cover)})
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
