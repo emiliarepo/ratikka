@@ -148,7 +148,7 @@ test('what is far, small, hidden or bent by the card stays out, and the nearest 
   assert.ok(Math.hypot(first.pieces[0].places[12]-eye.x,first.pieces[0].places[14]-eye.z)<30)
 })
 
-test('an eye far below the street follows nothing of the town above, or the sun there would shine into its station',()=>{
+test('an eye far below the street follows nothing of the town above',()=>{
   const scene=town(),eye=new Vector3(0,-13,0),hall=new Mesh(new BoxGeometry(60,5,200),stone),shaft=new Mesh(new BoxGeometry(4,16,4),stone)
   hall.position.y=-12
   shaft.position.y=-6

@@ -39,7 +39,7 @@ function above(o:Mesh,lid:number){
 }
 interface Heap {name:string;pieces:Piece[];near:number}
 /** What stands around the eye as lumps for the workers, the nearest first. It goes on a little at a time. Far below the street, `lid` is its height: a ray that
- * finds a gap in the rock would bring the sun of the houses up there. */
+ * finds a gap in the rock has nothing to look for among the houses up there. */
 export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3,lid=Infinity):Work<Lump[]>{
   const heaps=new Map<string,Heap>(),grounds:{lump:Lump;near:number}[]=[]
   let seen=0
