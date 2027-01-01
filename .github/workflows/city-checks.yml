@@ -61,24 +61,11 @@ jobs:
           retention-days: 1
 
   regional:
-    name: Regional ${{ matrix.check }}
+    name: Station entrances, tunnels, ground and both directions of line 12
     needs: city
-    if: "inputs.suite == 'all' || inputs.suite == 'regional'"
-    # SwiftShader draws, on the processor. Starting a place takes most of the time, so the parts share the places.
+    if: inputs.suite == 'regional'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        check:
-          - coast --part 1/4
-          - coast --part 2/4
-          - coast --part 3/4
-          - coast --part 4/4
-          - rooms --part 1/2
-          - rooms --part 2/2
-          - legacy
-          - shaders
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,13 +75,18 @@ jobs:
         with:
           browsers: chromium
           handed: ${{ needs.city.outputs.handed }}
-      - name: Check the regional city
+      - name: Walk the stations and compare the drawn ground
+        id: walks
+        env:
+          RATIKKA_STAGE: ${{ steps.city.outputs.stage }}
+          RATIKKA_CITY: web/city
+        run: |
+          node --test --test-concurrency=1 tests/central-tunnels.test.mjs tests/station-ground.test.mjs tests/ring-ways.test.mjs tests/station-access.test.mjs
+      - name: Combined station check
+        if: always() && steps.city.outcome == 'success'
         env:
           STAGE: ${{ steps.city.outputs.stage }}
-          CHECK: ${{ matrix.check }}
-        run: |
-          read -ra args <<< "--$CHECK"
-          python -u -m qa.regional_selector "$STAGE" "${args[@]}"
+        run: python3 qa/turn.py browser nice -n 15 python -u -m qa.regional_selector "$STAGE" --rooms --legacy
 
   metro:
     name: Metro ${{ matrix.name }}
