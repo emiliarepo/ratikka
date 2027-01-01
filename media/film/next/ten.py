@@ -475,7 +475,7 @@ def final(name, start, beats, **more):
 FINAL = [
     final('1a', 1.2, 6), final('1d', 5.7, 6), final('1c', 0, 4),
     final('2e-tram', 4.1, 4), final('2f-tram', 2.9, 4), final('2a-rail', 3.2, 4), final('2c-rail', 1.5, 4), final('2b-metro', 0, 4), final('2b-train', 2.1, 4),
-    final('7c-hush', 0, 6),
+    final('7m-hush', 1, 6), final('7c-hush', 0, 6),
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4),
     final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
