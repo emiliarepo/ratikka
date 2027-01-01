@@ -2,7 +2,7 @@ import {Matrix4,Vector3} from 'three'
 import type {StreetPerson} from '../index.js'
 import type {Shoe} from '../../../core/gait.js'
 import {transform} from '../kit.js'
-import {reachArm} from '../arms.js'
+import {reachArm,restElbow} from '../arms.js'
 import {seed} from '../kit.js'
 import {angle} from '../../../core/route.js'
 import {initialLevel} from '../../../render/levels.js'
@@ -302,6 +302,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const levelLook=actor.driving||(fit||look.legs!==undefined)&&rest&&!bow
   const steady=levelLook?.018+.032*Math.cos(time+beat)+.28*chin-lean-.13*air.wet-.04*air.cold:free
   let nod=gaze?gaze[1]-(levelLook?lean:0):cycling?.32:texting?lerp(steady,(look.hat==='cap'?-.33:-.5)+.022*sway+2*phoneLift,calm):steady,turn=gaze?gaze[0]:texting?lerp(around,-.1*readingSide,calm):window
+  // Between looks out of the window, settle on the neighbour or
+  // follow the aisle. Leave the head free to follow a conversation.
+  if(quiet&&!heed){
+    const across=companion?-companion.side*.47:side*.39
+    turn=lerp(turn,across,(1-outside)*(.69+.26*other))
+  }
   let answering=actor.mate?talks:0
   if(chat){
     // Share a pause, then take turns speaking and nodding in reply.
@@ -345,7 +351,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // Follow the light with the eyes before the head catches up. A few
   // keep a straight face. Children tend to smile more broadly.
   const delight=fit&&watching&&a%9?watching*(.73+.27*own)*(.9+.1*Math.sin(time*1.6+beat)):0
-  transform(head,0,eyeY-.0021*lowered+.00068*delight,arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
+  // A 2 mm shift on the shallow eye disc is enough to follow the
+  // turn. Readers scan a much smaller arc across the page or screen.
+  const aim=fit&&rider&&!gaze&&!doze?
+    texting?-.085*readingSide:book?.09*Math.sin(time*2+beat):.23*Math.tanh(3*turn):undefined
+  const glanceAt=heed?.[3]??(aim===undefined?wander:aim+.26*wander)
+  transform(head,0,eyeY-.0021*lowered+.00068*delight,arcZ,0,(fit?.092:.17)*Math.sin(glanceAt),0,1,1,1,eyes)
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
@@ -381,6 +392,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const spreadArms=fit?(!pockets?.105:skirt?.065:0):0
   const deep=pockets&&walking&&!run&&hurry<.4&&(keep==='pockets'||(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?2:0)+(look.gloves===undefined?4*air.cold:0))
   const behind=keep==='back'&&!sitting&&!cycling&&!run&&!hurry&&!laden&&!aid&&!costume&&!robe&&!officer&&!actor.dog&&look.bag!=='backpack'&&look.bag!=='school'
+  // Choose once per rider. A bag or something to read takes precedence.
+  const empty=fit&&seated&&still&&!aid&&!texting&&!lap&&!look.cup
+  const ledge=byWall&&h>.91?actor.windowLedge:undefined
+  const restHands=empty?(b>>>7)%4:-1
   stance.phone=stance.stick=stance.umbrella=null
   for(const s of sides){
     const i=s<0?0:1,on=limbs[i],step=s*swing
@@ -458,7 +473,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const clearance=byWall&&s===side?0:broad
     const atEar=atStop&&calls&&s===-bias
     const cup=fit&&sitting&&look.cup&&s===1
-    let pocket=0,fold=0,onBag=false,holdSide=false
+    let pocket=0,fold=0,onBag=false,holdSide=false,cross=0
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
     if(book){
       goal=[s*.117*h,(hipY+.304+.008*sway)*h,-.325*h]
@@ -534,6 +549,23 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         palm=1.28;curl=.42
       }
       elbowOut=.16+.09*clearance;elbowBack-=.28*clearance
+    }else if(fit&&(restHands===0||restHands===1)){
+      // Forearms converge over the lap. Either the fingers meet in
+      // the middle or the dominant hand lies over the other one.
+      const stacked=restHands===1
+      cross=stacked?1.09:.89
+      const top=stacked&&s===bias
+      const depth=.204+.018*s*bias+.034*look.belly
+      bar.set(0,-depth,-fit.lap).applyMatrix4(thigh[i])
+      goal=[s*(stacked?.072:.124)*h,bar.y+(top?.064:.024)*h,-depth*h]
+      palm=stacked?1.49:1.04;curl=stacked?.25:.54;elbowOut=.24;elbowBack=-.17
+    }else if(restHands===2&&outer&&s===(byWall?-side:bias)){
+      bar.set(s*.139*look.girth,.054,-.082).applyMatrix4(torso)
+      goal=[bar.x-inset,bar.y,bar.z];palm=.27;curl=.83;elbowOut=.32;elbowBack=-.17;pocket=1
+    }else if(restHands===3&&ledge!==undefined&&s===side){
+      // Keep the sleeve inside the glass and turn the hand towards the chin.
+      restElbow(scaleOnly,torso,s,joint,.414-settle,h,gap-s*inset,ledge,upper[i],fore[i])
+      palm=.34;curl=.72
     }else if((sitting||lowering)&&fit){
       if(lowering)share=ease(lowering*1.6)
       // In the seat the thigh can slope down or up with the height of the
@@ -630,14 +662,14 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       }
     }
     if(goal){
-      if(byWall&&s===side)elbowOut=.025
+      if(byWall&&s===side)elbowOut=cross?.17:.025
       if(aid==='chair'&&actor.aboard){elbowOut=.02;elbowBack=1}
       if(share<1){
         const e=fore[i].elements
         const fx=-e[4]*.318+e[12]-inset,fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
         goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
-      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle,atEar||onBag?FORE:undefined)
+      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle,atEar||onBag||cross?FORE:undefined)
       if(curl>1){
         // The palm goes beside what it holds, so that the fingers can close around it.
         // Near full extension the wrist turns as the elbow opens.
@@ -658,8 +690,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       palm=s*Math.atan2(s*over(8),-s*over(0))
     }
     transform(fore[i],0,-FORE,0,-.95*pocket,s*palm,0,1,1,1,hand[i])
-    if(onBag){
-      const rest=transform(scaleOnly,0,0,0,0,holdSide?0:s*(.13+.23*other),0,1,1,1,relaxed[0])
+    if(onBag||cross){
+      const rest=transform(scaleOnly,0,0,0,0,holdSide?0:s*(cross||.13+.23*other),0,1,1,1,relaxed[0])
       transform(rest,0,0,0,holdSide?1.39:Math.PI/2,s*palm,0,1,1,1,relaxed[1])
       hand[i].copy(relaxed[1].copyPosition(hand[i]))
     }

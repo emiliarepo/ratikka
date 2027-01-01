@@ -24,7 +24,7 @@ import {HOLDS} from '../../render/water/field.js'
 import {begins,damped,firstDrops,shines} from '../../render/water/onset.js'
 import {real as realWater,waterAt} from '../../render/water/seen.js'
 import {settledAt} from '../../render/stir/settled.js'
-import {showing} from '../../render/rainlight/around.js'
+import {finelySeen,showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {ironAmong,carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
@@ -253,7 +253,7 @@ export function createGround(u:GroundUniforms){
     // Every patch goes white at a moment of its own. In winter all of them are.
     const turn=noise(p.mul(.9)).mul(.45).add(noise(p.mul(.11)).mul(.35)).add(noise(p.mul(7.3)).mul(.2)).mul(.7)
     look.cover.assign(smoothstep(turn,turn.add(.3),u.snow))
-    const reach=distance(cameraPosition,world).toVar()
+    const reach=finelySeen(distance(cameraPosition,world)).toVar()
     const rise=initialLevel.passes===3?steepness(world):float(0)
     // Only the tiles of mapped streets know how far it is to a kerb.
     const stones=initialLevel.passes===3&&kind==='edges'

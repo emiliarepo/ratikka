@@ -36,3 +36,17 @@ export function reachArm(base:Matrix4,torso:Matrix4,side:number,at:readonly [num
   aim(upper,from,elbow,size)
   aim(fore,elbow,goal,size)
 }
+
+/** Anchor the elbow to a window sill. Solve for its forward reach
+ * using the distance from the shoulder to the wall and the sill. */
+export function restElbow(base:Matrix4,torso:Matrix4,side:number,joint:number,shoulder:number,size:number,gap:number,sill:number,upper:Matrix4,fore:Matrix4){
+  const e=base.elements
+  right.set(e[0],e[1],e[2]).normalize()
+  from.set(side*joint,shoulder,0).applyMatrix4(torso)
+  elbow.set(side*(gap-.031)/size,sill/size+.043,0).applyMatrix4(base)
+  const reach=Math.sqrt(Math.max(0,(UPPER*size)**2-(elbow.x-from.x)**2-(elbow.y-from.y)**2))
+  elbow.z=from.z-reach
+  goal.set(-side*.55,.76,.32).transformDirection(base).add(elbow)
+  aim(upper,from,elbow,size)
+  aim(fore,elbow,goal,size)
+}

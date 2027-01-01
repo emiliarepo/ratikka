@@ -14,7 +14,7 @@ import {sandy,tremor} from '../vehicles/saloon/lived.js'
 import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
-import {firstPassenger,lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
+import {firstPassenger,lampLevel,lining,occupied,x54Ledge} from '../vehicles/saloon/layout.js'
 import {straight} from '../render/gpu/lit.js'
 import {LAMPS,LIT,passengersIn,sunOnPeople,underLamps} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
@@ -350,7 +350,8 @@ export class Fleet{
         body.updateWorldMatrix(true,false)
         section=seat.section
       }
-      tmp.set(seat.x,seat.floor??.38,seat.z).applyMatrix4(body.matrixWorld)
+      const floor=seat.floor??.38
+      tmp.set(seat.x,floor,seat.z).applyMatrix4(body.matrixWorld)
       // The transform also follows the grade of the track.
       const turn=seat.yaw??(seat.facing===1?0:Math.PI)
       const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
@@ -372,6 +373,7 @@ export class Fleet{
       const drowsy=resting&&id%3===0&&(!close||lining[tram.stock]-Math.abs(seat.x)<.4)
       const book=close&&!drowsy&&id%4===1
       people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',seat:initialLevel.deep&&tram.stock==='x54'?.48:undefined,windowSide,windowGap:lining[tram.stock]-Math.abs(seat.x),towel,beside,
+        windowLedge:tram.stock==='x54'?x54Ledge-floor:undefined,
         reads:resting&&!drowsy&&!book,drowsy,routine:book?'book':undefined,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }

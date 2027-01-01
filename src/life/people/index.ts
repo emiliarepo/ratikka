@@ -95,6 +95,8 @@ export interface StreetPerson extends MovingActor {
   windowSide?:number
   /** Metres to the inside of the wall from a window seat. */
   windowGap?:number
+  /** Height of a ledge wide enough for an elbow, above the passenger’s floor. */
+  windowLedge?:number
   /** Height of the seat in metres. */
   seat?:number
   /** Lowering onto a seat, from upright (0) to resting on the cushion (1). */
