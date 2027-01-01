@@ -7,6 +7,8 @@ import type {StationBatch} from './station-batch.js'
 
 /** Metres of low ceiling beyond the lifts. */
 export const PAST=3.6
+/** Distance from the stair axis to the upstand at either side of the low ceiling. */
+export const RIM=3.25
 /** The low ceiling around a way up. */
 const LOW=5.78,WALL=2.78,DOOR=1.5
 const steel=0xb4b8b8,granite=0x5f5a54
@@ -80,24 +82,26 @@ export function* kivistoLobby(m:StationBatch,panes:Batch,kit:RingKit<KivistoPrin
   const rise=p.street-p.y
   for(const [s,h,way] of [[-1,0,-1],[p.run+1.3,rise,1]] as const)for(const side of [-1,1]){
     const r=side*.86,up=side===-way
-    m.post(at(r,s,h),.075,1.12,0xb9bcbc,.075,12)
+    m.solid.whole(()=>{
+      for(const t of [.45,.9])m.solid.beam(at(r,s,h+t),at(r,s-way*.8,h+t),.035,.035,0xa7abab)
+      m.solid.post(at(r,s,h),.075,1.12,0xb9bcbc,.075,12)
+      m.solid.axis(p,r+side*.09,h+1.04,s,.05,.12,.09,0xb3261e)
+    })
     m.glow.axis(p,r,h+.96,s+way*.076,.07,.07,.012,up?0x3dff7a:0xff3a2c)
-    m.axis(p,r+side*.09,h+1.04,s,.05,.12,.09,0xb3261e)
-    for(const t of [.45,.9])m.beam(at(r,s,h+t),at(r,s-way*.8,h+t),.035,.035,0xa7abab)
-    m.post(at(side*2.5,s,h),.075,.95,0xb9bcbc,.075,12)
+    m.solid.post(at(side*2.5,s,h),.075,.95,0xb9bcbc,.075,12)
   }
 
   // The low ceiling, open over the stairs, with an edge up to the ceiling of the hall.
   const end=p.lift+PAST,start=-LOBBY-1.5,pale=toned(0xd5d2ca,1.7),edge=toned(0xd5d2ca,1.05)
   for(const side of [-1,1]){
     m.axis(p,side*2.96,LOW+.08,(start+end)/2,.62,.16,end-start,pale)
-    m.axis(p,side*3.25,LOW+.42,(start+end)/2,.06,.84,end-start,edge)
+    m.axis(p,side*RIM,LOW+.42,(start+end)/2,.06,.84,end-start,edge)
   }
   // Concrete fills the space beside the two lifts, up to the floor of the hall.
   for(const side of [-1,1])m.axis(p,side*2.85,(LOW+.17+rise)/2,p.lift,.7,rise-LOW-.17,2.62,0xa5a29b)
   m.axis(p,0,LOW+.08,(start-.1)/2,5.32,.16,-start-.1,pale)
   m.axis(p,0,LOW+.08,p.lift+(1.3+PAST)/2,5.32,.16,PAST-1.3,pale)
-  for(const s of [start,end])m.axis(p,0,LOW+.42,s,6.56,.84,.06,edge)
+  for(const s of [start,end])m.axis(p,0,LOW+.42,s,2*RIM+.06,.84,.06,edge)
   for(const s of [-LOBBY/2,p.lift+PAST-1])for(const r of [-1.2,1.2])m.glow.axis(p,r,LOW-.012,s,.34,.03,.34,0xfff6e4)
   m.lamp(at(0,-LOBBY/2,LOW-.3),9,45)
   m.lamp(at(0,p.lift+2.4,LOW-.3),9,45)
