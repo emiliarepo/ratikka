@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {float,vec3} from 'three/tsl'
-import {aureole,brightOf,comfortable,darkOf,metered,photo,sunVeil,veiled} from '../web/render/optics/photographer.js'
+import {aureole,brightOf,burntOf,comfortable,darkOf,metered,photo,shielded,sunVeil,veiled} from '../web/render/optics/photographer.js'
 import {valueOf} from './tsl-value.mjs'
 
 const colour=(node:Parameters<typeof valueOf>[0])=>valueOf(node) as number[],near=(a:number[],b:number[])=>a.every((v,i)=>Math.abs(v-b[i]!)<1e-6)
@@ -62,6 +62,24 @@ test('a street that drowns is opened, a view that glares is closed, and what lie
   // No step on the way out of a dark street.
   let last=by(.02,1)
   for(let mean=.02;mean<.6;mean*=1.1){const now=by(mean,1);assert.ok(now<=last+1e-6&&last/now<1.09,`${mean}: ${last} to ${now}`);last=now}
+})
+
+test('a square in the shade of a low sun is no black floor, and only there the eye opens further',()=>{
+  const by=(mean:number,low:number,closed=0)=>valueOf(comfortable(float(mean),float(closed),float(0),float(0),float(low)))[0]!
+  // What the eye made of the Senate Square at 21:54 in June, and of a street in its shade at noon.
+  assert.ok(by(.103,1)>1.4&&by(.103,1)<=1.6&&by(.03,1)<=1.9+1e-6,`${by(.103,1)}`)
+  assert.equal(by(.103,0),1)
+  assert.equal(by(.18,1),1,'a sunlit evening stays as it was')
+  let last=by(.103,0)
+  for(let low=0;low<=1;low+=.05){const now=by(.103,low);assert.ok(now>=last-1e-6&&now/last<1.05);last=now}
+})
+
+test('the eye closes for a church that burns in a low sun, and not for the sun itself',()=>{
+  /** `share` of the places show `white`, and the rest a street in the shade. */
+  const by=(white:number,share:number)=>valueOf(shielded(burntOf(float(white)).mul(share).add(burntOf(float(.1)).mul(1-share))))[0]!
+  assert.ok(by(3,.25)<.7&&by(3,.25)>=.6)
+  assert.equal(by(1.2,.25),1)
+  assert.equal(by(50,1/96),1)
 })
 
 test('the eye opens for a dim hallway and leaves a white tunnel alone',()=>{

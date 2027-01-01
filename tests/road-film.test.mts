@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {float} from 'three/tsl'
-import {closedFilm,skyPoints,slabFilm} from '../web/render/rainlight/road-film.js'
+import {closedFilm,closedMirror,openMirror,plainGrey,skyPoints,slabFilm} from '../web/render/rainlight/road-film.js'
 import {random} from '../web/core/random.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -60,4 +60,16 @@ test('the points of the sky are as bright on the mean at every distance, never w
       assert(alike<.2,`${far} m: a flake, ${alike}`)
     }
   }
+})
+
+test('the far road mirrors the houses, wheel paths stay clearer, and only the road near the feet is a neutral grey',()=>{
+  const edge=(metres:number)=>1-1.7/Math.hypot(1.7,metres),of=(rule:typeof openMirror,at:number)=>valueOf(rule(float(at)))[0]
+  for(const metres of [1,3,6,12,20,40]){
+    const open=of(openMirror,edge(metres)),closed=of(closedMirror,edge(metres))
+    assert(closed>open&&closed<1,`${metres} m: ${closed} closed, ${open} open`)
+  }
+  assert(of(openMirror,edge(12))>.3,'the houses show in the road from 12 m on')
+  assert(of(openMirror,0)<.02,'from above it is a dark road and no mirror')
+  const down=(metres:number)=>1.7/Math.hypot(1.7,metres)
+  assert(of(plainGrey,down(3))>.99&&of(plainGrey,down(20))<.01)
 })

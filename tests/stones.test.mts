@@ -10,7 +10,7 @@ const light=([r,g,b]:Colour)=>.2126*r+.7152*g+.0722*b,mix=(a:Colour,b:Colour,t:n
 test('granite is brown grey, and sand in a joint is no black line',()=>{
   for(const stone of [GREY,RED,YELLOW]){
     assert.ok(stone[0]>stone[1]&&stone[1]>stone[2],'the sky makes shade blue, not the stone')
-    assert.ok(light(stone)>.06&&light(stone)<.085)
+    assert.ok(light(stone)>.07&&light(stone)<.1)
   }
   assert.ok(light(mix(SAND,DIRT,.45))>.6*light(GREY))
 })

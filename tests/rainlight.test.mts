@@ -291,7 +291,10 @@ test('Ultra redraws a strip or two of one side of the street a frame, most often
 
 test('a lit shop lies on wet stone like a lamp at night, and on a rainy day only a lamp does',()=>{
   // `skyIn` in autumn rain at 13:00 and at 23:00.
-  const day=.71,night=.16,shop=1.2,lamp=6,over=(light:number,sky:number)=>[valueOf(outshines(float(light),float(sky)))].flat()[0]
+  const day=.71,night=.16,shop=1.2,lamp=6,over=(light:number,sky:number,sun=0)=>[valueOf(outshines(float(light),float(sky),float(sun)))].flat()[0]
   assert.equal(over(shop,day),0)
   assert.ok(over(shop,night)>.8&&over(lamp,day)>4)
+  // White stone in a sun twelve degrees up, and the sky of that hour.
+  assert.ok(over(.81,.4)>0)
+  assert.equal(over(.81,.4,1),0,'a road mirrors a church in the low sun as the wall that it is')
 })
