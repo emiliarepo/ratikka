@@ -3,7 +3,7 @@ import {seating} from '../saloon/portraits.js'
 import {letIn,type Opening as Light} from '../saloon/sunlight.js'
 import {dayIn,follows} from '../saloon/daylit.js'
 import type { Work } from '../../core/works.js';
-import { frontBogie, sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
+import { frontBogie, sectionLayout, x54Ledge, type Seat, type Row, type Opening } from '../saloon/layout.js';
 import type { CarSection } from './index.js';
 import type { Livery, Palette } from './livery.js';
 import * as THREE from 'three';
@@ -88,7 +88,7 @@ function leaf(b: Batch, out: Batch, s: number, z: number, w: number, low: boolea
 }
 const fine = !initialLevel.compact;
 /** The panel under a window from its foot over the round edge at the top to the glass. */
-const panel = [[1.073, 0.356], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, 1.1355], [1.117, 1.1355]];
+const panel = [[1.073, 0.356], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, x54Ledge], [1.117, x54Ledge]];
 /** Builds one section in steps. Gives its outside, if a model can stand in for that. */
 export function* bodySteps(
   section: BodySection, i: number, last: number, finishes: Materials,
