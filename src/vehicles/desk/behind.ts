@@ -1,10 +1,15 @@
-import {BufferGeometry,Euler,Float32BufferAttribute,Matrix4,Mesh,Vector3} from 'three'
+import {vehicleView} from '../../render/rainlight/fronts.js'
+import {wired} from '../../render/mains.js'
+import {DataTexture,BufferGeometry,Euler,Float32BufferAttribute,Matrix4,Mesh,Vector3} from 'three'
 import {Fn,If,abs,attribute,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
+import {initialLevel} from '../../render/levels.js'
+import {CELL,ROW,PPM,BASE} from '../saloon/portraits.js'
+import {lengths,seats,frontRows} from '../valmet/interior.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
-import {steady} from '../../render/gpu/nodes.js'
-import {skyIn,streetSun,windowSun} from '../../render/rainlight/shaders.js'
+import {steady,ownTexture} from '../../render/gpu/nodes.js'
+import {skyAt,tones,skyIn,streetSun,windowSun} from '../../render/rainlight/shaders.js'
 import {CabMaterial,eye,place,skyLight,type F,type Opening,type V3} from './light.js'
 import type {Point} from './kit.js'
 
@@ -21,6 +26,10 @@ const houses=Fn(([at]:[Node<'vec3'>])=>{
   return day.add(vec3(.02,.016,.012)).add(vec3(.55,.36,.17).mul(window).mul(step(.62,speck(cell))).mul(night))
 })
 
+const empty=new DataTexture(new Uint8Array(4),1,1)
+empty.needsUpdate=true
+const portraits=ownTexture<CabMaterial>(empty,m=>m.riders??empty)
+
 /** The saloon through the panes over the partition, from a place in the cab along a ray that leads backwards. Metres from the tip. */
 export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
   const d=way.add(step(vec3(0),way).mul(2).sub(1).mul(1e-4)).toVar(),wall=from.add(d.mul(float(1.68).sub(from.z).div(d.z.max(.05)))).toVar(),edge=float(.006)
@@ -29,25 +38,40 @@ export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
   const side=select(d.x.greaterThan(0),float(1.06),float(-1.06)).toVar(),across=side.sub(from.x).div(d.x).toVar()
   const up=select(d.y.greaterThan(0),float(2.97),float(.91)).sub(from.y).div(d.y).toVar(),end=float(13).sub(from.z).div(d.z.max(.05)).toVar()
   const far=min(across,min(up,end)).toVar(),q=from.add(d.mul(far)).toVar(),soft=far.mul(.0042).add(.003).toVar()
-  const light=lamp.mul(night.mul(.8).add(.2)).add(vec3(skyIn).mul(openSky).mul(.45)).toVar(),room=vec3(.05,.052,.05).mul(light).toVar()
+  const bulbs=lamp.mul(night.mul(.8).add(.2))
+  const light=(initialLevel.deep?wired(bulbs):bulbs).add(vec3(skyIn).mul(openSky).mul(.45)).toVar(),room=vec3(.05,.052,.05).mul(light).toVar()
   If(far.equal(across),()=>{
     const beyond=from.add(d.mul(select(d.x.greaterThan(0),float(9),float(-9)).sub(from.x).div(d.x))).toVar(),post=abs(fract(q.z.div(1.484)).sub(.5)).mul(1.484)
     const pane=under(q.y.sub(1.66),soft).mul(under(float(2.6).sub(q.y),soft)).mul(under(post.sub(.05),soft))
-    room.assign(mix(vec3(.4,.39,.33).mul(light).mul(q.y.sub(.9).mul(.3).add(.3)),houses(modelWorldMatrix.mul(vec4(beyond,1)).xyz),pane))
+    const ray=normalize(modelWorldMatrix.mul(vec4(d,0)).xyz).toVar()
+    const street=initialLevel.deep?vehicleView(modelWorldMatrix.mul(vec4(q,1)).xyz,ray,skyAt(tones,ray),tones.sunDir):houses(modelWorldMatrix.mul(vec4(beyond,1)).xyz)
+    room.assign(mix(vec3(.4,.39,.33).mul(light).mul(q.y.sub(.9).mul(.3).add(.3)),street,pane))
   }).ElseIf(far.equal(up),()=>{
     If(d.y.greaterThan(0),()=>{
       const tube=smoothstep(.13,.03,abs(q.x)).mul(under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.05),soft)),joint=under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.008),soft)
-      room.assign(vec3(.46,.45,.39).mul(light).mul(joint.mul(.4).add(.6)).mul(exp(abs(q.x).mul(-.7))).add(lamp.mul(tube.mul(1.3).add(exp(abs(q.x).mul(-7)).mul(.3)))))
+      room.assign(vec3(.46,.45,.39).mul(light).mul(joint.mul(.4).add(.6)).mul(exp(abs(q.x).mul(-.7))).add((initialLevel.deep?wired(lamp):lamp).mul(tube.mul(1.3).add(exp(abs(q.x).mul(-7)).mul(.3)))))
     }).Else(()=>{room.assign(vec3(.06,.062,.06).mul(light).add(lamp.mul(.1).mul(smoothstep(.4,0,abs(q.x)))))})
   })
   // The rails under the ceiling, then the seats and the poles from the farthest to the nearest.
   const rail=float(2.743).sub(from.y).div(d.y).toVar(),over=from.x.add(d.x.mul(rail)).toVar()
   room.assign(mix(room,vec3(.5).mul(light),step(0,rail).mul(step(rail,far)).mul(under(float(.019).sub(min(abs(over.add(.188)),abs(over.sub(.59)))),soft))))
-  for(let k=4;k>=0;k--){
-    const t=float(2.39+1.484*k).sub(from.z).div(d.z.max(.05)).toVar(),at=from.add(d.mul(t)).toVar(),wide=t.mul(.003).add(.002).toVar(),there=step(t,far).mul(step(0,t)).toVar()
+  for(let k=initialLevel.deep?frontRows.length-1:4;k>=0;k--){
+    const z=initialLevel.deep?frontRows[k].localZ+lengths[0]/2:2.39+1.484*k
+    const t=float(z).sub(from.z).div(d.z.max(.05)).toVar(),at=from.add(d.mul(t)).toVar(),wide=t.mul(.003).add(.002).toVar(),there=step(t,far).mul(step(0,t)).toVar()
+    if(initialLevel.deep){
+      // Three seats per row, looked up at the ray's crossing of that row.
+      const left=at.x.lessThan((seats[0].x+seats[1].x)/2),right=at.x.greaterThan(0)
+      const slot=select(right,2,select(left,0,1))
+      const x=select(right,seats[2].x,select(left,seats[0].x,seats[1].x))
+      const u=at.x.sub(x).mul(PPM).add(CELL/2).clamp(.5,CELL-.5)
+      const v=at.y.sub(frontRows[k].floor+BASE).mul(PPM).clamp(.5,ROW-.5)
+      const ink=portraits.sample(vec2(u.add(slot.mul(CELL)).div(3*CELL),v.add(k*ROW).div(frontRows.length*ROW))).level(float(0)).toVar()
+      room.assign(room.mul(ink.a.mul(there).oneMinus()).add(ink.rgb.mul(light).mul(there)))
+    }
     // Two backs beside each other on the left, one on the right.
     const row=select(at.x.lessThan(0),abs(abs(at.x.add(.66)).sub(.215)),abs(at.x.sub(.83))).toVar(),back=under(float(.2).sub(row),wide).mul(under(float(1.96).sub(row.mul(row).mul(2.2)).sub(at.y),wide)).mul(there)
     room.assign(mix(room,vec3(.012,.1,.075).mul(light).mul(smoothstep(1.3,1.96,at.y).mul(.7).add(.3)),back))
+    if(initialLevel.deep&&k%2)continue
     const pole=min(abs(at.x.add(.188)),abs(at.x.sub(.59))).toVar(),collar=under(float(.07).sub(abs(at.y.sub(2.13))),wide)
     room.assign(mix(room,mix(vec3(.42,.42,.4),vec3(.62,.3,.05),collar).mul(light),under(collar.mul(.012).add(.019).sub(pole),wide).mul(there)))
   }
@@ -93,7 +117,7 @@ export function mirrors(opening:Opening,all:readonly Looking[]){
   const geometry=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(corners,3)).setAttribute('normal',new Float32BufferAttribute(normals,3)).setIndex(index)
   const material=new CabMaterial(opening)
   material.colorNode=looking()
-  const mesh=new Mesh(geometry,steady(material,streetSun.edition))
+  const mesh=new Mesh(geometry,steady(material,streetSun.edition,...opening.riders?[opening.riders]:[]))
   mesh.name='Cab mirrors'
   return mesh
 }

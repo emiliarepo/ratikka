@@ -25,13 +25,13 @@ function setup(){
     assert.deepEqual(work.map(node=>node.name),['Surroundings','Surroundings, kept'])
     points+=size[0]*size[1]*size[2]/whole
   }}
-  const sky={u:{...skyUniforms(),grains:{value:new Texture()}},sun:new DirectionalLight(),fill:new HemisphereLight()}
+  const sky={u:{...skyUniforms(),grains:{value:new Texture()}},sun:new DirectionalLight(),fill:new HemisphereLight(),own:{sun:1,fill:1}}
   const layers={buildings:new Group(),terrain:new Group(),bridges:new Group(),landmarks:new Group()},city={active:new Map(),changed:0,layers,palette:[]}
   const sun=texture(new Texture()),bounce=createBounce(display as unknown as Given[0],sky as unknown as Given[1],city as unknown as Given[2],
     {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,picture:sun,lit:sun,range:sun,distant:new Matrix4()} as unknown as Given[4])
   assert.ok(bounce)
   const eye=new PerspectiveCamera()
-  return {surroundings,city,eye,display,bounce,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){
+  return {surroundings,city,eye,display,bounce,sky,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){
     maps=points=0
     bounce.update(eye,1,fine)
     return {maps,points,share:surroundings.share.value}
@@ -84,6 +84,23 @@ test('no picture carries more than one map or one look around, also after a jump
     assert.ok(maps<=1&&points<.5&&share===1)
   }
   assert.equal(drawn,8,'two maps for every 40 m of a ride')
+})
+
+test('a rocket or a strike that stands in for the moon takes no light from the shade, and another time of day does',()=>{
+  const {sky,bounce,step}=setup()
+  for(let i=0;i<60;i++)step()
+  const {jumps}=bounce.moved,other=sky.sun.position.clone().multiplyScalar(-1).setY(40)
+  for(const [place,strength,fill] of [[other,0,1],[other,3,2],[sky.sun.position.clone(),.2,1]] as const){
+    sky.sun.position.copy(place)
+    sky.sun.intensity=strength
+    sky.fill.intensity=fill
+    for(let i=0;i<5;i++)assert.equal(step().share,1)
+  }
+  assert.equal(bounce.moved.jumps,jumps)
+  sky.u.sunDir.value.set(0,-1,0)
+  sky.own.sun=0
+  assert.equal(step().share,0)
+  assert.equal(bounce.moved.jumps,jumps+1)
 })
 
 test('a map that lacks a roof is drawn again once the roof can be, and is not used before',()=>{

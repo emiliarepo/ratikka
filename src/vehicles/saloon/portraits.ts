@@ -3,6 +3,8 @@ import {DataTexture,LinearFilter,LinearMipmapLinearFilter,type Object3D} from 't
 // The top two rows hold the same eight people sitting and standing. Project
 // the far figure once, in metres above the floor, with light from the window.
 export const WIDTH=512,HEIGHT=256,CELL=64,ROW=112,PPM=80,BASE=.65
+// These three standing passengers look out of the window.
+export const facingCab:readonly number[]=[2,3,4]
 const pixels=new Uint8Array(WIDTH*HEIGHT*4)
 export const profiles=new DataTexture(pixels,WIDTH,HEIGHT)
 profiles.generateMipmaps=true

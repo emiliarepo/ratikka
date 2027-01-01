@@ -7,6 +7,7 @@ import {bePage,createCard,GONE} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {lightMap,scenePicture} from '../web/render/gpu/passes.js'
 import {createCasters} from '../web/render/optics/distance.js'
+import {WireRibbons} from '../web/town/track/wires/index.js'
 import {createShadows} from '../web/render/shadows.js'
 import {displays} from '../web/town/buildings/stone/display.js'
 
@@ -365,7 +366,10 @@ test('createCasters keeps non-casting tile houses and roofs for distant sun and 
   const plain=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
   plain.castShadow=false;plain.position.z=3
   buildings.add(house,plain);bridges.add(caster);landmarks.add(roof)
-  for(const g of [buildings,bridges,landmarks])g.updateMatrixWorld(true)
+  const ribbon=new WireRibbons()
+  ribbon.wire([-5,6,0],[5,6,0],.006,0x222222)
+  const span=ribbon.finish('lamp wires')!
+  for(const g of [buildings,bridges,landmarks,span])g.updateMatrixWorld(true)
 
   const casters=createCasters(display,{
     layers:{buildings,bridges,landmarks},
@@ -388,6 +392,12 @@ test('createCasters keeps non-casting tile houses and roofs for distant sun and 
     assert.equal(draws.seen.shadow.has(house),true,'house draws in cover pass')
     assert.equal(draws.seen.shadow.has(roof),true,'userData.roof draws in cover pass even with castShadow=false')
     assert.equal(draws.seen.shadow.has(plain),false,'plain non-caster is skipped in cover pass')
+
+    // All that stands in a street counts for the snow of a storm, except for wires. A map from above would show each as wide as a house.
+    draws.clear()
+    casters.draw(map,eye,[buildings,span],[buildings,span])
+    assert.equal(draws.seen.shadow.has(plain),true,'what stands in a street counts even if it casts no shadow')
+    assert.equal(draws.seen.shadow.has(span),false,'a wire is no house')
   }finally{
     draws.restore()
     casters.dispose()
