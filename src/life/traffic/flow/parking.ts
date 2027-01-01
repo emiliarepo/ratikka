@@ -40,6 +40,7 @@ interface Block {lanes:Map<number,number>;checked?:WeakRef<Tile>;empty?:Set<stri
 export class Parking {
   private blocks=new Map<string,Block>()
   private keys=new Map<number,string[]>()
+  private gone=new WeakMap<Tile,Set<string>>()
   constructor(private links:Links){}
   remove(k:number){
     for(const key of this.keys.get(k)??[]){
@@ -70,11 +71,20 @@ export class Parking {
       }
     this.keys.set(k,keys)
   }
+  /** The lanes that come near the bays of a tile. */
+  lanes(key:string):Iterable<number>{return this.blocks.get(key)?.lanes.keys()??[]}
+  /** Somebody has driven off. The bay stays empty as long as the tile is here. */
+  left(tile:Tile,id:string){
+    this.gone.set(tile,new Set([...this.gone.get(tile)??[],id]))
+    const block=this.blocks.get(tile.key)
+    if(block)delete block.checked
+  }
+  forget(){this.gone=new WeakMap();for(const block of this.blocks.values())delete block.checked}
   empty(tile:Tile){
     const block=this.blocks.get(tile.key)
     if(!block)return
     if(block.checked?.deref()!==tile){
-      const empty=new Set<string>()
+      const empty=new Set<string>(this.gone.get(tile))
       for(const p of tile.props)if(p[0]==='parked_car'){
         for(const [k,r] of block.lanes)if(hits(this.links,k,r,p)){empty.add(p[6]);break}
       }

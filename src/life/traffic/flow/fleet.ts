@@ -117,7 +117,11 @@ function bus(near:boolean){
 }
 const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0xa1493f,0xc9ced1,0x5a6067]
 
-export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;pitch?:number;bend?:number;braking?:boolean;signal?:number;d:number;tilt?:number;lean?:number;bob?:number}
+export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;pitch?:number;bend?:number;braking?:boolean;signal?:number;d:number;tilt?:number;lean?:number;bob?:number;look?:Look}
+/** The body, the paint and the chance of a car that keeps the looks it had in its bay. Nobody sits in one that is `off`. */
+export interface Look {shape:number;paint:number;h:number;off?:boolean}
+/** What `signal` says when the lamps of both sides flash. */
+export const HAZARD=2
 // The order of the shapes below. Cars come first.
 const CARS=coachworks.length,VAN=CARS,LORRY=CARS+1,TRAILER=CARS+2,BUS=CARS+3,TRACTOR=CARS+4
 const shapes:Readonly<Record<Exclude<Make,'car'>,number>>={van:VAN,lorry:LORRY,artic:TRAILER,bus:BUS}
@@ -407,7 +411,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     const s=Math.sin(yaw),c=Math.cos(yaw),sx=wide*glare,sy=high*glare*(dir>0?slim:1)
     for(let side=-1;side<=1;side+=2){
       putLamp(x,y,z,yaw,pitch,dir,lean,s,c,turn,side,w,l,h,sx,sy,ink)
-      if(side!==signal)continue
+      if(side!==signal&&signal!==HAZARD)continue
       // The indicator is the outer end of a wide lamp, and the foot of a tall one.
       const out=wide>.6?.3*wide*.36:0
       putLamp(x,y,z,yaw,pitch,dir,lean,s,c,turn,side,
@@ -421,7 +425,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     light.add(a.x+s*back,y+up-Math.sin(pitch)*back,a.z+c*back,a.yaw,0,1.3*size,.16*size,ink)
   }
   function drawBody(shape:number,h:number,a:FleetCar,x:number,y:number,z:number,yaw:number,tilt:number,lean:number,close:boolean,level:0|1){
-    const separate=close&&driver&&shape<CARS&&a.d<=reachHead*reachHead&&driven(shape,h,a,y,tilt,lean)
+    const separate=close&&driver&&!a.look?.off&&shape<CARS&&a.d<=reachHead*reachHead&&driven(shape,h,a,y,tilt,lean)
     if(!separate)(close?fine[shape]:models[shape][level]).add(x,y,z,yaw,tilt,1,1,ink,1,lean)
     if(close)windowByShape[shape]?.add(x,y,z,yaw,tilt,1,1,smoke,1,lean)
   }
@@ -433,11 +437,12 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     get count(){return count},
     /** `within` is how many metres away the round bodies start. */
     reset(time=0,within=CLOSE){for(let i=0;i<all.length;i++)all[i].reset();turning?.reset();answers.fill(-1);sculptAnswers.clear();pools.length=0;count=0;pairs?.begin(time);now=time;reach=within},
-    add(car:FleetCar,eye:{x:number;y:number;z:number},night:number){
+    add(car:FleetCar,eye:{x:number;y:number;z:number},dark:number){
+      const off=car.look?.off??false,night=off?0:dark
       const a=glide?.place('car',car)??car
-      const type:Make=a.type==='van'||a.type==='lorry'||a.type==='artic'||a.type==='bus'?a.type:'car',h=seed(a.id+311),pitch=a.pitch??0
-      const artic=type==='artic',shape=type==='car'?bodyOf(h>>>9):shapes[type],bend=a.bend??0,wheels=artic?pulled:axles[shape]
-      ink.set(type==='car'?colourOf(h):type==='lorry'||artic?liveries[h%liveries.length]:tint(h,type))
+      const type:Make=a.type==='van'||a.type==='lorry'||a.type==='artic'||a.type==='bus'?a.type:'car',h=car.look?.h??seed(a.id+311),pitch=a.pitch??0
+      const artic=type==='artic',shape=type==='car'?car.look?.shape??bodyOf(h>>>9):shapes[type],bend=a.bend??0,wheels=artic?pulled:axles[shape]
+      ink.set(type==='car'?car.look?.paint??colourOf(h):type==='lorry'||artic?liveries[h%liveries.length]:tint(h,type))
       register(ink,h,(type==='car'&&modelled()?stands[sculptOf(shape,h)]:axles[shape]).axles)
       const level:0|1=a.d<150*150?0:1
       const ready=a.d<(reach*AHEAD)**2&&wholeAll(shape,artic)
@@ -458,11 +463,11 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       amber.setHex(0xff9a1c).multiplyScalar(amberAt)
       const best=close&&type==='car'?sculpt(shape,h,close,a.d):undefined
       if(best){
-        lenses[0]=lenses[1]=litLens;lenses[2]=stop;lenses[3]=signal*amberAt
+        lenses[0]=lenses[1]=litLens;lenses[2]=stop;lenses[3]=a.signal===HAZARD?HAZARD+amberAt:signal*amberAt
         best.body.add(a.x,y,a.z,a.yaw,tilt,1,1,ink,1,lean,undefined,lenses)
         best.glass.add(a.x,y,a.z,a.yaw,tilt,1,1,ink,1,lean)
-        if(best.head&&!(driver&&a.d<=reachHead*reachHead&&driven(shape,h,a,y,tilt,lean,sculpted(sculptOf(shape,h))?.face)))best.head.add(a.x,y,a.z,a.yaw,tilt,1,1,plain,1,lean)
-        if(roofSnow.value>.5&&(h>>>16)%LOADED===0)loaded(sculptOf(shape,h),a,y,tilt,lean)
+        if(best.head&&!off&&!(driver&&a.d<=reachHead*reachHead&&driven(shape,h,a,y,tilt,lean,sculpted(sculptOf(shape,h))?.face)))best.head.add(a.x,y,a.z,a.yaw,tilt,1,1,plain,1,lean)
+        if(roofSnow.value>.5&&!car.look&&(h>>>16)%LOADED===0)loaded(sculptOf(shape,h),a,y,tilt,lean)
       }else drawBody(shape,h,a,a.x,y,a.z,a.yaw,tilt,lean,!!close,level)
       if(close){
         roll(best?stands[sculptOf(shape,h)]:axles[shape],a,a.yaw,pitch,close.metres,artic?0:close.steer,best?.wheel,a.id)
@@ -527,7 +532,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       }
       // A lens occupies a fraction of a pixel. Give it enough radiance
       // to survive the resolve before the film pass spreads its glow.
-      const dull=shone<=.04&&stop<.02
+      const dull=shone<=.04&&stop<.02,asleep=Math.max(.04,1-dark)
       slim=.3+.7*litLens
       if(best&&a.d<BOWLS*BOWLS){
         ink.set(0xff301e).multiplyScalar((1+6*litLens)*stop)
@@ -536,9 +541,9 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       }
       if(close){
         const {front,back}=lights[shape],glare=night>.34?1.15:1
-        ink.set(night>.34?0xfff3cf:0xe3edf1).multiplyScalar(1+11*litLens)
+        ink.set(night>.34?0xfff3cf:0xe3edf1).multiplyScalar(off?asleep:1+11*litLens)
         lamp(front,x,y,z,a.yaw+bend,tilt+(artic?dive:0),1,glare,signal,-1,lean)
-        ink.set(night>.34?0xc01a14:0x7a1518).lerp(red,stop).multiplyScalar(1+6*litLens)
+        ink.set(night>.34?0xc01a14:0x7a1518).lerp(red,stop).multiplyScalar(off?asleep:1+6*litLens)
         if(!dull||signal)lamp(back,a.x,y,a.z,a.yaw,tilt,-1,glare,signal,-1,lean)
         if(stop>.02&&type==='car'){
           ink.copy(red).multiplyScalar((1+6*litLens)*stop)
@@ -549,13 +554,13 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       const dir=front?1:-1,far=Math.sqrt(a.d)
       if(!front&&night<.3&&!a.braking&&far>120)return
       ink.set(front?night>.34?0xfff3cf:0xe3edf1:a.braking?0xff301e:night>.34?0xc01a14:0x7a1518)
-      ink.multiplyScalar(1+(front?11:6)*litLens)
+      ink.multiplyScalar(off?asleep:1+(front?11:6)*litLens)
       // A lamp glares at a distance where its glass alone would be too small to see. It starts as large as on the round body.
       const size=night>.34?Math.max(1.15,far/(reach-8)):Math.max(1,far/300),spec=lights[shape][front?'front':'back'],lit=a.yaw+(front?bend:0),blur=Math.min(1,Math.max(0,(far-reach)/90))
       if(far>420){
         const l=spec[2]+.06
         light.add(x-s*l*dir,a.y+spec[0]+Math.sin(pitch)*l*dir,z-c*l*dir,lit,0,size*1.5,size*1.2,ink)
-      }else lamp(spec,x,a.y,z,lit,pitch,dir,size,0,blur)
+      }else lamp(spec,x,a.y,z,lit,pitch,dir,size,a.signal===HAZARD?signal:0,blur)
       if(!front&&a.braking&&type==='car'&&blur<1)third(a,a.y,topLamps[shape],pitch,1-blur)
     },
     flush(){for(let i=0;i<all.length;i++)all[i].flush();near.finish();pairs?.finish()},
