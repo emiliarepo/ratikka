@@ -35,7 +35,7 @@ export function truly(ray:V3,plain:()=>V3,share:F,wide:F=float(0),paint?:Node<'b
   If(far.greaterThan(0),()=>{image.assign(plain())})
   If(far.lessThan(1),()=>{
     const from=positionWorld.add(ray.mul(.06)).toVar(),seen=vec3(0).toVar(),pane=()=>{seen.assign(glassMirror(from,ray,wide))}
-    if(paint)If(paint,()=>{seen.assign(paintMirror(from,ray,wide))}).Else(pane)
+    if(paint)If(paint,()=>{seen.assign(paintMirror(from,ray,wide,wide))}).Else(pane)
     else pane()
     image.assign(mix(seen,image,far))
   })

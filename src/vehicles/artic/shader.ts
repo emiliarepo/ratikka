@@ -516,7 +516,7 @@ const saloon=seen((sum,light)=>{
       const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
       // Dirt lies over the clear coat and takes its shine.
       const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(mirroredSky).toVar()
-      const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning)),dark).toVar()
+      const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning),turning),dark).toVar()
       street.addAssign(lines(ray,p.y,along).mul(dark))
       const sunlit=smoothstep(.12,.5,max(light.directDiffuse.r,max(light.directDiffuse.g,light.directDiffuse.b)).div(max(rgb.r,max(rgb.g,rgb.b)).max(.03))).mul(daylight)
       sum.assign(sum.mul(skirt).mul(.9).mul(wetNight(p.y,dark)).mul(deepened(rgb,daylight,mix(.65,.75,calm))).mul(share.oneMinus()).add(street.mul(share)).add(sunIn(ray,sunlit).mul(share)))
