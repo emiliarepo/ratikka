@@ -31,6 +31,12 @@ WORD = """async word=>{
  const a=player,{game:g}=a,{view}=g,{createAntics}=await import('/scene/antics/index.js')
  createAntics(a).toggle(word);g.view=view
 }"""
+# Metres along the whole line, which begins further west than the one in the first data.
+ALONG = """([direction,station,past])=>{
+ const route=ratikka.subway.cityJourney.routes[direction],i=route.stations.findIndex(p=>p.fi===station)
+ if(i<0)throw Error('No station '+station)
+ return route.stops[i].s+past
+}"""
 BELOW = """async b=>{
  const a=player,{subway,stage:s}=a
  if(subway.world)subway.end()
@@ -116,6 +122,9 @@ def recorded(stage, out, web, shots, began):
         for shot in shots:
             try:
                 page = page or pages()
+                meet = shot['shot'].get('meet', {})
+                if 'beyond' in meet:
+                    meet['s'] = page.evaluate(ALONG, [meet['direction'], *meet.pop('beyond')])
                 shoot.start(page, shot['shot'])
                 last = round(shot['take']*28)
                 step = 7 if shot['shot']['kind'] == 'stage' else 1

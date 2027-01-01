@@ -31,7 +31,7 @@ def tram(name, label, key, s, hour, weather='clear', season='summer', kind=None,
 COUNT = [
     tram('n10a', '10 June noon, Parliament', '10-0', 1804, 12.5, side=-19),
     tram('n10b', '10 June noon, St John', '10-0', 560, 12.5),
-    tram('n9a', '9 rain at night, Kallio church', '9-1', 4960, 22.8, 'rain', 'autumn', 'x34'),
+    tram('n9a', '9 rain at night, Kallio church', '9-1', 4960, 22.8, 'rain', 'autumn', 'valmet'),
     tram('n9b', '9 rain at night, Central', '9-0', 3580, 22.8, 'rain', 'autumn', 'valmet'),
     tram('n8a', '8 October, Botanical garden', '8-0', 760, 15.5, 'clear', 'autumn'),
     tram('n8b', '8 October, Linnanmäki', '8-1', 4500, 15.5, 'clear', 'autumn'),
@@ -43,8 +43,10 @@ COUNT = [
     tram('n5b', '5 grey rain, Crusell bridge', '5-0', 980, 13, 'rain', 'autumn'),
     tram('n4a', '4 white night, Uspenski', '4-1', 7204, 22.7, 'clouds'),
     tram('n4b', '4 white night, Munkkiniemi', '4-1', 760, 22.7, 'clouds'),
-    tram('n3a', '3 violet dusk, Kallio church', '3-1', 4216, 19.2, 'clear', 'autumn', 'x34'),
+    tram('n3a', '3 violet dusk, Kallio church', '3-1', 4216, 19.2, 'clear', 'autumn', 'valmet'),
     tram('n3b', '3 violet dusk, Kaivopuisto', '3-0', 420, 19.2, 'clear', 'autumn', 'valmet'),
+    tram('n3c', '3 violet dusk, the sea at Olympiaranta', '3-0', 70, 19.2, 'clear', 'autumn', 'valmet'),
+    tram('n3d', '3 violet dusk, Pitkäsilta', '3-0', 3950, 19.2, 'clear', 'autumn', 'valmet', side=28),
     tram('n2a', '2 heavy snow, Cathedral', '2-1', 5380, 12.5, 'snow', 'winter', side=-19),
     tram('n2b', '2 heavy snow, Kauppatori', '2-0', 840, 12.5, 'snow', 'winter'),
     tram('n1a', '1 blue January night, Parliament', '1-0', 2716, 17.0, 'clear', 'winter', 'valmet', side=-19),
@@ -98,9 +100,9 @@ def display(key, stop, side):
     return glide(key, stop-90, 2, SOON(-40), 'snow', 'winter', 6, path)
 
 
-def metro(name, direction, s, eye, look, hour, **more):
-    """A Metro train in the open. Places are metres from its middle: ahead, right and up."""
-    return kit.station(name, 2, None, [[0, *eye], [2, *eye]], [[0, *look], [2, *look]], hour, meet=dict(direction=direction, s=s), **more)
+def metro(name, direction, beyond, eye, look, hour, **more):
+    """A Metro train in the open, so many metres beyond a station. Places are metres from its middle: ahead, right and up."""
+    return kit.station(name, 2, None, [[0, *eye], [2, *eye]], [[0, *look], [2, *look]], hour, meet=dict(direction=direction, beyond=beyond), **more)
 
 
 def platform(key, stop, eye, look, sky=kit.SUN, back=30):
@@ -115,31 +117,37 @@ def koivusaari(s, h, d=0):
 
 
 RAIN = dict(season='autumn', weather='rain')
+# The first shot, turned a little to the right so that the signal post stays out of the picture.
+HERO = dict(RIDES['hero'], path=[(t, eye, (aim[0], aim[1]+{6: .6, 10: 2, 13: 1.6}.get(t, 0), aim[2]), {10: 40, 13: 44}.get(t, fov)) for t, eye, aim, fov in RIDES['hero']['path']])
 GREAT = dict(frost=True, aloft={'lights': 1, 'age': 150})
 SOON = lambda t: (24+t/3600) % 24  # Seconds from midnight to an hour.
 STATION = dict(key='12-0', at=245)
 PARTS = [
     # 1 Wet stones
     moment('1a', 'Wet setts, headlamps come', RIDES['hero'], 2.5),
-    moment('1b', 'The tram stops beside us', RIDES['hero'], 9),
+    moment('1b', 'The tram stops beside us', HERO, 9),
     still('1c', 'Doors open, warm light', SCENES['hero-doors']),
     # 2 Six ways to travel, one bar from the seat and one from outside. Fronts look left and right in turn.
-    moment('2a-tram', 'Seat: the lime avenue in Munkkiniemi, June', RIDES['row-cab'], 6),
+    moment('2a-tram', 'Seat: the lime avenue in Munkkiniemi, June', RIDES['row-cab'], 6.7),
+    moment('2e-tram', 'Seat: the lime avenue, a moment earlier', RIDES['row-cab'], 5.2),
     moment('2b-tram', 'Seat: up the long bridge', drive('12-0', 3450, 15.5, 'clouds', speed=12), 4),
-    moment('2c-tram', 'Outside: Helsinginkatu, June', front('8-0', 1760, 9, 10.5, stock='x34'), 3),
-    moment('2d-tram', 'Outside: Kruununhaka, June', front('7-1', 7330, 8, 17.5, side=-1), 3),
+    moment('2c-tram', 'Outside: Helsinginkatu, June', front('8-0', 1905, 9, 10.5, stock='x34'), 3),
+    moment('2d-tram', 'Outside: Kruununhaka, June', front('7-1', 7330, 8, 17.5, side=-1), 1.8),
+    moment('2f-tram', 'Outside: Kruununhaka, later', front('7-1', 7330, 8, 17.5, side=-1), 4.4),
     moment('2a-rail', 'Seat: line 15 through the wood at Viikinmäki', drive('15-0', 6180, 17, speed=14), 4, LIGHT),
     moment('2b-rail', 'Seat: line 15 beside the rock', drive('15-0', 15300, 10, speed=14), 4, LIGHT),
     moment('2c-rail', 'Outside: line 15 in the wood', front('15-0', 6270, 14, 17, side=-1, half=17), 3, LIGHT),
     moment('2d-rail', 'Outside: line 15 and the rock', front('15-0', 5290, 12, 10, side=-1, half=17), 3, LIGHT),
     below('2a-metro', 'Seat: out of the tunnel at Kalasatama', 'Sörnäinen', 0, 471, 'cab', 15),
     below('2b-metro', 'Seat: over the bridge towards the town', 'Kulosaari', 1, 967, 'cab', 19.8),
-    recorded('2c-metro', 'Outside: the bridge at Kulosaari', metro('p-bridge', 1, 6050, [104, 30, -5.5], [30, 0, 1], 19.8), 1, METRO),
-    recorded('2d-metro', 'Outside: the front on the bridge', metro('p-front', 0, 15100, [68, 7, 1.2], [44, 0, 1.6], 15, fov=40), 1, METRO),
+    recorded('2c-metro', 'Outside: the bridge at Kulosaari', metro('p-bridge', 1, ('Kulosaari', 1061), [104, 30, -5.5], [30, 0, 1], 19.8), 1, METRO),
+    recorded('2d-metro', 'Outside: the front on the bridge', metro('p-front', 0, ('Kalasatama', 478), [68, 7, 1.2], [44, 0, 1.6], 15, fov=40), 1, METRO),
     moment('2a-train', 'Seat: at speed past another train, Malmi', drive('Z-1', 11080, 14.0553, speed=30), 3, TRAIN),
     moment('2b-train', 'Seat: two trains side by side at Ilmala', drive('R-0', 4239, 15.2736, speed=21), 3, TRAIN),
-    moment('2c-train', 'Outside: the front at speed', front('R-0', 9000, 30, 17, half=38, reach=22, off=6.5), 3, TRAIN),
-    still('2d-train', 'Outside: two trains by the bay, June', fly([-520, 2.6, -1029], [-385, 7, -1080], 50, 15.625, key='6-0', at=120), TRAIN),
+    moment('2c-train', 'Outside: the front at speed', front('R-0', 9000, 30, 17, half=38, reach=14, off=4, side=-1), 3.4, TRAIN),
+    moment('2e-train', 'Outside: the front at speed, Pukinmäki', front('R-0', 8300, 30, 17, half=38, reach=14, off=4), 3.4, TRAIN),
+    moment('2f-train', 'Outside: the front at speed, Tapanila', front('R-0', 11400, 30, 17, half=38, reach=14, off=4), 3.4, TRAIN),
+    still('2d-train', 'Outside: two trains by the bay, June', fly([-520, 2.6, -1029], [-385, 7, -1080], 28, 15.625, key='6-0', at=120), TRAIN),
     cycled('2a-bike', 'Handlebar: the shore at Hietaniemi', [-1880, 2, -89, -1.417], None, 20.3),
     cycled('2b-bike', 'Handlebar: the shore at Kaivopuisto', [780, 2, 1682.6, 1.079], None, 10),
     cycled('2c-bike', 'Outside: Hietaniemi, evening', [-1880, 2, -89, -1.417], [1.2, 3.2, 1.2, 1], 20.3),
@@ -158,7 +166,7 @@ PARTS = [
     moment('3g', 'Rainbow from the bridge', RIDES['storm-bow'], 4),
     moment('3h', 'Rainbow over the bridge', glide('12-0', 3680, 10, 18.7, 'clear', 'summer', 10, [(0, (3640, 36, 2), (3760, 0, 12), 62), (10, (3640, 36, 2), (3780, 0, 12), 62)], storm=412, wet=1), 5),
     below('3i-metro', 'The Metro in the rain, bridge', 'Kalasatama', 0, 300, 'cab', 17.2, 'rain', 'autumn'),
-    recorded('3j-metro', 'Grey rain on the Metro bridge', metro('p-rain', 0, 15100, [90, 24, -4], [34, 0, 1], 13, sky=RAIN), 1, METRO),
+    recorded('3j-metro', 'Grey rain on the Metro bridge', metro('p-rain', 0, ('Kalasatama', 478), [90, 24, -4], [34, 0, 1], 13, sky=RAIN), 1, METRO),
     moment('3k', 'Wipers, on the beat', drive('9-0', 3300, 16, 'rain', 'autumn', speed=8, stock='x34'), 4),
     # 4 Stations
     still('4a-central', 'Entrance hall', fly([-247.79, 6.4, -104.42], [-249.36, 8, -134.48], 72, 13, **STATION), FOOT),
@@ -193,7 +201,7 @@ PARTS = [
     moment('5d', 'The pub tram in a snowstorm', glide('2-0', 1120, 5, 14, 'overcast', 'winter', 10, [(0, (1164, 4.4, 1.6), (1130, 0, 1.9), 46), (10, (1172, 4.4, 1.6), (1150, 0, 1.9), 46)], stock='sparakoff', blizzard=220), 5),
     moment('5e', 'The pub tram in a snowstorm, Kauppatori', glide('2-0', 800, 5, 14, 'overcast', 'winter', 10, [(0, (846, -4.6, 1.6), (810, 0, 1.9), 46), (10, (850, -4.6, 1.6), (825, 0, 1.9), 46)], stock='sparakoff', blizzard=220), 5),
     cycled('5f-bike', 'The bay in October', [-588, 2.83, -603.6, 1.521], [1.2, -3.2, 1.2, 1], 15.5, 'autumn'),
-    still('5g-train', 'Two trains by the bay, October', fly([-520, 2.6, -1029], [-385, 7, -1080], 50, 15.625, season='autumn', key='6-0', at=120), TRAIN),
+    still('5g-train', 'Two trains by the bay, October', fly([-520, 2.6, -1029], [-385, 7, -1080], 28, 15.625, season='autumn', key='6-0', at=120), TRAIN),
     moment('5h-curling', 'The inspectors curl, Kauppatori', curling('2-0', 787, 14), 6),
     moment('5i-curling', 'The inspectors curl, Korkeasaari', curling('12-0', 2902, 17.5), 6),
     # 6 Winter
@@ -205,7 +213,7 @@ PARTS = [
     moment('6f', 'Frost on the window', drive('12-0', 3300, 10.2, 'clear', 'winter', 'saloon', speed=8, frost=True), 5),
     moment('6g', 'Breath at dawn', glide('12-0', 240, 7, 9.1, 'clear', 'winter', 12, [(0, (291, 6.4, 1.65), (300, 2.6, 1.5), 40), (12, (291, 6.4, 1.65), (300, 2.6, 1.5), 40)], frost=True), 6),
     moment('6h-train', 'A train through the blizzard', front('R-0', 9000, 24, 14, 'overcast', 'winter', half=38, reach=22, off=6.5, blizzard=220), 3, TRAIN),
-    recorded('6i-metro', 'The Metro over the ice', metro('p-ice', 1, 6050, [104, 30, -5.5], [30, 0, 1], 11.5, sky=dict(season='winter', weather='clear')), 1, METRO),
+    recorded('6i-metro', 'The Metro over the ice', metro('p-ice', 1, ('Kulosaari', 1061), [104, 30, -5.5], [30, 0, 1], 11.5, sky=dict(season='winter', weather='clear')), 1, METRO),
     # 7 Hush
     moment('7a-hush', 'Northern lights over the bridge', RIDES['lights-bridge'], 9),
     moment('7b-hush', 'Northern lights from the cab', drive('12-0', 3600, 23.7, 'clear', 'winter', speed=10, **GREAT), 4),
