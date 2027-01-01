@@ -50,6 +50,8 @@ export interface Look {
   /** Trim, stripes, zip or shirt under a jacket. */
   second:number
   pattern:'plain'|'stripes'|'block'
+  trim?:'yoke'|'bands'|'check'
+  wash?:number
   bottom:Bottom
   bottomInk:number
   shoes:Shoes
@@ -210,6 +212,15 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   if(role.proportions&&!grown&&!role.suit&&!role.wears&&!role.dress){
     // Use the same build at every distance. The coat can change mesh,
     // but the height of the shoulders and the length of a step must agree.
+    // Dye the finished garment separately so a pattern never changes
+    // who wears it, the cut of the coat or the bag on the shoulder.
+    const fabric=dice(id,17)
+    if(look.bottom==='jeans')look.wash=.025+.165*fabric()
+    if(look.pattern==='plain'&&fabric()<.43){
+      if(look.top==='shirt'||look.top==='coat')look.trim='check'
+      else if(look.top==='tee'||look.top==='hoodie'||look.top==='sweater')look.trim='bands'
+      else if(look.top==='parka'||look.top==='puffer'||look.top==='raincoat'||look.top==='jacket')look.trim='yoke'
+    }
     const build=dice(id,5),wide=build()-.5,length=build()-.5
     // Keep the original wardrobe draw intact. A dry day needs low shoes
     // even for somebody who picked boots in the street wardrobe.

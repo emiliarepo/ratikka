@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,complexion,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,UNIT,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {buildBag,dressFigure,seatedTrouser,topFabric,neckVertex,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildBag,dressFigure,seatedTrouser,topFabric,fabricDye,wornDenim,neckVertex,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {bagVertices,bagFaces,behindEar,crop,dressHair,growBeard,type Whisker,knot,napeDepth,looseHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
@@ -681,6 +681,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const along=ease((i/32+.75)/5)
       bone=i<160?[bones.torso,arm[1],along*(arm[0]===bones.torso?arm[2]:.5+.5*arm[2])]:arm
       crease=.052*sleeveFolds(t)
+      if(look.trim==='yoke'&&t<.11)colour=blend(top,knit,.45)
       if(t>.54)colour=shade(top,.64)
       const quilt=padded?.5+.5*Math.cos((t-.11)*67+z*9):0
       // The return of the cuff closes inside the wrist even on a bent arm.
@@ -712,6 +713,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       x*=1+.105*waist
       z-=.028*waist*ease(-z/.12)
       const share=ease((1.37-y)/.13),angle=Math.atan2(x,-z)
+      if(look.trim)colour=fabricDye(look,top,knit,angle,y-.961)
       // The down expands between the rows of stitching. A parka instead
       // gathers at the waist and carries the roll of a hood at the neck.
       const quilt=padded?.5+.5*Math.cos((y-.91)*69+.8*Math.cos(2*angle)):0
@@ -838,7 +840,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const bone:Skin=down>.3?joint(down-.44,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin')):
       Math.abs(x)<.023&&down<.11?[limb(-1,'hip'),limb(1,'hip'),ease((x+.023)/.046)]:
       joint(down-.05,.10,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
-    const dye=shade(bottom,.96-.18*ease((y-.76)/.15))
+    const washed=look.wash&&look.bottom==='jeans'?wornDenim(bottom,look.wash,down,z):bottom
+    const dye=shade(washed,.96-.18*ease((y-.76)/.15))
     const slack=.018+.06*bump(y,.53,.077)+.075*bump(y,.15,.07)
     if(seated)seatedTrouser(clay,side,[x,y,z],dye,bone,slack,look.shoes==='boots')
     else clay.vertex([x,y,z],dye,bone,slack)
@@ -926,7 +929,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
           const end=Math.min(i,14-i),a=.39+(2*Math.PI-.78)*i/14
           const c=Math.cos(a),tip=end===0
           const y=h-.024*c-(tip?.008:0)
-          return clay.vertex([w*Math.sin(a),y,-.014-d*c],shade(top,light*(tip?.72:1)),[bones.torso,bones.neck,j===0?0:.15])
+          return clay.vertex([w*Math.sin(a),y,-.014-d*c],shade(look.trim&&j>1?knit:top,light*(tip?.72:1)),[bones.torso,bones.neck,j===0?0:.15])
         }))
       for(const i of [0,14]){
         const [a,b,c,d]=rows.map(r=>r[i])
@@ -937,7 +940,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // The inner layer closes the neckline when the head turns.
       const neck=[1.436,1.421].map((h,j)=>Array.from({length:5},(_,i)=>{
         const a=i*2*Math.PI/5
-        return clay.vertex([.062*Math.sin(a),h-.015*Math.cos(a),-.021-.066*Math.cos(a)],shade(top,j?.46:.59),upper)
+        return clay.vertex([.062*Math.sin(a),h-.015*Math.cos(a),-.021-.066*Math.cos(a)],shade(look.trim?knit:top,j?.46:.59),upper)
       }))
       clay.sheet(neck,true)
       clay.lid(neck[0],[0,1.428,-.02],shade(top,.27),upper,true)

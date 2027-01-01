@@ -64,7 +64,7 @@ export function umbrellas(part:Part,close=false){
       return
     }
     // The shaft leans back towards the shoulder and in over the head.
-    const lean=.03+.016*((lot>>>8)%8),side=.15,wide=.12+.88*open
+    const lean=.03+.016*((lot>>>8)%8),side=stop==='raised'?.09+.022*(lot%8):.15,wide=.12+.88*open
     shaft(base,undefined,x,y,z,lean,0,side)
     cloth(base,ink,x-Math.sin(side)*HANDLE,y+Math.cos(side)*Math.cos(lean)*HANDLE,z+Math.cos(side)*Math.sin(lean)*HANDLE,
       lean,0,side,wide,1.9-.9*open,wide)
