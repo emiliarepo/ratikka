@@ -56,11 +56,13 @@ function noseUnderStrip({rest,groups}:Part,normal:Int8Array){
   for(let v=0;v<groups[1].start;v++){
     const x=Math.abs(rest[3*v])/16,y=rest[3*v+1]/16
     if(x>23||y<58||y>123||rest[3*v+2]>-55*16)continue
-    const tip=bump(x,0,12)*bump(y,80,11)
+    // The full downward tilt belongs in daylight. Under a ceiling
+    // strip, carry the rounded tip across the underside to both wings.
+    const tip=Math.max(bump(x,0,12)*bump(y,80,11),bump(x,0,17)*bump(y,73,8))
     const up=Math.min(.29,Math.max(-.25,(y-79)*.085))
     const nostril=bump(x,9,3.8)*bump(y,73,3)
     const side=bump(x,11,5)*bump(y,96,16)
-    const change=(up-normal[v*4+1]/127)*tip-.34*nostril-.4*side
+    const change=(up-normal[v*4+1]/127)*tip-.23*nostril-.4*side
     normal[v*4+3]=Math.round(127*Math.max(-1,Math.min(1,change)))
   }
 }
@@ -245,7 +247,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const seam=y-.0475-.00024*corner
     const width=ease((.028-(.0004+.00025*softFace)*grown-a)/.009)
     const fullnessAtLip=lipHeight*(seam>0?face.upper:1)
-    const lips=width*bump(seam,0,.0068*fullnessAtLip)
+    const lips=width*bump(seam,0,.0058*fullnessAtLip)
     let whiskers=0
     if(group==='skin'&&z<-.011&&look.beard!=='none'&&y<.098){
       const fringe=.0033*Math.sin(x*352+face.chin*9)+.0017*Math.cos(x*643)
@@ -309,11 +311,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         // Bend the loops together so the lower lip meets both of them.
         const bow=.00072*bump(a,.008,.0055)-.00028*bump(a,.016,.005)
         x*=1+(lipWidth-1-(.013+.019*softFace)*grown)*mouth
-        const part=.00067*face.parted*Math.tanh(seam/.0018)
         const turn=(.0037*child+(.0007*(1-relaxed)+.00155*mature)*grown)*bump(seam,0,.006)
         const lift=(.00065+.00115*relaxed)*grown+turn+.00081*(face.cheek-.5)*Math.sign(x)
-        y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+lift*corner*ease((.036-a)/.012))
-        z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
+        y+=mouth*((seam*(fullnessAtLip-1)+bow)*width+lift*corner*ease((.036-a)/.012))
+        // The packed head already has both lip rolls. Set them back
+        // together and carry the hollow below them into the chin.
+        const centre=ease((.026-a)/.017)
+        z+=centre*((.0028-.0009*(lipHeight-1))*bump(seam,0,.011)+.00085*bump(a,0,.004)*bump(seam,.011,.005))
+        z-=.0046*bump(seam,-.015,.009)*bump(a,0,.022)
       }
     }
     if(group==='skin'&&grown){
@@ -330,16 +335,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       x*=1+grown*(side*((.053-.078*softFace)*jaw+.012*cheek-.018*ease((y-.109)/.061))+.073*bump(y,.009,.014))
       y-=(.0028-.0038*softFace)*grown*side*jaw
       y+=.0018*grown*bump(y,.004,.016)*bump(a,0,.026)
-      z+=.0023*grown*bump(y,.016,.018)*bump(a,0,.022)
       if(z<-.037){
         z+=.0024*softFace*grown*bump(a,.022,.023)*bump(y,.13,.011)
-        // A pair of lobes above one fuller lower lip. Fill the crease
-        // between them and fade out towards the corners of the mouth.
-        const upperLip=bump(seam,.004,.0046)*(.82+.32*bump(a,.007,.005))
-        const lowerLip=bump(seam,-.0039,.0042)*(1.23-.43*corner)
-        z-=grown*width*(.0024*(upperLip+lowerLip)+.00085*bump(seam,0,.0021))
-        z+=.00032*bump(a,.025,.005)*mouth
-        y+=grown*(.45-.33*mature)*seam*bump(seam,0,.009)*width
+        // A shallow crease keeps the upper and lower lip in contact.
+        z-=.00145*grown*width*bump(seam,0,.0021)
+        y+=grown*(.17-.16*mature)*seam*bump(seam,0,.009)*width
         y-=.0006*(1-relaxed)*grown*mouth*corner
       }
     }
@@ -401,9 +401,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
     const flush=blend(warm,rose,.42*Math.max(nose*(1-.34*pale),(.64+.25*face.cheek)*cheeks))
-    const line=width*bump(seam,0,.0014+.0006*face.parted)
+    const line=width*(1-.45*corner)*bump(seam,0,.0014+.0006*face.parted)
     const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.27*line)
-    const nostril=bump(a,.0094,.0028)*bump(y,.0722+.002*grown+.18*(a-.0089),.002)
+    const nostril=bump(a,.0094,.0035)*bump(y,.0722+.002*grown+.18*(a-.0089),.00265)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
     const fold=bump(a,.019+.38*(.072-y),.004)*bump(y,.06,.021)
     const hollow=bump(a,.032,.018)*bump(y,.095+12*(a-.035)**2,.0038)
@@ -418,7 +418,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const bridge=bump(a,.013,.006)*bump(y,.096,.018)
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
-    const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.22*jaw-cap-brow-(.35-.11*child)*nostril-
+    const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.22*jaw-cap-brow-(.55-.19*child)*nostril-
       .20*old*fold-.12*old*hollow-(.075+.044*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.95-.22*jaw-cap,value,front)),bone=onHead
@@ -435,7 +435,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const plane=bump(a,.0105,.005)*bump(y,.096,.018)
       const underside=bump(y,.072+13*a*a,.0047)*bump(a,0,.013)
       const tip=bump(y,.081,.0065)*bump(a,0,.009)
-      paint=shade(paint,1+grown*(.08*bridge-.063*plane+.055*underside*(1-transmission)+.075*tip))
+      paint=shade(paint,1+grown*(.08*bridge-.063*plane-.14*underside*(1-.5*transmission)+.12*tip))
       const part=face.parted*bump(seam,.0027,.0038)*ease((.018-a)/.009)
       const arc=.26+.74*Math.min(1,(a/.0255)**2.4)
       const lift=Math.max(mouth*arc*ease((.046-a)/.021),.38*part,.38*cheeks*ease((.069-a)/.023)*ease((.107-y)/.019))
@@ -496,11 +496,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // The broad curve of a young cheek continues into the nose.
       // Keep the tip round without carrying a sharp fold out to the ear.
       const plane=(.46-.34*nose)*soft+.31*outer+.18*bag
-      // Soften the downward-facing triangles under the nose, especially
-      // where the night lights leave only the dark bounce from the floor.
-      const base=bump(a,0,.019)*bump(y,.073,.009)
-      const roll=front*Math.max(child*bump(y,.073,.023),base)
-      clay.comb(v,[x*9,(y-.08)*4,-1],lerp(plane,.93-.27*nose+.29*base,roll))
+      const roll=child*front*bump(y,.073,.023)
+      clay.comb(v,[x*9,(y-.08)*4,-1],lerp(plane,.93-.27*nose,roll))
     }
   })
   clay.of('hard',()=>{

@@ -336,6 +336,27 @@ test('a bald crown leaves hair at the back and the receding cut exposes both tem
   }
 })
 
+test('receding hair clears the temple and tied roots meet the forehead',()=>{
+  const temple=(id:number)=>{
+    const look=lookOf(id,'summer',{proportions:true})
+    const first=firstMaterial(sculpt(model,look,true)!)
+    return (angle:number,h:number)=>{
+      const from=new Vector3(-Math.sin(angle),0,-Math.cos(angle))
+      const origin=new Vector3(...headPivot).addScaledVector(from,.2)
+      origin.y+=h*.001*look.head
+      return first(new Ray(origin,from.negate()))
+    }
+  }
+  const receding=temple(64760),tied=temple(64812)
+  for(const angle of [.97,1.01,1.05])for(let h=125;h<=160;h+=2){
+    assert.equal(receding(angle,h),stuffs.skin,`temple at ${h} mm, ${angle} rad`)
+  }
+  for(const angle of [-.9,.9]){
+    assert.equal(tied(angle,165),stuffs.skin)
+    assert.equal(tied(angle,184),stuffs.hair)
+  }
+})
+
 test('tied hair has its own profile and curls fit beside the heaviest school bag',()=>{
   for(const id of [1,821]){
     const look=lookOf(id,id===1?'winter':'summer',{proportions:true})
@@ -1027,6 +1048,28 @@ function landmark(x:number,y:number){
   assert.ok(nearest<3)
   return 4*v
 }
+
+test('daylight catches the tip above the lower edge and both nostrils',()=>{
+  for(const id of [64758,64812]){
+    const {normal,color}=sculpt(model,lookOf(id,'summer',{proportions:true}),true)!
+    const tip=landmark(0,81),under=landmark(0,73)
+    assert.ok(normal[tip+1]>normal[under+1],`${id} underside faces up`)
+    for(const side of [-1,1])assert.ok(color[landmark(9*side,73)]<.86*color[tip])
+  }
+})
+
+test('in profile the closed lips meet above a shallow hollow in the chin',()=>{
+  for(const id of [64812,64758,64757,64759,64760,64764]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p}=sculpt(model,look,true)!
+    const depth=(y:number)=>-p[landmark(0,y)+2]/UNIT/look.head
+    const lower=depth(44),upper=depth(49),hollow=-p[landmark(3.5,33)+2]/UNIT/look.head
+    // The lip can stand proud of the chin, but not by its whole height.
+    assert.ok(lower-hollow<.008,`${id} step ${lower-hollow}`)
+    assert.ok(upper-depth(61)<.005,`${id} upper lip ${upper-depth(61)}`)
+    assert.ok(Math.abs(lower-upper)<.0025)
+  }
+})
 
 test('under a ceiling strip the tip of a seated nose catches more light than the underside',()=>{
   for(const id of [64812,64758,64757,144,170,207]){
