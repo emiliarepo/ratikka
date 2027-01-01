@@ -16,7 +16,7 @@ import {packStationLighting} from '../render/packed.js'
 import {sliced,works as builder,type Work} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
-import {stationsAt,stationsBeside} from './beside.js'
+import {BESIDE,stationsAt,stationsBeside,stationsWithin} from './beside.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {mains} from '../render/mains.js'
 import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
@@ -34,6 +34,7 @@ import {streetArtwork} from '../town/landmarks/kaisa/index.js'
 import {crossedStreetPortal,StreetPortals,type StreetPortal} from '../stations/parts/access/street-portal.js'
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation,type PreparedNativeStreetStage} from '../stations/metro/admission/native-activation.js'
 import {extendNativeStreetRenderers,registerNativeStreetRenderers} from '../stations/metro/admission/native-renderer.js'
+import {comingDoors} from '../stations/metro/admission/coming-doors.js'
 import {checkPassageOwner} from '../stations/metro/admission/native-west.js'
 import {askAhead,cityFetch,forgetAhead} from '../core/ahead.js'
 import {cityFiles} from '../stations/metro/admission/release.js'
@@ -212,6 +213,8 @@ export const titleStart=4306
 const AROUND=50
 /** Milliseconds that a journey may wait for what else would change before the eyes of the player. */
 const HOLD=500
+/** Milliseconds between two groups of a station that is built during a ride. */
+const BREATH=250
 const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1.22,winter:1.12}
 function seasonalWind(season:SkyTime['season'],{wind}:Pick<Look,'wind'>,t:number){
   const base=wind*SEASON_WIND[season]
@@ -602,15 +605,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await nextPaint()
   const fitted:Parameters<NonNullable<CityFit['fitLandmark']>>[]=[]
   let lastOpening:Promise<unknown>=Promise.resolve(),buildable=()=>{}
-  const canBuild=new Promise<void>(resolve=>{buildable=resolve}),unbuilt=new Set(waiting),openings=new Map<string,Promise<void>>()
+  const canBuild=new Promise<void>(resolve=>{buildable=resolve}),unbuilt=new Set(waiting),arriving=new Set<string>(),openings=new Map<string,Promise<void>>()
   /** Builds these stations if nobody has, one group after another. Nobody sees any of them before it is done. */
   async function openStations(stations:Iterable<string>){
     const all=[...stations],these=new Set(all.filter(station=>unbuilt.delete(station)))
     if(these.size){
+      for(const station of these)arriving.add(station)
       const opening=Promise.all([lastOpening,canBuild]).then(()=>addStations(these)).catch(error=>{
         for(const d of reviewedDoors??[])if(these.has(d.station))nativeRoomFailures.set(d.entrance,String(error))
         console.warn('Native Metro rooms unavailable',error)
-      })
+      }).finally(()=>{for(const station of these)arriving.delete(station)})
       lastOpening=opening
       for(const station of these)openings.set(station,opening)
     }
@@ -1340,7 +1344,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     void city.flora.load(opening?.season??settings.season)
     // The menu opens without waiting for the far skyline to download.
     // Those beside the whole line now, so that none has to be built during the ride.
-    const stationsP=gameMode==='menu'||gameMode==='walk'?undefined:openStations(beside(options.key))
+    const stationsP=gameMode==='menu'?undefined:openStations(gameMode==='walk'?stationsWithin(pos,BESIDE,reviewedDoors??[]):beside(options.key))
     await Promise.all([city.prepare(pos,report,all,gameMode==='menu'?0:undefined),streetP,fleetP,stationsP])
     if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})
     if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){
@@ -1510,9 +1514,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       return entrances.length?[{root:room.group,...at(room.station),doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
     }),
   ],limitedMemory,city.scenery.flatMap(({group})=>group??[]))
+  const stationsAdded=new Set<(stations:ReadonlySet<string>,doors:readonly StreetPortal[],halls:readonly StationHall[])=>void>()
   async function addStations(stations:ReadonlySet<string>){
     if(!portals||!preparedStreet?.later||!metro||!reviewedDoors||!trunkFiles)return
-    const breathe=()=>idle?idle():nextPaint()
+    // During a ride the frames in between catch up.
+    const breathe=()=>idle?idle():covered||hurried?nextPaint():new Promise(resolve=>setTimeout(resolve,BREATH))
     const made=await preparedStreet.later(breathe,stations)
     for(const [id,why] of preparedStreet.unavailable)nativeRoomFailures.set(id,why)
     extendNativeStreetRenderers(portals,made)
@@ -1547,9 +1553,26 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     for(const site of sitesOf(added,rooms))stationsNear.add(site)
     if(compact)sky.land.reopen((await sliced(readHoles(seaCuts().join(''),area),idle)).solids)
     if(life.shops)life.shops={...life.shops,entrances:[...life.shops.entrances,...rooms.flatMap(room=>room.streetDoors??[])]}
+    for(const tell of stationsAdded)tell(stations,added,rooms)
     await restShapes(roots)
   }
   buildable()
+  /** Builds the nearest station of those that the eye comes close to, or all of them once somebody is in the Metro. */
+  let reaching=false,lookAgain=0,hurried=0
+  function reachStations(){
+    if(!unbuilt.size||reaching||covered||--lookAgain>0)return
+    lookAgain=30
+    const next=stationsWithin(camera.position,BESIDE,reviewedDoors??[]).find(station=>unbuilt.has(station))
+    if(!next)return
+    reaching=true
+    void openStations([next]).finally(()=>{reaching=false})
+  }
+  /** One after another, the nearest first. `covered` when the loading picture is up. */
+  async function openAllStations(covered=false){
+    if(covered)hurried++
+    try{for(const station of stationsWithin(camera.position,Infinity,reviewedDoors??[]))await openStations([station])}
+    finally{if(covered)hurried--}
+  }
   function updatePortals(){
     for(const hall of halls)if(hall.group?.visible!==false)hall.update?.(game.clock)
     portals?.animateNearby(camera.position,game.clock)
@@ -1603,6 +1626,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     inMetro=shared||metroEye
     if(settle.busy&&!inMetro)return
+    reachStations()
     if(halted?.on){
       if(lens.bird)lens.update(game,fleet,dt,settings,inputs,titleTime)
       display.beginFrame()
@@ -2157,8 +2181,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     /** Whether the eye is in a hall or a tunnel whose lamps are known, so that rays find its light. */
     amongLamps:()=>metresToRoom(camera.position.toArray())===0,waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,hush,blizzard,flags,days,photoDays,
-    /** Builds the Metro stations that wait, for whoever goes down into one. */
-    openAllStations:()=>openStations([...openings.keys(),...unbuilt]),
+    openAllStations,stationsAdded,
+    /** Whether the street doors of a station are still to be built. */
+    stationWaits:(station:string)=>waiting.has(station)||arriving.has(station),
+    /** Builds the station of this door first. */
+    openDoor:(entrance:string)=>openStations(reviewedDoors?.filter(d=>d.entrance===entrance).map(d=>d.station)??[]),
+    /** The ways in of those stations, for the map. */
+    doorsToCome:()=>comingDoors(reviewedDoors?.filter(d=>!doors.some(({entrance})=>entrance===d.entrance)&&!nativeRoomFailures.has(d.entrance))??[]),
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

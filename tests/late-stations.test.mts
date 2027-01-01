@@ -9,16 +9,18 @@ import {section} from '../web/town/bridges/index.js'
 import {readHoles} from '../web/town/ground/holes.js'
 import {cityFiles} from '../web/stations/metro/admission/release.js'
 import {activateReleasedEast,nativeStreetPair} from '../web/stations/metro/admission/contract.js'
-import {bindNativeStreetDoors,nativeStreetAdmission} from '../web/stations/metro/admission/native-activation.js'
+import {bindNativeStreetDoors,nativeStreetAdmission,type NativeStreetDoor} from '../web/stations/metro/admission/native-activation.js'
 import {extendNativeStreetRenderers,registerNativeStreetRenderers,stagedNativeStreetRenderer} from '../web/stations/metro/admission/native-renderer.js'
 import {stationsAhead,wholeMapNativeStreetRelease} from '../web/stations/metro/admission/whole-map-native-roster.js'
 import {StreetPortals,type StreetPortal} from '../web/stations/parts/access/street-portal.js'
-import {stationsAt,stationsBeside} from '../web/scene/beside.js'
+import {comingDoors} from '../web/stations/metro/admission/coming-doors.js'
+import {mountedNativeStreetEntry} from '../web/stations/metro/admission/native-room-owners.js'
+import {stationsAt,stationsBeside,stationsWithin} from '../web/scene/beside.js'
 import {archivedFiles} from '../web/scene/west-extension.js'
 import {buffer,read,readTile,release} from './fixtures/baseline.mjs'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 
-const KULOSAARI='1000108',CENTRAL='1000103',UNIVERSITY='1000104'
+const KULOSAARI='1000108',CENTRAL='1000103',UNIVERSITY='1000104',TAPIOLA='2000103'
 const appSource='d808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'
 const revision='2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb'
 // The signs of Keilaniemi are painted on a canvas.
@@ -56,6 +58,7 @@ function drawn(group:Group){
   })
   return sum.digest('hex')
 }
+const ids=(doors:readonly NativeStreetDoor[],entry:string)=>new Set(doors.filter(d=>d.entry===entry).map(d=>d.entrance))
 const sorted=(doors:readonly StreetPortal[])=>[...doors].sort((a,b)=>a.entrance<b.entrance?-1:1)
 const curved=(text:string)=>complete(readHoles(text,everywhere)).rest
 
@@ -84,6 +87,13 @@ test('a station that is built later is the same one',{skip:!release},async()=>{
     if(role)assert.ok(stagedNativeStreetRenderer(portals,scene,metro,grown[i],role))
   }
   assert.throws(()=>portals.add([grown[0]]),/overlapping/)
+  // The map shows the same ways in before and after.
+  const open=new StreetPortals(all.first,allowed,surfaceKeys,ids(doors,'exit-only'),ids(doors,'geometry-only'))
+  all.scene.add(...open.components.map(d=>d.group))
+  registerNativeStreetRenderers(open,all.scene,all.metro,stamp,contract)
+  const shown=open.mapPoints([]).filter(p=>p.station!==KULOSAARI&&(p.station===TAPIOLA||mountedNativeStreetEntry(open,all.scene,all.metro,p.entrance)))
+  const order=(a:{entrance:string},b:{entrance:string})=>a.entrance<b.entrance?-1:1
+  assert.deepEqual(comingDoors(doors.filter(d=>d.station!==KULOSAARI)).sort(order),shown.sort(order))
 })
 
 test('the city knows enough of a station that is not built yet',{skip:!release},async()=>{
@@ -116,4 +126,5 @@ test('a trip builds the stations beside its line in both directions',()=>{
   assert.deepEqual(stationsBeside('12-0',{'12-0':straight(0)},doors),new Set(['near','end']))
   assert.deepEqual(stationsBeside('12-0',{'12-0':straight(0),'12-1':straight(900)},doors),new Set(['near','end','far','back']))
   assert.deepEqual(stationsBeside('99-0',{},doors),new Set())
+  assert.deepEqual(stationsWithin({x:500,z:1000},450,doors),['far','near'])
 })

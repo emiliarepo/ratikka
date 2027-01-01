@@ -3,7 +3,8 @@ import type {Route} from '../core/route.js'
 type Place=Readonly<{x:number;z:number}>
 interface Door {readonly station:string;readonly threshold:{readonly point:readonly [number,number,number]}}
 
-/** Metres from the line within which a phone builds a Metro station before the trip. Tiles come from 235 m ahead and can be 270 m across,
+/** Metres from the line, or from the eye, within which a phone builds a Metro station. Nobody gets to its doors in less than a minute
+ * then, also on a city bike. Tiles come from 235 m ahead and can be 270 m across,
  * and a station shows from `PHONE.reach` in `nearby.ts`. */
 export const BESIDE=650
 /** Metres around a tile within which a station can change its ground. `tests/late-stations.test.mts` measures the built ones. */
@@ -23,6 +24,16 @@ export function stationsBeside(key:string,routes:Readonly<Record<string,Pick<Rou
     }
   }
   return found
+}
+
+/** The stations with a door within reach, the nearest first. */
+export function stationsWithin(at:Place,reach:number,doors:readonly Door[]):string[]{
+  const far=new Map<string,number>()
+  for(const {station,threshold:{point:[x,,z]}} of doors){
+    const d=Math.hypot(x-at.x,z-at.z)
+    if(d<Math.min(reach,far.get(station)??Infinity))far.set(station,d)
+  }
+  return [...far].sort((a,b)=>a[1]-b[1]).map(([station])=>station)
 }
 
 /** The stations whose doors stand in a tile or close to it. */

@@ -214,7 +214,7 @@ export class Player{
     return metro.stations.some(({entrances,platform})=>entrances.some(e=>near(e.x,e.z))||platform.some(([x,,z])=>near(x,z)))
   }
   private connectMetro(){
-    return this.connecting??=Promise.all([part(import('./scene/metro-client.js')),this.stage.openAllStations()]).then(([m])=>m.connectMetro(this)).then(client=>{
+    return this.connecting??=part(import('./scene/metro-client.js')).then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client
       this.metroFailed=false
       this.stale=true
@@ -836,6 +836,7 @@ export class Player{
         if(this.hasMetro&&!(limitedMemory&&!this.connecting&&isTramTrip(options))){
           await this.connectMetro()
           if(entrance&&options.mode==='walk'){
+            await this.stage.openDoor(entrance)
             const start=this.subway?.approachStreetStart(entrance)??this.pages.map.entrances().find(e=>e.entrance===entrance)
             if(start)options.point=start
           }

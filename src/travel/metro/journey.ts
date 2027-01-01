@@ -285,7 +285,11 @@ export class MetroJourney {
     this.islands=new Map([...decks].map(s=>{
       let cached:Obstacle[]|undefined
       return [s,{...stationFrame(s),get obstacles(){
-        return cached??=[...obstacles.filter(o=>o.stationId===s.id),...fixtures?.(s.id)??[]]
+        if(cached)return cached
+        const own=fixtures?fixtures(s.id):[],all=[...obstacles.filter(o=>o.stationId===s.id),...own??[]]
+        // A platform whose doors are still to come tells more later.
+        if(own)cached=all
+        return all
       }}]
     }))
   }
