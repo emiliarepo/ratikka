@@ -493,6 +493,20 @@ test('an estimated one-way street draws about the same turns as one direction of
   assert.ok(Math.abs(turns(true).length-both.length)<=4)
 })
 
+test('a two-lane one-way main street keeps both lanes of demand unless another carriageway returns',()=>{
+  function shareOfTurns(returnRoad:boolean){
+    const outbound={oneway:true,forward:2,back:0}
+    const roads=[way([-900,0,0,0],4),way([0,0,0,900],4,outbound),way([0,0,0,-900],4,{oneway:true,back:0})]
+    if(returnRoad)roads.push(way([18,900,18,0],4,outbound))
+    const flow=new Flow(build(roads,[-900,-900,18,900],true),flat)
+    const exits:{f:number;weight:number}[]=flow['exits'](0,false)
+    const total=exits.reduce((n,x)=>n+x.weight,0)
+    return exits.find(x=>flow.net.forward[x.f]===2)!.weight/total
+  }
+  assert.ok(Math.abs(shareOfTurns(true)-.5)<.01)
+  assert.ok(Math.abs(shareOfTurns(false)-2/3)<.01)
+})
+
 test('a street that turns off a busier one gets the cars its count asks for',()=>{
   // A seventh of the traffic belongs on the small street, although nearly all drivers keep to the main road.
   const flow=new Flow(build([way([-900,0,0,0],4,{daily:30000,oneway:true,back:0}),way([0,0,900,0],4,{daily:30000,oneway:true,back:0}),

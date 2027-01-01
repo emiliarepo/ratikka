@@ -9,8 +9,12 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, platforms, departures, junctions, passages, tiles]
+        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, cab, platforms, departures, junctions, passages, tiles]
         default: all
+      cab_base:
+        description: Optional second client revision for the cab comparison
+        type: string
+        default: ''
       stations:
         description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
         type: string
@@ -272,6 +276,43 @@ jobs:
           fi
           [ -z "$failed" ]
 
+  cab:
+    name: Cab on ${{ matrix.street }} (${{ matrix.client }})
+    if: inputs.suite == 'cab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        street: [Kaisaniemenkatu, Mannerheimintie, Hämeentie]
+        client: ${{ fromJSON(inputs.cab_base && '["before","after"]' || '["after"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        with:
+          browsers: chromium
+      - uses: actions/checkout@v4
+        if: matrix.client == 'before'
+        with:
+          ref: ${{ inputs.cab_base }}
+          path: .local/before
+          persist-credentials: false
+      - if: matrix.client == 'before'
+        working-directory: .local/before
+        run: npm ci
+      - env:
+          FALLBACK: '1'
+          WEB: ${{ matrix.client == 'before' && '.local/before/web' || 'web' }}
+        run: python -u -m qa.cab_traffic .local/ci/stage .local/cab --street "${{ matrix.street }}" --web "$WEB"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cab-traffic-${{ matrix.client }}-${{ matrix.street }}
+          path: .local/cab
+          retention-days: 7
+
   traffic:
     name: Traffic ${{ matrix.lines }}
     if: "inputs.suite == 'traffic' || inputs.suite == 'platforms' || inputs.suite == 'departures' || inputs.suite == 'junctions'"
@@ -317,7 +358,7 @@ jobs:
           LINES: ${{ matrix.lines }}
         run: |
           read -ra lines <<< "$LINES"
-          for time in 08:00 12:00 16:30; do
+          for time in 07:30 08:00 12:00 16:30 17:15; do
             echo "At $time"
             node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" || failed=1
           done
