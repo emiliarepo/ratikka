@@ -220,7 +220,7 @@ a tram section at both ends of each track segment, even across a search cell bou
 - The driver in front goes first, also when the one behind has already reserved the turn.
 - A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
   is still winding round a terminal loop. Its braking room at its speed there stays free. A tram that is early
-  for its next stop drives slowly, and drivers know from its driving plan when it will pass. A tram that a player drives may be faster.
+  for its next stop drives slowly, and drivers know from its driving plan when it will pass. That holds for the tram the player rides in too. Only one that a player drives may be faster.
 - A driver takes only the bends slowly and the street between them at its own speed, so a long way out does not
   count as a slow one.
 - **The queue in front of a tram goes first.** Twenty seconds before the tram arrives, the first driver on its track gets
