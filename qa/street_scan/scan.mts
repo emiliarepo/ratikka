@@ -16,7 +16,7 @@ import {BLOCK,BLOCKS,OUT,Scene} from './scene.mjs'
 import {encloses,headroomShortfall,levels,strays,walk} from './shell.mjs'
 
 const [,,city,file,library,...pause]=process.argv,ROOM=48,PICTURE=512,EYE=1.6,SIZE=192
-const job=JSON.parse(readFileSync(file,'utf8')) as {ways:[id:string,bridge:0|1,line:number[]][];step:number;stands?:string;eyes?:number[][];pictures?:string}
+const job=JSON.parse(readFileSync(file,'utf8')) as {ways:[id:string,bridge:0|1,line:number[]][];step:number;stepsOnly?:boolean;stands?:string;eyes?:number[][];pictures?:string}
 const spent:Record<string,number>={}
 function clock<R>(name:string,run:()=>R):R{
   const from=performance.now()
@@ -310,9 +310,9 @@ function indoors(world:World,x:number,y:number,z:number){
 const r=(v:number)=>+v.toFixed(2)
 const start=performance.now(),before=process.cpuUsage()
 const world=clock('open',()=>new World(city,ROOM)),scene=clock('open',()=>new Scene(world))
-const gpu=await Gpu.open(ROOM,pathToFileURL(library).href,job.eyes?PICTURE:undefined)
+const gpu=job.stepsOnly?undefined:await Gpu.open(ROOM,pathToFileURL(library).href,job.eyes?PICTURE:undefined)
 let most=0
-const scanner=new Scanner(world,scene,gpu,(way,view,found)=>found.forEach((f,n)=>{
+const scanner=gpu&&new Scanner(world,scene,gpu,(way,view,found)=>found.forEach((f,n)=>{
   if(!f||f.pixels<3||FAULTS[n]==='nothing below'&&view.covered)return
   const back=.3/Math.max(f.distance,.3)
   // Somebody who walks through an open hall sees its walls from within anyway.
@@ -321,8 +321,9 @@ const scanner=new Scanner(world,scene,gpu,(way,view,found)=>found.forEach((f,n)=
   process.stdout.write(JSON.stringify({t:'hit',fault:FAULTS[n],pixels:f.pixels,distance:r(f.distance),size:r(f.size),at:[r(f.x),r(f.y),r(f.z)],
     eye:[r(view.x),r(view.y),r(view.z)],way:job.ways[way]?.[0],material:ground?.id,ground:ground&&r(ground.y)})+'\n')
 }))
-await scanner.begin()
+await scanner?.begin()
 for(const [n,[x,y,z]] of (job.eyes??[]).entries()){
+  if(!scanner||!gpu)throw Error('Pictures need the graphics chip')
   await scanner.add({x,y,z,ahead:0,tx:1,tz:0,rise:0,foot:EYE,covered:false},0)
   await scanner.flush()
   await scanner.done()
@@ -341,20 +342,20 @@ for(const [m,n] of order.entries()){
   stands.set([x,z,place?.y??NaN,way,size,where[0],where[2]],7*m)
   if(size>1)process.stdout.write(JSON.stringify({t:'hit',fault:'step in the way',pixels:0,distance:r(Math.hypot(where[0]-x,where[2]-z)),size:r(size),at:where.map(r),
     eye:[r(x-3*(u-x)/(Math.hypot(u-x,v-z)||1)),r((place?.y??where[1])+EYE),r(z-3*(v-z)/(Math.hypot(u-x,v-z)||1))],way:job.ways[way][0]})+'\n')
-  if(!place)continue
+  if(!place||!scanner)continue
   const length=Math.hypot(u-x,v-z)||1
   await scanner.add({x,y:place.y+EYE,z,ahead:place.next===undefined?.3:length,tx:(u-x)/length,tz:(v-z)/length,rise:(place.next??place.y)-place.y,foot:EYE,covered:place.covered},way)
   if(scanner.seen%4096===0)most=Math.max(most,process.memoryUsage().rss)
 }
-await scanner.flush()
-await scanner.done()
+await scanner?.flush()
+await scanner?.done()
 if(job.stands){
   writeFileSync(job.stands,stands)
-  clock('tracks',()=>buried(world))
+  if(!job.stepsOnly)clock('tracks',()=>buried(world))
 }
 const cpu=process.cpuUsage(before),s=(v:number)=>Math.round(v/100)/10
-console.log(JSON.stringify({t:'done',places:order.length,views:scanner.seen,tiles:scanner.tiles,seconds:s(performance.now()-start),
-  cpu:s((cpu.user+cpu.system)/1000),gpu:s(gpu.nanoseconds/1e6),peakMB:Math.round(process.resourceUsage().maxRSS/1024),passes:gpu.passes,draws:gpu.runs,
-  triangles:Math.round(scanner.corners/3),spent:Object.fromEntries(Object.entries(spent).map(([k,v])=>[k,s(v)])),missing:world.missing,broken:[...world.broken]}))
-gpu.close()
+console.log(JSON.stringify({t:'done',places:order.length,views:scanner?.seen??0,tiles:scanner?.tiles??0,seconds:s(performance.now()-start),
+  cpu:s((cpu.user+cpu.system)/1000),gpu:s((gpu?.nanoseconds??0)/1e6),peakMB:Math.round(process.resourceUsage().maxRSS/1024),passes:gpu?.passes??0,draws:gpu?.runs??0,
+  triangles:Math.round((scanner?.corners??0)/3),spent:Object.fromEntries(Object.entries(spent).map(([k,v])=>[k,s(v)])),missing:world.missing,broken:[...world.broken]}))
+gpu?.close()
 process.exit(0)

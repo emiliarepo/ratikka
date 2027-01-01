@@ -11,6 +11,7 @@ export const lining:Record<Stock|MetroStock,number>={
 }
 
 // Body construction and passenger interaction share these dimensions (metres).
+export const x54Ledge=1.1355
 export const HOOP = { inner: 0.62, outer: 0.9, foot: 0.41, top: 1.6, bars: [0.55, 0.96, 1.39], radius: 0.0172, offset: 0.085 } as const
 export const lengths = [8.8, 5.15, 6.1, 5.15, 8.8]
 export const frontBogie = 4.681

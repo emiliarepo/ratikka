@@ -15,6 +15,7 @@ import {LAMPS,WHITE,whiteIn,whiteOf} from '../film.js'
 import {selfLit} from '../gpu/marks.js'
 import {vaultAt} from '../overcast.js'
 import {createAir} from '../sky.js'
+import {storm} from '../storm.js'
 import type {Sky,SkyUniforms} from '../weather.js'
 import {createAbove} from './above.js'
 import {LEAF} from './lumps.js'
@@ -47,6 +48,8 @@ const ABOARD=2.4
 /** The share of a view with its light in its paint from which the eye begins to keep to that paint, and from which it does so fully. A ticket hall of the Metro turned
  * yellow in half a second by day when the blue shade before its door came near. */
 const OWN_WHITE=[.3,.8] as const
+/** How much less the eye gets used to the blue light below a thunderstorm. With its own white the blue-grey cloud came out brown over a street in the evening. */
+const STORMY=.85
 /** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
 const WIDER=1.3,GLARE=.45
 /** The light of a wall at night when somebody is behind every window that has a lamp, and that of the stairs and halls, which burn until the morning. */
@@ -65,7 +68,7 @@ const BELOW=.68
 const BY_DAY=.5,SKY_COUNTS=.35
 /** The heights of the sun, as a sine, between which a street in the shade begins to be one of a low sun, those at which it no longer is, and those between which the camera of a noon takes over.
  * It is no such street when more than so many of its places lie in the sun. */
-const RISEN=[-.03,.03] as const,LOW=[.35,.6] as const,NOON=[.215,.485] as const,IN_SUN=[.15,.45] as const
+const RISEN=[-.03,.03] as const,LOW=[.25,.5] as const,NOON=[.215,.485] as const,IN_SUN=[.15,.45] as const
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -354,7 +357,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       if(initialLevel.passes===3){
         // White is what looks white in the light that fills the view. Dusk keeps its blue, a low sun its gold and snow the colour of its shade.
         const lies=sum.w.div(max(sum.z,1)).mul(hidden.oneMinus()).toVar()
-        white.assign(whiteIn(seen.rgb.div(max(seen.w,.05)),mix(...WHITE,lies).mul(sky.u.daylit).mul(sky.u.traced).mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())).mul(smoothstep(...OWN_WHITE,own.div(max(sum.y,1))).oneMinus()))
+        white.assign(whiteIn(seen.rgb.div(max(seen.w,.05)),mix(...WHITE,lies).mul(sky.u.daylit).mul(sky.u.traced).mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus()).mul(storm.grown.mul(storm.on).mul(STORMY).oneMinus())).mul(smoothstep(...OWN_WHITE,own.div(max(sum.y,1))).oneMinus()))
         wider.subAssign(lies.mul(GLARE))
       }
       const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,mix(1.1,BELOW,sky.u.decked)).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon))).toVar()

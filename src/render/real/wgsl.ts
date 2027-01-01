@@ -2,6 +2,7 @@
  * of the city, from wall to street to sky. */
 import {LAMP,MOST,NEXT,ROOM} from '../optics/rooms.js'
 import {MOST as CROWD,PACK} from '../gpu/lamplight.js'
+import {NAMES} from '../optics/tree.js'
 import {SHOWN} from '../overcast.js'
 import {ACROSS,ALONG,LEVEL,NEAR,POWER,THROWN,TURNS,WIDEST} from '../gpu/street-pool.js'
 
@@ -21,7 +22,7 @@ struct Now {
   gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it, w: how far the game opens it
   ground:vec4f,      // where the picture of the ground begins, metres of one of its squares, w: 1 if there is one
   rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are, z: how far a closed sky covers the blue, w: how pale it is around the sun
-  deep:vec4f,        // x: 1 for an eye so far below the street that no sky shows there
+  deep:vec4f,        // x: 1 for an eye so far below the street that no sky shows there, y: the height where its rays end
 }
 @group(0) @binding(0) var<uniform> now:Now;
 const PI=3.14159265;
@@ -41,6 +42,8 @@ fn chance()->f32{
 }
 `
 /** The tree of boxes, see optics/tree.ts for its rows. */
+/** Steps before a ray is given up as lost, which lights what it came from. One that ends sooner than it needs to takes away the shade of whoever stands there. */
+export const STEPS=1600
 const TREE=`
 @group(0) @binding(1) var<storage,read> rows:array<vec4f>;
 @group(0) @binding(2) var<storage,read> shapes:array<vec4f>;
@@ -52,12 +55,12 @@ fn enter(low:vec3f,high:vec3f,start:vec3f,turned:vec3f,best:f32)->f32{
 }
 fn strike(start:vec3f,way:vec3f,reach:f32,any:bool)->Hit{
   let safe=select(way,vec3f(1e-7),abs(way)<vec3f(1e-7));let turned=1./safe;
-  var hit=Hit(reach,-1);var stack:array<f32,40>;var deep=0;var at=0.;
+  var hit=Hit(reach,-1);var stack:array<f32,64>;var deep=0;var at=0.;
   let luck=chance();
-  for(var n=0;n<400;n++){
+  for(var n=0;n<${STEPS};n++){
     var back=false;
     if(at<0.){
-      let name=-at;let first=floor(name/8.);let many=i32(name-first*8.);
+      let name=-at;let first=floor((name-1.)/${NAMES}.);let many=i32(name-first*${NAMES}.);
       for(var i=0;i<many;i++){
         let k=i32(first)+i;let a=shapes[k*3];let u=shapes[k*3+1].xyz;let v=shapes[k*3+2].xyz;
         let h=cross(way,v);let det=dot(u,h);
@@ -80,7 +83,7 @@ fn strike(start:vec3f,way:vec3f,reach:f32,any:bool)->Hit{
       if(min(one,two)>=1e8){back=true;}
       else{
         let first=one<=two;
-        if(max(one,two)<1e8&&deep<40){stack[deep]=select(a.w,b.w,first);deep++;}
+        if(max(one,two)<1e8&&deep<64){stack[deep]=select(a.w,b.w,first);deep++;}
         at=select(b.w,a.w,first);
       }
     }
@@ -313,7 +316,7 @@ fn follow(start:vec3f,first:vec3f,mirrored:bool,pane:f32)->vec3f{
   var p=start;var way=first;var left=vec3f(1);var sum=vec3f(0);
   for(var i=0;i<i32(now.bounces);i++){
     let hit=strike(p,way,1500.,false);
-    if(hit.at<0){sum+=left*beyond(p,way,mirrored&&i==0);break;}
+    if(hit.at<0||p.y+way.y*hit.far>now.deep.y){sum+=left*beyond(p,way,mirrored&&i==0);break;}
     let there=placeAt(hit.at,way,p+way*hit.far);p+=way*hit.far+there.n*.004;
     // Scattered light has already asked the windows themselves.
     if(mirrored&&i==0){sum+=held(paneAt(p),pane);}

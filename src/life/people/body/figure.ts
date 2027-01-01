@@ -109,6 +109,29 @@ export interface Omit {head?:boolean;hands?:boolean;feet?:boolean;bag?:boolean}
 
 /** How much cloth is crumpled along a sleeve, a leg and the trunk: where it bends, where it gathers and where it is pulled. */
 export const sleeveFolds=(t:number)=>.12+.95*bump(t,UPPER,.075)+.75*bump(t,.53,.045)+.55*bump(t,.08,.06)
+/** Shape the cloth in the straight leg's frame, before the knee bends.
+ * Positive z faces the cushion. The front stretches across the kneecap
+ * while the back gathers between calf and thigh. */
+export function seatedTrouser(clay:Clay,side:number,[x,y,z]:XYZ,tone:Ink,bone:Skin,slack:number,boots:boolean){
+  const down=hip[1]-y,dx=x-side*hip[0]
+  const across=side*dx/.09,back=ease((z+.025)/.07)
+  const seat=ease((down-.08)/.095)*ease((.39-down)/.09)
+  const lap=bump(down+.026*across,.146,.034)*(1-back)
+  const knee=bump(down,THIGH,.094)
+  const crease=bump(down+.018*across,THIGH,.033)*back
+  const hem=boots?0:ease((down-.73)/.11)
+  const breakAtShoe=hem*bump(down-.013*across,.81,.021)
+  const fold=.07*lap+.13*crease+.086*breakAtShoe
+  const radius=1-.12*seat-.16*knee-.085*bump(down,.61,.12)-fold
+  // Wide trousers can cross the centreline in the standing mesh.
+  // Keep the two inner seams separate below the fork of the trousers.
+  const inside=ease(-across)*ease((down-.08)/.095)
+  const w=hip[0]*side+dx*radius*(1-.21*inside)
+  const depth=z*(1-fold-.16*seat*back-.22*knee*back+.047*bump(down,THIGH,.05)*(1-back))
+  const drop=hem*(.019*back+.011*across*side+.012)
+  return clay.vertex([w,y-drop,depth],shade(tone,1-2.25*fold-.13*inside+.1*knee*(1-back)-.12*back*seat),bone,slack)
+}
+
 const legFolds=(t:number)=>.07+.6*bump(t,.12,.06)+.75*bump(t,THIGH+.01,.07)+1.1*bump(t,.8,.065)
 export const trunkFolds=(a:number,y:number)=>.05+.8*bump(y,.08,.07)*(.45+.55*Math.abs(Math.sin(a)))+.75*bump(y,.31,.09)*Math.abs(Math.sin(a))**3+.25*bump(y,-.05,.05)
 
@@ -761,7 +784,13 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
         const fold=cuff*(.003*Math.sin(4*a+side)+.004*bump(t,end-.01,.012)-.003*bump(t,end,.005))
         const knee=first&&near&&!furry&&bottom!=='shorts'?bump(t,.46,.085)*Math.sin(84*t+2.3*Math.sin(a)*side)*(.3+.7*Math.max(0,-Math.cos(a))):0
         const dye=bottom==='work'?paint(((ts[i-1]??t)+t)/2):paint(t)
-        return clay.vertex(at(side,a,t-rise,extra(t)+fold+.005*knee),shade(dye,1+.16*knee-.32*cuff*bump(t,end-.018,.005)),legSkin(side,t),first||under?slack*legFolds(t):0)
+        const draped=seated&&part==='clothes'&&!skirted&&bottom!=='shorts'
+        const looseLeg=draped&&bottom==='wide'?ease((t-.155)/.19):0
+        const p=at(side,a,t-rise,extra(t)*(1-.5*looseLeg)+fold+.005*knee)
+        const colour=shade(dye,1+.16*knee-.32*cuff*bump(t,end-.018,.005))
+        const wrinkles=first||under?slack*legFolds(t):0
+        if(draped)return seatedTrouser(clay,side,p,colour,legSkin(side,t),wrinkles,tall)
+        return clay.vertex(p,colour,legSkin(side,t),wrinkles)
       }))
       const all=first?[side>0?[...first]:[...first].reverse(),...rings]:rings
       if(bottom==='work')for(let i=0;i<all.length-1;i++){

@@ -611,8 +611,8 @@ class Car:
         ring, a, b, y, shape = tail
         self.hollow(self.flank, ring, .045 if self.old or self.van else .022, 'red', self.body)
         self.panel(self.flank, ring, 'red-glass', out=-.001, bevel=0, depth=0, into=self.glass)
-        def bar(t0, t1, k0, k1, name):
-            rows = [[self.sunk(self.flank, mix(a, b, t), y+between(shape, t, k), .02) for t in span(t0, t1, .12)] for k in (k0, k1)]
+        def bar(t0, t1, k0, k1, name, deep=.02):
+            rows = [[self.sunk(self.flank, mix(a, b, t), y+between(shape, t, k), deep) for t in span(t0, t1, .12)] for k in (k0, k1)]
             o = sheet(rows, name)
             self.body.extend([o, mirrored(o)])
         def loop(outline):
@@ -625,14 +625,16 @@ class Car:
                 o = sheet(rows, name, round_=True)
                 self.body.extend([o, mirrored(o)])
         if self.old or self.van:
-            for row in ((.12, .88, .7, .92, 'glow'), (.12, .88, .06, .3, 'glow'), (.12, .88, .4, .6, 'amber')):
+            for row in ((.12, .88, .7, .92, 'glow'), (.12, .88, .06, .3, 'glow')):
                 bar(*row)
+            # The indicator has an amber lens of its own. Behind red glass it would be lost by day.
+            bar(.05, .95, .34, .67, 'amber', -.003)
         else:
             area = sum(p[0]*q[1]-q[0]*p[1] for p, q in zip(ring, ring[1:]+ring[:1]))
             loop(ring if area > 0 else ring[::-1])
             if not near:
                 bar(.12, .9, .72, .9, 'glow')
-            bar(.42, .9, .42, .62, 'amber')
+            bar(.42, .9, .4, .66, 'amber')
             over = self.wrap(b+.012)
             if over:
                 self.hollow(s.lower, over, .022, 'red', self.body)

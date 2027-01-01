@@ -4,7 +4,7 @@
     python scripts/restore_ground.py STAGE CITY after
     python scripts/restore_ground.py STAGE CITY finish
     python scripts/restore_ground.py STAGE PREVIOUS_CITY ways
-    python scripts/restore_ground.py STAGE PREVIOUS_CITY banks
+    python scripts/restore_ground.py STAGE PREVIOUS_CITY banks --walls-from WALL_CITY
 
 compiler/overrides/restored_places.json lists the places as x, z, metres and why. `before` runs on the packed stage, and
 `after` runs when the last step that makes ramps and walls is done, because those steps change the ground again.
@@ -356,12 +356,19 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
     return moved
 
 
-def restore(stage, city, when):
+def restore(stage, city, when, *, walls_from=None):
     """Restore one phase and report its edge checks on the final surface."""
+    if when == 'banks' and not walls_from:
+        raise ValueError('Restoring banks requires the city with the repaired wall feet')
     places, edges = json.loads(PLACES.read_text())[when], []
     circles = [tuple(row[:3]) for row in places.pop('at')]
     lift = [tuple(row[:6]) for row in places.pop('raise', ())]
-    changed = apply(stage, city, circles, found=edges, lift=lift, finished=when in ('finish', 'ways', 'banks'), **places)
+    changed = apply(stage, city, circles, found=edges, lift=lift, finished=when in ('finish', 'ways', 'banks', 'wall_feet'), **places)
+    if when == 'banks':
+        walls, joins = restore(stage, walls_from, 'wall_feet')
+        for name, count in walls.items():
+            changed[name] = changed.get(name, 0)+count
+        edges.extend(joins)
     return changed, edges
 
 
@@ -370,8 +377,11 @@ if __name__ == '__main__':
     parser.add_argument('stage', type=Path)
     parser.add_argument('city', type=Path)
     parser.add_argument('when', choices=('before', 'after', 'finish', 'ways', 'banks'))
+    parser.add_argument('--walls-from', type=Path, help='City with the repaired wall feet (2a6bfffe), required for banks')
     args = parser.parse_args()
-    changed, edges = restore(args.stage, args.city, args.when)
+    if (args.when == 'banks') != bool(args.walls_from):
+        parser.error('Supply --walls-from with banks only, and always with banks')
+    changed, edges = restore(args.stage, args.city, args.when, walls_from=args.walls_from)
     for name, points in changed.items():
         print(name, points)
     for step, x, z in edges:

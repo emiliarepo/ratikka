@@ -114,11 +114,11 @@ Use `stage_region.py --restore-from CITY` to run both passes around the last ste
 
 For a finished stage, run `scripts/restore_ground.py STAGE CITY finish` once on a copy before adding regional relief. The source city supplies complete bridges, including missing spans, and buildings on matching footprints. A fitted building brings its skyline and wall cuts from that same city. If the meshes disagree, find a source with the same footprint and a matching pair before restoring the building. The stage keeps its checked parking and lamps. The command adjusts their heights and refreshes the lamp index and short paths. Check the ends of adjoining bridges, tile edges, rail clearance and closed ways before accepting the copy.
 
-To reproduce `99ebf5af` from the stage after regional relief (`44d9e4ab`), use the unpacked `city` directory of `c8f556c6` as PREVIOUS_CITY. Run both passes in order on the same writable copy. The first protects 23 places. The second keeps five more banks and wall faces after the first pass has updated the ground. Both keep matching walls intact while restoring their ground offsets.
+After regional relief, use the unpacked `city` directory of `c8f556c6` as PREVIOUS_CITY. Run both passes in order on the same writable copy. The first protects 23 places. The second keeps four more banks and then restores the 62 wall and ground repairs from the unpacked `city` directory of `2a6bfffe` (WALL_CITY). Both keep matching walls intact while restoring their ground offsets.
 
 ```sh
 python scripts/restore_ground.py STAGE PREVIOUS_CITY ways
-python scripts/restore_ground.py STAGE PREVIOUS_CITY banks
+python scripts/restore_ground.py STAGE PREVIOUS_CITY banks --walls-from WALL_CITY
 ```
 
 The `93488413` package used `8989dc35` for the ground at Parkkitie and Ilmala. The final wall fit ran again without the path buffer. Where walls and shelves matched, the previous fit could be reused. Eight small areas kept the previous ground and walls after inspection, including the shore near Kaapelitehdas. The [wall check](map-checks.md) still flagged 436 samples along 64.58 m of wall against `8989dc35`. The largest rise was a sloping grass bank. All 19,262 tiles met at their edges.

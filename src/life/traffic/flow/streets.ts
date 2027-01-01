@@ -180,7 +180,7 @@ export class Streets {
           const offset=t.service?t.service.offset:t.offset
           const departure=depart?.[index]
           if(offset!==undefined&&departure!==undefined)tram.depart=departure+offset-clock
-          if(!current&&depart&&offset!==undefined)this.plan(tram,route,index,t.run,offset-clock)
+          if(!current&&depart&&offset!==undefined)this.plan(tram,route,index,t.service?.run??t.run,offset-clock)
         }
         near.push(tram)
         if(distance>far)continue

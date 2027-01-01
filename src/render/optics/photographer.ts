@@ -46,10 +46,10 @@ export const comfortable=(mean:F,closed:F,pale:F,/** How far the eye is in a lit
 }
 
 /** How many times white a low sun may make the white walls of a view before the eye closes for them, and the least it closes to. The camera of a noon is off at
- * that hour, and in January the Cathedral was one burnt patch over blue snow. */
-const BURNT=3,WHOLE=1.1,SHIELDS=.6
+ * that hour, and in January the Cathedral was one burnt patch over blue snow. Closed further than this, the snow in the shade turned into grey ice. */
+const BURNT=3,WHOLE=.85,SHIELDS=.8
 export const burntOf=(shown:F):F=>{const l=min(shown,BURNT).toVar(),two=l.mul(l).toVar();return two.mul(two)}
-/** `fourth` is the mean of `burntOf`. The disc of the sun fills one place in a hundred and does not count. */
+/** `fourth` is the mean of `burntOf`. The disc of the sun fills one place in a hundred and hardly counts. */
 export const shielded=(fourth:F):F=>clamp(float(WHOLE).div(max(fourth.pow(.25),1e-3)),SHIELDS,1)
 
 /** The bright air around the sun is as wide as haze makes it. A camera that measures for it holds a small sun with a short glow, and the sky is blue again a few

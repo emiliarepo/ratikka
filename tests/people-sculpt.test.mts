@@ -2490,6 +2490,68 @@ test('a waiting passenger touches the scarf with the fingertips through the lift
   }
 })
 
+test('a seated child follows the window with both eyes when the head turns',()=>{
+  const id=64758,look=lookOf(id,'winter',{proportions:true})
+  const body=sculpt(model,look,true)!,pose=new Float32Array(poseSize)
+  const eyes=[-1,1].map(side=>body.skin.findIndex((bone,i)=>i%4===0&&bone===gazing.eyes&&body.position[i]*side>0)/4)
+  for(const windowSide of [-1,1]){
+    let seen=0
+    for(let time=0;time<24;time+=.5){
+      const {head}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide},look,time,0,pose,0,undefined,undefined,body.fit)
+      if(-head.elements[8]*windowSide<.55)continue
+      const local=head.clone().invert()
+      for(const eye of eyes){
+        const dx=posedPoint(body,pose,eye).applyMatrix4(local).x-body.position[4*eye]/UNIT
+        assert.ok(dx*windowSide>.001&&dx*windowSide<.003)
+      }
+      seen++
+    }
+    assert.ok(seen>5)
+  }
+})
+
+test('the rider in wide trousers rests one hand over the other and has two separate knees',()=>{
+  const id=64812,look=lookOf(id,'summer',{proportions:true})
+  look.bag=passengerBag(id,look)
+  assert.equal(look.bag,'none')
+  const body=sculpt(model,look,true)!,pose=new Float32Array(poseSize)
+  const {pelvis}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:-1,windowGap:.147,seat:.48},look,18,0,pose,0,undefined,undefined,body.fit)
+  const centre=pelvis.elements[12]
+  const hands=[-1,1].map(side=>{
+    const hand=new Vector3()
+    let count=0,inside=Infinity
+    for(let v=0;v<body.vertices;v++){
+      const bone=body.skin[4*v]
+      if(bone===limb(side,'knee'))inside=Math.min(inside,side*(posedPoint(body,pose,v).x-centre))
+      if(bone===limb(side,'fingers')){
+        hand.add(posedPoint(body,pose,v))
+        count++
+      }
+    }
+    assert.ok(inside>.01&&inside<.08)
+    return hand.divideScalar(count)
+  })
+  const delta=hands[0].sub(hands[1])
+  assert.ok(Math.abs(delta.y)>.025&&Math.abs(delta.y)<.055)
+  assert.ok(Math.abs(delta.x)<.09&&Math.abs(delta.z)<.06)
+})
+
+test('a window arm rests on either ledge and drops back to the lap in the aisle',()=>{
+  const id=64770,look=lookOf(id,'summer',{proportions:true})
+  look.bag='none'
+  const body=sculpt(model,look,true)!,pose=new Float32Array(poseSize)
+  for(const side of [-1,1])for(const gap of [.147,.578]){
+    const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit' as const,windowSide:side,windowGap:gap,windowLedge:.756,seat:.48}
+    const {fore}=strike(actor,look,18,0,pose,0,undefined,undefined,body.fit)
+    const elbow=new Vector3().setFromMatrixPosition(fore[side<0?0:1])
+    if(gap>.5)assert.ok(elbow.y<actor.windowLedge)
+    else{
+      assert.ok(Math.abs(side*elbow.x-gap)<.04)
+      assert.ok(elbow.y>actor.windowLedge&&elbow.y<actor.windowLedge+.055)
+    }
+  }
+})
+
 test('seated riders look level unless the hand carries a phone or the eyes close',()=>{
   const b=new Float32Array(poseSize)
   for(const id of [108,144,184,291,308,390,62,4801]){
