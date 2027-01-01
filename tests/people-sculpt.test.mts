@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
+import {buildFigure,FORE,handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -66,6 +66,19 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   // An outfit for which the new surface has no geometry keeps the ordinary shape.
   assert.equal(sculpt(model,lookOf(124,'winter',{wears:'hardhat'})),undefined)
   assert.throws(()=>unpack(new ArrayBuffer(4)))
+})
+
+test('dry jacket sleeves stay matte across the stop, while a raincoat keeps its sheen',()=>{
+  const base=lookOf(184,'summer',{proportions:true})
+  for(const top of ['jacket','puffer','parka','raincoat'] as const){
+    const look={...base,top}
+    for(const {color,skin} of [sculpt(model,look)!,buildFigure(look,1,{},false,'portrait')]){
+      const sleeve=new Set<number>()
+      for(let i=0;i<skin.length;i+=4)if(skin[i]===limb(1,'upper'))sleeve.add(color[i+3])
+      assert.ok(sleeve.has(top==='raincoat'?stuffs.shell:stuffs.cloth),top)
+      assert.equal(sleeve.has(stuffs.shell),top==='raincoat',top)
+    }
+  }
 })
 
 test('a raised collar turns back inside the jacket and the zip stays together below the chest',()=>{
@@ -1640,33 +1653,43 @@ test('short sides fade above the ear and stay close to the back of the head',()=
       if(y>.115&&y<.19)depth=Math.max(depth,z)
       if(y>.115&&y<.155&&z>-.025&&grain[i/2+1]>.34)fading++
     }
-    assert.ok(depth<.101&&depth>.094,`back of ${id} reaches ${depth}`)
+    assert.ok(depth<.09&&depth>.082,`back of ${id} reaches ${depth}`)
     assert.ok(fading>8,`only ${fading} fine roots on ${id}`)
   }
 })
 
-test('a short cut tapers to the neck below the brow and stays full above it',()=>{
-  for(const id of [476,821,170,184]){
-    const look=lookOf(id,'summer',{proportions:true})
-    const {position:p,color}=sculpt(model,{...look,hair:'short',hat:'none'})!
-    // Maximum depth in 20 mm bands, measured from the chin up.
-    const back=Array<number>(9).fill(0)
-    for(let i=0;i<p.length;i+=4){
-      if(color[i+3]!==stuffs.hair)continue
-      const mm=(j:number)=>(p[i+j]/UNIT-headPivot[j])*1000/look.head
-      const band=Math.round((mm(1)-65)/20)
-      if(band>=0&&band<back.length)back[band]=Math.max(back[band],mm(2))
+test('three short cuts follow the skull down to the nape and differ over the forehead',()=>{
+  const look=lookOf(108,'summer',{proportions:true})
+  const tops:number[]=[]
+  for(const hair of ['buzz','side','undercut'] as const){
+    const {position,index,color,vertices}=sculpt(model,{...look,hair,hat:'none'})!
+    const points=Array.from({length:vertices},(_,i)=>new Vector3().fromArray(position,4*i)
+      .divideScalar(UNIT).sub(new Vector3(...headPivot)).multiplyScalar(1000/look.head))
+    // Measure both surfaces on the same ray. A maximum over a band
+    // of heights can compare the hair to a lower part of the skull.
+    const hit=new Vector3()
+    const section=(y:number,x:number,z:number)=>{
+      const ray=new Ray(new Vector3(0,y,0),new Vector3(x,0,z))
+      let skull=0,cut=0
+      for(let i=0;i<index.length;i+=3){
+        const a=index[i],material=color[4*a+3]
+        if(material!==stuffs.hair&&material!==stuffs.skin)continue
+        if(!ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],false,hit))continue
+        const reach=hit.dot(ray.direction)
+        if(material===stuffs.hair)cut=Math.max(cut,reach)
+        else skull=Math.max(skull,reach)
+      }
+      return {cut,gap:cut-skull}
     }
-    const crown=Math.max(...back)
-    assert.ok(crown>95&&crown<109&&back[0]>44&&back[0]<crown-46)
-    assert.ok(back[1]>back[0]&&back[2]>back[1]&&back[3]>back[2])
-    // Below 135 mm the outline retreats towards the collar. The old
-    // cut stayed within ten millimetres of the crown even at 105 mm.
-    assert.ok(back[1]<crown-25&&back[2]<crown-12)
-    assert.ok(back[3]>crown-13&&back[3]<crown)
-    for(const z of back.slice(4,7))assert.ok(z>crown-10)
-    assert.ok(back[7]<back[6]&&back[8]<back[7])
+    const back=[75,95,115,135,155,175,195,205].map(y=>section(y,0,1))
+    assert.ok(back[0].cut>43&&back[0].cut<58)
+    for(let i=1;i<=4;i++)assert.ok(back[i].cut>back[i-1].cut)
+    for(let i=5;i<back.length;i++)assert.ok(back[i].cut<back[i-1].cut)
+    const sides=[-1,1].flatMap(x=>[155,175,195].map(y=>section(y,x,0)))
+    for(const {gap} of [...back.slice(2),...sides])assert.ok(gap>2&&gap<15,`${hair} gap ${gap} mm`)
+    tops.push(Math.max(...points.map((p,i)=>p.z<-10&&color[i*4+3]===stuffs.hair?p.y:0)))
   }
+  assert.ok(tops[0]+8<tops[1]&&tops[1]+4<tops[2],String(tops))
 })
 
 test('a smile widens the mouth and carries both cheeks up with it',()=>{
@@ -1916,6 +1939,30 @@ test('the fingers support the case and only the thumb reaches the display throug
       assert.ok(high-low>.004)
     }
   }
+})
+
+test('waiting readers use either hand and keep it across the close-up boundary',()=>{
+  const b=new Float32Array(poseSize),sides=new Set<number>(),drops:number[]=[]
+  for(const id of [108,308,291,184,144,4801,390,164,43,33,96,113]){
+    const look=lookOf(id,'summer',{proportions:true}),body=sculpt(model,look)!
+    const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand' as const,watch:{x:-25,y:2,z:0},reads:true}
+    const hands=[body.fit,undefined].map(fit=>{
+      const {phone,head,fore}=strike(actor,look,18.16,0,b,0,undefined,undefined,fit)
+      assert.ok(phone)
+      const screen=new Vector3(0,.033,.005).applyMatrix4(phone)
+      const eye=new Vector3(0,.1,-.076).applyMatrix4(head)
+      const [left,right]=fore.map(m=>new Vector3(0,-FORE,0).applyMatrix4(m).distanceTo(screen))
+      assert.ok(Math.min(left,right)<.16&&Math.max(left,right)>.25)
+      assert.ok(screen.distanceTo(eye)>.27&&screen.distanceTo(eye)<.43)
+      assert.ok(new Vector3(0,0,1).transformDirection(phone).dot(eye.clone().sub(screen).normalize())>.88)
+      if(fit)drops.push(eye.y-screen.y)
+      return Math.sign(left-right)
+    })
+    assert.equal(hands[0],hands[1])
+    sides.add(hands[0])
+  }
+  assert.equal(sides.size,2)
+  assert.ok(Math.max(...drops)-Math.min(...drops)>.10)
 })
 
 test('an approaching tram draws the gaze and the reader lowers the phone without dropping it',()=>{

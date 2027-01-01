@@ -1,11 +1,11 @@
 import {LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,luminance,max,min,mix,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,luminance,max,min,mix,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
 import {number,triple} from '../gpu/nodes.js'
 import {underLamps} from '../gpu/lamplight.js'
-import {FAR,HIGH,LONG,ROWS,around,aroundEye,sheet,smooth,viewOf} from './around.js'
+import {FAR,HIGH,LONG,PAST,ROWS,around,aroundEye,sheet,smooth,viewOf} from './around.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -24,6 +24,8 @@ export const outshines=(light:F,sky:F)=>light.sub(sky.mul(.9)).sub(.2).sub(smoot
 const WALL=.12,LAMP=24
 /** Texels from the middle of a lamp, each way, that still lie inside it. */
 const CORE=1.6
+/** Somebody this many metres from the eye, or nearer, hides a wide piece of the street. */
+const BESIDE=[3,5] as const
 /** Seconds in which most of a new view has come in. */
 const COMES=.1
 /** The street around the eye unrolled into one long picture, and seven copies of it below each other, each smeared up and down over twice
@@ -45,11 +47,31 @@ export function createStreaks(sky:V3){
     const way=vec3(cos(turn).mul(cos(tilt)),sin(tilt),sin(turn).mul(cos(tilt))).toVar()
     const at=viewOf(aroundEye.add(way.mul(out)),1),seen=smooth(around,at.xy,1).toVar()
     // Alpha is one over the metres along the ground.
-    const near=seen.a.mul(at.z).div(cos(tilt).mul(out)).toVar(),q=aroundEye.add(way.div(near.mul(cos(tilt)).max(1/FAR))).toVar()
+    const near=seen.a.mul(at.z).div(cos(tilt).mul(out)).toVar()
     // A lamp this close covers many points of a view: the headlight of a tram 16 m off is seven wide. One that shines alone is a glint on something
     // in a shop window, and would lie on the setts as a signal. The darkest of four points close around it is without it, but still inside a lamp.
     const beside=(x:number,y:number)=>smooth(around,at.xy.add(vec2(x,y)),1).rgb,about=min(min(beside(-CORE,-CORE),beside(CORE,-CORE)),min(beside(-CORE,CORE),beside(CORE,CORE)))
     const light=mix(seen.rgb,min(seen.rgb,about.mul(3).add(.05)),smoothstep(1/24,1/16,near)).toVar()
+    // The stones behind somebody who stands beside the eye see the street that this person hides, and not the person. A yellow jacket coloured
+    // the pavement as far as the next house. A street goes on to either side much as it is, so take what stands left and right as high.
+    const hides=smoothstep(1/BESIDE[1],1/BESIDE[0],near).toVar()
+    If(hides.greaterThan(0),()=>{
+      const sides=PAST.slice(1).map(([c,s,count])=>{
+        const v=viewOf(aroundEye.add(vec3(way.x.mul(c).sub(way.z.mul(s)),way.y,way.x.mul(s).add(way.z.mul(c))).mul(out)),1),{rgb,a}=smooth(around,v.xy,1).toVar()
+        return {rgb,near:a.mul(v.z).div(cos(tilt).mul(out)).max(1/FAR).toVar(),count}
+      })
+      const least=sides.map(side=>side.near as F).reduce((a,b)=>min(a,b)).toVar(),sum=vec4(0).toVar(),total=float(0).toVar()
+      for(const side of sides){
+        const w=float(side.count).div(side.near.div(least).pow(6).add(1)).toVar()
+        sum.addAssign(vec4(side.rgb,side.near).mul(w))
+        total.addAssign(w)
+      }
+      sum.divAssign(total)
+      hides.mulAssign(smoothstep(1.3,2,near.div(least)))
+      light.assign(mix(light,sum.rgb,hides))
+      near.assign(mix(near,sum.a,hides))
+    })
+    const q=aroundEye.add(way.div(near.mul(cos(tilt)).max(1/FAR))).toVar()
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
     // only so much light still shows when a stone spreads it over its own height many times.
     const strong=max(light.r,max(light.g,light.b)).toVar(),over=outshines(strong,max(sky.r,max(sky.g,sky.b)))

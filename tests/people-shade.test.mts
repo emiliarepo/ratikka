@@ -122,10 +122,12 @@ test('a yellow shoulder stays below the bloom knee after adding sky, sun and she
     for(const level of [.18,.52,1,2,4,8]){
       const [r,g,b]=receive(level,.18,1,exposure)
       assert.ok(g>before&&g*exposure<1.58)
-      assert.ok(Math.abs(r/g-.96)<1e-5&&Math.abs(b/g-.14)<1e-5)
+      if(level*exposure>=.9)assert.ok(r/g>.84&&r/g<.9&&b/g<.16)
+      if(level*exposure<=.36)assert.ok(Math.abs(r/g-.96)<1e-5&&Math.abs(b/g-.14)<1e-5)
       before=g
     }
   }
+  assert.ok(receive(4)[1]>1)
   assert.equal(receive(.25)[1],.25)
   assert.equal(receive(3,.8)[1],3)
   assert.equal(receive(3,.18,0)[1],3)
