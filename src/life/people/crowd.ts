@@ -70,8 +70,11 @@ interface Body extends Drawn {
   walker?:StreetPerson;time:number;distance:number
   /** Whether they dressed for rain before they came. */
   wet:boolean
+  /** People who arrived with a hood react to a change after the first few drops. */
+  hoodDelay?:number
 }
 
+const rainDelay=(id:number)=>.6+seed(id+71)%32/9
 const ground=new Matrix4(),frame=new Matrix4()
 /** Where somebody stands, in metres. */
 const standing=({x,y,z,yaw}:StreetPerson)=>transform(null,x,y,z,0,yaw,0,1,1,1,ground)
@@ -335,16 +338,17 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     }
     const make=(level:Detail)=>{
       const close=level===2&&detailed?sculpt:undefined
-      return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))
+      return form(`${id} ${level} ${close?'model':quality} ${key} ${look.hat}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))
     }
     const body:Body={row,level,slot:build(row,level,make),make,key,look,seen:round,owner:-1,gait:gaitOf(id,look,person),footing:{},time,distance,wet}
+    if(look.hat==='hood')body.hoodDelay=rainDelay(id)
     if(detailed&&!sculpt){body.pending=true;void prepareSculptor()}
     bodies.set(id,body)
     show(person,body,time,distance)
   }
   /** The weather as this person feels it. Umbrellas open one after the other when it starts to rain. */
   function weather({id,pose,aboard,hands,aid,grip,dog,cityBike,officer,watch,covered,sill}:StreetPerson,{look,wet,key}:Body,time:number){
-    const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=.6+seed(id+71)%32/9
+    const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=rainDelay(id)
     air.cold=outside&&key.includes('winter')?1:0
     const waiting=!!(watch||sill)&&initialLevel.deep&&!smallCrowd()
     air.stop=waiting?(covered||sill?'folded':'raised'):undefined
@@ -376,6 +380,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade,body.slot.fit&&pose==='sit'?person.windowSide:undefined)
     // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
     if(unseen)return
+    if(body.hoodDelay!==undefined&&now-turned>=body.hoodDelay&&rain!==(look.hat==='hood')){
+      // Fold the same coat at the neck without restarting the walk.
+      look.hat=rain?'hood':'none'
+      const form=body.make(body.level),{slot}=body
+      slot.page.write(slot.at,body.row,form)
+      slot.fit=form.fit
+    }
     const at=poseFor(person,body,time,distance,true),size=look.head
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
