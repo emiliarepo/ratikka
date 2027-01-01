@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {buildFigure,handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
+import {buildFigure,FORE,handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -1939,6 +1939,30 @@ test('the fingers support the case and only the thumb reaches the display throug
       assert.ok(high-low>.004)
     }
   }
+})
+
+test('waiting readers use either hand and keep it across the close-up boundary',()=>{
+  const b=new Float32Array(poseSize),sides=new Set<number>(),drops:number[]=[]
+  for(const id of [108,308,291,184,144,4801,390,164,43,33,96,113]){
+    const look=lookOf(id,'summer',{proportions:true}),body=sculpt(model,look)!
+    const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand' as const,watch:{x:-25,y:2,z:0},reads:true}
+    const hands=[body.fit,undefined].map(fit=>{
+      const {phone,head,fore}=strike(actor,look,18.16,0,b,0,undefined,undefined,fit)
+      assert.ok(phone)
+      const screen=new Vector3(0,.033,.005).applyMatrix4(phone)
+      const eye=new Vector3(0,.1,-.076).applyMatrix4(head)
+      const [left,right]=fore.map(m=>new Vector3(0,-FORE,0).applyMatrix4(m).distanceTo(screen))
+      assert.ok(Math.min(left,right)<.16&&Math.max(left,right)>.25)
+      assert.ok(screen.distanceTo(eye)>.27&&screen.distanceTo(eye)<.43)
+      assert.ok(new Vector3(0,0,1).transformDirection(phone).dot(eye.clone().sub(screen).normalize())>.88)
+      if(fit)drops.push(eye.y-screen.y)
+      return Math.sign(left-right)
+    })
+    assert.equal(hands[0],hands[1])
+    sides.add(hands[0])
+  }
+  assert.equal(sides.size,2)
+  assert.ok(Math.max(...drops)-Math.min(...drops)>.10)
 })
 
 test('an approaching tram draws the gaze and the reader lowers the phone without dropping it',()=>{
