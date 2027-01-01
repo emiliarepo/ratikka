@@ -90,9 +90,11 @@ BELOW = """async b=>{
 # One step of a film from a seat in the Metro.
 ABOARD = """async hz=>{
  const a=player,{subway,stage:s}=a
- a.playing=true
+ // Loading keeps the loop of the game away, which would drive on in real time between two pictures.
+ a.loading=a.playing=true
  window.metroNow=(window.metroNow??performance.now()+1e5)+1000/hz
  subway.frame(window.metroNow,1/hz,{})
+ a.playing=false
  return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
 }"""
 
