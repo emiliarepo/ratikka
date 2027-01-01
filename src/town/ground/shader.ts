@@ -41,6 +41,7 @@ import {storm} from '../../render/storm.js'
 import {SPLASHED,steeped,waterline} from '../../render/waterline.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,setts,widened,tyrePaths} from '../../render/materials.js'
+import {SUNKEN,hollowAt} from '../../render/hollows.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -326,7 +327,7 @@ export function createGround(u:GroundUniforms){
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
     near.assign(one.sub(smoothstep(27,initialLevel.deep?230:155,reach)))
     const vegetation=id.lessThan(3.5).or(id.equal(14)).toVar()
-    const mineral=grains.sample(p.mul(.293/256)).rgb.toVar()
+    const mineral=grains.sample(hollowAt(p).mul(SUNKEN/256)).rgb.toVar()
     const speck=noise(p.mul(6.2)).toVar(),scatter=noise(p.mul(.049)).toVar()
     patina.assign(mineral.r)
     // Bend the repeating aggregate with metre-scale noise. Keep derivatives
