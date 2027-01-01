@@ -194,7 +194,7 @@ def board():
         ]),
         (8, 'Drive, ride, walk, cycle', [
             shot('cabtrain', 4, 'I-0', 11195, 30, 12.43222+2/3600, 62, view='cab', angle=[.04, .02], sky=FALL, warm=3),
-            shot('seat', 4, '12-0', bridge, 8, 20.6, 62, view='saloon', seat=11, angle=[1.43, -.14], sky=sky('summer', 'clear', hour=[[0, 17.4]])),
+            shot('seat', 4, '12-0', bridge, 6, 20.6, 62, view='saloon', seat=11, angle=[1.43, -.14], sky=sky('summer', 'clear', hour=[[0, 17.4]])),
             shot('walk', 4, '4-0', stop('4-0', 'Lasipalatsi', 44), 8, 13-3.7/3600, 46, scene='person', tracksBehind=True, warm=4, sky=SUN,
                  cam={'in': 'person', 'eye': [[0, -.85, -3.2, 1.26]], 'look': [[0, .15, 0, 1]]}),
             ten('cycle', 4, 'f-bike-15'),
@@ -219,13 +219,13 @@ def board():
             platform('kauniainen', 2, stop('U-0', 'Kauniainen', -30), 17, [[0, 38, 4.4, 2.2], [2, 40, 4.3, 2.3]], [[0, 2, 0, 3.4], [2, 14, .6, 4]], line='U-0', sky=SUN),
             station('niittykumpu', 1, 'Niittykumpu', [[0, 29, -7, 4.2], [1, 26, -7, 4.2]], [[0, -21, -7, 5.8], [1, -24, -7, 5.8]], hide=['water']),
             station('finnoo', 1, 'Finnoo', [[0, 31, -8.6, 4], [1, 28, -8.6, 4]], [[0, -17, -4, 5.6], [1, -20, -4, 5.6]], hide=['water']),
-            station('koivusaari', 2, 'Koivusaari', [[0, 29, -14, 5], [2, 24, -14, 5]], [[0, -15, -6, 6.6], [2, -20, -4, 6.8]], hide=['water']),
+            station('koivusaari', 2, 'Koivusaari', [[0, 29, -14, 5], [2, 27.6, -14, 5]], [[0, -15, -6, 6.6], [2, -17, -5.4, 6.7]], hide=['water']),
             # Just after a shower.
             shot('sign', 4, '12-0', 41, 0, 16.9, 44, sky=sky('autumn', 'clouds', hour=[[0, 17.7]], air=.35, wet=1), warm=3, run=[[0, -34], [3, -2], [4, 0]], open=[[0, False]],
                  cam={'in': 'track', 'eye': [[0, 20, -8.4, 1.9], [4, 22, -8, 2]], 'look': [[0, 6, -4, 3], [1.6, 4, -3, 2.8], [4, 2, 0, 2.2]]}),
             # It walks back along the platform while the train comes in.
             platform('lentoasema', 2, 26284, 19, [[0, 66, 5, 2.2], [2, 69, 5.1, 2.1]], [[0, 2, 2.7, 3.3], [2, 10, 2.9, 3.4]], fov=60, sky=EVEN, run=[[0, 8], [2, 17]]),
-            shot('kauppatori', 2, '2-0', stop('2-0', 'Kauppatori', -70), 10, 7.6, 46, sky=sky('summer', 'clear', hour=[[0, 7.4]]), warm=3, cam=dict(eye=[[0, 32, -6, 2.4], [2, 21, -5.4, 2.1]], look=[[0, 3, 0, 2.4]])),
+            shot('kauppatori', 2, '2-0', stop('2-0', 'Kauppatori', -70), 10, 7.6, 46, sky=sky('summer', 'clear', hour=[[0, 4.9]], air=1), warm=3, cam=dict(eye=[[0, 32, -6, 2.4], [2, 21, -5.4, 2.1]], look=[[0, 3, 0, 2.4]])),
             # Over the tram at the zoo's stop to the water.
             shot('korkeasaari', 2, '12-0', zoo-11.6, 6, 19.6, 54, sky=sky('summer', 'clouds', hour=[[0, 21.95]]), warm=3,
                  cam={'in': 'track', 'eye': [[0, 32.9, 11.8, 5.1], [2, 28.9, 12.8, 6.2]], 'look': [[0, 7.2, -2.8, 2.2], [2, 6.2, -3.8, 2]]}),
@@ -241,14 +241,14 @@ def board():
                  cam=dict(eye=[[0, 27, 3.2, 3], [4, 20, 2.8, 2.6]], look=[[0, 2, 0, 2.4]])),
             ten('lightning', 4, 'f-3b'),
             ten('aurora', 4, 'f-7a-hush'),
-            platform('pasila', 4, 47336, 9.5, [[0, 19, 3.1, 2.7], [4, 24, 3.1, 2.7]], [[0, 62, 6, 2.6], [4, 80, 6.6, 2.9]], 19.4, sky=WET, run=[[0, 10], [4, 25]]),
+            platform('pasila', 4, 47336, 9.5, [[0, 19, 3.1, 2.7], [4, 21, 3.1, 2.7]], [[0, 62, 6, 2.6], [4, 68, 6.2, 2.7]], 19.4, sky=WET, run=[[0, 10], [4, 14]]),
         ]),
         (40, 'A year in one drive', [cab('spring', 0, SPRING, 10), cab('summer', 1, SUN, 10), cab('autumn', 2, WET, 10), cab('winter', 3, SNOW, 10)]),
         (42, 'Flat out', [
             ten('wood', 2, 'f-y-rail-front'),
             # Later its windows pass as eleven flashes a second.
             ten('limes', 2, 'f-limes', .1),
-            shot('meeting', 2, 'I-0', stop('I-0', 'Käpylä', -20), 16, 11.2, 58, sky=CLOUDS, run=[[0, 6], [2, 15]], cam={'in': 'track', 'eye': [[0, 44, -3.6, 2.8], [2, 42, -3.5, 2.7]], 'look': [[0, 4, 0, 2.5], [2, 16, 0, 2.5]]}),
+            shot('meeting', 2, 'I-0', stop('I-0', 'Käpylä', -20), 16, 11.2, 58, sky=CLOUDS, run=[[0, -4], [2, 2.5]], cam={'in': 'track', 'eye': [[0, 44, -3.6, 2.8], [2, 42, -3.5, 2.7]], 'look': [[0, 4, 0, 2.5], [2, 16, 0, 2.5]]}),
             shot('sauna', 2, *IDLE, 21, 50, story='sauna-raft', sky=sky('summer', 'clear', hour=[[0, 21.55]]), warm=8, cam=dict(**WORLD, eye=[[0, 1272.4, 1.9, -874.6], [2, 1274.6, 2, -877.6]], look=[[0, 1283.6, 2.6, -887.4]])),
             shot('koff', 2, '2-0', stop('2-0', 'Kauppatori', 60), 7, 20.3, 38, sky=sky('summer', 'clear', hour=[[0, 21.95]]), stock='sparakoff', cam=dict(eye=[[0, 17, -5.2, 1.3], [2, 8, -4.4, 1.7]], look=[[0, 1, 0, 1.9]])),
             shot('pub', 2, '2-0', stop('2-0', 'Senaatintori', 30), 7, 20.5, 62, sky=sky('summer', 'clear', hour=[[0, 22.4]]), stock='sparakoff', view='saloon', seat=6, angle=[.5, -.04], pan=[-.22, 0]),
