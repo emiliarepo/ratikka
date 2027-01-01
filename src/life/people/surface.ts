@@ -122,7 +122,7 @@ export function surface(){
   // Leave room for sunlight on the lightest skin. The same pigment
   // goes on exposed arms and hands as under the cap.
   const portrait=initialLevel.crowd===2&&!smallCrowd()
-  const blush=(close?vec3(.087,-.049,-.045):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
+  const blush=(close?vec3(.044,-.021,-.016):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
   const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
   const combed=cos(strands.x.mul(close?1460:840).add(broad.mul(9))).mul(close?.22:.4).mul(seen(close?.0043:.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
   const bumps=pores.mul(close?.000135:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))

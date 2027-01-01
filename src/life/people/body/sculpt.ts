@@ -379,7 +379,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
-    const flush=blend(warm,rose,Math.max(nose*(1-.34*pale),(.64+.25*face.cheek)*cheeks))
+    const flush=blend(warm,rose,.42*Math.max(nose*(1-.34*pale),(.64+.25*face.cheek)*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
     const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
     const nostril=bump(a,.0094,.0035)*bump(y,.0722+.002*grown+.18*(a-.0089),.00265)
@@ -398,11 +398,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
     const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.22*jaw-cap-brow-(.55-.19*child)*nostril-
-      .19*old*fold-.12*old*hollow-(.075+.044*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
+      .20*old*fold-.12*old*hollow-(.075+.044*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.95-.22*jaw-cap,value,front)),bone=onHead
     if(z<.009&&!ear){
-      const flush=((.49+.22*face.cheek)*cheeks+.76*nose*(1-.34*pale))*ease((-.01-z)/.044)
+      const flush=((.23+.085*face.cheek)*cheeks+.29*nose*(1-.34*pale))*ease((-.01-z)/.044)
       const trough=grown*(.32+.23*old)*bump(y,.097,.008)*bump(a,.031,.019)
       const shadeOfBeard=look.beard==='none'||look.beard==='moustache'?0:ease((.044+.05*ease((a-.014)/.05)-y)/.033)*ease((.073-a)/.026)*(1-lips)*front
       paint=[paint[0]*(1+.114*flush-.18*trough-.061*shadeOfBeard),
