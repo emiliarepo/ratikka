@@ -605,7 +605,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end()){
-      display.initTexture(lamps.picture)
+      lamps.send(display)
       if(lamps.air?.count.value)display.compute(lamps.air.work)
     }
     distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,

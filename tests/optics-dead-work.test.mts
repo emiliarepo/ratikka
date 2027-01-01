@@ -145,8 +145,8 @@ for(const [name,step] of [['High',2],['Ultra',3]] as const)test(`on ${name} ever
     const row=String(48*48*2),code=shaders.find(text=>text.includes(`+ ${row} )`))
     assert.ok(code,'a lit floor looks up the lamps ahead')
     const loop=code.slice(code.indexOf(`+ ${row} )`)),end=loop.indexOf('break;')
-    // Three once took the rest of this loop for dead code, and the streets were without lines for a day.
-    assert.match(loop.slice(end,end+400),/^break;[\s}]*nodeVar\d+ = .*4864[\s\S]*textureLoad/,'after the end of the list comes the light of a lamp')
+    // Three once took the rest of this loop for dead code, and the streets were without lines for a day. Ultra reads the lamps from a plain list.
+    assert.match(loop.slice(end,end+400),step===3?/^break;[\s}]*nodeVar\d+ = .*4864[\s\S]*\.value\[/:/^break;[\s}]*nodeVar\d+ = .*4864[\s\S]*textureLoad/,'after the end of the list comes the light of a lamp')
   }finally{startGraphics(before)}
 })
 
