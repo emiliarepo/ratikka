@@ -1,12 +1,18 @@
 // The inspectors act for themselves. This plays a real ride with an empty
 // wallet, waits for them, and films the stunt so that it lands on the beat.
-type GagPhase=[on:'asking'|'windup'|'searching'|'holding'|'stunt'|'after',beats:number,rate?:number]
+// A stunt fills its beats, unless it has a length of its own: then the film cuts away before it ends.
+type GagPhase=[on:'asking'|'windup'|'searching'|'holding'|'stunt'|'after',beats:number,rate?:number|null,whole?:number]
 type GagShot={
   frames:number; season:string; weather:string; hour:number; ride:'metro'|'tram'
   key?:string; direction?:0|1; index:number; phases:GagPhase[]; fov?:number
   /** A throw of this kind and no longer than this, followed from the side. Of the open
    * views it takes the one that looks towards this place, given as x and z. */
-  throw?:{kind:string;far:number;toward:[x:number,z:number];up:number;fov:number}
+  throw?:{kind:string;far:number;toward:[x:number,z:number];up:number;fov:number;
+    /** Fly along, this many metres from the passenger, who stays large in the picture. `below` metres lower it looks up
+     * a little, with sky behind them instead of ground that rushes by and flashes. */
+    beside?:number;below?:number
+    /** From this share of the flight on the camera stays where it is, and the passenger drops out of the picture. */
+    leave?:number}
 }
 type GagActor={x:number;y:number;z:number}
 type GagLanding={kind:string;soft:GagActor;apex:number}
@@ -144,6 +150,13 @@ type GagApp={
           frame(42)
           return
         }
+        if(want.beside){
+          const p=arc.at(Math.min(past,(want.leave??1)*show.duration)),dx=eye.x-p.x,dz=eye.z-p.z,near=want.beside/Math.hypot(dx,dz),y=Math.max(p.y+.3-(want.below??0),soft.y+1.5)
+          camera.position.set(p.x+dx*near,y,p.z+dz*near)
+          camera.lookAt(p.x,p.y+.3,p.z)
+          frame(want.fov)
+          return
+        }
         // Stay on the clear sight line, inside the parked vans, as the passenger turns.
         const p=arc.at(past),dx=eye.x-p.x,dy=eye.y-p.y,dz=eye.z-p.z,scale=10/Math.hypot(dx,dy,dz)
         camera.position.set(p.x+dx*scale,p.y+dy*scale,p.z+dz*scale)
@@ -156,7 +169,9 @@ type GagApp={
       // The two inspectors have stepped out with the passenger, and nobody else stands before the door.
       crew=[1,-1].map(side=>({x:door.x+out.x*.75-out.z*side*.95,y:foot.y,z:door.z+out.z*.75+out.x*side*.95,
         yaw:Math.atan2(-out.x,-out.z),speed:0,pose:'stand',officer:true,id:side>0?70113:70241}))
-      keepClear([0,1.5,3,4.5,6].map(m=>({x:door.x+out.x*m,y:foot.y,z:door.z+out.z*m,radius:2.4})))
+      // Nor does anybody around the landing, or between it and the camera.
+      const away=Math.hypot(eye.x-soft.x,eye.z-soft.z),watch=[9,12].map(m=>({x:soft.x+(eye.x-soft.x)*m/away,y:soft.y,z:soft.z+(eye.z-soft.z)*m/away,radius:3}))
+      keepClear([...[0,1.5,3,4.5,6].map(m=>({x:door.x+out.x*m,y:foot.y,z:door.z+out.z*m,radius:2.4})),{x:soft.x,y:soft.y,z:soft.z,radius:8},...watch])
       // No car stands or stops around the landing. One that is taken away stays away.
       const {traffic}=stage.life
       if(traffic){
@@ -271,12 +286,14 @@ type GagApp={
     async frame(){
       if(!shot)throw Error('No shot')
       if(left<=0){
-        const [event,beats,pace]=shot.phases[phase++]
+        const [event,beats,pace,whole]=shot.phases[phase++]
         if(event==='searching')app.action('ticket')
         await until(event)
+        // The film may have cut away in the middle of the flight. Nobody sees the rest of it.
+        if(event==='after')for(let i=0;i<600&&tickets.show?.playing&&!tickets.show.landed;i++)step(1/60)
         left=Math.round(beats*BEAT)
         // A flight or a slide always ends exactly on its last beat.
-        rate=pace??(event==='stunt'?(tickets.show?.duration??1)/(left/RATE):1)
+        rate=pace??(event==='stunt'?(tickets.show?.duration??1)/((whole??beats)*BEAT/RATE):1)
       }
       await load()
       // The game clamps long steps, so a quick clock takes several short ones.

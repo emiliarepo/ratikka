@@ -628,6 +628,13 @@ SHOTS = COUNT+PARTS+FILMS+SHORT+FINAL
 CITY = None
 
 
+def finale(stage):
+    """The last flight of the live trailer at midnight: in the rockets, and in the gold at their end. It needs the lines of the map."""
+    import interval
+    interval.CITY = Path(stage)
+    return [dict(name=f'f-bridge-{name}', label=f'The bridge from the air, {name}', mode='tram', film=True, hz=30, wide=1920, take=5, beats=16, ride=interval.midnight(after)) for name, after in (('rockets', 29), ('gold', 57))]
+
+
 def pick(names):
     """Shots by name, or by the number of their part with a dot, such as `3.`."""
     return [s for s in SHOTS if not names or s['name'] in names or s in PARTS and s['name'][0]+'.' in names]
@@ -706,6 +713,7 @@ def main():
     parser.add_argument('words', nargs='*')
     args = parser.parse_args()
     city, words = match_cut.City(args.city), args.words
+    SHOTS.extend(finale(args.city))
     skip = dict(check=0, hand=3, sheet=2)[args.what]
     own, names = words[:skip], words[skip:]
     shots = pick(names)
