@@ -513,6 +513,10 @@ test('more drivers turn into a main street that is short of cars, and fewer into
   }
   const few=into(30),many=into(0)
   assert.ok(many>few*1.4,`${many} and ${few}`)
+  flow['jam'].set(4,1)
+  let jammed=0
+  for(let id=1;id<=600;id++)if(flow['choose'](0,id,0)>>3===2)jammed++
+  assert.ok(jammed<many*.6,`${jammed} and ${many}`)
 })
 
 test('a main street with short blocks starts with the cars its count asks for',()=>{
@@ -528,6 +532,31 @@ test('a main street with short blocks starts with the cars its count asks for',(
     }
   }
   assert.ok(room>50&&cars>room*.67,`${cars} of ${room.toFixed(1)}`)
+})
+
+test('cars that join a road never wait for each other in a circle',()=>{
+  const fast={oneway:true,back:0,speed:22.2,daily:45000,forward:3}
+  const roads=[way([800,-140,121.1,-22.5,62.6,-12.8,-3.2,-3.3],4,fast),
+    way([800,-225,285.2,-79.7,175.9,-48.6,-3.2,-3.3],3,{...fast,speed:13.9,daily:7000,forward:1}),
+    way([-3.2,-3.3,-94.9,9.4,-189,19.9,-246.6,25.6,-800,80],4,fast)]
+  for(let wide=0;wide<3;wide++)for(let inner=0;inner<3;inner++){
+    const flow=new Flow(build(roads,[-700,-700,700,700]),flat,undefined,0),c=flow.cars
+    flow.begin();flow.advance(at,0,0)
+    let id=100
+    for(const [lane,k] of flow['lanes']){
+      const slip=lane>>3===1,side=lane&3
+      if(lane>>3===2)continue
+      // The second car on the slip road heads for another lane than the first and is already in the way.
+      for(let n=0;n<4;n++){
+        assert.ok(flow.accept(lane*2,++id,'car',flow.links.length[k]-(slip?21.5:side===1?22.8:34.2)-6.5*n,0))
+        const i=flow['id'].indexOf(id)
+        flow['pick'][i]=16+(slip?n%2:side===1?wide:side===0?inner:2)
+        flow['wait'][i]=slip?8:12
+      }
+    }
+    for(let i=1;i<=600;i++)flow.advance(at+i/10,0,0)
+    for(let i=0;i<flow['high'];i++)assert.ok(c.link[i]<0||flow['wait'][i]<20,`${wide} ${inner}: ${flow['wait'][i].toFixed()} s`)
+  }
 })
 
 test('a long turn follows the dip in the street and stays above a lower road',()=>{

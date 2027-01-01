@@ -413,7 +413,9 @@ export class Flow{
     const from=n===1||k===0?0:main,to=n===1||k===n-1?all.length-1:main
     // Nobody drives round a roundabout more than about once.
     const round=(x:Exit)=>!!(this.net.flags[x.f]&RING),ring=all.some(round)||!!(this.net.flags[e]&RING),circling=arcs>0&&all.some(round),leaving=circling&&arcs>5&&!all.every(round)
-    const weigh=(x:Exit)=>circling&&round(x)?leaving?0:this.net.daily[x.f]/2:x.weight*(ring?1:this.pull.get(x.f*2+(x.back?1:0))??1)*(make>1&&this.net.rank[x.f]===1?.06:1)
+    // Few turn into a street that is jammed.
+    const lure=(key:number)=>(this.pull.get(key)??1)*Math.max(.2,1-(this.jam.get(key)??0))
+    const weigh=(x:Exit)=>circling&&round(x)?leaving?0:this.net.daily[x.f]/2:x.weight*(ring?1:lure(x.f*2+(x.back?1:0)))*(make>1&&this.net.rank[x.f]===1?.06:1)
     // One lane of a wider road takes all who turn off to its side, and fewer of those who go on.
     const sum=all.reduce((a,x)=>a+weigh(x),0),odds=all.map(x=>weigh(x)/(sum||1)*n)
     if(n>1)odds[main]=Math.max(.1,1-odds.reduce((a,v,i)=>i===main||i<from||i>to?a:a+v,0))
@@ -2148,12 +2150,19 @@ export class Flow{
     const c=this.cars,l=this.links,own=rem+l.length[t],v=c.v[i],zone=this.zone[t],free=own-zone-c.half[i]
     if(free>160)return 0
     const bound=(j:number,u:number,d:number)=>d-this.zone[u]-c.half[j]<c.v[j]*c.v[j]/6+.5
-    const sure=bound(i,t,own),place=own-this.standing(t),granted=this.owns(i,t)
+    // Whoever stands right in front of a car that already blocks the join cannot let others go first.
+    const pushed=(j:number,d:number)=>{
+      const b=this.behind[j]
+      if(c.v[j]>.05||this.wait[j]<8||b<0||c.v[b]>.05||c.link[b]!==c.link[j])return false
+      const u=this.goalOf(b)
+      return u>=0&&bound(b,u,d+c.s[j]-c.s[b])
+    }
+    const sure=bound(i,t,own)||pushed(i,own),place=own-this.standing(t),granted=this.owns(i,t)
     // Whether the second car can still stop behind the first.
     const behind=(a:number,near:number,b:number,far:number)=>far-near-c.half[a]-c.half[b]>c.v[b]*c.v[b]/5+2
     let press=0
     const see=(j:number,u:number,d:number,credit:number)=>{
-      const first=bound(j,u,d),mine=d-credit===place?this.id[i]<this.id[j]:place<d-credit
+      const first=bound(j,u,d)||pushed(j,d),mine=d-credit===place?this.id[i]<this.id[j]:place<d-credit
       if(first&&sure?d===own?this.id[j]>this.id[i]:d>own:
         first?mine&&behind(i,own,j,d):sure?mine||!behind(j,d,i,own):mine)return
       const brake=term(v,own-d-c.half[j]-c.half[i],c.v[j])

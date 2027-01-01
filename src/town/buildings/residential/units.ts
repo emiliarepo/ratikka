@@ -1,7 +1,7 @@
 import {lightsUp,type Day} from '../../../core/calendar.js'
 import {ROLL,furled} from '../shopfronts/cloth.js'
 import {GREY,RED,SAWN} from '../../ground/stones.js'
-import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
+import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,MeshBasicMaterial,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,attribute,length,positionGeometry,select,varying} from 'three/tsl'
 import {model,readied,shaped,type Model,type Shape} from '../../../render/models.js'
@@ -202,6 +202,20 @@ export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,a
     yield unit
     if(free&&(age==='jugend'||age==='classic')&&unit.above>.9)yield {...unit,part:'bench-'+age,opening:undefined}
   }
+}
+
+const sheet=new PlaneGeometry().translate(0,.5,0),dim=new MeshBasicMaterial()
+/** The panes of a tile for the rays of light alone, never drawn. Only the graphics card knows the shape of a window, and without these every one was a
+ * hole through which the sky and the yard behind a house lit the street. */
+export function panesOf(units:readonly Unit[]){
+  const own=units.filter(({part})=>part.startsWith('window-'))
+  if(!own.length)return
+  const mesh=new InstancedMesh(sheet,dim,own.length),size=new Matrix4()
+  own.forEach(({matrix,size:[w,h]},i)=>{mesh.setMatrixAt(i,size.makeScale(w,h,1).setPosition(0,0,-.05).premultiply(matrix))})
+  mesh.name='Panes'
+  mesh.layers.mask=0
+  mesh.userData.rays=true
+  return mesh
 }
 
 const FAMILIES=['windows','fronts','shops'] as const

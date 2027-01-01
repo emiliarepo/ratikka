@@ -66,6 +66,8 @@ export const measured=(drawn:F,lit:F,hidden:F)=>select(lit.greaterThan(0).and(li
 
 /** What is left of the light in a place that gets the share `sunlit` of the sun when a cloud takes that. Most walls and paving face the sun by half. */
 export const shadeOf=(sunlit:F,beam:F,sky:F)=>float(1).sub(sunlit.mul(beam.mul(.5).div(beam.mul(.5).add(sky).max(.001))))
+/** What a pane sends back by day, as a share of the light of the sky: a little mirror and a dim room. */
+const PANE=.12
 /** Beyond so many metres lies the sky, or what no map of the sun knows. */
 const FAR_AWAY=900
 
@@ -142,12 +144,29 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     })
     return seen
   }
+  /** Does a ray go through a house on its `far` metres? The front of a shop is a hole in the walls that rays know. The sky shone through it onto the
+   * pavement, and so did a sunny wall in the yard behind. The first metres do not count and the ray starts a step in front of its wall, as the edge of
+   * a house lies between two points of the heights from above. Whoever stands below a roof sees out from there. */
+  const through=(p:V3,n:V3,d:V3,far:F)=>{
+    const from=p.add(n).toVar(),met=bool(false).toVar(),t=float(3).toVar()
+    If(groundAt(from.xz).lessThan(from.y.add(1.5)),()=>{
+      Loop(9,()=>{
+        If(t.greaterThan(far),()=>{Break()})
+        const q=from.add(d.mul(t)).toVar()
+        If(groundAt(q.xz).greaterThan(q.y.add(1.5)),()=>{met.assign(true);Break()})
+        t.mulAssign(1.5)
+      })
+    })
+    return met
+  }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
-  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3})=>{
-    const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar()
-    If(found.greaterThanEqual(0),()=>{
-      const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
-      If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,n.y.lessThan(-2),q.y))})
+  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3},street?:{n:V3;beside:(q:V3,n:V3)=>V3})=>{
+    // The grid knows only coarse walls and takes a little off their paint. Cells keep as much as the traced picture, for what is lost adds up from wall to wall.
+    const keeps=street?.9:.8
+    const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar(),holes=street?through(p,street.n,d,select(found.lessThan(0),1e4,metres.sub(3))):bool(false)
+    If(holes,()=>{seen.assign(skyFill.mul(PANE))}).ElseIf(found.greaterThanEqual(0),()=>{
+      const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(keeps).toVar()
+      If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,abs(n.y).lessThan(.5),q.y))})
       const dry=indoors?albedo.toVar():albedo
       albedo.mulAssign(float(1).sub(rain.mul(max(n.y,0)).mul(.45)))
       albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
@@ -155,13 +174,16 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       // A room has no sky, and no map of the street knows its walls. There `indoors` finds the light and says so.
       const housed=indoors?indoors(q,n,light):float(0)
       // Neither snow nor rain falls in there, and its paint is clean. What is lost from wall to wall adds up.
-      if(indoors)albedo.assign(mix(albedo,select(paint.w.lessThan(LEAF+.5),dry,dry.mul(.9/.8)),housed))
+      if(indoors)albedo.assign(mix(albedo,select(paint.w.lessThan(LEAF+.5),dry,dry.mul(.9/keeps)),housed))
       If(housed.lessThan(.5),()=>{
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
       // Without the lamps on the wall across, the shadow of a tram was black.
       If(night.greaterThan(.01),()=>{light.addAssign(lamplit(off,n))})
-      const around=surroundings.at(q.add(n.mul(.6)),n)
-      light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      if(street)light.addAssign(street.beside(q,n))
+      else{
+        const around=surroundings.at(q.add(n.mul(.6)),n)
+        light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      }
       })
       seen.assign(light.mul(albedo))
     // No way out of a room leads to the roofs of the city. Its windows are among its lamps.
