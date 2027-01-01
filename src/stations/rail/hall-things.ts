@@ -13,7 +13,7 @@ function cover(f:Fit,y:number,[x,z]:At,[dx,dz]:At,setting:Setting,d:ReturnType<t
   const post=(p:At,h:number,r:number,t:number,ink:number,top=r,n=10)=>f.soft.post(p[0],y+h,p[1],r,t,ink,top,n)
   const fork=(side:number,ink=steel)=>{const a=q(.08,side),b=q(-.09,side);f.soft.beam([a[0],y+.004,a[1]],[b[0],y+.004,b[1]],.012,.004,ink)}
   const glass=(p:At,drink?:number)=>{
-    post(p,0,.028,.004,0xd3dedd);post(p,.004,.004,.07,0xd3dedd,.004,5);post(p,.074,.017,.075,0xdfe8e6,.033)
+    post(p,0,.028,.004,0x8f9c9b);post(p,.004,.004,.07,0x8f9c9b,.004,5);post(p,.074,.017,.075,0x9aa7a6,.033)
     if(drink!==undefined)post(p,.078,.018,.035,drink,.027)
   }
   if(setting==='laid'||setting==='reserved'){
@@ -45,8 +45,8 @@ export function laidTable(f:Fit,seats:readonly At[],setting:Setting,long:boolean
     cover(f,y,long?[x,dz*.22]:[dx*.22,dz*.22],[dx,dz],d.next()<.14&&setting!=='left'?'laid':setting,d)
   }
   if(setting==='reserved'){for(const s of [-1,1])f.soft.beam([0,y,s*.035],[0,y+.1,s*.006],.13,.006,0xf4efe2);for(const s of [-1,1])f.soft.beam([0,y+.045,s*.026],[0,y+.06,s*.021],.1,.004,0x8c2f2a)}
-  else if(setting==='left'){f.soft.post(.06,y,.02,.03,.11,0xc9d6d6,.036,10);f.soft.beam([-.1,y+.01,.05],[-.02,y+.014,-.03],.07,.004,0xf6f4ec);f.soft.post(-.04,y+.012,.01,.011,.003,brass,.011,8)}
-  else if(!lamp){f.soft.post(0,y,0,.035,.13,0xbfd0d2,.03,12);f.soft.post(.1,y,-.03,.014,.06,white,.012,8);f.soft.post(.13,y,-.03,.014,.06,0x3a3835,.012,8)}
+  else if(setting==='left'){f.soft.post(.06,y,.02,.03,.11,0x8f9c9c,.036,10);f.soft.beam([-.1,y+.01,.05],[-.02,y+.014,-.03],.07,.004,0xf6f4ec);f.soft.post(-.04,y+.012,.01,.011,.003,brass,.011,8)}
+  else if(!lamp){f.soft.post(0,y,0,.035,.13,0x8a9a9c,.03,12);f.soft.post(.1,y,-.03,.014,.06,white,.012,8);f.soft.post(.13,y,-.03,.014,.06,0x3a3835,.012,8)}
 }
 /** A table for four on two feet. */
 export function longTable(f:Fit,kind:'marble'|'oak'){
