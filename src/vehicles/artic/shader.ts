@@ -32,6 +32,7 @@ interface Coat {daylight:{value:number};/** How far the wind of the ride drags t
 type Sum=Parameters<Parameters<typeof seen>[0]>[0]
 class TramMaterial extends SheenMaterial {
   constructor(readonly coat:Coat,shape:ConstructorParameters<typeof SheenMaterial>[0]){super(shape)}
+  through=0
   get room(){return this.coat.room}
 }
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
@@ -43,6 +44,7 @@ const GLOW=3
 export const glowing=({daylight,outdoors}:Pick<Coat,'daylight'|'outdoors'>)=>1+GLOW*outdoors.value*(1-daylight.value)
 export const aglow=ownNumber<{coat:Pick<Coat,'daylight'|'outdoors'>}>(({coat})=>glowing(coat))
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
+const viewInside=ownNumber<TramMaterial>(m=>m.through)
 const outdoorsNow=ownNumber<TramMaterial>(m=>m.coat.outdoors.value)
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
@@ -329,8 +331,17 @@ const saloon=seen((sum,light)=>{
       sum.assign(street.mul(vec3(.65,.77,.84)).mul(openSky))
     }).Else(()=>outer(sum,false,ray,()=>street))
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
-    sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
-    a.assign(1)
+    const reflection=select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))
+    // On the nearest light cars only the side panes have their own
+    // transparent draw. Replace the painted room, keeping the reflection.
+    if(initialLevel.deep){
+      const cover=one.sub(viewInside.mul(one.sub(reflection))).toVar()
+      sum.assign(mix(room,sum,reflection.div(cover)))
+      a.assign(cover)
+    }else{
+      sum.assign(mix(room,sum,reflection))
+      a.assign(1)
+    }
     if(modelled())If(surface.greaterThan(BLACK-.5),()=>{
       // Nothing shows behind black glass, so it gives back only what glass does: little straight on, and most along the side.
       const away=one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)).toVar(),black=pow(away,5).mul(.9).add(.05)
@@ -560,4 +571,17 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,roughness:.16,forceSinglePass:true})
   return {paint:steady(paint,atlas,daylight,outdoors,drag,...initialLevel.compact?[]:[streetSun.edition],...follows()?[sheet()]:[]),glass:steady(glass,atlas,daylight,outdoors,drag)}
+}
+
+/** The same paint shader as the light vehicle, with the street visible
+ * through its far windows. Only the side glass uses this material. */
+export function passingGlass(paint:unknown){
+  if(!(paint instanceof TramMaterial))return
+  const pane=new TramMaterial(paint.coat,interiorLight)
+  pane.roughnessNode=finish
+  pane.metalnessNode=metal
+  pane.colorNode=coat
+  pane.transparent=true
+  pane.depthWrite=false
+  return pane
 }

@@ -250,3 +250,43 @@ test('the yellow cap at the window and both eyes facing the cab have detail on U
     eye(4,1,37,79)
   }finally{startGraphics(previous)}
 })
+
+test('the two nearest passing Artics share one saloon per type on Ultra and close their windows again',async()=>{
+  const {startGraphics,initialLevel,levels}=await import('../web/render/levels.js')
+  const {PassingRooms}=await import('../web/scene/passing.js')
+  const previous=levels.indexOf(initialLevel),root=new Group(),eye=new Vector3()
+  const nearby=new PassingRooms(root)
+  const cars=(['x54','x54','x34'] as const).map((stock,i)=>{
+    const train={...trams[stock]('low'),stock}
+    for(const {group} of train.sections)group.position.set(3+i*2,0,0)
+    return {train,dist:(3+i*2)**2}
+  })
+  const original=meshes(cars[0].train.group).map(mesh=>({mesh,geometry:mesh.geometry}))
+  try{
+    startGraphics(4)
+    nearby.update(cars,eye,0)
+    assert.equal(root.children.length,0)
+    if(!startGraphics(5).deep)return
+    nearby.update(cars,eye,0)
+    const room=root.getObjectByName('Passing saloon x54')
+    assert.ok(room&&'count' in room&&room.count===2)
+    assert.equal(root.children.length,1)
+    const glass=cars[0].train.group.getObjectByName('Passing tram windows')
+    assert.ok(glass instanceof Mesh&&glass.visible)
+    assert.ok(glass.material.transparent&&!glass.material.depthWrite)
+    assert.ok(original.some(({mesh,geometry})=>mesh.geometry!==geometry))
+    assert.ok((await shadersOf(root)).length)
+    nearby.update(cars.slice(0,1),eye.set(17,1.6,0),0)
+    assert.equal(glass.material.through,.5)
+    nearby.update(cars.slice(1),eye.set(0,1.6,0),1)
+    assert.equal(room.count,1)
+    assert.ok(root.getObjectByName('Passing saloon x34')?.visible)
+    assert.equal(glass.visible,false)
+    for(const {mesh,geometry} of original)assert.equal(mesh.geometry,geometry)
+    nearby.update(cars,eye.set(5,1,50),0)
+    assert.ok(root.children.every(o=>!o.visible))
+  }finally{
+    for(const {train} of cars)train.dispose()
+    startGraphics(previous)
+  }
+})

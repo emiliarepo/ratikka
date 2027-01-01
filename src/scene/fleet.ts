@@ -1,3 +1,4 @@
+import {PassingRooms} from './passing.js'
 import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
 import {mains} from '../render/mains.js'
 import {cabinSun,type Cabin} from '../render/cabin-sun.js'
@@ -212,6 +213,7 @@ export class Fleet{
   private current?:Car
   private tick=0
   private hadPassengers=false
+  private readonly nearby:PassingRooms
   /** The people inside are as bright as the saloon around them. One light serves all cars, so a dim saloon close by holds it down. */
   private glow=Infinity
   /** Light of the ceiling lamps on the people below them, for an eye in the street. */
@@ -241,6 +243,7 @@ export class Fleet{
   constructor(routes:Routes,private join:(car:T.Object3D)=>Work<()=>void>=function*(){return ()=>{}},private pace=3){
     this.routes=routes
     this.group=new T.Group()
+    this.nearby=new PassingRooms(this.group)
     this.group.name='vaunut'
     this.carriages=createLife(undefined,initialLevel.compact?onPhone:light=>{
       // On Ultra the sun itself falls on them, sharp to the edge of a seat, so less of it comes from everywhere.
@@ -432,6 +435,7 @@ export class Fleet{
     if(stock==='valmet'||stock==='sparakoff'||isTrain(stock))return
     const stocks:Stock[]=fleetFor(route.line)==='city'?['x54','x34']:[stock]
     for(const s of stocks){
+      if(s==='x34'||s==='x54')this.nearby.prepare(s)
       const key='low/'+s+'/'+fleetFor(route.line)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
@@ -607,6 +611,7 @@ export class Fleet{
       }
       this.visible.push({entry,stock,train,pos,dist})
     }
+    this.nearby.update(this.visible,here,ctx.night)
     this.shade?.reset()
     if(this.player.group.visible)this.darken(this.player)
     for(const {train,dist} of this.visible)if(train!==this.player&&dist<SHADED**2)this.darken(train)

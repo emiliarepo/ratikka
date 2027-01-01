@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Passing trams showed flat passengers and bars for seats beside the platform. | The nearest Artics on Ultra share an instanced interior. `tests/tram-windows.test.mts` checks the two-car limit, the change to transparent panes and the return to opaque glass. |
 | Drops from a wire beside a street lamp flashed white over the whole picture, four times a second | Whatever flies through lamplight takes it through `glint` in `src/render/glint.ts`. `tests/glint.test.mts` finds each such effect and refuses one without that limit. Before a release, measure the flashes of a wet ride at night. |
 | What eased from its own last value in `ctx` stayed at nothing, as every frame has a new `ctx`, and the light of the street lay on the walls of Helsinki Central | `tests/central-hall.test.mts` refuses such a line in `stage.ts`. Keep the value in a variable of the stage. |
 | The basement under the courtyard at Kasarmikatu 13 blocked the path | `tests/test_kasarmikatu.py` checks walking room beside the east wing and keeps the wing solid. |
