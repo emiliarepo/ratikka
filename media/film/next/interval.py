@@ -224,7 +224,8 @@ def board():
                  cam={'in': 'track', 'eye': [[0, 20, -8.4, 1.9], [4, 22, -8, 2]], 'look': [[0, 6, -4, 3], [1.6, 4, -3, 2.8], [4, 2, 0, 2.2]]}),
             # It walks back along the platform while the train comes in.
             platform('lentoasema', 2, 26284, 19, [[0, 63.5, 5, 2.2], [2, 71, 5.2, 2.1]], [[0, -4, 2.5, 3.3], [2, 16, 3, 3.4]], fov=60, sky=EVEN),
-            shot('kauppatori', 2, '2-0', stop('2-0', 'Kauppatori', -70), 10, 7.6, 46, sky=sky('summer', 'clear', hour=[[0, 5.55]]), warm=3, cam=dict(eye=[[0, 32, -6, 2.4], [2, 21, -5.4, 2.1]], look=[[0, 3, 0, 2.4]])),
+            # Before the sun reaches the near wall, which burns out in it.
+            shot('kauppatori', 2, '2-0', stop('2-0', 'Kauppatori', -70), 10, 7.6, 46, sky=sky('summer', 'clear', hour=[[0, 4.9]], air=1), warm=3, cam=dict(eye=[[0, 32, -6, 2.4], [2, 21, -5.4, 2.1]], look=[[0, 3, 0, 2.4]])),
             # Over the tram at the zoo's stop to the water.
             shot('korkeasaari', 2, '12-0', zoo-11.6, 6, 19.6, 54, sky=sky('summer', 'clouds', hour=[[0, 21.95]]), warm=3,
                  cam={'in': 'track', 'eye': [[0, 31.2, 12.2, 5.5], [2, 28.2, 13, 6.4]], 'look': [[0, 7.2, -2.8, 2.2], [2, 6.2, -3.8, 2]]}),
