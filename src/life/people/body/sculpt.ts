@@ -476,7 +476,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       clay.comb(v,[x*9,-.08,-1],i<32?.52:.32)
     }else if(soft>.01){
       const bag=grown*bump(a,.029,.022)*bump(y,.094,.009)
-      clay.comb(v,[x*9,(y-.08)*4,-1],(.46-.34*nose)*soft+.31*outer+.18*bag)
+      // The broad curve of a young cheek continues into the nose.
+      // Keep the tip round without carrying a sharp fold out to the ear.
+      const plane=(.46-.34*nose)*soft+.31*outer+.18*bag
+      const roll=child*front*bump(y,.073,.023)
+      clay.comb(v,[x*9,(y-.08)*4,-1],lerp(plane,.93-.27*nose,roll))
     }
   })
   clay.of('hard',()=>{

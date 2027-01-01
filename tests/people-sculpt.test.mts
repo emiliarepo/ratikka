@@ -237,8 +237,8 @@ test('the light rolls smoothly over both cheeks below a child’s eyes',()=>{
   const band=(v:number)=>{
     const x=Math.abs(rest[3*v])/16,y=rest[3*v+1]/16
     if(v>=groups[1].start||rest[3*v+2]>-55*16||y<72||y>90)return
-    if(x>=20&&x<=46)return 22
-    if(x>=6&&x<=16)return 70
+    if(x>=20&&x<=46)return 12
+    if(x>=6&&x<=16)return 50
   }
   for(const id of [67,5,17,7,9,56,30,78,98]){
     const {normal}=sculpt(model,lookOf(id,'winter',{proportions:true}))!
