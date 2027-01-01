@@ -1,1 +1,1 @@
-On Ultra the brown and yellow of the houses stand in the wet road by day, on both sides of the pale strip of sky.
+On Ultra a wet road by day mirrors houses and sky more clearly from a few metres on, and its far end is less grey.
