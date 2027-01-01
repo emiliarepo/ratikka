@@ -2620,3 +2620,23 @@ test('the whole brow and both corners rise together for some of the people looki
   }
   assert.ok(change(37).every(d=>Math.abs(d)<.0001))
 })
+
+test('thick winter coats have knitted gloves right to the fingertips',()=>{
+  for(const id of [3,20,52,75,92,98,105]){
+    const look=lookOf(id,'winter',{proportions:true})
+    assert.ok(['coat','parka','puffer'].includes(look.top))
+    assert.notEqual(look.gloves,undefined,`bare hands on ${id}`)
+    const {color,skin}=sculpt(model,look)!
+    for(const side of [-1,1]){
+      const fingers=new Set([limb(side,'fingers'),limb(side,'tips'),limb(side,'thumb')])
+      let count=0
+      for(let i=0;i<skin.length;i+=4)if(fingers.has(skin[i+2]>32767?skin[i+1]:skin[i])){
+        assert.equal(color[i+3],stuffs.knit)
+        count++
+      }
+      assert.ok(count>50)
+    }
+    assert.equal(lookOf(id,'summer',{proportions:true}).gloves,undefined)
+    assert.equal(lookOf(id,'winter',{proportions:true,driving:true}).gloves,undefined)
+  }
+})
