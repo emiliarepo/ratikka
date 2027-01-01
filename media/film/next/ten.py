@@ -471,10 +471,10 @@ def calls(name, station, eyes, look, fov=66, doors=1, **more):
         'p-'+name, 4, station, [[t, *eye] for t, eye in zip((0, 4), eyes)], [[0, *look], [4, *look]], fov=fov, meet=dict(direction=0, station=station, lead=doors*28/60), **more))
 
 
-def comes(name, label, key, stop, eyes, look, beats=4, back=60, sky=kit.SUN, **more):
+def comes(name, label, key, stop, eyes, look, beats=4, back=60, sky=kit.SUN, speed=14, **more):
     """A commuter train comes in while the eye moves. Places are metres from `stop`."""
     move = lambda places: [[t, p[0]+back, *p[1:]] for t, p in zip((0, beats), places)]
-    return dict(name=name, label=label, mode=TRAIN, film=True, hz=15, take=beats, shot=kit.platform('p-'+name, beats, stop-back, 14, move(eyes), move((look, look)), line=key, sky=sky, **more))
+    return dict(name=name, label=label, mode=TRAIN, film=True, hz=15, take=beats, shot=kit.platform('p-'+name, beats, stop-back, speed, move(eyes), move((look, look)), line=key, sky=sky, **more))
 
 
 FILMS += [
@@ -497,6 +497,11 @@ FILMS += [
     comes('hit-puistola-5', 'Puistola, the same in the last sun', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 14, dict(season='autumn', weather='clear'), hour=18),
     # Nearer to the edge, so that the lettering on the side of the train is seen at a flat angle.
     comes('hit-puistola-6', 'Puistola, closer to the edge', 'I-0', 13673, ((38, 3.2, 1.9), (37.4, 3.2, 1.9)), (8, .2, 2.3), 6, 14, dict(season='autumn', weather='clear'), hour=18),
+    # A slower train: it stands still half-way in, and the shot ends as the nose arrives, before anybody can read the lettering on its side.
+    comes('hit-puistola-7', 'Puistola, until the nose arrives', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 25, dict(season='autumn', weather='clear'), 6, hour=18),
+    # Further along the platform, where the pram is behind the camera.
+    calls('hall-yliopisto-3', 'Helsingin yliopisto', ((15, -5.4, 3.75), (13, -5.4, 3.75)), (-40, -5, 2.9), 45, 2, hide=['water']),
+    calls('hall-yliopisto-4', 'Helsingin yliopisto', ((3, -5.4, 3.75), (1, -5.4, 3.75)), (-52, -5, 2.9), 45, 2, hide=['water']),
 ]
 
 
@@ -537,6 +542,9 @@ FILMS += [reel('5a-long', 'The avenue in gold, the whole way', RIDES['row-octobe
 FILMS += [reel('6c-2', 'A tram through the storm, past the sign', glide('12-1', 1370, 10, 14, 'overcast', 'winter', 8, [(0, (1421, 8.4, 1.7), (1389, 0, 1.2), 46), (4.6, (1421, 8.4, 1.7), (1417, .8, 1.2), 56), (8, (1421, 8.4, 1.7), (1443, .5, 1.2), 56)], blizzard=340), .3, 7, hz=15)]
 # The bank in front ends in a straight line over the wheels, so the eye goes up and looks over it.
 FILMS += [reel('6c-3', 'A tram through the storm, over the edge of the bank', glide('12-1', 1370, 10, 14, 'overcast', 'winter', 8, [(0, (1421, 8.4, 2.6), (1389, 0, 1.2), 46), (4.6, (1421, 8.4, 2.6), (1417, .8, 1.2), 56), (8, (1421, 8.4, 2.6), (1443, .5, 1.2), 56)], blizzard=340), .3, 7, hz=15)]
+# The same storm on deep snow, from two places where the round sign stands beside the tram.
+FILMS += [reel(name, 'A tram through the storm, the sign aside', glide('12-1', 1370, 10, 14, 'overcast', 'winter', 8, [(0, (s, off, 2.2), (s-32, 0, 1.2), 46), (4.6, (s, off, 2.2), (s-4, .8, 1.2), 56), (8, (s, off, 2.2), (s+22, .5, 1.2), 56)], blizzard=340), .3, 7, hz=15)
+          for name, s, off in (('6c-4', 1421, 6.2), ('6c-5', 1413, 8.4))]
 
 # The two inspectors sweep right in front of the tram, so the eye is low behind the rings and the tram comes up to it. `rings` is where they lie, in metres of the line.
 def sweeping(key, rings, hour):
@@ -570,7 +578,8 @@ FINAL = [
     final('6b-16', 2.8, 4), final('6c', 1.5, 4), final('6c-2', .5, 4), dict(final('6c-3', .5, 4), wide=2912), final('3k', 3.1, 4), final('5b', 5.1, 4), dict(final('5b-2', 5.1, 4), wide=2560), final('6f', 3.2, 4), final('6f-2', 1.5, 6), final('3n', 12.7, 4), dict(final('3a', 4.1, 4), wide=2592), final('3f', 5.8, 4), final('3r', 5.6, 4), final('3o', 5.6, 4), final('3b', 3.1, 4), final('3d', 2.45, 4), final('3h', 4, 4),
     # At 15.27 s of this ride the snow on the bridge gets brighter in one picture, so the film ends before it.
     final('film-9a', 11.45, 8), final('film-9d-2', .4, 6), final('film-9e-2', 2.3, 12), final('5h-sweep', 5.75, 4), final('2b-bike', 1, 4, air=ROWS), final('2b-bike-2', 1, 4, air=ROWS), final('2c-bike', 1, 4, air=ROWS), final('y-metro-seat-2', 0, 4), final('y-train-front-4', 1.15, 4), final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
-    *[final(n, 0, 4) for n in ('hall-yliopisto-2', 'hit-rastila-2', 'hit-soukka', 'hit-airport-3')], dict(final('hit-puistola-5', 0, 6), wide=2560), final('hit-puistola-6', 0, 6),
+    *[final(n, 0, 4) for n in ('hall-yliopisto-2', 'hit-rastila-2', 'hit-soukka', 'hit-airport-3')], dict(final('hit-puistola-5', 0, 6), wide=2560), final('hit-puistola-6', 0, 6), final('hit-puistola-7', 0, 6), final('hall-yliopisto-3', 0, 4), final('hall-yliopisto-4', 0, 4),
+    *[dict(final(n, .5, 4), wide=2560) for n in ('6c-4', '6c-5')],
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
 ]
