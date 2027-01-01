@@ -109,6 +109,12 @@ def display(key, stop, side, close=False):
         eye, aim, fov = (stop-.5, .2*side, 2.2), (stop-1.14, 3.4*side, 2.27), 28
     if close == 3:
         eye, aim, fov = (stop+.2, -.6*side, 2), (stop-1.14, 3.4*side, 2.15), 28
+    if close == 4:
+        # From the other side, so that the shop behind it is out of the picture.
+        eye, aim, fov = (stop-2.4, -.6*side, 2), (stop-1, 3.4*side, 2.15), 28
+    if close == 5:
+        # From behind whoever waits, along the street.
+        eye, aim, fov = (stop+2.2, .1*side, 2), (stop-1.1, 3.4*side, 2.2), 28
     path = [(t, eye, aim, fov) for t in (0, 6)]
     return glide(key, stop-90, 2, SOON(-40), 'snow', 'winter', 6, path)
 
@@ -243,6 +249,8 @@ PARTS = [
     moment('7g-hush', '23:59 at Kaisaniemenkatu, close', display('12-0', 295, 1, True), 2),
     moment('7h-hush', '23:59 at Kaisaniemenkatu, the clock', display('12-0', 295, 1, 2), 2),
     moment('7j-hush', '23:59 at Kaisaniemenkatu, the clock, one step back', display('12-0', 295, 1, 3), 2),
+    moment('7k-hush', '23:59, the clock from the other side, no shop', display('12-0', 295, 1, 4), 2),
+    moment('7l-hush', '23:59, the clock from behind the one who waits', display('12-0', 295, 1, 5), 2),
     moment('7i-hush', '23:59 at Korkeasaari, the clock', display('12-0', 2902, 1, 2), 2),
     moment('7e-hush', '23:59 at Kaisaniemenkatu', display('12-0', 295, 1), 2),
     # 9 Midnight
@@ -404,8 +412,12 @@ FILMS += [
     calls('hall-yliopisto-2', 'Helsingin yliopisto', ((35, -5.4, 3.75), (33, -5.4, 3.75)), (-20, -5, 2.9), 45, 2, hide=['water']),
     calls('hit-rastila-2', 'Rastila', ((17, -4.6, 3.7), (10, -4.6, 3.7)), (-25, -3.6, 3)),
     comes('hit-airport', 'Lentoasema', 'I-0', 24003, ((27, 5, 2.4), (23, 5, 2.4)), (-10, 1, 3.6)),
+    comes('hit-airport-2', 'Lentoasema', 'I-0', 24003, ((27, 5, 2.4), (23, 5, 2.4)), (-10, 1, 3.6), 4, 38),
     # The music stands still from picture 42 to 98 of this shot. The cut holds one picture there, and the train goes on after it.
     comes('hit-puistola', 'Puistola, with the dead stop', 'I-0', 13673, ((38, 4.6, 2.2), (36, 4.6, 2.2)), (0, 0, 3), 6, 55, RAIN),
+    # The nose is nine metres away when everything stands still, and afterwards the whole train goes past.
+    comes('hit-puistola-2', 'Puistola, the train held before the eye', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 19, dict(RAIN, hour=18.2)),
+    comes('hit-puistola-3', 'Puistola, the same against a low sun', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 19, dict(season='autumn', weather='clear', hour=17.4)),
 ]
 
 
