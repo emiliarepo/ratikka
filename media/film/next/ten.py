@@ -120,6 +120,8 @@ def koivusaari(s, h, d=0):
 RAIN = dict(season='autumn', weather='rain')
 # The first shot, turned a little to the right so that the signal post stays out of the picture.
 HERO = dict(RIDES['hero'], path=[(t, eye, (aim[0], aim[1]+{6: .6, 10: 2, 13: 1.6}.get(t, 0), aim[2]), {10: 40, 13: 44}.get(t, fov)) for t, eye, aim, fov in RIDES['hero']['path']])
+# Turned to the left, away from the mist over the open water.
+LIGHTS = dict(RIDES['lights-bridge'], path=[(t, eye, (aim[0]-5, *aim[1:]), 54) for t, eye, aim, _ in RIDES['lights-bridge']['path']])
 GREAT = dict(frost=True, aloft={'lights': 1, 'age': 150})
 SOON = lambda t: (24+t/3600) % 24  # Seconds from midnight to an hour.
 STATION = dict(key='12-0', at=245)
@@ -216,7 +218,7 @@ PARTS = [
     moment('6h-train', 'A train through the blizzard', front('R-0', 9000, 24, 14, 'overcast', 'winter', half=38, reach=22, off=6.5, blizzard=220), 3, TRAIN),
     recorded('6i-metro', 'The Metro over the ice', metro('p-ice', 1, ('Kulosaari', 1061), [104, 30, -5.5], [30, 0, 1], 11.5, sky=dict(season='winter', weather='clear')), 1, METRO),
     # 7 Hush
-    moment('7a-hush', 'Northern lights over the bridge', RIDES['lights-bridge'], 9),
+    moment('7a-hush', 'Northern lights over the bridge', LIGHTS, 9),
     moment('7b-hush', 'Northern lights from the cab', drive('12-0', 3600, 23.7, 'clear', 'winter', speed=10, **GREAT), 4),
     still('7c-hush', 'The town under snow, 23:59', SCENES['roofs'], hour=23.985, season='winter'),
     moment('7d-hush', '23:59 at Korkeasaari', display('12-0', 2902, 1), 2),
@@ -233,7 +235,7 @@ PARTS = [
     moment('9f-train', 'Rockets from a commuter train, Töölönlahti', drive('K-1', 20700, SOON(44), 'clear', 'winter', speed=10, midnight=True), 14, TRAIN),
 ]
 # The gold from 56 s after midnight on, from three distances: which of them stays under the flash limit?
-FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride) for name, label, ride in [
+FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride, hz=60 if name == 'gold-water' else 30) for name, label, ride in [
     ('gold-near', 'Cab, end of the bridge towards the town', drive('12-1', 4000, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
     ('gold-middle', 'Cab, middle of the bridge', drive('12-1', 3380, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
     ('gold-water', 'Under the bridge, the gold in the water', glide('12-1', 3440, 9, SOON(56), 'clear', 'winter', 8, [(t, (3420, 60, -12), (3600, 0, 24), 66) for t in (0, 8)], midnight=True)),

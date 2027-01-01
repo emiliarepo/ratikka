@@ -77,7 +77,7 @@ def rides(stage, out, web, shots, began):
                     # Of a ride's sound every page keeps one copy.
                     page.close()
                     page = open_game(browser, url, errors, 1280, level=5, height=720)
-                    film(page, out, shot['name'], shot['ride'], 5, HZ, True, errors, '12M')
+                    film(page, out, shot['name'], shot['ride'], 5, shot['hz'], True, errors, '12M')
                     page.close()
                     page = None
                     continue
