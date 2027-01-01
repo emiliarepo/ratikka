@@ -211,6 +211,9 @@ a tram section at both ends of each track segment, even across a search cell bou
   arrival beyond that stop includes the wait until departure. A player can set off early, so
   drivers leave room for that even with the doors open.
 - Trams count from as far away as they could matter, section by section.
+- Drivers keep clear of the nose of a tram up to 12 m past a bend, where it still swings out.
+- Nobody drives into a short stretch between two junctions if the queue ahead will fill it once it stops.
+- The driver in front goes first, also when the one behind has already reserved the turn.
 - A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
   is still winding round a terminal loop. Its braking room at its speed there stays free. A tram that is early
   for its next stop drives slowly, and drivers know from its driving plan when it will pass. A tram that a player drives may be faster.
