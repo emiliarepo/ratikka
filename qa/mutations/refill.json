@@ -1,17 +1,9 @@
 [
   {
-    "name": "cars that turn off are never replaced behind the houses",
-    "file": "life/traffic/flow/index.js",
-    "from": "way.owed < 1 || (this.now + link) % 10 || !this.site.hidden",
-    "to": "true",
-    "check": "tests/cars-in-view.test.mjs",
-    "fails": "a main street between small ones fills up from behind the houses"
-  },
-  {
     "name": "a car starts where nothing hides it",
     "file": "life/traffic/flow/index.js",
-    "from": "|| !this.site.hidden(l.x[at], l.y[at], l.z[at], this.focus))",
-    "to": ")",
+    "from": "!!this.site.hidden?.(l.x[at], l.y[at], l.z[at], this.focus)",
+    "to": "true",
     "check": "tests/cars-in-view.test.mjs",
     "fails": "a main street between small ones fills up from behind the houses"
   },
@@ -102,5 +94,61 @@
     "to": "wider(t, i);",
     "check": "tests/region-traffic.test.mjs",
     "fails": "drivers keep clear of the nose of a tram that has just come round a bend"
+  },
+  {
+    "name": "an ordinary wait counts as a jam",
+    "file": "life/traffic/flow/index.js",
+    "from": "const patient = 40",
+    "to": "const patient = 15",
+    "check": "tests/kerb.test.mjs",
+    "fails": "an ordinary wait at a junction keeps nobody away, and a long one does"
+  },
+  {
+    "name": "a driver who finds no gap is gone for good",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.departure(lane, due[0]) / q < t - patient / 2",
+    "to": "true",
+    "check": "tests/kerb.test.mjs",
+    "fails": "a driver who finds the way in taken waits for the next gap, and gives up after a while"
+  },
+  {
+    "name": "cars join a street that is already full",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.load(link) >= Math.max(1, q",
+    "to": "this.load(link) < 0 && Math.max(1, q",
+    "check": "tests/kerb.test.mjs",
+    "fails": "a driver who finds the way in taken waits for the next gap, and gives up after a while"
+  },
+  {
+    "name": "far main streets get nobody from side streets behind houses",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.net.rank[e] < 5 && this.beyond(l.x[at], l.z[at], this.reach.street) && ",
+    "to": "false && ",
+    "check": "tests/kerb.test.mjs",
+    "fails": "cars come into a far main street from a side street behind houses, but not in plain sight"
+  },
+  {
+    "name": "a parked car pulls out in front of a tram",
+    "file": "life/traffic/flow/index.js",
+    "from": "o.tram ? -90",
+    "to": "o.tram ? 90",
+    "check": "tests/kerb.test.mjs",
+    "fails": "a parked car waits for whoever comes, and for a car parked close ahead"
+  },
+  {
+    "name": "a parked car drives through the one ahead",
+    "file": "life/traffic/flow/kerb.js",
+    "from": "&& this.room(tile, bay, car)",
+    "to": "",
+    "check": "tests/kerb.test.mjs",
+    "fails": "a parked car waits for whoever comes, and for a car parked close ahead"
+  },
+  {
+    "name": "every van in a row flashes",
+    "file": "life/traffic/flow/kerb.js",
+    "from": "&& !others(car)",
+    "to": "",
+    "check": "tests/kerb.test.mjs",
+    "fails": "a van flashes by a shop in working hours only, one to a stretch of street, and keeps its looks"
   }
 ]

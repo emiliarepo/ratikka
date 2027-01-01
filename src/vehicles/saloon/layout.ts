@@ -87,6 +87,9 @@ for(const [section,length] of lengths.entries()){
 }
 seats.sort((a,b)=>a.z-b.z||a.x-b.x)
 
+/** Fleet assigns consecutive identities to the seats, starting here. */
+export const firstPassenger=(number:number)=>number*101+315
+
 /** Which seats are taken, by the number of the car. The same people sit in a fuller car on Ultra, and more beside them. */
 export function occupied(number:number,index:number){
   const code=index+171+number*101

@@ -1084,20 +1084,20 @@ export function createGround(u:GroundUniforms){
     })
     // Real prints of shoes and tyres. The snow of a cleared street has them already, in its height.
     if(traced){
-      const prints=swept?{cut:float(0).toVar(),lip:float(0).toVar(),wet:swept.wet.toVar(),lean:vec2(0).toVar()}:tracesAt(p,across,down)
-      if(swept)If(paved.not().or(u.snow.lessThanEqual(0)),()=>{
+      const prints={cut:float(0).toVar(),lip:float(0).toVar(),wet:(swept?.wet??float(0)).toVar(),lean:vec2(0).toVar()}
+      // On a stone that is wet already nobody sees a wet sole. So in rain there is nothing to look for.
+      const thick=smoothstep(.25,.7,lies).toVar(),shows=look.wetness.mul(1.6).min(1).mul(look.dried.oneMinus()).oneMinus().toVar(),here=thick.greaterThan(0).or(shows.greaterThan(0))
+      If(swept?here.and(paved.not().or(u.snow.lessThanEqual(0))):here,()=>{
         const own=tracesAt(p,across,down)
         for(const [to,from] of [[prints.cut,own.cut],[prints.lip,own.lip],[prints.wet,own.wet]] as const)to.assign(from)
         prints.lean.assign(own.lean)
       })
-      const thick=smoothstep(.25,.7,lies).toVar()
       If(prints.cut.add(prints.lip).mul(thick).greaterThan(.01),()=>{
         look.lean.assign(mix(look.lean,look.lean.mul(.3),prints.cut.mul(thick)).add(sides(prints,select(vegetation,.075,.045)).mul(thick)))
         look.drift.mulAssign(prints.lip.mul(.14).sub(prints.cut.mul(.3)).mul(thick).add(1))
         albedo.mulAssign(mix(vec3(1),vec3(.86,.875,.9),prints.cut.mul(thick)))
       })
-      // On a stone that is wet already nobody sees a wet sole.
-      const damp=prints.wet.mul(max(look.cover,thick).oneMinus()).mul(look.wetness.mul(1.6).min(1).mul(look.dried.oneMinus()).oneMinus()).mul(select(paved,1,.4)).toVar()
+      const damp=prints.wet.mul(max(look.cover,thick).oneMinus()).mul(shows).mul(select(paved,1,.4)).toVar()
       If(damp.greaterThan(.01),()=>{
         albedo.mulAssign(damp.mul(-.46).add(1))
         rough.assign(mix(rough,.42,damp.mul(.7)))

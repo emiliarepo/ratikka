@@ -230,6 +230,32 @@ test('children have a longer forehead, larger eyes and a shorter nose than the s
   }
 })
 
+test('the light rolls smoothly over both cheeks below a child’s eyes',()=>{
+  const {rest,groups,triangles}=model.get('head')!
+  // Compare neighbours in the rest mesh, before the sockets move.
+  // Allow the tighter curve around the wings of the nose.
+  const band=(v:number)=>{
+    const x=Math.abs(rest[3*v])/16,y=rest[3*v+1]/16
+    if(v>=groups[1].start||rest[3*v+2]>-55*16||y<72||y>90)return
+    if(x>=20&&x<=46)return 12
+    if(x>=6&&x<=16)return 50
+  }
+  for(const id of [67,5,17,7,9,56,30,78,98]){
+    const {normal}=sculpt(model,lookOf(id,'winter',{proportions:true}))!
+    const at=(v:number)=>new Vector3().fromArray(normal,4*v)
+    let edges=0
+    for(let i=0;i<triangles.length;i++){
+      const a=triangles[i],b=triangles[i%3===2?i-2:i+1]
+      const limit=band(a)
+      if(!limit||band(b)!==limit)continue
+      const angle=at(a).angleTo(at(b))*180/Math.PI
+      assert.ok(angle<limit,`child ${id} turns ${angle} degrees at ${a}–${b}`)
+      edges++
+    }
+    assert.ok(edges>50)
+  }
+})
+
 test('relaxed lips turn slightly upwards even on a short jaw and a lined face',()=>{
   for(const id of [5,17,67,144,184,96,105,128,390]){
     const look=lookOf(id,'winter',{proportions:true})
@@ -2619,4 +2645,24 @@ test('the whole brow and both corners rise together for some of the people looki
     assert.ok(Math.abs(chin)<.0001)
   }
   assert.ok(change(37).every(d=>Math.abs(d)<.0001))
+})
+
+test('thick winter coats have knitted gloves right to the fingertips',()=>{
+  for(const id of [3,20,52,75,92,98,105]){
+    const look=lookOf(id,'winter',{proportions:true})
+    assert.ok(['coat','parka','puffer'].includes(look.top))
+    assert.notEqual(look.gloves,undefined,`bare hands on ${id}`)
+    const {color,skin}=sculpt(model,look)!
+    for(const side of [-1,1]){
+      const fingers=new Set([limb(side,'fingers'),limb(side,'tips'),limb(side,'thumb')])
+      let count=0
+      for(let i=0;i<skin.length;i+=4)if(fingers.has(skin[i+2]>32767?skin[i+1]:skin[i])){
+        assert.equal(color[i+3],stuffs.knit)
+        count++
+      }
+      assert.ok(count>50)
+    }
+    assert.equal(lookOf(id,'summer',{proportions:true}).gloves,undefined)
+    assert.equal(lookOf(id,'winter',{proportions:true,driving:true}).gloves,undefined)
+  }
 })

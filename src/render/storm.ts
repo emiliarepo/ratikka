@@ -230,7 +230,9 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,towers
         If(long.greaterThan(0),()=>{
           const q=d.mul(from).toVar(),c=storm.across.add(dot(q.xz,aside)),shaft=shape(vec3(c.add(q.y.mul(.22)).add(far*3.1),q.y.mul(.07),churn.mul(.4).add(far)),size).toVar()
           const thin=shape(vec3(c.add(q.y.mul(.26)).mul(3.1).add(far),q.y.mul(.05),far),1500).b
-          clear.mulAssign(exp(long.div(900).mul(smoothstep(.36,.66,shaft.b.mul(.72).add(thin.mul(.28))).mul(1.7).add(.62)).mul(-weight).mul(storm.rain)))
+          // The cloud bends back along its edge. A straight sheet of rain would stand out far beyond it, and end in a line across the bright sky.
+          const below=smoothstep(-1300,150,behindAt(q.xz).sub(CURTAIN)).mul(smoothstep(FAR,FAR*.4,from))
+          clear.mulAssign(exp(long.div(900).mul(below).mul(smoothstep(.36,.66,shaft.b.mul(.72).add(thin.mul(.28))).mul(1.7).add(.62)).mul(-weight).mul(storm.rain)))
         })
       }
       const wet=clear.oneMinus().toVar()

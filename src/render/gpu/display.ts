@@ -1,5 +1,6 @@
 import type {Behind} from '../behind.js'
 import {initialLevel,limitedMemory,ultraShare} from '../levels.js'
+import {SHOP_ROWS,ShopAir} from './shop-air.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {capped} from './lit.js'
@@ -843,7 +844,9 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   note(display.api+' ready')
   if(display.api==='WebGPU'&&!initialLevel.compact){
     display.lamps=new Lamplight()
-    display.surroundings=new Surroundings()
+    const ultra=initialLevel.passes===3
+    display.surroundings=new Surroundings(ultra?SHOP_ROWS:0)
+    if(ultra)display.lamps.air=new ShopAir(display.surroundings,display.lamps)
     display.lighting=new LampLighting(display.lamps,display.surroundings)
   }
   display.adjust(display.limitedMemory)
