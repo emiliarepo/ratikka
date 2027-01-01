@@ -13,6 +13,11 @@ type V4=Node<'vec4'>
 export const NEARBY=40,LONGEST=150
 /** How far, in metres, what a view shows may stand from the triangle that a ray met. Crowns are only lumps there. */
 const ALIKE=.6,CROWN=5
+/** How soon two rays are too far apart to tell of one mirror: at one over this, in what the cosine between them lacks. */
+const APART=60
+/** Half the turn of a mirror's rays within one pixel, in radians, from which one ray no longer speaks for that pixel. The texel it would take its answer
+ * from lies up to a pixel away, and past this it is too far off for some pixels and not for their neighbours: an edge then breaks into pieces. */
+export const ROUND=Math.acos(1-1/APART)/2
 /** What the rays met, in the sheet of mirrors below all else: from `row` on the ways that they went, and to the right of those what they
  * found. `size` is that of each picture, and `share` how many of its texels lie in a pixel of the city. */
 export const walked={size:pair(1,1),row:number(),share:pair(1,1),live:number(),/** Metres from the eye within which no house is missing among the triangles. */whole:number(LONGEST)}
@@ -37,7 +42,7 @@ export const walkedAt=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
       const spot=from.add(vec2(x+.5,y+.5)).clamp(vec2(.5),walked.size.sub(.5)).add(vec2(0,walked.row)).toVar() as V2
       const way=wayOf(smooth(map,spot).rgb.toVar()),near=(x?part.x:part.x.oneMinus()).mul(y?part.y:part.y.oneMinus()).toVar()
       // Both sides of an edge would tell of two mirrors.
-      const off=abs(way.far.sub(far)).div(far.mul(.02).add(.12)).add(float(1).sub(dot(way.away,r)).mul(60)).toVar()
+      const off=abs(way.far.sub(far)).div(far.mul(.02).add(.12)).add(float(1).sub(dot(way.away,r)).mul(APART)).toVar()
       return {met:smooth(map,spot.add(vec2(walked.size.x,0))).toVar() as V4,near,off}
     })
     const best=vec4(0).toVar(),least=float(1).toVar()
