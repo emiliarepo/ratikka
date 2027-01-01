@@ -68,7 +68,13 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
     const w=int(instanceIndex).toVar(),{spot,shape,p,y,speed,hard,power}=before(w),n=float(instanceIndex),k=w.mul(ROWS).add(int(beat.sub(floor(beat.div(ROWS)).mul(ROWS)).add(.5))).toVar()
     const right=vec2(spot.w.negate(),spot.z),wild=lot(n,5).mul(.24).add(.88)
     const out=right.mul(shape.z).mul(speed.mul(.24).mul(wild)).mul(power.mul(.5).add(.5)).add(spot.zw.mul(speed.mul(.2))),from=p.add(right.mul(shape.x).mul(shape.z))
-    rim.element(k).assign(vec4(from.x,y.add(.01),from.y,select(speed.greaterThan(.5),hard,0)))
+    // A wheel that takes the seat of another begins a sheet of its own. Joined to the last one, it lay as white lines right across the street.
+    const fresh=shape.w.greaterThan(.5).toVar()
+    rim.element(k).assign(vec4(from.x,y.add(.01),from.y,select(speed.greaterThan(.5).and(fresh.not()),hard,0)))
+    If(fresh,()=>{
+      const last=w.mul(ROWS).add(int(beat.add(ROWS-1).sub(floor(beat.add(ROWS-1).div(ROWS)).mul(ROWS)).add(.5))).toVar()
+      rim.element(last).assign(vec4(rim.element(last).xyz,0))
+    })
     fling.element(k).assign(vec4(out.x,mix(.05,.38,power).mul(speed).mul(wild),out.y,lot(n,6)))
   })().compute(WHEELS)
   lifting.setName('Sheets off the wheels')

@@ -1,5 +1,5 @@
 import type { Vector2Tuple, Vector3Tuple } from 'three';
-import type { Opening, Row } from '../saloon/layout.js';
+import { HOOP, type Opening, type Row } from '../saloon/layout.js';
 import type { Batch } from './geometry.js';
 import { map, notice, plain, button, zone, poster, give, camera } from './prints.js';
 import { follows } from '../saloon/daylit.js';
@@ -45,7 +45,6 @@ export function flange(b: Batch, [x, y, z]: Vector3Tuple, out: number, radius: n
   }
 }
 /** The hoop beside a door: how far its two legs are from the middle of the car, its ends, and the heights of the bars that hold it. */
-export const HOOP = { inner: 0.62, outer: 0.9, foot: 0.41, top: 1.6, bars: [0.55, 0.96, 1.39], radius: 0.0172 } as const;
 export function hoop(b: Batch, s: number, z: number) {
   const { inner, outer, foot, top, bars, radius } = HOOP, r = (outer - inner) / 2, middle = (inner + outer) / 2;
   const line: Vector2Tuple[] = [];
@@ -158,7 +157,7 @@ export function fittings(b: Batch, start: number, stop: number, rows: Record<num
     for (const door of openings[s]) {
       doorPanel(b, s, door);
       for (const t of sides) {
-        const z = door.z + t * (door.width / 2 + 0.085), wide = 0.155;
+        const z = door.z + t * (door.width / 2 + HOOP.offset), wide = 0.155;
         if (z - wide / 2 < start || z + wide / 2 > stop) continue;
         surface(5);
         box(pale, s * 1.1, 1.75, z, 0.052, 1.23, wide);

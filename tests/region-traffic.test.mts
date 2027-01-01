@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Flow,type Body,type FlowCar} from '../web/life/traffic/flow/index.js'
 import {Streets} from '../web/life/traffic/flow/streets.js'
+import {Tracks} from '../web/life/traffic/flow/tracks.js'
 import {share} from '../web/life/traffic/flow/day.js'
 import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/life/traffic/flow/map.js'
 import {build,type Net} from '../web/life/traffic/flow/net.js'
@@ -630,6 +631,20 @@ test('both arterial lanes can merge past a side street without touching',()=>{
   }
   assert.equal(passed.size,2)
   for(const ids of passed.values())assert.ok(ids.size>5)
+})
+
+test('drivers keep clear of the nose of a tram that has just come round a bend',()=>{
+  // A quarter of a circle of 20 m, then straight on along x. The lane runs beside the straight on the outside.
+  const x:number[]=[],z:number[]=[],s:number[]=[]
+  for(let a=-90;a<=0;a+=5){x.push(20*Math.sin(a*Math.PI/180));z.push(20-20*Math.cos(a*Math.PI/180))}
+  for(let d=2;d<=80;d+=2){x.push(d);z.push(0)}
+  for(let i=0;i<x.length;i++)s.push(i?s[i-1]+Math.hypot(x[i]-x[i-1],z[i]-z[i-1]):0)
+  const tracks=new Tracks([{key:'1-0',x,z,y:x.map(()=>10),s}]),line=(from:number,to:number)=>{
+    const n=Math.round(to-from),xs=Array.from({length:n+1},(_,i)=>from+i)
+    return {x:xs,y:xs.map(()=>10),z:xs.map(()=>-3.1),length:n}
+  }
+  assert.ok(tracks.zones(line(4,9)).length,'just after the bend')
+  assert.equal(tracks.zones(line(30,60)).length,0,'further along the straight')
 })
 
 test('kerbed track lookup stays exact across empty space, repeated hits and square borders',async ()=>{

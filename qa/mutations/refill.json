@@ -94,5 +94,13 @@
     "to": "held < -1 ? undefined : held",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a driver who got in front of the one with the reservation goes first"
+  },
+  {
+    "name": "drivers forget the nose of a tram after a bend",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "swing(t, i);",
+    "to": "wider(t, i);",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "drivers keep clear of the nose of a tram that has just come round a bend"
   }
 ]

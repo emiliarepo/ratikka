@@ -123,3 +123,27 @@ test('somebody who stops at a kerb puts both feet down and leaves them there',()
     assert.equal(seen.slice(-120).filter(s=>s.landed).length,0,`kerb at ${edge.toFixed(2)}`)
   }
 })
+
+for(const hz of [15,60])test(`${hz} Hz: turning into the aisle keeps a planted foot still, riding carries it along`,()=>{
+  const gait=new Gait(),speed=1.3
+  let worst=0,planted=0
+  for(let i=0;i<2*hz;i++){
+    const time=i/hz,x=speed*Math.max(0,time-1),z=speed*Math.max(0,1-time)
+    const yaw=-Math.min(Math.PI/2,4.1*Math.max(0,time-1))
+    const before=gait.feet.map(f=>({...f}))
+    gait.follow({x,y:0,z,yaw},{walked:speed*time,time,speed,run:0,chance:.4})
+    if(time<=1||time>1.4)continue
+    for(const [j,f] of gait.feet.entries()){
+      const a=before[j]
+      if(f.swinging||a.swinging||Math.max(Math.abs(f.pitch),Math.abs(a.pitch))>.12)continue
+      planted++
+      worst=Math.max(worst,Math.hypot(f.x-a.x,f.z-a.z))
+    }
+  }
+  assert.ok(planted>0&&worst<.012,`${planted} planted samples, ${worst} m slip`)
+  gait.reset()
+  for(let i=0;i<=hz;i++){
+    gait.follow({x:0,y:0,z:i*3/hz,yaw:0},{walked:0,time:i/hz,speed:0,run:0,chance:0})
+    for(const foot of gait.feet)assert.ok(Math.abs(foot.z-i*3/hz)<.05)
+  }
+})
