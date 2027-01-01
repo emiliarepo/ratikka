@@ -180,6 +180,8 @@ PARTS = [
     still('2d-train', 'Outside: two trains by the bay, June', fly([-520, 2.6, -1029], [-385, 7, -1080], 28, 15.625, key='6-0', at=120), TRAIN),
     cycled('2a-bike', 'Handlebar: the shore at Hietaniemi', [-1880, 2, -89, -1.417], None, 20.3),
     cycled('2b-bike', 'Handlebar: the shore at Kaivopuisto', [780, 2, 1682.6, 1.079], None, 10),
+    # In the morning the glitter of the sun lies beside the kerb stones: 4.5 flashes a second. In the evening the sun is behind the rider, and the day goes on in its order.
+    cycled('2b-bike-2', 'Handlebar: the shore at Kaivopuisto, evening', [780, 2, 1682.6, 1.079], None, 19.2),
     cycled('2c-bike', 'Outside: Hietaniemi, evening', [-1880, 2, -89, -1.417], [1.2, 3.2, 1.2, 1], 20.3),
     cycled('2d-bike', 'Outside: Kaivopuisto, the sea behind', [780, 2, 1682.6, 1.079], [1.2, -3.2, 1.2, 1], 10),
     moment('2a-foot', 'Own feet: Helsinginkatu, morning', walk([700, -1962], [640, -1950], 7.2), 4, FOOT),
@@ -552,7 +554,7 @@ FINAL = [
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4), final('5g-train', 0, 4), final('5a', 4.9, 4),
     final('glide-central', 0, 12), final('glide-hall', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
     final('6b-16', 2.8, 4), final('6c', 1.5, 4), final('6c-2', .5, 4), dict(final('6c-3', .5, 4), wide=2912), final('3k', 3.1, 4), final('5b', 5.1, 4), dict(final('5b-2', 5.1, 4), wide=2560), final('6f', 3.2, 4), final('6f-2', 1.5, 6), final('3n', 12.7, 4), final('3a', 4.1, 4), final('3f', 5.8, 4), final('3r', 5.6, 4), final('3o', 5.6, 4), final('3b', 3.1, 4), final('3d', 2.45, 4), final('3h', 4, 4),
-    final('2b-bike', 1, 4, air=ROWS), final('2c-bike', 1, 4, air=ROWS), final('y-metro-seat-2', 0, 4), final('y-train-front-4', 1.15, 4), final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
+    final('2b-bike', 1, 4, air=ROWS), final('2b-bike-2', 1, 4, air=ROWS), final('2c-bike', 1, 4, air=ROWS), final('y-metro-seat-2', 0, 4), final('y-train-front-4', 1.15, 4), final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
     *[final(n, 0, 4) for n in ('hall-yliopisto-2', 'hit-rastila-2', 'hit-soukka', 'hit-airport-3')], *[final(n, 0, 6) for n in ('hit-puistola-5', 'hit-puistola-6')],
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
