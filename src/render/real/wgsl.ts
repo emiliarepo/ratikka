@@ -2,6 +2,7 @@
  * of the city, from wall to street to sky. */
 import {LAMP,MOST,NEXT,ROOM} from '../optics/rooms.js'
 import {MOST as CROWD,PACK} from '../gpu/lamplight.js'
+import {NAMES} from '../optics/tree.js'
 import {SHOWN} from '../overcast.js'
 import {ACROSS,ALONG,LEVEL,NEAR,POWER,THROWN,TURNS,WIDEST} from '../gpu/street-pool.js'
 
@@ -59,7 +60,7 @@ fn strike(start:vec3f,way:vec3f,reach:f32,any:bool)->Hit{
   for(var n=0;n<${STEPS};n++){
     var back=false;
     if(at<0.){
-      let name=-at;let first=floor(name/8.);let many=i32(name-first*8.);
+      let name=-at;let first=floor((name-1.)/${NAMES}.);let many=i32(name-first*${NAMES}.);
       for(var i=0;i<many;i++){
         let k=i32(first)+i;let a=shapes[k*3];let u=shapes[k*3+1].xyz;let v=shapes[k*3+2].xyz;
         let h=cross(way,v);let det=dot(u,h);

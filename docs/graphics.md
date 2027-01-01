@@ -329,7 +329,9 @@ The card gets the work in parcels of 32 rows (`parcels`), each sent by itself. A
 
 `joinTrees` must not write into what the workers sent, as it runs twice. It did once, and the houses across the street were gone.
 
-It ties the trees of up to 16,000 parts together with a small one. The squares of the city overlap, as each reaches from its tunnels to its roofs, and a ray has to leave through all that hold its start. In a model of such a city a ray from a platform took over a thousand steps and was given up after 400, which counts as light from nowhere. So the largest boxes are opened first and their branches sorted by surface. That takes a quarter of the steps, and `STEPS` in `wgsl.ts` lets a ray go on to its end. The name of a leaf has to stay below 2^24, or a float rounds it: `MOST` holds the triangles below that.
+It ties the trees of up to 16,000 parts together with a small one. The squares of the city overlap, as each reaches from its tunnels to its roofs, and a ray has to leave through all that hold its start. In a model of such a city a ray from a platform took over a thousand steps and was given up after 400, which counts as light from nowhere. So the largest boxes are opened first and their branches sorted by surface. That takes a quarter of the steps, and `STEPS` in `wgsl.ts` lets a ray go on to its end. The name of a leaf has to stay below 2^24, or a float rounds it: four triangles to a leaf leave room for four million (`NAMES` in `optics/tree.ts`).
+
+People on Kamppi's platform throw little shade, and that is right. Measured close up, the floor at a sole keeps half to two thirds of its light on the side away from the long lamps and nine tenths on the other. The shade that the game paints there is stronger. Stand people exactly on the floor when you compare: 5 cm above it their shade is twice as dark.
 
 ## Trees
 

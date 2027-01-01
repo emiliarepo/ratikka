@@ -6,8 +6,14 @@ export const BRANCH=4
 export const SHAPE=3
 /** Triangles in a leaf at most, and boxes in which their middles are sorted along an axis. */
 const LEAF=4,BINS=12
-/** A leaf is named below zero by its first triangle and their number, a branch by its place. Whole numbers of this size are exact in half of a float. */
-export const NAMES=8
+/** A leaf is named below zero by its first triangle and their number from 1 to `NAMES`, a branch by its place. A float is exact up to 2^24, which is enough for
+ * four million triangles. */
+export const NAMES=LEAF
+/** The first triangle of a leaf and their number, from its name. */
+export const leafOf=(name:number)=>{
+  const first=Math.floor((-name-1)/NAMES)
+  return {first,many:-name-first*NAMES}
+}
 
 /** Sorts `count` triangles of nine numbers each, or anything else that reaches over three such corners. `order` says which of them stands at each place, and
  * `leaf` how many share one. */

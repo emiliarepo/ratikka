@@ -6,7 +6,7 @@ import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {meanWith} from '../web/render/optics/cells.js'
 import {GROUND,growLump} from '../web/render/optics/lumps.js'
 import {pieceOf} from '../web/render/optics/shapes.js'
-import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
+import {BRANCH,NAMES,SHAPE,growTree,leafOf} from '../web/render/optics/tree.js'
 import {contactShade} from '../web/render/dress.js'
 import {Undershade} from '../web/vehicles/undershade.js'
 import {createPeople} from '../web/life/people/crowd.js'
@@ -38,7 +38,7 @@ test('every triangle around the eye hangs in the joined tree once, inside its bo
   assert.equal(count,30*12+20*12)
   const walk=(at:number,low:number[],high:number[])=>{
     if(at<0){
-      const first=Math.floor(-at/NAMES),many=-at-first*NAMES
+      const {first,many}=leafOf(at)
       for(let i=first;i<first+many;i++){
         assert.ok(!seen.has(i),'met twice')
         seen.add(i)
@@ -77,8 +77,8 @@ function walked({rows,shapes}:ReturnType<typeof joinTrees>,from:readonly number[
     steps++
     let back=at<0
     if(back){
-      const first=Math.floor(-at/NAMES)
-      for(let i=first;i<first-at-first*NAMES;i++){
+      const {first,many}=leafOf(at)
+      for(let i=first;i<first+many;i++){
         p.fromArray(shapes,i*12);q.fromArray(shapes,i*12+4).add(p);r.fromArray(shapes,i*12+8).add(p)
         if(ray.intersectTriangle(p,q,r,false,hit))best=Math.min(best,hit.distanceTo(ray.origin))
       }
@@ -97,6 +97,13 @@ function walked({rows,shapes}:ReturnType<typeof joinTrees>,from:readonly number[
     }
   }
 }
+
+test('the name of a leaf is exact in a float for every triangle there is room for',()=>{
+  const last=4e6
+  for(const first of [0,1,last-1,last])for(let many=1;many<=NAMES;many++)assert.deepEqual(leafOf(Math.fround(-(first*NAMES+many))),{first,many})
+  const corners=Float32Array.from({length:9*50},(_,i)=>Math.sin(i*12.9898)*9),{rows}=growTree(corners,50)
+  for(let o=3;o<rows.length;o+=4)if(o%16<8&&rows[o]<0)assert.ok(leafOf(rows[o]).many<=NAMES)
+})
 
 test('a ray from below a shoe reaches whoever stands there, though the squares of the city lie over one another',()=>{
   let seed=7

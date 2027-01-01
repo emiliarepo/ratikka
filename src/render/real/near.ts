@@ -1,7 +1,7 @@
 import {BufferGeometry,InstancedMesh,Mesh,Sphere,type Material,type Object3D,type Vector3} from 'three'
 import type {Grown,Lump,Piece} from '../optics/lumps.js'
 import {pieceOf} from '../optics/shapes.js'
-import {BRANCH,NAMES,SHAPE,growTree} from '../optics/tree.js'
+import {BRANCH,NAMES,SHAPE,growTree,leafOf} from '../optics/tree.js'
 import {crownsOf} from '../optics/rays.js'
 import {litRoots} from '../optics/rooms.js'
 import {complete,type Work} from '../../core/works.js'
@@ -11,8 +11,8 @@ import {everybody} from '../bodies.js'
 const REACH=420,LEAST=.006
 /** Metres along a side of a square whose small things share one tree. */
 const SQUARE=48
-/** Triangles that find room, as no larger name of a leaf is exact in a float. */
-const MOST=2**24/NAMES-1
+/** Triangles that find room. */
+const MOST=2_400_000
 /** Branches of the small tree over all others. */
 const TOP=16384
 const ball=new Sphere()
@@ -127,7 +127,7 @@ export function joinTrees(grown:readonly Grown[]){
     const corners=new Float32Array(all.length*9)
     all.forEach(({low,high},i)=>{for(let k=0;k<3;k++){corners[i*9+k]=corners[i*9+6+k]=low[k];corners[i*9+3+k]=high[k]}})
     const top=growTree(corners,all.length,1)
-    for(let o=3;o<top.rows.length;o+=4)if(o%16<8&&top.rows[o]<0)top.rows[o]=all[top.order[Math.floor(-top.rows[o]/NAMES)]].at
+    for(let o=3;o<top.rows.length;o+=4)if(o%16<8&&top.rows[o]<0)top.rows[o]=all[top.order[leafOf(top.rows[o]).first]].at
     rows.set(top.rows)
   }
   return {rows,shapes,count,lumps:kept.length}
