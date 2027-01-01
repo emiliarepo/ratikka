@@ -28,7 +28,7 @@ const mild:Air={cold:0,wet:0,umbrella:0}
 type Palm=[right:number,up:number,back:number]
 export interface Stance {
   base:Matrix4;pelvis:Matrix4;torso:Matrix4;head:Matrix4;fore:readonly [Matrix4,Matrix4];foot:readonly [Matrix4,Matrix4]
-  /** Set when there is a phone in the right hand. */
+  /** The handset in either hand, in the person’s frame. */
   phone:Matrix4|null
   /** Tip and handle of a walking stick in metres in the person's frame. */
   stick:readonly [Goal,Goal]|null
@@ -177,7 +177,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const companion=fit&&seated&&still&&!actor.reads&&!actor.drowsy?actor.beside:undefined
   const pair=companion?seed(Math.min(id,companion.id)+317):0
   const chat=companion&&pair%3===0?companion:undefined
-  const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||!sitting&&b%3===1&&!actor.mate))
+  // About half the habitual readers keep their phone away while waiting.
+  // Choose the hand before the close-up rig takes over at five metres.
+  const atStop=look.legs!==undefined&&actor.watch&&!sitting&&!cycling&&!actor.aboard&&!officer
+  const checksPhone=!sitting&&b%3===1&&!actor.mate&&(!atStop||!!((a>>>16)&1))
+  const readingSide=atStop?-bias:1,phoneLift=atStop?.15*(other-.5):0
+  const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||checksPhone))
   // One in a dozen of those who are alone is on the phone.
   const calls=!hands&&!gaze&&!grip&&!sitting&&!cycling&&!aid&&!air.umbrella&&!texting&&!costume&&!officer&&!robe&&!actor.mate&&!actor.aboard&&!actor.dog&&!run&&(b>>>13)%12===0
   // Some passengers go on reading or talking as the tram arrives.
@@ -272,7 +277,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // shoulders so that even a stooping passenger can see down the road.
   const levelLook=actor.driving||fit&&rest&&!bow
   const steady=levelLook?.018+.032*Math.cos(time+beat)+.28*chin-lean-.13*air.wet-.04*air.cold:free
-  let nod=gaze?gaze[1]-(levelLook?lean:0):cycling?.32:texting?lerp(steady,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):steady,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
+  let nod=gaze?gaze[1]-(levelLook?lean:0):cycling?.32:texting?lerp(steady,(look.hat==='cap'?-.33:-.5)+.022*sway+2*phoneLift,calm):steady,turn=gaze?gaze[0]:texting?lerp(around,-.1*readingSide,calm):window
   let answering=actor.mate?talks:0
   if(chat){
     // Share a pause, then take turns speaking and nodding in reply.
@@ -451,11 +456,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     else if(s===rail&&grip){
       // The grab pole stands .3 m in front of the shoulder line.
       goal=[s*.21,(hipY+SHOULDER-.19)*h,-.303];curl=1.2;palm=0;share=grip
-    }else if(texting&&s===1){
+    }else if(texting&&s===readingSide){
       const lower=fit&&!sitting?.128*(calm-reading):0
-      if(fit){
+      if(fit||atStop){
         bar.set(0,EYES*look.head,-.076*look.head).applyMatrix4(head)
-        goal=[bar.x-inset+.071*h+.31*lower,bar.y-.19-.133*h-lower+.004*sway,bar.z-.212+.058*h+.33*lower]
+        goal=[bar.x-inset+s*(.071*h+.31*lower),bar.y-.19-.133*h-lower+.004*sway+phoneLift,bar.z-.212+.058*h+.33*lower-phoneLift*.7]
       }else goal=[.075*h,(hipY+(lap?.31:sitting?.27:.31))*h,-(rider?.34:sitting?.27:.25)*h]
       curl=.62;share=calm
     }
@@ -500,7 +505,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         }else goal=[s*.142*look.girth*h,(hipY-.035)*h,-.03*h]
         palm=.2;curl=.95;elbowOut=.2;elbowBack=1
       }
-      else if(way===4&&idle&&!walking){
+      else if(way===4&&idle&&!walking&&!(atStop&&(texting||calls))){
         share=idle;palm=1.1;curl=.7
         if(fit){
           // Rest one hand over the other in front of the waistband.
@@ -513,7 +518,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
           goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];elbowOut=.2
         }
       }
-      else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){
+      else if((way===3||atStop&&way===5)&&s===bias&&(look.bag==='backpack'||look.bag==='school')){
         if(fit?.strap){
           const [x,y,z]=fit.strap
           bar.set(s*(x+.013),y,z-.015).applyMatrix4(torso)
@@ -576,7 +581,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       }
       upper[i].copy(relaxed[0]);fore[i].copy(relaxed[1])
     }
-    const phoning=goal&&share>.6&&(texting&&s===1||calls&&s===-bias)
+    const phoning=goal&&share>.6&&(texting&&s===readingSide||calls&&s===-bias)
     if(phoning){
       // The palm turns to the eyes, or to the ear.
       const e=head.elements,f=fore[i].elements,ahead=texting?.1:.01,to=(k:0|1|2)=>e[12+k]+e[4+k]*(texting?.1:.09)-e[8+k]*ahead-f[12+k]+f[4+k]*FORE

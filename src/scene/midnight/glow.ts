@@ -9,7 +9,7 @@ const GOLDEN=[1,.58,.17] as const
 
 /** Keeps the light that the sky has worked out, so that something brighter can stand in for a while. */
 export function createHold({sun,fill,u}:Sky){
-  const held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.skyTop.value,u.townLight.value,u.sunside.value,u.cloudShade.value,u.vault.value].map(value=>({value,own:new T.Color()}))
+  const held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.skyTop.value,u.townLight.value,u.sunside.value,u.cloudShade.value,u.vault.value,u.shaded.value,u.open.value].map(value=>({value,own:new T.Color()}))
   const place=new T.Vector3(),kept={
     lit:false,strength:0,filled:0,
     /** Before the sky works out its own light. */
@@ -44,6 +44,12 @@ export function createGlow(sky:Sky){
     flares.live.value=0
     held.restore()
   }
+  /** The sea and its ice, and what stands far away, take their light as two numbers that the sky has worked out before. Without this the floes
+   * lay blue below a sky full of gold. Nothing of it counts as sun, which would draw a path on the water to where the sun is. */
+  function wide(down:number){
+    u.shaded.value.copy(fill.color).multiplyScalar(fill.intensity/Math.PI).add(tint.copy(sun.color).multiplyScalar(sun.intensity*down/Math.PI))
+    u.open.value.copy(u.shaded.value)
+  }
   /** After it. */
   function light({chosen,level,gold,strongest,town:[r,g,b]}:Firelight,t:number,eye:T.Vector3,height:(x:number,z:number)=>number,open:number,/** From 0 to 1, how much of the plain night the eye gives up for the fire. */black:number){
     held.hold()
@@ -65,7 +71,7 @@ export function createGlow(sky:Sky){
       const k=by*soft
       value.setRGB(value.r+r*k,value.g+g*k,value.b+b*k)
     }
-    if(!chosen||level<=held.strength*.8)return
+    if(!chosen||level<=held.strength*.8){wide(0);return}
     way.set(chosen.x+chosen.dx-eye.x,Math.max(12,height(chosen.x,chosen.z)+chosen.up-eye.y),chosen.z+chosen.dz-eye.z).normalize()
     way.y=Math.max(way.y,.12)
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
@@ -77,6 +83,7 @@ export function createGlow(sky:Sky){
     fill.color.setRGB(fill.color.r+cr*snow,fill.color.g+cg*snow,fill.color.b+cb*snow)
     sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.14))
     sun.intensity=level*open
+    wide(way.y)
   }
   return {restore,light}
 }
