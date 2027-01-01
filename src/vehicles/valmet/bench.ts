@@ -397,7 +397,7 @@ function around(kit:CabKit){
   },turn)
 }
 /** The cab of High and Ultra. Its lever, its walls and what stands on the floor are those of `valmetCab`. */
-export function realCab(){
+export function realCab(riders?:Opening['riders']){
   const kit=cabKit(),wall={paint:WALL,sill:SILL,lintel:LINTEL,narrow:true}
   made=0
   surround(kit,wall,front,-WIDTH+.039,WIDTH-.039,[.04,.04,.166,.2])
@@ -422,7 +422,7 @@ export function realCab(){
   roofEdge(kit)
   around(kit)
   for(const side of [1,-1])lining(kit,side)
-  const opening:Opening={rake:.075,bow:0,width:.756,foot:SILL+.036,top:LINTEL-.036,side:SILL+.036,hood:[(face.right-face.left)/2,1.852,.43],aged:true,
+  const opening:Opening={riders,rake:.075,bow:0,width:.756,foot:SILL+.036,top:LINTEL-.036,side:SILL+.036,hood:[(face.right-face.left)/2,1.852,.43],aged:true,
     // The blade of `ends.ts`: 60 cm upright, held in the middle by an arm of 78 cm.
     blade:{x:-.087,y:1.68,radius:REACH,from:1.38,to:1.98,most:Math.sin(TURN)}},cab=cabMesh(kit,opening,[0,2.16,1.256]),glass=mirrors(opening,[before(INNER,.0046),before(OUTER,.0058)])
   cab.position.z=tip

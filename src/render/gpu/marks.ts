@@ -53,6 +53,13 @@ export const paned=(mark:F)=>mark.greaterThan(1.5).and(mark.lessThan(1.66))
 export const withPane=(inside:Node<'bool'>,rest:Node<'vec4'>=output):Node<'vec4'>=>
   initialLevel.passes===3?vec4(rest.rgb,select(outputMode.lessThan(-.5).and(outputMode.greaterThan(-2.5)).and(inside),PANED,rest.a)):rest
 
+/** The mark of a hall of a station that has its light in its paint. It counts as a window for everything but the shade of an eye in there. A ticket hall at the
+ * level of the street got the light of a street without a sky on top, and its floor was black by day. */
+const PAINTED=1.53
+export const selfLit=(mark:F)=>mark.greaterThan(1.5).and(mark.lessThan(1.555))
+export const withOwnLight=(rest:Node<'vec4'>=output):Node<'vec4'>=>
+  initialLevel.passes===3?vec4(rest.rgb,select(outputMode.lessThan(-.5).and(outputMode.greaterThan(-2.5)),PAINTED,rest.a)):rest
+
 const standIns=new WeakSet<Texture>()
 /** This picture only stands in for one that the page draws. */
 export const standsForDrawing=<P extends Texture>(map:P)=>{standIns.add(map);return map}
@@ -120,6 +127,8 @@ export const sheetOver=(own:Node<'vec4'>,n:Node<'vec3'>)=>
 /** Something thin behind a sheet of glass, for its `outputNode`, already dimmed by its alpha. The glass keeps the shape, and this has the colour `paint`. */
 export const behindGlass=(own:Node<'vec4'>,paint:Node<'vec3'>)=>
   select(outputMode.greaterThan(-10.5),own,select(outputMode.greaterThan(-11.5),vec4(paint.mul(own.a),own.a),select(outputMode.greaterThan(-12.5),vec4(0),select(askedWays,vec4(0),vec4(0,0,0,own.a))))) as unknown as Node<'vec4'>
+/** For a material that paints shade on the ground. As light of its own, such a dark blue lay in a violet patch around the feet in Real light. */
+export const paintsShade=<M extends Material>(material:M)=>Object.assign(material,{shades:true})
 /** Clear glass, as vehicles and shelters have it. */
 const clear=(m:Finish)=>m.transparent&&(m.isMeshStandardNodeMaterial?!m.roughnessNode&&(m.roughness??1)<=.2:!!m.isMeshPhongNodeMaterial&&(m.shininess??0)>1000)
 const surfaces=()=>initialLevel.passes>=2
@@ -127,7 +136,9 @@ type Finish=NodeMaterial&{emissiveNode?:Node|null;roughness?:number;shininess?:n
   /** How much of a point is a leaf, and how much is clear glass. */
   translucent?:Node<'float'>;glazed?:Node<'float'>;
   /** How rough a polished floor is that draws its mirror by itself. */
-  polish?:Node<'float'>;roughnessNode?:Node|null}
+  polish?:Node<'float'>;roughnessNode?:Node|null;
+  /** It only paints the shade that something else throws. Who follows the light finds that by itself. */
+  shades?:boolean}
 /** The shape is the first two parts of the way that a surface faces in the world. The third holds its roughness, METAL times seven steps of metal and LEAFY,
  * below zero where it faces down along Z. It is zero where nothing is known but the light, as for the sky. */
 function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
@@ -136,6 +147,10 @@ function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
   return Fn(()=>{
     const out=lit.toVar()
     const surface=()=>{
+      if(material.shades){
+        out.assign(vec4(0))
+        return
+      }
       const alpha=solid?diffuseColor.a:drawn.a
       if(!solid){
         out.assign(select(outputMode.lessThan(-12.5),drawn,vec4(0,0,0,see?0:1)))

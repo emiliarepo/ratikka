@@ -1,3 +1,6 @@
+import {smallCrowd} from '../life/people/budget.js'
+import {seatedFace} from '../life/people/portraits.js'
+import {PassingRooms} from './passing.js'
 import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
 import {mains} from '../render/mains.js'
 import {cabinSun,type Cabin} from '../render/cabin-sun.js'
@@ -11,7 +14,7 @@ import {sandy,tremor} from '../vehicles/saloon/lived.js'
 import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
-import {lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
+import {firstPassenger,lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
 import {straight} from '../render/gpu/lit.js'
 import {LAMPS,LIT,passengersIn,sunOnPeople,underLamps} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
@@ -212,6 +215,7 @@ export class Fleet{
   private current?:Car
   private tick=0
   private hadPassengers=false
+  private readonly nearby:PassingRooms
   /** The people inside are as bright as the saloon around them. One light serves all cars, so a dim saloon close by holds it down. */
   private glow=Infinity
   /** Light of the ceiling lamps on the people below them, for an eye in the street. */
@@ -241,6 +245,7 @@ export class Fleet{
   constructor(routes:Routes,private join:(car:T.Object3D)=>Work<()=>void>=function*(){return ()=>{}},private pace=3){
     this.routes=routes
     this.group=new T.Group()
+    this.nearby=new PassingRooms(this.group)
     this.group.name='vaunut'
     this.carriages=createLife(undefined,initialLevel.compact?onPhone:light=>{
       // On Ultra the sun itself falls on them, sharp to the edge of a seat, so less of it comes from everywhere.
@@ -335,16 +340,21 @@ export class Fleet{
       body.localToWorld(tmp)
       people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit',towel,...tram.springs.aboard.sway(0,seed,0,false)})
     }
-    const first=people.length
+    const first=people.length,base=firstPassenger(tram.fleetNumber)
+    let section=-1
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
       if(i===selected||!occupied(tram.fleetNumber,i))continue
-      tmp.set(seat.x,seat.floor??.38,seat.z)
-      body.localToWorld(tmp)
-      // Grade adds a tiny world-space vertical correction through localToWorld.
+      // Every seat in this section shares one transform for the frame.
+      if(section!==seat.section){
+        body.updateWorldMatrix(true,false)
+        section=seat.section
+      }
+      tmp.set(seat.x,seat.floor??.38,seat.z).applyMatrix4(body.matrixWorld)
+      // The transform also follows the grade of the track.
       const turn=seat.yaw??(seat.facing===1?0:Math.PI)
       const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
-      const id=i+315+seed
+      const id=base+i
       // Seats are ordered across each row. A conversation needs two
       // occupied seats on the same side of the aisle.
       let beside:StreetPerson['beside']
@@ -352,15 +362,17 @@ export class Fleet{
         const j=i+(Math.abs(seat.x)>.71?-1:1)*Math.sign(seat.x),other=tram.seats[j]
         if(other&&other.section===seat.section&&other.z===seat.z&&other.facing===seat.facing&&other.yaw===seat.yaw&&
           Math.abs(other.x-seat.x)<.61&&j!==selected&&occupied(tram.fleetNumber,j)){
-          beside={id:j+315+seed,side:Math.sign((other.x-seat.x)*Math.cos(turn))}
+          beside={id:base+j,side:Math.sign((other.x-seat.x)*Math.cos(turn))}
         }
       }
       // Space readers and sleepers by occupied seats, even in a sparse
       // carriage. Four consecutive neighbours cannot all be looking down.
       const resting=(people.length-first+1)%8===0
-      const drowsy=resting&&id%3===0
-      people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,windowGap:lining[tram.stock]-Math.abs(seat.x),towel,beside,
-        reads:resting&&!drowsy,drowsy,
+      const close=resting&&initialLevel.deep&&!smallCrowd()&&!towel
+      const drowsy=resting&&id%3===0&&(!close||lining[tram.stock]-Math.abs(seat.x)<.4)
+      const book=close&&!drowsy&&id%4===1
+      people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',seat:initialLevel.deep&&tram.stock==='x54'?.48:undefined,windowSide,windowGap:lining[tram.stock]-Math.abs(seat.x),towel,beside,
+        reads:resting&&!drowsy&&!book,drowsy,routine:book?'book':undefined,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }
   }
@@ -432,6 +444,7 @@ export class Fleet{
     if(stock==='valmet'||stock==='sparakoff'||isTrain(stock))return
     const stocks:Stock[]=fleetFor(route.line)==='city'?['x54','x34']:[stock]
     for(const s of stocks){
+      if(s==='x34'||s==='x54')this.nearby.prepare(s)
       const key='low/'+s+'/'+fleetFor(route.line)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
@@ -485,6 +498,7 @@ export class Fleet{
       if(!posed)this.player.pose(car.s,car,ctx,game.mode==='ride'?game.ride?.run:null)
       this.glow=Math.min(this.glow,this.player.look(INSIDE.includes(game.view)&&!freeEye?undefined:camera.position))
       this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab'||initialLevel.deep&&!!freeEye,camera.position)
+      if('reflected' in this.player)this.player.reflected?.show(this.passengers,seatedFace,ctx.season)
     }
     const here=camera.position
     const using=this.using
@@ -607,6 +621,7 @@ export class Fleet{
       }
       this.visible.push({entry,stock,train,pos,dist})
     }
+    this.nearby.update(this.visible,here,ctx.night)
     this.shade?.reset()
     if(this.player.group.visible)this.darken(this.player)
     for(const {train,dist} of this.visible)if(train!==this.player&&dist<SHADED**2)this.darken(train)

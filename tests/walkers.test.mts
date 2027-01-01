@@ -5,7 +5,7 @@ import {readRC} from '../qa/ajot.mjs'
 import {decodeWalkers,walkerNetwork} from '../web/scene/scene-data.js'
 import {Ground} from '../web/town/ground/spatial.js'
 import {besideOf,createFade} from '../web/life/walkers/fade.js'
-import {createWalkers} from '../web/life/walkers/index.js'
+import {createWalkers,type WalkerBundle} from '../web/life/walkers/index.js'
 import {x54} from '../web/life/walkers/exchange.js'
 import {Route} from '../web/core/route.js'
 import {bodySections} from '../web/travel/duties.js'
@@ -337,4 +337,31 @@ test('people walk in company, change their pace, slow down before a kerb and sto
   const steady=[...paces.values()].filter(v=>v.length>300&&Math.max(...v)-Math.min(...v)<.05)
   assert.equal(steady.length,0,'nobody walks like a clock')
   sim.dispose()
+})
+
+test('a child can join their parent within arm’s reach without displacing other walkers',async t=>{
+  const {startGraphics,initialLevel,levels}=await import('../web/render/levels.js')
+  const before=levels.indexOf(initialLevel)
+  startGraphics(5)
+  t.after(()=>{startGraphics(before)})
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
+  const loops:WalkerBundle['loops']=Array.from({length:6},(_,k)=>{
+    const z=k*7,id=91+k*4
+    return {hot:true,points:[[0,z,id],[110,z,id+1],[110,z+4,id+2],[0,z+4,id+3]] as const}
+  })
+  const sim=createWalkers({version:1,loops},ground,{}, {platforms:[]})
+  t.after(()=>sim.dispose())
+  let pair:number|undefined,matched=0
+  for(let i=0;i<=60;i++){
+    const people=sim.update({clock:43100+i/30,season:'summer',focus:{x:55,y:1,z:22},limit:60})
+    const child=people.find(p=>p.stage==='child'&&p.leader!==undefined&&p.hands?.left&&(pair===undefined||p.id===pair))
+    assert.ok(child)
+    pair=child.id
+    const parent=people.find(p=>p.id===child.leader)
+    assert.ok(parent?.hands?.right)
+    assert.ok(Math.hypot(parent.x-child.x,parent.z-child.z)<.72)
+    if(i>10&&parent.speed>.8&&Math.abs(parent.speed-child.speed)<.02)matched++
+  }
+  assert.ok(matched>=45)
 })

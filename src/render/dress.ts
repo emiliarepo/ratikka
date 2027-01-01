@@ -2,10 +2,12 @@ import {DoubleSide,MeshBasicMaterial,MeshLambertMaterial,MeshPhongMaterial,MeshS
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {abs,attribute,cross,dFdx,dFdy,dot,float,floor,fwidth,length,materialColor,materialEmissive,max,mix,normalViewGeometry,normalize,positionView,positionWorld,select,sign,sin,smoothstep,varying,vec2,vec4} from 'three/tsl'
 import {headGlare} from './gpu/lamplight.js'
+import {paintsShade} from './gpu/marks.js'
 import {steady} from './gpu/nodes.js'
 import {initialLevel} from './levels.js'
 import {tracedHere} from './optics/rooms.js'
-import {mains,mainsAt} from './mains.js'
+import {mainsAt} from './mains.js'
+import {power} from './current.js'
 import {GlossMaterial,LitMaterial,SheenMaterial,type Shape} from './gpu/lit.js'
 
 type Plain=MeshBasicMaterial|MeshLambertMaterial|MeshPhongMaterial|MeshStandardMaterial
@@ -38,7 +40,7 @@ const LAMPLIT=.5
 const contactOpacity=smoothstep(ink.b.mul(.56),1,radius).oneMinus().mul(ink.b.mul(.22).add(.52))
 /** `depth` makes it darker, for a body so wide and low that no sky reaches the road below it. */
 export function contactShade(depth=1){
-  const m=new MeshBasicNodeMaterial({color:0x101523,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  const m=paintsShade(new MeshBasicNodeMaterial({color:0x101523,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
   const own=depth===1?contactOpacity:contactOpacity.mul(depth).min(.95)
   m.opacityNode=initialLevel.passes===3?own.mul(mix(1,LAMPLIT,tracedHere())):own
   return m
@@ -74,21 +76,6 @@ export function dress<M extends Plain>(material:M,nodes:Dress,shape?:Shape){
   return material
 }
 
-/** What a sign shows by itself without its lamps, in a winter night without current and under a storm by day. */
-const UNLIT=.012,BY_DAY=.5
-/** Metres between the lamps with batteries in a station, and what is left of its light below one of them and far from all. */
-const APART=17,BELOW=.4,BETWEEN=.026
-/** What is left of the light of a thing that hangs on the mains. One node for all of them, so that they share their shaders. */
-const share=(left:Node<'float'>)=>mix(select(mains.on.greaterThan(0),left,BY_DAY),1,varying(mainsAt(positionWorld.xz))) as unknown as Node<'float'>
-/** Each lamp stands somewhere in its own square of the hall and makes a pool of light on whatever is near. */
-const pools=()=>{
-  const square=positionWorld.xz.div(APART).toVar(),dice=sin(floor(square).x.mul(12.9898).add(floor(square).y.mul(78.233))).mul(vec2(43758.5453,22578.1459)).fract()
-  // It has faded out where its square ends.
-  const off=square.fract().sub(dice.mul(.2).add(.4)).div(.4).toVar()
-  return mix(BETWEEN,BELOW,max(0,dot(off,off).oneMinus()).pow(2.4)) as unknown as Node<'float'>
-}
-let board:Node<'float'>|undefined,hall:Node<'float'>|undefined
-const power=(station:boolean)=>station?hall??=share(pools()):board??=share(float(UNLIT))
 const shining=new Map<string,Node<'vec4'>>()
 const nodesOf=(material:Plain)=>material as unknown as Dress
 /** Gives a sign or a screen that shines by itself its place on the mains, so that it goes dark with its street. */

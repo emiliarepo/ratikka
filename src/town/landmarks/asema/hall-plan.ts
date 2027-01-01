@@ -1,3 +1,4 @@
+import {initialLevel} from '../../../render/levels.js'
 import {porch,railFrontage} from './hall-frontage.js'
 import {area,inGate,inWing,overUnderpass,wing,wingBenches,wingDoors,wingGaps,wingHeight,wingTop,type Area,type Gap,type HallDoor} from './wing-plan.js'
 
@@ -64,9 +65,19 @@ const gaps:readonly Gap[]=[...wingGaps,
   {along:'u',at:dining.at,half:dining.half,from:-60.6,to:-57.6},{along:'u',at:dining.at,half:dining.half,from:-37.4,to:-34.4}]
 
 /** Kiosks, benches and counters that stand on the floor, as centre and size. */
-export interface Stall extends Area {kind:'corner'|'glass'|'counter'|'bench'|'machines';name?:number}
+export interface Stall extends Area {kind:'corner'|'glass'|'counter'|'bench'|'wall'|'rows'|'ring'|'florist'|'clock'|'machines'|'bins'|'carts'|'washer';name?:number}
 const stall=(kind:Stall['kind'],u:number,v:number,w:number,d:number,name?:number):Stall=>
   ({kind,u0:u-w/2,u1:u+w/2,v0:v-d/2,v1:v+d/2,...name===undefined?{}:{name}})
+/** Whether the open floors are furnished, which phones do without. Plan, drawing and people all ask here, so that nobody meets a bench that is not drawn. */
+export const furnished=!initialLevel.compact
+/** What stands on the open floor beside the ways that people walk. The middle of the long hall stays free. Phones have none of it. */
+const loose:readonly Stall[]=!furnished?[]:[
+  ...[-77.5,-72.5,-69.1].map(u=>stall('rows',u,-47.7,3.1,1.4)),stall('bins',-75.1,-47.7,1.35,.5),
+  ...[-25,-19.6].map(u=>stall('rows',u,-49.9,3.1,1.4)),stall('bins',-22.3,-49.9,1.35,.5),
+  stall('rows',-89,-47.9,3.1,1.4),stall('rows',-88.8,-41.5,3.1,1.4),stall('ring',-98.4,-44.84,2.3,2.3),
+  stall('florist',-65.9,-41.6,2.7,2.7),stall('clock',-54.95,-48.45,.5,.5),stall('machines',-29.1,-41.7,3.5,.5),
+  stall('carts',-26.1,-51.85,2.6,.62),stall('washer',-26.6,-44.4,1.5,.72)
+]
 export const stalls:readonly Stall[]=[
   // Glass and bronze kiosks fill the corners beside the arch. The eight-sided wooden ones before it are gone since the renovation.
   stall('corner',-55.75,-34.3,4.5,5.8,0),stall('corner',-39.25,-34.3,4.5,5.8,1),
@@ -74,7 +85,10 @@ export const stalls:readonly Stall[]=[
   stall('glass',-73.5,-41.5,9,3,2),stall('glass',-59.6,-41.4,6.4,2.8,3),
   stall('glass',-35.4,-41.4,6.4,2.8,4),stall('glass',-21.5,-41.5,9,3,5),
   stall('counter',-98.6,-39.1,6,1.6,6),stall('counter',-5.5,-40.9,7,1.2,7),
-  ...wingBenches.map((a):Stall=>({kind:'bench',...a}))
+  ...wingBenches.map((a):Stall=>({kind:'bench',...a})),
+  // Benches along the walls of both ends.
+  stall('wall',-100.1,-51,3.6,.9),stall('wall',-89.4,-38.8,3.6,.9),stall('wall',-9.65,-49.4,2.7,.9),stall('wall',1.9,-40.8,2.7,.9),
+  ...loose
 ]
 
 /** Advertising screens on the north wall of the long hall, on both sides of the departure board: middle and size, in the shape of the wide pictures. */

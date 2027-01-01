@@ -4,18 +4,19 @@ import type {Display} from '../gpu/display.js'
 import {COLOUR,GLOW,SHAPE} from '../gpu/marks.js'
 import {scenePicture} from '../gpu/passes.js'
 import type {Grown,Lump} from '../optics/lumps.js'
-import {eyeInRoom,roomRows} from '../optics/rooms.js'
+import {eyeInRoom,farBelow,roomRows} from '../optics/rooms.js'
 import {exposure as opens} from '../optics/photographer.js'
 import type {Sky} from '../weather.js'
-import {bodiesOf,joinTrees,lumpsAround,type Body,type Patch} from './near.js'
+import {bodiesOf,joinTrees,lumpsAround,type Patch} from './near.js'
 import {opened} from './meter.js'
 import {SETTLE,TRACE} from './wgsl.js'
 
 /** The most points of a picture. A larger screen gets them spread out. */
 const POINTS=3.8e6
-/** Samples of a finished picture, and how often a ray may meet something before its light is given up. */
+/** Samples of a finished picture, and how often a ray may meet something before its light is given up. White rooms need many: after five, a tunnel of
+ * white tiles had lost a quarter of its light. In a street chance ends most rays far sooner. */
 export const ENOUGH=768
-const BOUNCES=5
+const BOUNCES=12
 /** Milliseconds of work for the card between two frames, and workers that sort the shapes. */
 const BUSY=40,HANDS=3
 /** Rows of points in one parcel for the card. Between two parcels it can turn to others. A system takes a card that is busy with one thing for two seconds
@@ -24,8 +25,9 @@ const PARCEL=32
 /** Milliseconds after which the first light may start with the shapes that are there, and how many it needs at least. */
 const EARLY=900,SOME=24
 /** Numbers in `Now`. */
-const NUMBERS=76
-/** How far the shade is lifted: 0 leaves it as dark as it is, and at 1 there would be none. */
+const NUMBERS=80
+/** How far the shade is lifted: 0 leaves it as dark as it is, and at 1 there would be none. In a room there is no sun to make up for. Lit signs get next to no
+ * light themselves and pulled the mean down there, so all that lamps lit came out a third too dark. */
 const LIFT=.2
 /** Bytes of what the light meter reads. */
 const METER=32*32*16
@@ -36,7 +38,7 @@ const ROUNDS=5
 const BUFFER={MAP_READ:1,COPY_SRC:4,COPY_DST:8,UNIFORM:64,STORAGE:128},SHEET={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16}
 
 interface Backend {device:GPUDevice;get(of:object):{texture:GPUTexture;msaaTexture?:GPUTexture}}
-interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Patch>;people():Iterable<Body>;develop(picture:Texture):void;
+interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Patch>;develop(picture:Texture):void;
   /** The colours of the ground, for the shapes that have none. Four bytes for each square, and those of walls beside them. */
   ground?():{paint:Uint8Array;across:number;step:number;x:number;z:number}|undefined;
   /** Draws with only what this eye sees. */
@@ -87,8 +89,8 @@ export class RealLight {
     this.phase='gathers'
     const began=performance.now(),{display,scene,camera,tiles}=this.place,gone=()=>this.phase==='gone'
     const pause=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-    const bodies=bodiesOf(this.place.people(),camera.position),lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone()),pause,12)
-    if(bodies)lumps.unshift(bodies)
+    const bodies=bodiesOf(scene,camera.position),lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone()),pause,12)
+    lumps.unshift(...bodies)
     if(gone())return
     let near:readonly Grown[]|undefined
     const whole=this.grow(lumps,began+EARLY,some=>{near=some}),[trace,settle]=await Promise.all([this.pipeline(TRACE,['main']),this.pipeline(SETTLE,['begin','even','finish','meter'])])
@@ -257,9 +259,9 @@ export class RealLight {
     n.set([size.x,size.y,row,rows,this.samples,this.samples%4,BOUNCES,lamps?.lit?1:0,lamps?.corner.x??0,lamps?.corner.y??0,lamps?.lamps??0,lamps?.panes??0],28)
     n.set(sun.shadow.matrix.elements,40)
     const {r,g,b}=u.hazeTint.value
-    n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT,opens.value||1],56)
+    n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT*(1-eyeInRoom.value),opens.value||1],56)
     n.set(this.street,68)
-    n.set([...this.indoors,u.lid.value,u.pale.value],72)
+    n.set([...this.indoors,u.lid.value,u.pale.value,farBelow()?1:0],72)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
   }
   /** One frame: some rows of the next sample, and the picture as it is now. Tells whether there was one. */

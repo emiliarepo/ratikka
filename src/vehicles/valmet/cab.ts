@@ -38,8 +38,8 @@ function dialLight(group: T.Group, materials: Materials, x: number, pools: reado
 }
 
 /** The desk of High and Ultra, with instruments of its own. */
-function real(group: T.Group, materials: Materials): ReturnType<typeof cab> {
-  const shape = realCab();
+function real(group: T.Group, materials: Materials, riders?: T.Texture): ReturnType<typeof cab> {
+  const shape = realCab(riders);
   group.add(shape);
   const { material, draw } = faces(group);
   materials.instruments = material;
@@ -62,7 +62,7 @@ function real(group: T.Group, materials: Materials): ReturnType<typeof cab> {
   };
 }
 
-export function cab(b: Batch, group: T.Group, materials: Materials, number: number): {
+export function cab(b: Batch, group: T.Group, materials: Materials, number: number, riders?: T.Texture): {
   desk: Desk;
   draw(state: DisplayState): boolean;
 } {
@@ -73,7 +73,7 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   for (const x of [-1.047, 0.17, 0.578]) b.box(dark, x, 2.429, -3.253, 0.041, 1.019, 0.044);
   b.box(seal, -0.249, 2.951, -3.253, 1.686, 0.066, 0.073);
   b.surface(0);
-  if (initialLevel.detail === 2) return real(group, materials);
+  if (initialLevel.detail === 2) return real(group, materials, riders);
   const shape = valmetCab();
   group.add(shape);
   const reflection = dialLight(group, materials, fascia.x, [[-.213, .78], [-.039, 1], [.16, .42]]);

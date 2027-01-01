@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {dot,max,mix,smoothstep,vec2} from 'three/tsl'
+import {abs,dot,max,mix,smoothstep,vec2} from 'three/tsl'
 import {lying,surfaceWater} from './materials.js'
 
 type F=Node<'float'>
@@ -22,6 +22,11 @@ export const dulled=(amount:F)=>amount.mul((1-KEPT)/(1-KEPT*.4)-1).add(1)
 const FROM=vec2(-.91,.41)
 /** How much of the rain comes to a face: all of it to what looks up, some to a wall, most of that on the windward side, and none to a soffit. */
 export const rainedOn=(n:V3)=>smoothstep(-.35,.5,n.y).add(max(dot(n.xz,FROM),0).mul(.35)).min(1)
+/** What a wet wall keeps of the mirror that the light model gives it. The grid of bounced light is too coarse to tell a house opposite from the sky over it, so
+ * that mirror was two to three times as strong as the traced one, and lay as an even grey on every wall: dark stone looked misty and paler than when dry. */
+export const HOUSED=.35
+/** The same for a face `n` that is so `wet`. What looks up does mirror the sky. */
+export const housed=(n:V3,wet:F)=>mix(1,HOUSED,wet.mul(smoothstep(.3,.7,abs(n.y)).oneMinus()))
 /** What a wet sheet shows of the sky along `ray`, for a view that meets it at a cosine of `facing`. Its folds and grains stand in each
  * other's way at a low angle, so a rough one never comes to a full mirror. And low over the ground there are houses and not the sky. */
 export const wetSheen=(facing:F,rough:F,ray:V3)=>max(rough.oneMinus(),.02).sub(.02).mul(facing.clamp(0,1).oneMinus().pow(5)).add(.02).mul(smoothstep(-.02,.45,ray.y))

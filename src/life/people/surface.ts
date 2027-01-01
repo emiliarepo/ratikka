@@ -3,7 +3,7 @@ import {abs,cos,cross,dFdx,dFdy,dot,exp,float,floor,fract,fwidth,hash,length,max
 import {ink} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {clothRoll,darkHair,eyeRoll,hairRoll,skinTint,strands,type Flesh} from './flesh.js'
+import {clothRoll,darkHair,legCloth,eyeRoll,hairRoll,skinTint,strands,type Flesh} from './flesh.js'
 import {stuffs,type Stuff} from './body/clay.js'
 
 type F=Node<'float'>
@@ -57,7 +57,9 @@ export function surface(){
 
   // Two families of folds cross a limb aslant, and one gives way to the other. Thick cloth folds wide, and nylon narrow.
   const width=float(close?74:118).mul(cloth).add(denim.mul(close?74:104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
-  const deep=cloth.mul(close?.56:1).add(denim.mul(close?.59:.95)).add(knit.mul(.72)).add(wool.mul(.8)).add(shell.mul(.9))
+  const legs=close?legCloth(cloth.add(denim).add(wool),at.y).toVar():undefined
+  const depth=cloth.mul(close?.56:1).add(denim.mul(close?.59:.95)).add(knit.mul(.72)).add(wool.mul(.8)).add(shell.mul(.9))
+  const deep=legs?depth.mul(legs.mul(-.28).add(1)).toVar():depth
   // Inside a bent elbow, knee or hip cloth bunches up, and on the other side it is pulled flat. Legs bend back, all else forward.
   const inside=smoothstep(-.04,.04,at.z.mul(select(at.y.lessThan(.8),float(1),float(-1))))
   const crumpled=strands.x.mul(10).mul(worn).mul(smoothstep(.003,.05,bend).mul(mix(-.72,1.1,inside)).add(1)).mul(small.mul(2.1).add(.8).clamp(0,1.7)).toVar(),hung=strands.y.mul(worn).toVar()
@@ -120,7 +122,7 @@ export function surface(){
   // Leave room for sunlight on the lightest skin. The same pigment
   // goes on exposed arms and hands as under the cap.
   const portrait=initialLevel.crowd===2&&!smallCrowd()
-  const blush=(close?vec3(.087,-.049,-.045):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
+  const blush=(close?vec3(.044,-.021,-.016):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
   const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
   const combed=cos(strands.x.mul(close?1460:840).add(broad.mul(9))).mul(close?.22:.4).mul(seen(close?.0043:.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
   const bumps=pores.mul(close?.000135:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
@@ -138,6 +140,6 @@ export function surface(){
     roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.62:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(wet.mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
-    flesh:{skin,hair,warmth,mouth,extraRoll,darkHair:close?darkHair(ink.g,locks).toVar():undefined,complexion:close?bend.negate():undefined,bare:close?smoothstep(-.25,0,stuff):undefined,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
+    flesh:{skin,hair,warmth,mouth,extraRoll,legCloth:legs,darkHair:close?darkHair(ink.g,locks).toVar():undefined,complexion:close?bend.negate():undefined,bare:close?smoothstep(-.25,0,stuff):undefined,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
   }
 }

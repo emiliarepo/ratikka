@@ -25,13 +25,13 @@ function setup(){
     assert.deepEqual(work.map(node=>node.name),['Surroundings','Surroundings, kept'])
     points+=size[0]*size[1]*size[2]/whole
   }}
-  const sky={u:{...skyUniforms(),grains:{value:new Texture()}},sun:new DirectionalLight(),fill:new HemisphereLight()}
+  const sky={u:{...skyUniforms(),grains:{value:new Texture()}},sun:new DirectionalLight(),fill:new HemisphereLight(),own:{sun:1,fill:1}}
   const layers={buildings:new Group(),terrain:new Group(),bridges:new Group(),landmarks:new Group()},city={active:new Map(),changed:0,layers,palette:[]}
   const sun=texture(new Texture()),bounce=createBounce(display as unknown as Given[0],sky as unknown as Given[1],city as unknown as Given[2],
     {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,picture:sun,lit:sun,range:sun,distant:new Matrix4()} as unknown as Given[4])
   assert.ok(bounce)
   const eye=new PerspectiveCamera()
-  return {surroundings,city,eye,display,bounce,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){
+  return {surroundings,city,eye,display,bounce,sky,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){
     maps=points=0
     bounce.update(eye,1,fine)
     return {maps,points,share:surroundings.share.value}
@@ -84,6 +84,23 @@ test('no picture carries more than one map or one look around, also after a jump
     assert.ok(maps<=1&&points<.5&&share===1)
   }
   assert.equal(drawn,8,'two maps for every 40 m of a ride')
+})
+
+test('a rocket or a strike that stands in for the moon takes no light from the shade, and another time of day does',()=>{
+  const {sky,bounce,step}=setup()
+  for(let i=0;i<60;i++)step()
+  const {jumps}=bounce.moved,other=sky.sun.position.clone().multiplyScalar(-1).setY(40)
+  for(const [place,strength,fill] of [[other,0,1],[other,3,2],[sky.sun.position.clone(),.2,1]] as const){
+    sky.sun.position.copy(place)
+    sky.sun.intensity=strength
+    sky.fill.intensity=fill
+    for(let i=0;i<5;i++)assert.equal(step().share,1)
+  }
+  assert.equal(bounce.moved.jumps,jumps)
+  sky.u.sunDir.value.set(0,-1,0)
+  sky.own.sun=0
+  assert.equal(step().share,0)
+  assert.equal(bounce.moved.jumps,jumps+1)
 })
 
 test('a map that lacks a roof is drawn again once the roof can be, and is not used before',()=>{
@@ -166,4 +183,14 @@ test('on Ultra a wire marks every point that it touches, and nothing else looks 
   for(const wires of [1,2,3,4,5])for(const samples of [1,2,4])assert.ok(seen(DRAWN*(1-samples/4*(1-THIN**wires))),`${wires} wires in ${samples} samples before a house`)
   // Plain walls, print, a house and its edge before a wall, a pane with a room behind it and a model that comes. The edge of a crown has one to four samples of leaf.
   for(const mark of [1,1-half,DRAWN,DRAWN-2**-11,...[1,2,3].map(n=>1+n/4*(DRAWN-1)),2,4.5,...[1,2,3,4].map(leaves=>1-leaves/4*(1-MARK))])assert.ok(!seen(mark),`${mark}`)
+})
+
+test('the eye gets used to new light by the time of the game, however long a picture of a film takes',()=>{
+  const {bounce,eye,step}=setup()
+  for(let i=0;i<120;i++)step()
+  bounce.update(eye,1,true,false,undefined,1000/30)
+  const one=bounce.pace()
+  assert.ok(one>.015&&one<.03,String(one))
+  // Two seconds of film bring it most of the way, and half a second does not.
+  assert.ok((1-one)**15>.7&&(1-one)**60<.35)
 })

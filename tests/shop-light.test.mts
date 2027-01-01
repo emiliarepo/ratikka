@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4} from 'three'
-import {float,vec3,vec4} from 'three/tsl'
+import {float,select,vec3,vec4} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
 import {valueOf} from './tsl-value.mjs'
 
 startGraphics(5)
-const {Lamplight,MOST,WINDOW}=await import('../web/render/gpu/lamplight.js'),{fades,gleam,past}=await import('../web/render/gpu/panes.js'),{window}=await import('../web/render/optics/lamps.js')
-const {createShopShade,nearest}=await import('../web/render/optics/shop-shade.js'),{frontLights}=await import('../web/town/buildings/shopfronts/model.js')
+const {Lamplight,MOST,WINDOW}=await import('../web/render/gpu/lamplight.js'),{between,fades,gleam,nearby,past,seen}=await import('../web/render/gpu/panes.js'),{window}=await import('../web/render/optics/lamps.js')
+const {boxShade}=await import('../web/render/gpu/box-shade.js'),{createShopShade,nearest}=await import('../web/render/optics/shop-shade.js'),{frontLights}=await import('../web/town/buildings/shopfronts/model.js')
 
 type P=readonly [number,number,number]
 /** The front of a café 10 m wide that looks along +Z, with its middle 1.5 m up. */
@@ -70,6 +70,22 @@ test('a tram before a shop keeps its light from the road behind it, and somebody
   assert.ok(left([20,0,7])>.8,'and none past its end')
 })
 
+test('only vehicles that take no light of a window are skipped, and those are most',()=>{
+  let seed=7
+  const any=(from:number,to:number)=>from+(seed=seed*48271%2147483647)/2147483647*(to-from)
+  let skipped=0,shaded=0
+  for(let i=0;i<900;i++){
+    const turn=any(0,Math.PI),[wide,long]=i%2?[.9,2.2]:[1.2,7],half=any(.8,6),high=any(.5,1.6),own=(x:number,y:number,z:number):P=>[x*Math.cos(turn)-z*Math.sin(turn),y,x*Math.sin(turn)+z*Math.cos(turn)]
+    const at=[any(-25,25),any(0,8),any(.2,26)],box=[any(-12,12),high+.2,any(1,16)],place=vec3(...own(at[0]-box[0],at[1]-box[1],at[2]-box[2])),middle=vec3(...own(-at[0],1.5-at[1],-at[2])),size=vec3(wide,high,long),along=vec3(...own(half,0,0))
+    const ways=[-.67,0,.67].map(k=>valueOf(boxShade(place,middle.add(along.mul(k)),size,float(half/3+.3),4))[0]),took=(ways[0]+ways[1]+ways[2])/3,[asked]=valueOf(select(between(place,middle,size,float(half)),1,0))
+    if(took>.01)shaded++
+    if(asked)continue
+    skipped++
+    assert.ok(took<.015,`${took} at ${at} beside ${box}`)
+  }
+  assert.ok(shaded>200&&skipped>(900-shaded)*.6,`${skipped} skipped, ${shaded} in the shade`)
+})
+
 test('a parked car stands in the light too, and shadows come and go without a jump',()=>{
   const at=new Matrix4().makeTranslation(2,0,4),shade=createShopShade({changed:1,active:new Map([['a',{props:{userData:{parked:[{at,half:[.9,2.2]}]}}}]])})
   shade.gather({})
@@ -116,4 +132,39 @@ test('dry stone shows a lit front as brightly as the exact sum over its glass, w
   }
   // With the glass behind the eye there is next to nothing.
   assert.ok(valueOf(gleam(vec3(0,1.5,5),vec3(...n),vec3(...unit([0,1.7,4])),float(wide),float(tall),float(.52)))[0]<.006)
+})
+
+test('in rain a shop takes up only the squares close to it, and a picture that follows the light gets all of them',()=>{
+  const squares=(film:number,whole:boolean)=>{
+    const lamps=new Lamplight(),[x,y,z,reach,watt,r,g,b,ahead,pane]=window(0,1.5,0,0,1,10,.4)
+    lamps.air={place(){}} as unknown as NonNullable<typeof lamps.air>
+    lamps.film.value=film
+    lamps.begin({x:0,y:1.5,z:0})
+    lamps.add(x,y,z,reach,watt,r,g,b,0,ahead,pane)
+    // Another one where no points in the air know it.
+    lamps.add(x+84,y,z,reach,watt,r,g,b,0,ahead,pane)
+    lamps.end()
+    const data=whole?lamps.list.data:lamps.picture.image.data as Float32Array,found=[new Set<number>(),new Set<number>()]
+    for(let cell=0;cell<48*48;cell++)for(let i=0;i<MOST;i++){
+      const both=data[cell*MOST/2+(i>>1)],id=i%2?Math.floor(both/1024):both%1024
+      if(id<1023){assert.ok(!found[id].has(cell),'twice in a square');found[id].add(cell)}
+    }
+    return found
+  }
+  const dry=squares(0,false),wet=squares(1,false)
+  assert.ok(wet[0].size<dry[0].size*.5,`${wet[0].size} of ${dry[0].size}`)
+  assert.ok(wet[1].size>dry[1].size*.6)
+  assert.deepEqual(squares(1,true).map(found=>[...found].sort((a,b)=>a-b)),dry.map(found=>[...found].sort((a,b)=>a-b)))
+})
+
+test('what the points in the air and each pixel add up is the whole light of a shop',()=>{
+  const [x,y,z,reach,watt,,,,turn,pane]=cafe,[wide,tall,face,parts]=pane!,n=vec3(0,1,0)
+  const own=(far:number,share:number)=>watt*valueOf(Lamplight.fromPane(vec4(x,y,z,Math.round((reach+wide)*16)),float(turn!-WINDOW),vec4(wide,tall,face,parts),vec3(0,0,far),n,float(share)))[0]
+  assert.equal(own(6,0),given([0,0,6]),'where there are no points')
+  assert.ok(Math.abs(own(2.5,1)/given([0,0,2.5])-1)<1e-6,'sharp beside the glass')
+  for(const far of [11,16,24])assert.equal(own(far,1),0)
+  for(const far of [4,6,9]){
+    const points=watt*face*.3*valueOf(seen(vec3(0,y,far),n,float(wide),float(tall)))[0]*valueOf(fades(float(far*far+y*y),float(reach)))[0]*(1-valueOf(nearby(float(far*far+y*y)))[0])
+    assert.ok(Math.abs((own(far,1)+points)/given([0,0,far])-1)<.01,`${far} m`)
+  }
 })

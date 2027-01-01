@@ -1,6 +1,7 @@
 import { Group, type Material, type Object3D, type Vector3 } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { positionGeometry, positionWorld, varying, vec3 } from 'three/tsl';
+import { paintsShade } from '../../render/gpu/marks.js';
 import { initialLevel } from '../../render/levels.js';
 import { platformPeople } from '../../stations/parts/platforms/illumination.js';
 import { createPeople } from '../people/crowd.js';
@@ -23,8 +24,8 @@ export function metroPeople(stations?: readonly Object3D[]) {
   const everywhere = 1e5;
   roomLight(people.material, everywhere, 0.7, 3, 0.32, field?.light);
   for (const material of [pool.materials.cloth, pool.materials.paint]) roomLight(material, everywhere, 0.7, 3, 0.32, field?.light);
-  const shade = field && initialLevel.passes === 3 ? new MeshBasicNodeMaterial({ color: 0x08090c, transparent: true, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) : undefined;
+  const shade = field && initialLevel.passes === 3 ? paintsShade(new MeshBasicNodeMaterial({ color: 0x08090c, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })) : undefined;
   if (field && shade) {
     const feet = positionGeometry.xz;
     shade.opacityNode = field.shades(feet, varying(positionWorld.sub(vec3(feet.x, 0, feet.y))));

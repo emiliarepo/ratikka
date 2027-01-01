@@ -10,22 +10,25 @@ import {coveredBridge,liftTower,slattedStair} from './leinela.js'
 import {kivistoEntries} from './kivisto-plan.js'
 import {kivistoWays} from './kivisto-ways.js'
 
-type Entrance=LinePose & {exit:string,street:number,run:number}
-type Station={ids:string[],name:string,sv:string,entries:readonly Entrance[],shells:string[]}
-function entrance(exit:string,x:number,z:number,y:number,tx:number,tz:number,run:number,street:number):Entrance{
+type Entrance=LinePose & {exit:string,exitSv:string,street:number,run:number}
+type Station={ids:string[],sv:string,shells:string[]} & (
+  {name:'Kivistö',entries:typeof kivistoEntries} |
+  {name:'Vantaankoski'|'Vehkala'|'Leinelä',entries:Entrance[]}
+)
+function entrance(exit:string,exitSv:string,x:number,z:number,y:number,tx:number,tz:number,run:number,street:number):Entrance{
   const length=Math.hypot(tx,tz)
-  return {exit,x,z,y,tx:tx/length,tz:tz/length,run,street}
+  return {exit,exitSv,x,z,y,tx:tx/length,tz:tz/length,run,street}
 }
 export const stations:Station[]=[
   {ids:['w479872576','w89890674'],name:'Vantaankoski',sv:'Vandaforsen',shells:['218121306','218121962','218119986'],entries:[
-    entrance('Martinkyläntie',-5371.1,-12863,36.67,.389,.921,25,43.6),
-    entrance('Monsaksenraitti',-5432.45,-13020,37.05,-.36,-.933,20,44.1)]},
+    entrance('Martinkyläntie','Mårtensbyvägen',-5371.1,-12863,36.67,.389,.921,25,43.6),
+    entrance('Monsaksenraitti','Monsasstråket',-5432.45,-13020,37.05,-.36,-.933,20,44.1)]},
   {ids:['w462393193','w311774580'],name:'Vehkala',sv:'Veckal',shells:[],entries:[
-    entrance('Härkähaantie · Sanomatie',-5638,-13978,40.68,.176,.984,19,32.9),
-    entrance('Härkähaantie · Sanomatie',-5626.3,-13911.1,40.77,-.176,-.984,19,32.9)]},
+    entrance('Härkähaantie · Sanomatie','Oxhagsvägen · Tidningsvägen',-5638,-13978,40.68,.176,.984,19,32.9),
+    entrance('Härkähaantie · Sanomatie','Oxhagsvägen · Tidningsvägen',-5626.3,-13911.1,40.77,-.176,-.984,19,32.9)]},
   {ids:['w462399265','w322325718'],name:'Leinelä',sv:'Lejle',shells:['322325720','1556193488','1556193489'],entries:[
-    entrance('Leineläntie',5083.9,-17057.5,34.27,-.924,-.382,22,41.45),
-    entrance('Leinelän puistotie',5273.3,-16978.5,34.54,.924,.382,20,41.65)]},
+    entrance('Leineläntie','Lejlevägen',5083.9,-17057.5,34.27,-.924,-.382,22,41.45),
+    entrance('Leinelän puistotie','Lejleallén',5273.3,-16978.5,34.54,.924,.382,20,41.65)]},
   {ids:['w320317137','w462050776'],name:'Kivistö',sv:'Kivistö',shells:['320317131','320317134','452947236'],entries:kivistoEntries}
 ]
 /** Clear glass, and a warm ceiling that shows from the platform at night. */
@@ -108,11 +111,11 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,level:(x:
     m.axis(p,1.35,-1.02,10.2,2.5,.8,10.6,under)
     for(const [r,a,b] of [[-2.56,.2,run+.1],[.06,.2,shaftEdge]] as const){
       glass.quad(xyz(p,r,.12,a),xyz(p,r,.12,b),xyz(p,r,1.05,b),xyz(p,r,1.05,a),0x7fae8c)
-      m.axis(p,r,1.1,(a+b)/2,.06,.06,b-a,steel)
+      m.solid.axis(p,r,1.1,(a+b)/2,.06,.06,b-a,steel)
       for(let i=0;i<=8;i++)m.axis(p,r,.55,a+(b-a)*i/8,.05,1.1,.05,steel)
     }
     glass.quad(xyz(p,-2.56,.12,run+.1),xyz(p,.06,.12,run+.1),xyz(p,.06,1.05,run+.1),xyz(p,-2.56,1.05,run+.1),0x7fae8c)
-    m.axis(p,-1.25,1.1,run+.1,2.68,.06,.06,steel)
+    m.solid.axis(p,-1.25,1.1,run+.1,2.68,.06,.06,steel)
   }
   yield
   for(const station of stations){
@@ -185,7 +188,7 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,level:(x:
           for(const edge of [-1,1]){
             if(stairs&&edge===1)continue
             const s=cross+edge*1.94
-            m.beam(at(a,s,rise+1.12),at(b,s,height-p.y+1.12),.08,.08,steel)
+            m.solid.beam(at(a,s,rise+1.12),at(b,s,height-p.y+1.12),.08,.08,steel)
             for(let d=0;d<distance-reach;d+=2){
               m.post(at(a+side*d,s,rise+(height-street)*d/(distance-reach)),.045,1.12,steel)
             }
@@ -205,7 +208,7 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,level:(x:
           const end=run+5
           if(name!=='Leinelä'){
             const bays=Math.ceil(end/3)
-            for(const h of [.12,1.1])m.beam(at(r,0,h),at(r,end,rise+h),.11,.1,steel)
+            for(const h of [.12,1.1])m.solid.beam(at(r,0,h),at(r,end,rise+h),.11,.1,steel)
             for(let k=0;k<=bays;k++){
               const s=end*k/bays
               const h=rise*s/end
@@ -219,7 +222,7 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,level:(x:
             for(const side of [-1,1]){
               const start=edge<0?2.7:0
               const end=name==='Leinelä'&&!index&&side===1&&edge===1?18.6:reach
-              for(const h of [.48,1.12])m.beam(at(side*start,s,rise+h),at(side*end,s,rise+h),.073,.073,steel)
+              for(const h of [.48,1.12])m.solid.beam(at(side*start,s,rise+h),at(side*end,s,rise+h),.073,.073,steel)
               for(let d=start;d<end;d+=2)m.post(at(side*d,s,rise),.046,1.12,steel)
               m.axis(p,side*13,rise/2-1,s,.65,rise+2,.65,0xa9a7a1)
             }
@@ -245,7 +248,7 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,level:(x:
       for(const r of [-2.6,2.6])m.post(at(r,-1),.065,3.4,steel)
       m.axis(p,0,3.36,-1,5.4,.15,.22,steel)
       m.axis(p,0,3.26,-1,4.9,.04,.16,light)
-      platformBoard(root,m,p,0,2.86,-1,'↑',exit,name)
+      platformBoard(root,m,p,0,2.86,-1,'↑',exit,p.exitSv)
       platformBoard(root,m,p,0,rise+2.9,down?cross:cross+1.78,'1·2',name,sv)
     }
   }

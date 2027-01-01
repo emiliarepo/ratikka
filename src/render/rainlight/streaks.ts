@@ -22,6 +22,8 @@ export const outshines=(light:F,sky:F)=>light.sub(sky.mul(.9)).sub(.2).sub(smoot
 
 /** What a wet night leaves of the light of a plain wall in the road, and how many times more a white light counts there. */
 const WALL=.12,LAMP=24
+/** Metres from a lit shop up to the wall over it, how many times brighter than that it has to be, and what the road then keeps of it. */
+const FRONT=[3.2,4.6],STANDS_OUT=[1.6,3.2] as const,SHOP=.8
 /** Texels from the middle of a lamp, each way, that still lie inside it. */
 const CORE=1.6
 /** Somebody this many metres from the eye, or nearer, hides a wide piece of the street. */
@@ -81,7 +83,15 @@ export function createStreaks(sky:V3){
     const signal=max(smoothstep(.75,.92,pure),green).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
     // A plain wall is hundreds of times darker than a lamp, but the picture holds both at nearly the same value. On a wet night that covered the whole road
     // in the brown of the fronts. So what is below white goes down hard there, and what is white counts many times.
-    const seenAs=luminance(light),wall=mix(1,max(smoothstep(.3,.8,seenAs).pow2().mul(1-WALL).add(WALL),signal),underLamps.wet),lamp=smoothstep(.7,1.1,seenAs).mul(underLamps.wet).mul(LAMP)
+    // A shop across a wide street is no brighter in the picture than a front under a lamp, and is told from it by how much darker its own wall is.
+    const higher=(metres:number)=>{
+      const up=tilt.add(near.mul(metres)).min(1.4).toVar(),v=viewOf(aroundEye.add(vec3(cos(turn).mul(cos(up)),sin(up),sin(turn).mul(cos(up))).mul(out)),1)
+      return luminance(smooth(around,v.xy,1).rgb)
+    }
+    const seenAs=luminance(light).toVar(),walls=FRONT.map(higher).reduce<F>((a,b)=>min(a,b),float(1)).toVar()
+    const shop=smoothstep(...STANDS_OUT,seenAs.div(walls.add(.02))).mul(smoothstep(.1,.25,seenAs)).mul(SHOP)
+    const wall=mix(1,max(max(smoothstep(.3,.8,seenAs).pow2().mul(1-WALL).add(WALL),shop),signal),underLamps.wet)
+    const lamp=smoothstep(.7,1.1,seenAs).mul(underLamps.wet).mul(LAMP)
     const now=vec4(light.mul(min(over.mul(gain.add(lamp)).add(1),signal.mul(150).add(30).div(strong.max(.001)))).mul(wall),near).toVar()
     const back=q.sub(beforeEye).toVar(),turned=vec2(atan(back.z,back.x).div(2*Math.PI).add(.5),atan(back.y,length(back.xz)).sub(LOW).div(HEIGHT).oneMinus().clamp(1/ROWS,1-1/ROWS))
     return mix(before.sample(turned).level(float(0)) as unknown as Node<'vec4'>,now,comes)
@@ -118,17 +128,18 @@ export function createStreaks(sky:V3){
 /** The copy that tells how far off the street is. */
 const AWAY=5
 /** The light that wet stone at `p` gathers from above and below the direction `way`, over about `tall` radians. How far off that is comes from
- * a smeared copy too. A search along the ray would jump at every outline of the street, and cut the line there. */
-export function streakAt(map:TextureNode,p:V3,way:V3,tall:F){
+ * a smeared copy too. A search along the ray would jump at every outline of the street, and cut the line there. `above` is the lowest angle at
+ * which it asks that. From far along a road the ray starts so flat that it found the road itself, and the road mirrored its own grey. */
+export function streakAt(map:TextureNode,p:V3,way:V3,tall:F,above?:F){
   // `ahead` leads one metre along the ground.
   const from=p.sub(aroundEye).toVar(),ahead=way.div(max(length(way.xz),.05)).toVar(),along=dot(from.xz,ahead.xz).toVar(),aside=dot(from.xz,from.xz).sub(along.mul(along)).toVar()
   const t=float(14).toVar(),d=from.add(ahead.mul(t)).toVar()
-  const at=(level:F)=>{
-    const rows=exp2(level.negate()).mul(ROWS).toVar(),down=float(1).sub(atan(d.y,length(d.xz)).sub(LOW).div(HEIGHT))
+  const at=(level:F,least?:F)=>{
+    const high=atan(d.y,length(d.xz)),rows=exp2(level.negate()).mul(ROWS).toVar(),down=float(1).sub((least?max(high,least):high).sub(LOW).div(HEIGHT))
     return smooth(map,vec2(atan(d.z,d.x).div(2*Math.PI).add(.5).mul(LONG),float(2*HIGH+ROWS).sub(rows.mul(2)).add(clamp(down.mul(rows),.5,rows.sub(.5)))))
   }
   for(let i=0;i<2;i++){
-    const gap=at(float(AWAY)).a.max(1/FAR).reciprocal().toVar()
+    const gap=at(float(AWAY),above).a.max(1/FAR).reciprocal().toVar()
     t.assign(gap.mul(gap).sub(aside).max(0).sqrt().sub(along).max(.3))
     d.assign(from.add(ahead.mul(t)))
   }

@@ -1,5 +1,6 @@
 import {BufferGeometry,DynamicDrawUsage,Float32BufferAttribute,InstancedBufferAttribute,InstancedMesh,Matrix4,Vector3,type Quaternion} from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
+import {paintsShade} from '../render/gpu/marks.js'
 import {abs,attribute,positionGeometry,smoothstep,varying} from 'three/tsl'
 
 /** How far the shade reaches out from under a body, in metres. */
@@ -21,7 +22,7 @@ export class Undershade {
   private readonly lift=new Vector3()
   private readonly scale=new Vector3()
   constructor(private readonly most=96){
-    const plane=new BufferGeometry(),material=new MeshBasicNodeMaterial({color:0x0b0e15,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+    const plane=new BufferGeometry(),material=paintsShade(new MeshBasicNodeMaterial({color:0x0b0e15,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
     plane.setAttribute('position',new Float32BufferAttribute([-1,0,-1,-1,0,1,1,0,-1,1,0,1],3))
     plane.setIndex([0,1,2,2,1,3])
     this.sizes=new InstancedBufferAttribute(new Float32Array(most*4),4).setUsage(DynamicDrawUsage)

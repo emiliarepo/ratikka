@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,clothRoll,darkHair,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade,workwear} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,clothRoll,darkHair,legCloth,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,sunSpread,warmShade,workwear} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -210,6 +210,17 @@ test('the underside of a nose sees less of an open sky, with no change under lam
   assert.ok(plane(.4,.65)-plane(-.4,.65)>.2)
 })
 
+test('sunlight fades smoothly across the edge of a cheek without washing out either side',()=>{
+  const light=(cosine:number)=>Math.max(cosine,0)+valueOf(sunSpread(float(cosine)))[0]
+  assert.equal(light(-.5),0)
+  assert.equal(light(.5),.5)
+  assert.ok(light(0)>.05&&light(0)<.1)
+  for(let i=-49;i<=49;i++){
+    const x=i/100,left=light(x)-light(x-.01),right=light(x+.01)-light(x)
+    assert.ok(left>=0&&right>=0&&Math.abs(right-left)<.0002)
+  }
+})
+
 test('a lamp reaches around a cheek without a hard edge beneath the nose',()=>{
   let last=0
   for(let i=-60;i<=100;i++){
@@ -248,4 +259,13 @@ test('overhead strips leave detail on a raised hand without dimming a cheek or s
   const hand=receive(1,1,.86)
   assert.ok(hand>receive(0,1,.86)&&hand<1,`upward hand takes ${hand} times the light`)
   assert.ok(receive(.6,1,1.09)<hand)
+})
+
+test('the matte finish on long folds leaves shoes, upper clothing and bare legs alone',()=>{
+  const matte=(y:number,cloth=1)=>valueOf(legCloth(float(cloth),float(y)))[0]
+  assert.equal(matte(.09),0)
+  assert.equal(matte(.54),1)
+  assert.equal(matte(.54,0),0)
+  assert.equal(matte(1.05),0)
+  assert.ok(matte(.87)>0&&matte(.87)<1)
 })

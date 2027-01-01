@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Flow,type Body,type FlowCar} from '../web/life/traffic/flow/index.js'
 import {Streets} from '../web/life/traffic/flow/streets.js'
+import {Tracks} from '../web/life/traffic/flow/tracks.js'
 import {share} from '../web/life/traffic/flow/day.js'
 import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/life/traffic/flow/map.js'
 import {build,type Net} from '../web/life/traffic/flow/net.js'
@@ -471,7 +472,7 @@ test('weekend demand rises later, peaks around midday and repeats weekly',()=>{
   assert.equal(at(0,8),at(7,8))
 })
 
-test('an estimated one-way street draws the same turns as one direction of its two-way twin',()=>{
+test('an estimated one-way street draws about the same turns as one direction of its two-way twin',()=>{
   function turns(oneway:boolean){
     const roads=[way([-900,0,0,0],4),way([0,0,0,900],4,{oneway,back:oneway?0:1}),way([0,0,0,-900],4)]
     const flow=new Flow(build(roads,[-900,-900,900,900]),flat,undefined,0),right:number[]=[]
@@ -488,7 +489,89 @@ test('an estimated one-way street draws the same turns as one direction of its t
   }
   const both=turns(false)
   assert.ok(both.length>0&&both.length<24)
-  assert.deepEqual(turns(true),both)
+  // The two-way twin also sends cars into the junction, so a few drivers may choose otherwise.
+  assert.ok(Math.abs(turns(true).length-both.length)<=4)
+})
+
+test('a street that turns off a busier one gets the cars its count asks for',()=>{
+  // A seventh of the traffic belongs on the small street, although nearly all drivers keep to the main road.
+  const flow=new Flow(build([way([-900,0,0,0],4,{daily:30000,oneway:true,back:0}),way([0,0,900,0],4,{daily:30000,oneway:true,back:0}),
+    way([0,0,0,900],4,{daily:5000,oneway:true,back:0})],[-900,-900,900,900]),flat,undefined,0)
+  flow.begin();flow.advance(at,0,0)
+  const exits:{f:number;weight:number}[]=flow['exits'](0,false),all=exits.reduce((a,x)=>a+x.weight,0)
+  assert.ok(Math.abs(exits.find(x=>flow.net.daily[x.f]===5000)!.weight/all-1/7)<.01)
+})
+
+test('more drivers turn into a main street that is short of cars, and fewer into one that has too many',()=>{
+  const flow=new Flow(build([way([-900,0,0,0],4),way([0,0,900,0],4),way([0,0,0,900],3)],[-900,-900,900,900]),flat,undefined,0)
+  flow.begin();flow.advance(at,0,0)
+  const into=(cars:number)=>{
+    flow['load']=(link:number)=>flow['owner'][link]>>3===2?cars:1
+    flow['countMissing']()
+    let n=0
+    for(let id=1;id<=600;id++)if(flow['choose'](0,id,0)>>3===2)n++
+    return n
+  }
+  const few=into(30),many=into(0)
+  assert.ok(many>few*1.4,`${many} and ${few}`)
+  flow['jam'].set(4,1)
+  let jammed=0
+  for(let id=1;id<=600;id++)if(flow['choose'](0,id,0)>>3===2)jammed++
+  assert.ok(jammed<many*.6,`${jammed} and ${many}`)
+})
+
+test('a main street with short blocks starts with the cars its count asks for',()=>{
+  let room=0,cars=0
+  for(const daily of [9000,16000,24000]){
+    const roads:Way[]=[]
+    for(let x=-600;x<600;x+=60)roads.push(way([x,0,x+60,0],4,{daily}),way([x,0,x,600],1))
+    const flow=new Flow(build(roads,[-700,-700,700,700]),flat)
+    flow.begin();flow.advance(at,0,0)
+    for(const m of flow['mains']){
+      room+=m.room
+      for(let i=flow['tail'][m.link];i>=0;i=flow.cars.ahead[i])cars++
+    }
+  }
+  assert.ok(room>50&&cars>room*.67,`${cars} of ${room.toFixed(1)}`)
+})
+
+test('a car at the start of a ride never comes again as one that drives in later',()=>{
+  const roads:Way[]=[]
+  for(let x=-600;x<600;x+=60)roads.push(way([x,0,x+60,0],4,{daily:16000}),way([x,0,x,600],1))
+  const flow=new Flow(build(roads,[-700,-700,700,700]),flat)
+  flow.begin();flow.advance(at,0,0)
+  let cars=0
+  for(const {link} of flow['mains']){
+    const ids=new Set<number>()
+    for(let i=flow['tail'][link];i>=0;i=flow.cars.ahead[i]){ids.add(flow['id'][i]);cars++}
+    if(ids.size)for(let m=0;m<20000;m++)assert.ok(!ids.has(flow['draw'](flow['owner'][link],m).id),`car ${m}`)
+  }
+  assert.ok(cars>10)
+})
+
+test('cars that join a road never wait for each other in a circle',()=>{
+  const fast={oneway:true,back:0,speed:22.2,daily:45000,forward:3}
+  const roads=[way([800,-140,121.1,-22.5,62.6,-12.8,-3.2,-3.3],4,fast),
+    way([800,-225,285.2,-79.7,175.9,-48.6,-3.2,-3.3],3,{...fast,speed:13.9,daily:7000,forward:1}),
+    way([-3.2,-3.3,-94.9,9.4,-189,19.9,-246.6,25.6,-800,80],4,fast)]
+  for(let wide=0;wide<3;wide++)for(let inner=0;inner<3;inner++){
+    const flow=new Flow(build(roads,[-700,-700,700,700]),flat,undefined,0),c=flow.cars
+    flow.begin();flow.advance(at,0,0)
+    let id=100
+    for(const [lane,k] of flow['lanes']){
+      const slip=lane>>3===1,side=lane&3
+      if(lane>>3===2)continue
+      // The second car on the slip road heads for another lane than the first and is already in the way.
+      for(let n=0;n<4;n++){
+        assert.ok(flow.accept(lane*2,++id,'car',flow.links.length[k]-(slip?21.5:side===1?22.8:34.2)-6.5*n,0))
+        const i=flow['id'].indexOf(id)
+        flow['pick'][i]=16+(slip?n%2:side===1?wide:side===0?inner:2)
+        flow['wait'][i]=slip?8:12
+      }
+    }
+    for(let i=1;i<=600;i++)flow.advance(at+i/10,0,0)
+    for(let i=0;i<flow['high'];i++)assert.ok(c.link[i]<0||flow['wait'][i]<20,`${wide} ${inner}: ${flow['wait'][i].toFixed()} s`)
+  }
 })
 
 test('a long turn follows the dip in the street and stays above a lower road',()=>{
@@ -548,6 +631,20 @@ test('both arterial lanes can merge past a side street without touching',()=>{
   }
   assert.equal(passed.size,2)
   for(const ids of passed.values())assert.ok(ids.size>5)
+})
+
+test('drivers keep clear of the nose of a tram that has just come round a bend',()=>{
+  // A quarter of a circle of 20 m, then straight on along x. The lane runs beside the straight on the outside.
+  const x:number[]=[],z:number[]=[],s:number[]=[]
+  for(let a=-90;a<=0;a+=5){x.push(20*Math.sin(a*Math.PI/180));z.push(20-20*Math.cos(a*Math.PI/180))}
+  for(let d=2;d<=80;d+=2){x.push(d);z.push(0)}
+  for(let i=0;i<x.length;i++)s.push(i?s[i-1]+Math.hypot(x[i]-x[i-1],z[i]-z[i-1]):0)
+  const tracks=new Tracks([{key:'1-0',x,z,y:x.map(()=>10),s}]),line=(from:number,to:number)=>{
+    const n=Math.round(to-from),xs=Array.from({length:n+1},(_,i)=>from+i)
+    return {x:xs,y:xs.map(()=>10),z:xs.map(()=>-3.1),length:n}
+  }
+  assert.ok(tracks.zones(line(4,9)).length,'just after the bend')
+  assert.equal(tracks.zones(line(30,60)).length,0,'further along the straight')
 })
 
 test('kerbed track lookup stays exact across empty space, repeated hits and square borders',async ()=>{

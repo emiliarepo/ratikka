@@ -1084,20 +1084,20 @@ export function createGround(u:GroundUniforms){
     })
     // Real prints of shoes and tyres. The snow of a cleared street has them already, in its height.
     if(traced){
-      const prints=swept?{cut:float(0).toVar(),lip:float(0).toVar(),wet:swept.wet.toVar(),lean:vec2(0).toVar()}:tracesAt(p,across,down)
-      if(swept)If(paved.not().or(u.snow.lessThanEqual(0)),()=>{
+      const prints={cut:float(0).toVar(),lip:float(0).toVar(),wet:(swept?.wet??float(0)).toVar(),lean:vec2(0).toVar()}
+      // On a stone that is wet already nobody sees a wet sole. So in rain there is nothing to look for.
+      const thick=smoothstep(.25,.7,lies).toVar(),shows=look.wetness.mul(1.6).min(1).mul(look.dried.oneMinus()).oneMinus().toVar(),here=thick.greaterThan(0).or(shows.greaterThan(0))
+      If(swept?here.and(paved.not().or(u.snow.lessThanEqual(0))):here,()=>{
         const own=tracesAt(p,across,down)
         for(const [to,from] of [[prints.cut,own.cut],[prints.lip,own.lip],[prints.wet,own.wet]] as const)to.assign(from)
         prints.lean.assign(own.lean)
       })
-      const thick=smoothstep(.25,.7,lies).toVar()
       If(prints.cut.add(prints.lip).mul(thick).greaterThan(.01),()=>{
         look.lean.assign(mix(look.lean,look.lean.mul(.3),prints.cut.mul(thick)).add(sides(prints,select(vegetation,.075,.045)).mul(thick)))
         look.drift.mulAssign(prints.lip.mul(.14).sub(prints.cut.mul(.3)).mul(thick).add(1))
         albedo.mulAssign(mix(vec3(1),vec3(.86,.875,.9),prints.cut.mul(thick)))
       })
-      // On a stone that is wet already nobody sees a wet sole.
-      const damp=prints.wet.mul(max(look.cover,thick).oneMinus()).mul(look.wetness.mul(1.6).min(1).mul(look.dried.oneMinus()).oneMinus()).mul(select(paved,1,.4)).toVar()
+      const damp=prints.wet.mul(max(look.cover,thick).oneMinus()).mul(shows).mul(select(paved,1,.4)).toVar()
       If(damp.greaterThan(.01),()=>{
         albedo.mulAssign(damp.mul(-.46).add(1))
         rough.assign(mix(rough,.42,damp.mul(.7)))
@@ -1178,8 +1178,12 @@ export function createGround(u:GroundUniforms){
       look.front.assign(kerb.face)
       // A film of water lies on level stone. On the upright side it would mirror whatever is brightest far down the street, and a wet kerb turned white.
       const upright=max(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone),kerb.face).toVar()
-      // Without a mirror the wet stone is still dark. By night it ran along the black road like a dry white strip.
-      if(initialLevel.passes===3)albedo.mulAssign(upright.mul(look.soaked).mul(underLamps.wet).mul(-.62).add(1))
+      // Without a mirror the wet stone is still dark. It ran along the road like a dry white strip, and by night more so.
+      // The gutter at its foot runs, but its own top sheds the water: a closed film there showed the sky as a white line.
+      if(initialLevel.passes===3){
+        albedo.mulAssign(upright.mul(look.soaked).mul(mix(.45,.62,underLamps.wet)).oneMinus())
+        look.closed.mulAssign(kerb.stone.oneMinus())
+      }
       look.soaked.mulAssign(upright.oneMinus())
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
@@ -1527,8 +1531,11 @@ export function createGround(u:GroundUniforms){
     // A stone that is only damp has less of the street in it, but no sky in its place. Between dry and wet, slabs lay there as white as snow.
     // The picture of the sky knows no houses, and shade had a grey-violet film. Of what the open sky gives, the grid of bounced light says how much
     // comes to this place, and so much of it is mirrored here.
-    const comes=initialLevel.passes===3?lightFrom(world,vec3(0,1,0)).toVar():undefined
-    const reaches=comes&&mix(1,luminance(comes.rgb).div(max(luminance(u.shaded),1e-4)).min(1),comes.w.mul(one.sub(u.night))).toVar()
+    const reaches=initialLevel.passes===3?float(1).toVar():undefined
+    if(reaches)If(u.night.lessThan(1),()=>{
+      const comes=lightFrom(world,vec3(0,1,0)).toVar()
+      reaches.assign(mix(1,luminance(comes.rgb).div(max(luminance(u.shaded),1e-4)).min(1),comes.w.mul(one.sub(u.night))))
+    })
     // One half of what a rough stone mirrors is the stones before it.
     const across=u.horizon.mul(reaches??1).mul(.5).toVar()
     if(reaches){
@@ -1538,9 +1545,9 @@ export function createGround(u:GroundUniforms){
       // Its lower half would be the road itself, which the stones hide from each other. That is all, so there it has no polish of its own.
       // No lamp in that picture may outshine the sky. The share holds for level ground: a boulder by the sea was as white as the sky.
       const level=smoothstep(.95,.99,abs(flat.y)).mul(one.sub(rockLook.cover)).toVar()
-      const share=vec2(DFGLUT({roughness,dotNV:abs(view.y)}) as unknown as Node<'vec2'>).toVar()
       If(showing.greaterThan(0).and(facing.mul(level).greaterThan(.01)).and(u.night.lessThan(1)),()=>{
         const by=facing.mul(level).mul(one.sub(u.night)).toVar(),seen=vec3(0).toVar()
+        const share=vec2(DFGLUT({roughness,dotNV:abs(view.y)}) as unknown as Node<'vec2'>).toVar()
         // Grains lean aside too. With one look the strip of sky between two rows of houses lay on the road as a band with sharp edges.
         for(const {aside,up,tall,part} of STREET_LOOKS)
           seen.addAssign(groundStreak(normalize(vec3(view.x.add(view.z.mul(aside)).negate(),max(abs(view.y),up),view.z.sub(view.x.mul(aside)).negate())),float(tall)).mul(part))

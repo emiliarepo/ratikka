@@ -3,8 +3,8 @@ import type {Position} from '../../vehicles/saloon/index.js'
 import {curve,gateFor,gates,STAIRS,towards,wayIn,wayOut,wayThrough,yieldTo,type Curve,type Entry,type Spot} from './paths.js'
 import {arrivals} from '../passages/arrivals.js'
 import {seed} from '../people/kit.js'
-import {floorHeight,hallFloor,lobby,rooms,roomToWalk,stalls} from '../../town/landmarks/asema/hall-plan.js'
-import {eastTables,westTables} from '../../town/landmarks/asema/dining-plan.js'
+import {floorHeight,furnished,hallFloor,lobby,rooms,roomToWalk,stalls} from '../../town/landmarks/asema/hall-plan.js'
+import {eastTables,taken,westTables} from '../../town/landmarks/asema/dining-plan.js'
 import {stockOf,unitsOf,type Coupled} from '../../vehicles/commuter/coupling.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 
@@ -117,6 +117,11 @@ export function loiterers(station:Station,data:StationData|null|undefined,stands
 export function sitters(){
   const people:Loiterer[]=[]
   for(const [i,{kind,u0,u1,v0,v1}] of stalls.entries()){
+    const seat=(j:number,u:number,v:number,yaw:number)=>{const id=60_000+i*10+j;people.push({id,rank:random(id+500)*.9,bag:false,shown:false,sits:true,u,v,yaw})}
+    // Two benches back to back, a round one that looks every way, and one along a wall.
+    if(kind==='rows')for(let j=0;j<6;j++){const s=j%2?1:-1;seat(j,(u0+u1)/2+((j>>1)-1)*1.02,(v0+v1)/2+s*.55,s>0?Math.PI:0)}
+    else if(kind==='ring')for(let j=0;j<6;j++){const a=j*Math.PI/3+.4;seat(j,(u0+u1)/2+.98*Math.sin(a),(v0+v1)/2+.98*Math.cos(a),a+Math.PI)}
+    else if(kind==='wall'&&furnished)for(let j=0;j<3;j++)seat(j,(u0+u1)/2+(j-1)*(u1-u0)*.3,(v0+v1)/2+(v0<-45?.06:-.06),v0<-45?Math.PI:0)
     if(kind!=='bench')continue
     const u=(u0+u1)/2,v=(v0+v1)/2,long=v1-v0>u1-u0,half=Math.max(u1-u0,v1-v0)/2
     for(let j=0;j<5;j++){
@@ -130,7 +135,9 @@ export function sitters(){
 
 /** Guests of the two restaurants. Whoever comes together sits at one table. */
 export function guests(){
-  return [westTables,eastTables].flatMap(({tables},room)=>tables.flatMap(({chairs,places},i)=>{
+  return [westTables,eastTables].flatMap(({tables},room)=>tables.flatMap((table,i)=>{
+    const {chairs,places}=table
+    if(!taken(table))return []
     const id=62_000+room*2000+i*10,full=random(id+5),rank=random(id+500)*.72
     return [...places,...chairs].flatMap(({u,v,yaw},j):Loiterer[]=>j&&random(id+j+60)>.35+full*.6?[]:
       [{id:id+j,u,v,yaw:yaw+(random(id+j+20)-.5)*.3,rank,bag:false,shown:false,sits:true,near:true}])
@@ -142,6 +149,9 @@ const queues:readonly (readonly [u:number,v:number,du:number,dv:number,yaw:numbe
   [-60.4,-43.6,.86,-.06,Math.PI,3],[-21.8,-43.7,-.84,-.1,Math.PI,3]]
 /** Those who serve, behind the counters. */
 const staff:readonly (readonly [u:number,v:number,yaw:number])[]=[[-99.4,-38.75,0],[-5,-40.2,0],[-76.2,-34.75,Math.PI],[-72.3,-34.7,Math.PI],[-24.1,-34.75,Math.PI],[-20.9,-34.7,Math.PI],[-98.2,-96.75,Math.PI],[-98.4,-150.15,Math.PI]]
+/** Under the clock, where people meet, at the ticket machines, and whoever washes the floor. */
+const about:readonly (readonly [u:number,v:number,yaw:number])[]=!furnished?[]:[[-55.72,-48.47,1.9],[-56.4,-48.4,-1.4],[-57.15,-48.46,.4],
+  [-30.05,-42.95,Math.PI],[-28.95,-42.9,Math.PI],[-65.9,-41.75,.1],[-25.35,-44.4,Math.PI/2]]
 /** People who stand in the halls all day: queues, staff, and those who look up at the board from the side of the way. */
 export function standers(){
   const people:Loiterer[]=[]
@@ -150,6 +160,7 @@ export function standers(){
     people.push({id,u:u+du*j+(random(id)-.5)*.16,v:v+dv*j+(random(id+1)-.5)*.1,yaw:(j?Math.atan2(du,dv):yaw)+(random(id+2)-.5)*.5,rank:(j+random(id+3))/most*.9,bag:j>0&&random(id+4)<.4,shown:false})
   }
   for(const [i,[u,v,yaw]] of staff.entries())people.push({id:66_200+i,u,v,yaw:yaw+(random(66_200+i)-.5)*.4,rank:0,bag:false,shown:false,near:true})
+  for(const [i,[u,v,yaw]] of about.entries())people.push({id:66_400+i,u,v,yaw:yaw+(random(66_400+i)-.5)*.3,rank:i<5?random(66_420+i)*.6:0,bag:i<5&&i!==3&&random(66_440+i)<.6,shown:false,...i<5?{}:{near:true}})
   // The stream leaves two pockets with a view of the board, on both sides of the arch.
   for(let i=0;i<18;i++){
     const id=66_300+i,west=i%2===0,k=i>>1,u=(west?-55.7:-42.4)+k%3*1.45+random(id)*.45,v=-43.75+Math.floor(k/3)*1.15+random(id+1)*.4

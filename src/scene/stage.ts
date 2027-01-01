@@ -164,6 +164,7 @@ import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
 import {allRoads} from '../life/traffic/flow/roads.js'
 import {decorate} from '../town/buildings/decoration.js'
 import type {RideSurface} from './metro-world.js'
+import {hallOver} from '../stations/parts/platforms/hall-over.js'
 import {createTrack} from '../town/track/index.js'
 import {deferAdverts} from '../town/adverts/sheet.js'
 import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTraffic,decodeTrafficOffThread,roads} from './scene-data.js'
@@ -297,13 +298,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // What stands half empty when the city comes stays half empty for the whole ride, so a phone tidies between the steps.
   const tidy=async()=>{if(limitedMemory)await collect()}
-  // Often while a journey loads, now and then while somebody plans one or rides.
+  // Now and then while somebody plans a journey or rides. While one loads, `prepare` has its own moments for it.
   let busy=!launch
   /** Nothing on the way that a short stop of the picture would spoil. */
   let calm=()=>true
   if(launch)void launch.then(()=>{busy=true})
   if(limitedMemory){
-    keepTidy(()=>busy?100:1500)
+    keepTidy(()=>1500,undefined,()=>busy||document.hidden)
     sweep(20000,undefined,undefined,undefined,()=>calm())
   }
   let metroUnavailable=false
@@ -957,7 +958,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const farSea=watchSea(sky.water,display,camera)
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group,...city.beds?[city.beds.group]:[]]
-  const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
+  const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain,...litter?[litter.mesh]:[]]
   const forward=new T.Vector3(),ownTram=()=>({entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player})
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
@@ -1506,7 +1507,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(halted||!post||level.passes<2)return
     const [{RealLight},{Still}]=await Promise.all([import('../render/real/index.js'),import('./still.js')]),{bird}=lens
     if(halted||!bird&&!lens.free)return
-    halted=new Still(camera,()=>new RealLight({display,scene,camera,sky,tiles:()=>city.ground.tiles.values(),people:()=>life.group.visible?life.people:[],develop:optics.develop,ground:optics.ground,
+    halted=new Still(camera,()=>new RealLight({display,scene,camera,sky,tiles:()=>city.ground.tiles.values(),develop:optics.develop,ground:optics.ground,
       seen:draw=>stationsNear(camera.position,()=>city.flora.seen(camera,draw))}),
       ()=>JSON.stringify([lens.bird===bird&&!bird?.hours,lens.bird?.sky,innerWidth,innerHeight,devicePixelRatio,level.passes]),error=>{
         console.warn('No light to follow',error)
@@ -1641,7 +1642,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     else if(onBoard==='sealed'||onBoard==='hidden'){below=1;rested=true}
     ctx.below=below
     // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
-    const inHall=roofed(camera.position),near=inHall?1:metroEye&&metroNetwork?metroNetwork.platform:0
+    const inHall=roofed(camera.position),near=inHall||ctx.night>.01&&hallOver(camera.position)?1:metroEye&&metroNetwork?metroNetwork.platform:0
     const cut=settled.distanceTo(camera.position)>40
     platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)

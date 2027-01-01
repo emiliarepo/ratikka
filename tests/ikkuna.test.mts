@@ -312,7 +312,7 @@ test('readers and sleepers are spaced by occupied seats, even when a rider takes
         const place=car.seats[rider.id-car.fleetNumber*101-315]
         assert.equal(rider.windowGap,lining[stock]-Math.abs(place.x))
       }
-      const down=riders.map((p,i)=>p.reads||p.drowsy?i:-1).filter(i=>i>=0)
+      const down=riders.map((p,i)=>p.reads||p.drowsy||p.routine==='book'?i:-1).filter(i=>i>=0)
       assert.ok(down.length<=riders.length/8)
       for(let i=1;i<down.length;i++)assert.ok(down[i]-down[i-1]>=8)
     }

@@ -1,7 +1,7 @@
 import {standing} from '../../render/standing.js'
 import {ConstantAlphaFactor,CustomBlending,DataArrayTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,OneFactor,PlaneGeometry,RGBAFormat,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
@@ -12,11 +12,23 @@ import {byKind} from './bark.js'
 import {BARK,NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
 import {ACROSS,FRAME,HIGH,SIDES,THICK,type Portrait} from './portrait.js'
 import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,turnOf,wood,type FloraUniforms} from './shader.js'
+import {CROWD_STEPS} from './crowd.js'
 import {boughOf,freshOf,keptOf,leafTone,seasonOf,sheerOf} from './leaves.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
+
+/** Fine twigs that fan out from the top of the trunk: the share of a point that they cover. `x` and `y` are shares of the height of the tree. Too far away to
+ * be told apart they are an even veil. `open` is how much light the place gets: inside a crown they are dense, and at its edge there are few. */
+function twigs(x:F,y:F,phase:F,open:F){
+  const up=y.sub(.12).toVar(),turn=atan(x,up.max(.02)).toVar(),far=length(vec2(x,up)).toVar(),cut=mix(.88,.98,open).toVar()
+  const gaps=[turn.mul(74).add(sin(far.mul(31).add(turn.mul(9)).add(phase)).mul(2.2)),turn.mul(-47).add(far.mul(41)).add(sin(turn.mul(23).add(phase.mul(3))).mul(1.8))].map(at=>{
+    const wide=fwidth(at).toVar(),line=smoothstep(cut.sub(wide.mul(.3)),cut.add(wide.mul(.3)),sin(at).abs())
+    return mix(line,mix(.31,.13,open),smoothstep(1,2.2,wide)).oneMinus()
+  })
+  return gaps[0].mul(gaps[1]).oneMinus()
+}
 
 /** The pictures of all grown trees, eight for each. Which numbers they hold is in `portrait.ts`. */
 /** With `wide` each sheet has room for a second picture of the same tree on its right half. A graphics card allows no more than 256 sheets. */
@@ -60,6 +72,9 @@ export function easel(){
   return g.translate(0,(FRAME.top+FRAME.foot)/2,0)
 }
 
+/** How fast the sun and the sky fade on the way down into a closed wood. A picture has the mean of many leaves, and the ones in front are the sunlit ones. */
+const DEEP={sun:1,sky:1.3}
+
 /** A tree far away. It takes the light as its leaves nearby do. With `trades` it comes in where the grown tree goes. While a year goes by the bare tree is
  * beside the one with leaves (`bared`), and each changes over on a day of its own. */
 export class PortraitMaterial extends SheenMaterial {
@@ -69,7 +84,7 @@ export class PortraitMaterial extends SheenMaterial {
   readonly translucent=float(1) as Node<'float'>
   constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean,bared=false){
     super()
-    const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),tree=varyingProperty('vec4','farTree')
+    const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),stand=varyingProperty('vec2','farStand'),tree=varyingProperty('vec4','farTree')
     const from=property('vec3','farFrom'),naked=varyingProperty('float','farNaked'),covered=property('float','farCovered'),mean=property('float','farMean'),green=property('float','farGreen')
     this._from=from;this._mean=mean;this._green=green
     this.positionNode=Fn(()=>{
@@ -84,6 +99,8 @@ export class PortraitMaterial extends SheenMaterial {
       kind.assign(vec3(floor(own.x).sub(place.mul(8)),fract(own.x).mul(2),tall))
       tint.assign(vec3(floor(own.y).div(255),own.z,fract(own.y)))
       tree.assign(vec4(to.x,to.y,phase,p.y))
+      const crowd=matrix.mul(vec4(0,0,1,0)).w.toVar()
+      stand.assign(vec2(floor(crowd).div(CROWD_STEPS),fract(crowd)))
       const placed=matrix.mul(vec4(to.y.mul(p.x),p.y,to.x.mul(p.x).negate(),1)).xyz.toVar()
       placed.xz.addAssign(sway)
       shown.assign(trades?bareTrade(u,phase,distance(origin.xz,u.eye.xz)):1)
@@ -112,22 +129,25 @@ export class PortraitMaterial extends SheenMaterial {
       from.assign(cameraViewMatrix.mul(vec4(right.mul(light.x).add(vec3(0,light.y,0)).add(out.mul(light.z)),0)).xyz)
       mean.assign(body.x)
       const needles=step(5.5,kind.x),bare=u.broadleaf.oneMinus(),bald=bare.mul(needles.oneMinus()).toVar()
+      const sky=saturate(body.x.add(light.y.mul(.6))).toVar(),lot=fract(body.y.mul(7.31).add(sky.mul(3.7))).toVar(),across=at.x.sub(.5).mul(wide).toVar(),bough=boughOf(right.mul(across).add(vec3(0,tree.w,0)),tree.z).toVar()
+      // Some trees are half bare, bough by bough, as they are nearby. The picture holds the leaves of a mean one.
+      const fallen=bared?float(0):smoothstep(lot.mul(.8).add(.08),lot.mul(.8).add(.17),keptOf(kind.x,tree.z,bough)).oneMinus().mul(smoothstep(.4,.55,body.z)).mul(needles.oneMinus()).mul(u.autumn).toVar()
       // Snow on a bare twig is no leaf, and no sun shines through it.
-      green.assign(smoothstep(.25,.7,body.z).mul(bald.oneMinus()))
+      green.assign(smoothstep(.25,.7,body.z).mul(bald.oneMinus()).mul(fallen.oneMinus()))
       wood.assign(green.oneMinus())
       sunk.assign(1)
       spray.assign(.1)
-      const snow=mix(bare.mul(body.y).mul(green),body.z,bald).toVar(),sky=saturate(body.x.add(light.y.mul(.6))).toVar()
+      const snow=mix(bare.mul(body.y).mul(green),body.z,bald).toVar()
       needled.assign(snow.oneMinus())
       // Leaves in the colours of those nearby, with the same change from the outside of a crown to its inside in autumn.
-      const bough=boughOf(right.mul(at.x.sub(.5).mul(wide)).add(vec3(0,tree.w,0)),tree.z).toVar(),lot=fract(body.y.mul(7.31).add(sky.mul(3.7))),leaves=leafTone(seasonOf(u,tint,kind.x,tree.z,sky,tree.w,lot,bough),body.y,sky)
+      const leaves=leafTone(seasonOf(u,tint,kind.x,tree.z,sky,tree.w,lot,bough),body.y,sky)
       const needle=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x))
       const radius=body.y.mul(THICK),bark=byKind(BARK.map(([r,g,b],i)=>[r*(i?.105:.5),g*(i?.105:.5),b*(i?.105:.5)] as const),kind.x)
       // The upper half of a pine is orange, and the foot of a birch is black.
       const skin=mix(bark.mul(mix(mix(.09,1,smoothstep(1,4.5,tree.w.mul(kind.z))),1,step(.5,kind.x))),vec3(.34,.155,.066),step(5.5,kind.x).mul(step(kind.x,6.5)).mul(smoothstep(.3,.5,tree.w)))
-      const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),smoothstep(.012,.04,radius),step(.5,kind.x))
+      const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),smoothstep(.012,.04,radius),step(.5,kind.x)).mul(fallen.oneMinus())
       // A bare twig is round, so what is seen of it looks at the eye, wherever its light comes from.
-      const twig=bald.mul(barked.oneMinus())
+      const twig=max(bald,fallen).mul(barked.oneMinus())
       from.assign(mix(from,cameraViewMatrix.mul(vec4(out.add(vec3(0,.15,0)),0)).xyz,twig))
       // The crown shades its trunk.
       const colour=mix(mix(byKind(TWIG,kind.x),skin,barked).mul(mix(smoothstep(.1,.95,body.x).mul(.7).add(.3),1,bald)),mix(bared?mix(freshOf(u,leaves),byKind(TWIG,kind.x),naked.greaterThan(.5).select(1,0)):freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
@@ -140,12 +160,13 @@ export class PortraitMaterial extends SheenMaterial {
         colour.assign(mix(colour,vec3(.72,.77,.84),stuck.mul(.9)))
       }
       if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(bare).mul(.85)))
+      // Seen through a long lens the picture is larger than its points. Their soft edges were a wide rim of glass then, as blue as the sky behind it.
       // The leaves of the grown tree go one by one, and those of the picture come from its middle outwards.
-      const own=trades?smoothstep(0,.7,shown):float(1),alpha=saturate(body.w.mul(1.12)).mul(own).toVar()
+      const own=trades?smoothstep(0,.7,shown):float(1),crisp=body.w.sub(.42).div(fwidth(body.w).max(.05)).add(.5),alpha=saturate(mix(crisp,body.w.mul(1.12),smoothstep(.4,.7,soft))).mul(own).toVar()
       // Its leaves go one after the other too, those at the end of the twigs first.
       if(bared)alpha.mulAssign(mix(1,smoothstep(lot.mul(.7),lot.mul(.7).add(.3),u.leaves),green.mul(needles.oneMinus()).mul(step(naked,.5))))
-      // Some trees are half bare, bough by bough, as they are nearby. The picture holds the leaves of a mean one.
-      if(!bared)alpha.mulAssign(mix(1,smoothstep(lot.mul(.8),lot.mul(.8).add(.25),keptOf(kind.x,tree.z,bough)),green.mul(needles.oneMinus()).mul(u.autumn)))
+      // The picture has one layer. Behind a leaf that has fallen are twigs, and without them the sky shone through in the shape of a leaf and looked like a blue one.
+      if(!bared)alpha.mulAssign(mix(1,twigs(across,tree.w,tree.z,sky),fallen))
       covered.assign(alpha)
       return vec4(colour,alpha)
     })()
@@ -168,7 +189,10 @@ export class PortraitMaterial extends SheenMaterial {
   private readonly _mean:F
   private readonly _green:F
   override setupLightingModel(){
-    const kind=varyingProperty('vec3','farKind'),needles=step(5.5,kind.x)
-    return new LeafLight(this._u,mix(15,mix(1,2,needles),this._green),float(.7),false,false,{is:this._green,upper:normalize(this._from),seen:float(1),far:float(1),vein:float(0),crown:{from:this._from,mean:this._mean,alone:1,needles,sheer:sheerOf(kind.x)}})
+    const kind=varyingProperty('vec3','farKind'),needles=step(5.5,kind.x),stand=varyingProperty('vec2','farStand'),height=varyingProperty('vec4','farTree').w,{sky}=this._u
+    // How much of the wood around it is higher than this place, as a share of the leaves that all of it has. A bare wood takes less.
+    const above=stand.x.sub(height).div(stand.x.mul(.7).max(.01)).clamp(0,1).mul(stand.y).mul(this._u.leaves.mul(.7).add(.3)).toVar()
+    const wood={sun:exp(above.mul(-DEEP.sun).div(sky?sky.sunDir.y.max(.3):float(.7))).mul(1.1),sky:exp(above.mul(-DEEP.sky))}
+    return new LeafLight(this._u,mix(15,mix(1,2,needles),this._green),float(.7),false,false,{wood,is:this._green,upper:normalize(this._from),seen:float(1),far:float(1),vein:float(0),crown:{from:this._from,mean:this._mean,alone:1,needles,sheer:sheerOf(kind.x)}})
   }
 }

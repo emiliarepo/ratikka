@@ -271,7 +271,9 @@ What the ported materials already make cheap:
 
 - [blocks.ts](../src/render/blocks.ts) finds a few upright blocks that lie wholly inside each house, from the triangles the house is drawn with. Walls, courtyards, passages and slopes are outside them. A line of sight through a block has to cross the house.
 - A house counts only once its own mesh has been drawn, which `hold.ts` knows. A tile that still loads, or that a station replaces, hides nothing.
-- Only the main eye leaves things out. Mirrors and reflections draw everything, and `shadows.ts` calls `showAll` before it reads any caster.
+- The main eye and the street views for mirrors leave things out. `shadows.ts` calls `showAll` before it reads any caster.
+- The pass for near panes and the picture share one eye. The picture takes over the places and the hidden shapes that the pass has just worked out (`Display.again`), and the pass skips whatever lies past its reach.
+- One repeated shape stands for copies all over the street, so Three always draws it. A strip of a street view leaves it out when none of its copies is within. Mark such a shape with `spreadOut` in [spread.ts](../src/render/gpu/spread.ts) and give the metres its shader may move it.
 - A shape that its shader places needs a `boundingSphere` of its own, as for Three's culling. Skinned, batched and moving instanced shapes are always drawn.
 - Each shape is drawn once before it may be hidden, so that it is ready when it comes into view.
 - It is off on phones, where it hides little and costs as much as it saves.

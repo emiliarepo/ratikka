@@ -18,7 +18,7 @@ import {PANE,WINDSCREEN} from '../web/vehicles/saloon/glass.js'
 
 const noop=()=>{}
 Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{
-  createElement:()=>({getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop})},{
+  createElement:()=>({getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},{
     get:(target,key)=>Reflect.get(target,key)??noop,
   })}),
 }})
@@ -225,4 +225,105 @@ test('passenger profiles use the real rows and leave the X54 doorways empty',asy
     assert(part.length>40,'passenger '+col+' has hard edges')
   }
   tram.dispose()
+})
+
+test('the yellow cap at the window and both eyes facing the cab have detail on Ultra',async()=>{
+  const {startGraphics,initialLevel,levels}=await import('../web/render/levels.js')
+  const {paintPassengers}=await import('../web/life/people/portraits.js')
+  const {WIDTH,HEIGHT,CELL,ROW}=await import('../web/vehicles/saloon/portraits.js')
+  const pixels=new Uint8Array(WIDTH*HEIGHT*4)
+  const previous=levels.indexOf(initialLevel)
+  try{
+    if(!startGraphics(5).deep)return
+    paintPassengers(pixels)
+    // Compare the eyes with the cheek below them in the finished texture.
+    const red=(column:number,row:number,x:number,y:number)=>pixels[((row*ROW+y)*WIDTH+column*CELL+x)*4]
+    const eye=(column:number,row:number,x:number,y:number)=>{
+      const iris=Math.min(red(column,row,x,y),red(column,row,x+1,y))
+      const cheek=red(column,row,x,y-3)
+      assert.ok(iris<.73*cheek&&cheek>40,`passenger ${column}, eye ${iris}, cheek ${cheek}`)
+    }
+    eye(1,0,19,46)
+    eye(3,1,32,69)
+    eye(3,1,37,69)
+    eye(4,1,32,79)
+    eye(4,1,37,79)
+  }finally{startGraphics(previous)}
+})
+
+test('the two nearest passing Artics share one saloon per type on Ultra and close their windows again',async()=>{
+  const {startGraphics,initialLevel,levels}=await import('../web/render/levels.js')
+  const {PassingRooms}=await import('../web/scene/passing.js')
+  const previous=levels.indexOf(initialLevel),root=new Group(),eye=new Vector3()
+  const nearby=new PassingRooms(root)
+  const cars=(['x54','x54','x34'] as const).map((stock,i)=>{
+    const train={...trams[stock]('low'),stock}
+    for(const {group} of train.sections)group.position.set(3+i*2,0,0)
+    return {train,dist:(3+i*2)**2}
+  })
+  const original=meshes(cars[0].train.group).map(mesh=>({mesh,geometry:mesh.geometry}))
+  try{
+    startGraphics(4)
+    nearby.update(cars,eye,0)
+    assert.equal(root.children.length,0)
+    if(!startGraphics(5).deep)return
+    nearby.update(cars,eye,0)
+    const room=root.getObjectByName('Passing saloon x54')
+    assert.ok(room&&'count' in room&&room.count===2)
+    assert.equal(root.children.length,1)
+    const glass=cars[0].train.group.getObjectByName('Passing tram windows')
+    assert.ok(glass instanceof Mesh&&glass.visible)
+    assert.ok(glass.material.transparent&&!glass.material.depthWrite)
+    assert.ok(original.some(({mesh,geometry})=>mesh.geometry!==geometry))
+    assert.ok((await shadersOf(root)).length)
+    nearby.update(cars.slice(0,1),eye.set(17,1.6,0),0)
+    assert.equal(glass.material.through,.5)
+    nearby.update(cars.slice(1),eye.set(0,1.6,0),1)
+    assert.equal(room.count,1)
+    assert.ok(root.getObjectByName('Passing saloon x34')?.visible)
+    assert.equal(glass.visible,false)
+    for(const {mesh,geometry} of original)assert.equal(mesh.geometry,geometry)
+    nearby.update(cars,eye.set(5,1,50),0)
+    assert.ok(root.children.every(o=>!o.visible))
+  }finally{
+    for(const {train} of cars)train.dispose()
+    startGraphics(previous)
+  }
+})
+
+test('the Valmet mirror shows the seated people in the first section and clears a vacated seat',async()=>{
+  const {startGraphics,initialLevel,levels}=await import('../web/render/levels.js')
+  const {seatedFace}=await import('../web/life/people/portraits.js')
+  const {firstPassenger}=await import('../web/vehicles/saloon/layout.js')
+  const {CELL,ROW}=await import('../web/vehicles/saloon/portraits.js')
+  const previous=levels.indexOf(initialLevel)
+  try{
+    if(!startGraphics(5).deep)return
+    const tram=createValmet({detail:'high',number:109}),first=firstPassenger(109)
+    const mirror=tram.reflected
+    assert.ok(mirror)
+    const {data,width}=mirror.map.image
+    assert.ok(data)
+    const filled=()=>tram.seats.flatMap(({section},i)=>{
+      if(section!==0)return []
+      for(let y=0;y<ROW;y++){
+        const at=((Math.floor(i/3)*ROW+y)*width+i%3*CELL)*4
+        if(data.subarray(at,at+CELL*4).some(Boolean))return [i]
+      }
+      return []
+    })
+    mirror.show([{id:first-1},{id:first+18}],seatedFace)
+    assert.deepEqual(filled(),[])
+    const riders=[{id:first+4},{id:first+17}]
+    mirror.show(riders,seatedFace)
+    assert.deepEqual(filled(),[4,17])
+    const version=mirror.map.version
+    mirror.show(riders,seatedFace)
+    assert.equal(mirror.map.version,version)
+    mirror.show(riders.slice(1),seatedFace)
+    assert.deepEqual(filled(),[17])
+    mirror.show([],seatedFace)
+    assert.deepEqual(filled(),[])
+    tram.dispose()
+  }finally{startGraphics(previous)}
 })
