@@ -297,13 +297,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // What stands half empty when the city comes stays half empty for the whole ride, so a phone tidies between the steps.
   const tidy=async()=>{if(limitedMemory)await collect()}
-  // Often while a journey loads, now and then while somebody plans one or rides.
+  // Now and then while somebody plans a journey or rides. While one loads, `prepare` has its own moments for it.
   let busy=!launch
   /** Nothing on the way that a short stop of the picture would spoil. */
   let calm=()=>true
   if(launch)void launch.then(()=>{busy=true})
   if(limitedMemory){
-    keepTidy(()=>busy?100:1500)
+    keepTidy(()=>1500,undefined,()=>busy||document.hidden)
     sweep(20000,undefined,undefined,undefined,()=>calm())
   }
   let metroUnavailable=false
