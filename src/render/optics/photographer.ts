@@ -34,13 +34,23 @@ export const metered=(fourth:F,dark:F,eye:F):F=>
 const DIM=[.095,.125] as const,GLARING=[.3,.42] as const
 /** A lit room is no street in the shade: a hallway with dark stone and wood is dimmer than a street, and the eye opens for it as a camera would. */
 const DIM_ROOM=.165,GLARING_ROOM=.24,OPENS_ROOM=1.6
+/** The same where a low sun lights the clouds and the roofs and the street lies in the shade. In photographs of such an evening the paving has 50 to 75 of 255 below a
+ * pale sky, and with the number of a noon the whole Senate Square was black under it. */
+const DIM_LOW=.17,OPENS_LOW=1.9
 /** The least that a glaring view is closed to, and the most that a dim one is opened, under a clear sky and a closed one. In the shade of a sunny street it is not a grey day. */
 const CLOSES=.65,OPENS=[1.3,2.2] as const
 /** What brings a view back into that range by day. `mean` is its light on the film, `closed` how far cloud covers the sky and `pale` how white the ground or the air is. In between nothing changes. */
-export const comfortable=(mean:F,closed:F,pale:F,/** How far the eye is in a lit room. */room:F=float(0)):F=>{
-  const dim=mix(mix(...DIM,closed),DIM_ROOM,room),glaring=mix(mix(...GLARING,pale),GLARING_ROOM,room)
-  return clamp(max(dim.div(max(mean,1e-3)),1).mul(min(glaring.div(max(mean,1e-3)),1)).pow(.8),CLOSES,mix(mix(...OPENS,closed),OPENS_ROOM,room))
+export const comfortable=(mean:F,closed:F,pale:F,/** How far the eye is in a lit room. */room:F=float(0),/** How far it lies in the shade of a low sun. */low:F=float(0)):F=>{
+  const dim=mix(mix(mix(...DIM,closed),DIM_LOW,low),DIM_ROOM,room),glaring=mix(mix(...GLARING,pale),GLARING_ROOM,room)
+  return clamp(max(dim.div(max(mean,1e-3)),1).mul(min(glaring.div(max(mean,1e-3)),1)).pow(.8),CLOSES,mix(mix(mix(...OPENS,closed),OPENS_LOW,low),OPENS_ROOM,room))
 }
+
+/** How many times white a low sun may make the white walls of a view before the eye closes for them, and the least it closes to. The camera of a noon is off at
+ * that hour, and in January the Cathedral was one burnt patch over blue snow. */
+const BURNT=3,WHOLE=1.1,SHIELDS=.6
+export const burntOf=(shown:F):F=>{const l=min(shown,BURNT).toVar(),two=l.mul(l).toVar();return two.mul(two)}
+/** `fourth` is the mean of `burntOf`. The disc of the sun fills one place in a hundred and does not count. */
+export const shielded=(fourth:F):F=>clamp(float(WHOLE).div(max(fourth.pow(.25),1e-3)),SHIELDS,1)
 
 /** The bright air around the sun is as wide as haze makes it. A camera that measures for it holds a small sun with a short glow, and the sky is blue again a few
  * degrees beside it. `v` is one less the cosine from the sun. The whole glow burnt a fifth of the picture. */
