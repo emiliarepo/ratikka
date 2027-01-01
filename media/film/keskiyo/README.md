@@ -22,3 +22,5 @@ Each piece has a quiet opening, a drop, a turn to winter, a hush, ten hits, one 
 - [players.py](players.py) has the instruments. The band and the tram come from [Virroitin](../virroitin/README.md). The whistle and the trombone play a whole phrase on one breath.
 - [desk.py](desk.py) reads the notes, sets every part to a measured loudness, mixes and limits.
 - [check.py](check.py) measures level, width, spectrum, onsets, hits, silences, semitones between parts and loud notes that repeat without a change. It cannot tell whether a tune is good. Listen before release.
+
+Yövuoro is approved and its lengths are final. Change the tools only if the mix stays the same.

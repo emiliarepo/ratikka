@@ -27,6 +27,6 @@ if __name__ == '__main__':
         for result in pool.imap_unordered(master, sheets):
             print(result, flush=True)
     for sheet in sheets:
-        if hasattr(sheet, 'accents'):
+        if sheet.accents:
             form.write(OUT/'cues.json', sheet.accents)
     print(round(time.time()-began), 's')

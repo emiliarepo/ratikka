@@ -2,7 +2,9 @@
 
 The tune is A-D-E-F, a fourth and two steps up. The countdown climbs ten notes from A to C sharp, and midnight is the next.
 """
-from desk import KEYS, Sheet
+from math import log10
+
+from desk import Sheet
 
 DRIVE = {  # bar: chord for the kantele (low to high), root, fifth and top of the cellos
     5: ('A4 D5 F5 A5', 'D3 A3 D4'), 6: ('A4 C5 F5 A5', 'F3 C4 F4'), 7: ('Bb4 D5 F5 Bb5', 'Bb2 F3 D4'), 8: ('G4 C5 E5 G5', 'C3 G3 E4'),
@@ -113,7 +115,7 @@ def compose():
                      29: LAST | dict(kick='9.9...9.9.9.9.9.')}.items():
         s.kit(bar, **kit)
     for bar, v in ((5, 90), (9, 70), (13, 45), (23, 100), (25, 60), (27, 100), (29, 70), (30, 100)):
-        s.fx('crash', bar, 0, 1, 20*__import__('math').log10(v/100))
+        s.fx('crash', bar, 0, 1, 20*log10(v/100))
     s.line('tom', 12, '11:A2:1:80 13:G2:1:88 15:E2:1:94')
     s.line('tom', 26, '10:D3:1:78 11:C#3:1:82 13:B2:1:90 15:A2:1:96')
     for bar, line in {23: '0:D3:4:100 12:A2:3:80', 25: '0:G2:4:92', 26: '0:A2:4:92', 27: '0:F#2:4:100', 29: '8:A2:2:86 10:A2:1:80 12:A2:1:92 14:A2:1:98', 30: '0:D3:8:104 4:D3:2:60 8:D2:8:96'}.items():

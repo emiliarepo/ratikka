@@ -8,7 +8,7 @@ import json
 import sys
 import wave
 
-from desk import CEILING, OUT, RATE, band, blocks, mix, np, signal
+from desk import OUT, RATE, band, blocks, mix, np, signal
 from sketches import SKETCHES
 from PIL import Image, ImageDraw
 

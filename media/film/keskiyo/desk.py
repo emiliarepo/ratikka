@@ -6,7 +6,6 @@ Notes read step:pitch[+pitch]:length in steps:strength[:f]. f is a brass fall. D
 """
 import json
 import subprocess
-import sys
 import zlib
 from pathlib import Path
 
@@ -38,7 +37,7 @@ class Sheet:
         self.bar = self.step*16
         self.length = self.bar*bars
         self.parts, self.events, self.rides, self.silences, self.tails = {}, [], [(1, 0), (bars+1, 0)], [], {}
-        self.space = None
+        self.space, self.accents = None, []
         self.pump_from = 'kick'
 
     def place(self, bar, step=0.):

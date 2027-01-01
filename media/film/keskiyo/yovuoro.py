@@ -116,7 +116,6 @@ def band(s):
 def compose():
     s = Sheet('yovuoro', 'Yövuoro', PICTURES, BARS, PARTS, swing=.05)
     s.hits = [(bar, (oompah-1)*4) for bar, oompah in HITS]
-    s.accents = []
     band(s)
     s.silence(STOP[0][0], STOP[0][1], STOP[1][1], tail=.45)
     s.silence(SILENCE[0][0], SILENCE[0][1])
@@ -126,8 +125,10 @@ def compose():
         s.accents.append((text, bar, step))
         if args and isinstance(args[0], str) and ':' in args[0]:
             s.line(part, bar, *args, **more)
-        elif part == 'joint' or part == 'points':
-            s.row(part, bar, '.'*step+args[0]+'.'*(16-step-len(args[0]))) if isinstance(args[0], str) else s.note(part, bar, step, [], 1, *args)
+        elif args and isinstance(args[0], str):
+            s.row(part, bar, ('.'*step+args[0]).ljust(16, '.'))
+        elif part == 'points':
+            s.note(part, bar, step, [], 1, *args)
         else:
             s.fx('fx-'+part, bar, step, *args)
 
