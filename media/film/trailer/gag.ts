@@ -8,7 +8,9 @@ type GagShot={
    * views it takes the one that looks towards this place, given as x and z. */
   throw?:{kind:string;far:number;toward:[x:number,z:number];up:number;fov:number;
     /** See the whole flight from one place, without a pan from the dark street to the bright sky and back, which flashes. */
-    still?:boolean}
+    still?:boolean
+    /** Or fly along at the passenger's own height, this many metres away and looking level: the passenger stays large and the horizon stays where it is. */
+    beside?:number}
 }
 type GagActor={x:number;y:number;z:number}
 type GagLanding={kind:string;soft:GagActor;apex:number}
@@ -148,7 +150,14 @@ type GagApp={
         }
         if(want.still){
           camera.position.set(eye.x,eye.y,eye.z)
-          camera.lookAt((door.x+soft.x)/2,door.y+apex/2-.3,(door.z+soft.z)/2)
+          camera.lookAt((door.x+soft.x)/2,door.y+apex/2+.3,(door.z+soft.z)/2)
+          frame(want.fov)
+          return
+        }
+        if(want.beside){
+          const p=arc.at(past),dx=eye.x-p.x,dz=eye.z-p.z,near=want.beside/Math.hypot(dx,dz),y=Math.max(p.y+.3,soft.y+1.5)
+          camera.position.set(p.x+dx*near,y,p.z+dz*near)
+          camera.lookAt(p.x,y,p.z)
           frame(want.fov)
           return
         }
