@@ -5,12 +5,12 @@ import {mix,output,positionView,positionWorld,vec3} from 'three/tsl'
 interface Builder{
   scene:Scene;camera:PerspectiveCamera;material:Material;lightsNode:LightsNode;context:{material?:Material}
   uniforms:Record<'vertex'|'fragment'|'compute',{node:Node}[]>
-  fragmentShader:string;vertexShader:string;fogNode?:Node
+  fragmentShader:string;vertexShader:string;computeShader:string;fogNode?:Node
   sortBindingGroups():void
   build():void
 }
 interface Cardless{
-  backend:{device:object|null;createNodeBuilder(mesh:Mesh,renderer:WebGPURenderer):Builder}
+  backend:{device:object|null;createNodeBuilder(drawn:Mesh|Node,renderer:WebGPURenderer):Builder}
   lighting:{createNode(lights:Light[]):LightsNode}
 }
 /** Everything that answers to any call and any name with itself, for a canvas that nobody looks at. */
@@ -49,6 +49,21 @@ function written(mesh:Mesh,haze=false):Builder{
 export const fragmentOf=(mesh:Mesh):string=>written(mesh).fragmentShader
 /** What a corner of a mesh runs. */
 export const vertexOf=(mesh:Mesh):string=>written(mesh).vertexShader
+
+/** What one point of a piece of computing runs. */
+export function computeOf(work:Node):string{
+  const saved=globalThis.document
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>anything})}})
+  try{
+    const canvas={addEventListener(){},removeEventListener(){},style:{},width:8,height:8} as unknown as HTMLCanvasElement
+    const renderer=Object.assign(new WebGPURenderer({canvas}),{hasCompatibility:()=>true,hasFeature:()=>false}),{backend}=renderer as unknown as Cardless
+    backend.device={limits:{maxUniformBufferBindingSize:65536,maxStorageBufferBindingSize:134217728},features:new Set()}
+    const builder=backend.createNodeBuilder(work,renderer)
+    Object.assign(builder,{compute:work,sortBindingGroups(){}})
+    builder.build()
+    return builder.computeShader
+  }finally{Object.assign(globalThis,{document:saved})}
+}
 
 /** The uniforms in the shader of a material, or in its part for corners or for pixels alone. A card counts the pictures of each part by itself. */
 export function uniformsOf(material:Material,part?:'vertex'|'fragment',extra?:readonly string[]):Node[]{

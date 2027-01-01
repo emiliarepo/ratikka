@@ -4,7 +4,7 @@ import type {Display} from '../gpu/display.js'
 import {COLOUR,GLOW,SHAPE} from '../gpu/marks.js'
 import {scenePicture} from '../gpu/passes.js'
 import type {Grown,Lump} from '../optics/lumps.js'
-import {eyeInRoom,roomRows} from '../optics/rooms.js'
+import {eyeInRoom,farBelow,roomRows} from '../optics/rooms.js'
 import {exposure as opens} from '../optics/photographer.js'
 import type {Sky} from '../weather.js'
 import {bodiesOf,joinTrees,lumpsAround,type Body,type Patch} from './near.js'
@@ -25,7 +25,7 @@ const PARCEL=32
 /** Milliseconds after which the first light may start with the shapes that are there, and how many it needs at least. */
 const EARLY=900,SOME=24
 /** Numbers in `Now`. */
-const NUMBERS=76
+const NUMBERS=80
 /** How far the shade is lifted: 0 leaves it as dark as it is, and at 1 there would be none. In a room there is no sun to make up for. Lit signs get next to no
  * light themselves and pulled the mean down there, so all that lamps lit came out a third too dark. */
 const LIFT=.2
@@ -261,7 +261,7 @@ export class RealLight {
     const {r,g,b}=u.hazeTint.value
     n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT*(1-eyeInRoom.value),opens.value||1],56)
     n.set(this.street,68)
-    n.set([...this.indoors,u.lid.value,u.pale.value],72)
+    n.set([...this.indoors,u.lid.value,u.pale.value,farBelow()?1:0],72)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
   }
   /** One frame: some rows of the next sample, and the picture as it is now. Tells whether there was one. */

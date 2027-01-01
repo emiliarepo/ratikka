@@ -16,7 +16,7 @@ import {sashFlag} from '../stone/survey.js'
 import {decorateWalls,eaves,windowSills} from './trim.js'
 import {registerFacts,slabHouse} from './typology.js'
 import {finite,record} from '../../../core/rc.js'
-import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
+import {SIZE,heightOn,localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {dress,neighbours,outlines,skylineRows,type Extrusion} from './dress.js'
 import {ringArea} from '../solid/outline.js'
 import {modelled} from '../../../render/models.js'
@@ -208,9 +208,16 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const color=new T.Color()
   let winter=false,dark=false,festive=true
   const seasonal=new Set<()=>void>()
+  /** The ground of the tiles that are there. A house belongs to one of them, and its front may stand on the next. */
+  const grounds=new Map<string,{x:number;z:number;h:WeakRef<Tile['h']>;shift?:WeakRef<NonNullable<Tile['shift']>>}>()
+  const groundAt=(x:number,z:number)=>{
+    const of=grounds.get(`${Math.floor(x/SIZE)}_${Math.floor(z/SIZE)}`),h=of?.h.deref(),shift=of?.shift?.deref()
+    return of&&h&&!(of.shift&&!shift)?heightOn({x:of.x,z:of.z,h,shift},x,z):undefined
+  }
   const makeTile=(tile:Tile,level:number)=>complete(steps(tile,level))
   /** The same, a house at a time. */
   function* steps(tile:Tile,level:number):Work<T.Group|null>{
+    if(units)grounds.set(`${Math.floor(tile.x/SIZE)}_${Math.floor(tile.z/SIZE)}`,{x:tile.x,z:tile.z,h:new WeakRef(tile.h),shift:tile.shift&&new WeakRef(tile.shift)})
     if(level>1)return null
     const surrounds:Instance[]=[],flats:Balcony[]=[],barriers:Barrier[]=[],plates:Plate[]=[],fitter=units&&createFitter((x,_,z)=>localSurface(tile,x,z).y)
     let refresh:(()=>void)|undefined
@@ -253,7 +260,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         const spec=resolveFacadeSpec({
           x,z,kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
         })
-        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,rows,kit,bands)
+        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,rows,kit,bands,groundAt)
       }
       const shell=styled?.finish??b
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.decorationCut&&

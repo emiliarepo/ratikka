@@ -140,6 +140,12 @@ test('a driver who finds the way in taken waits for the next gap, and gives up a
   run(t,t+1);t++
   assert.equal(came,0)
   flow['load']=load
+  // Nor sets out close to a queue that stands on the tracks, where a tram may come up behind it.
+  const count=flow['countMissing'].bind(flow),queueAt=(block:string)=>{flow['countMissing']=()=>{count();flow['stuck'].add(block)};flow['countMissing']()}
+  queueAt(flow['block'](link,1,-1))
+  run(t,t+1);t++
+  assert.equal(came,0)
+  queueAt(flow['block'](link,2,0))
   run(t,t+2)
   assert.equal(came,1,'it drives in once there is room')
   taken=true

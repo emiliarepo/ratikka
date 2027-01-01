@@ -775,6 +775,49 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
   }
 })
 
+test('a short passenger can sit on an adult cushion without burying either knee',()=>{
+  for(const id of [64798,64811]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const form=sculpt(model,look,true)!,pose=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,seat:.48},look,18,0,pose,0,undefined,undefined,form.fit)
+    for(const side of [-1,1]){
+      const knee=limb(side,'knee')
+      let front=-Infinity,height=-Infinity
+      for(let v=0;v<form.vertices;v++)if(form.skin[4*v]===knee){
+        const {y,z}=posedPoint(form,pose,v)
+        front=Math.max(front,-z)
+        height=Math.max(height,y)
+      }
+      assert.ok(front>.26&&height>.54,`rider ${id} knee ${side}: ${front}, ${height}`)
+    }
+  }
+})
+
+test('the hands of a passenger without a phone rest on the top or side of the bag',()=>{
+  for(const id of [64758,64760,64764,64798,64812]){
+    const look=lookOf(id,'summer',{proportions:true})
+    assert.notEqual(look.bag,'none')
+    const form=sculpt(model,look,true)!,pose=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,hands:{}},look,18,0,pose,0,undefined,undefined,form.fit)
+    const bag=new Map<number,Vector3>()
+    for(let v=0;v<form.vertices;v++)if(form.skin[v*4]===bones.pelvis&&form.position[v*4+2]<-.17*UNIT)
+      bag.set(v,posedPoint(form,pose,v))
+    const faces:Triangle[]=[],hit=new Vector3()
+    for(let i=0;i<form.index.length;i+=3){
+      const a=bag.get(form.index[i]),b=bag.get(form.index[i+1]),c=bag.get(form.index[i+2])
+      if(a&&b&&c)faces.push(new Triangle(a,b,c))
+    }
+    for(const side of [-1,1]){
+      let close=0
+      for(let v=0;v<form.vertices;v++)if(form.skin[4*v]===limb(side,'fingers')){
+        const p=posedPoint(form,pose,v)
+        if(faces.some(t=>t.closestPointToPoint(p,hit).distanceTo(p)<.012))close++
+      }
+      assert.ok(close>=3,`rider ${id} hand ${side} has ${close} points in contact`)
+    }
+  }
+})
+
 test('resting fingers touch the trouser legs without sinking into them',()=>{
   const ray=new Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3()
   for(const id of [108,111,1486,107,44755,67]){
@@ -2664,5 +2707,19 @@ test('thick winter coats have knitted gloves right to the fingertips',()=>{
     }
     assert.equal(lookOf(id,'summer',{proportions:true}).gloves,undefined)
     assert.equal(lookOf(id,'winter',{proportions:true,driving:true}).gloves,undefined)
+  }
+})
+
+test('both shoes stay planted while a boarding rider lowers onto a seat and rises',()=>{
+  const id=510001,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const bones=new Float32Array(poseSize)
+  for(const windowSide of [-1,1]){
+    const feet=(settle:number)=>{
+      const offset=new Vector3(.14*windowSide,.02,.44).multiplyScalar(settle)
+      return strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',aboard:true,windowSide,seat:.48,settle},
+        look,3,0,bones,0,undefined,undefined,form.fit).foot.map(f=>new Vector3().setFromMatrixPosition(f).add(offset))
+    }
+    const start=feet(0)
+    for(let i=1;i<=120;i++)for(const [j,p] of feet(1-Math.abs(1-i/60)).entries())assert.ok(p.distanceTo(start[j])<.001)
   }
 })

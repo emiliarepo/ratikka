@@ -180,7 +180,7 @@ device. Ship this client together with the city containing the access rules and 
 - A road whose queue reaches back to the junction before it goes before its equals.
 - Between one-way roads no driver takes a hairpin turn, and nobody goes straight back to the road
   they came from while there is another way.
-- Fewer drivers set out for a queue whose first cars have waited over 15 seconds. The roads that
+- Fewer drivers set out for a queue whose first cars have waited over 40 seconds. The roads that
   lead there pass this on.
 - Paths of one-way roads that join take turns by their distance to the join. Every second of waiting counts as five
   metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
@@ -230,6 +230,8 @@ a tram section at both ends of each track segment, even across a search cell bou
     them free for three seconds after each refusal.
   - If another tram drives past in front of them, the others leave them the gap behind it.
   - They need no place to stand off the tracks: they may drive on along them as far as the next junction.
+  - After six seconds they take whichever exit beyond the tracks has room, also past a short street, instead of waiting for the one they wanted.
+  - While a queue stands on the tracks, no car drives in from beyond view within the 250 m blocks around it.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
 and a road blocker once a second. The first count covers the ridden tram up to arrival. The second covers

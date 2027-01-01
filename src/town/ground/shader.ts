@@ -1531,8 +1531,11 @@ export function createGround(u:GroundUniforms){
     // A stone that is only damp has less of the street in it, but no sky in its place. Between dry and wet, slabs lay there as white as snow.
     // The picture of the sky knows no houses, and shade had a grey-violet film. Of what the open sky gives, the grid of bounced light says how much
     // comes to this place, and so much of it is mirrored here.
-    const comes=initialLevel.passes===3?lightFrom(world,vec3(0,1,0)).toVar():undefined
-    const reaches=comes&&mix(1,luminance(comes.rgb).div(max(luminance(u.shaded),1e-4)).min(1),comes.w.mul(one.sub(u.night))).toVar()
+    const reaches=initialLevel.passes===3?float(1).toVar():undefined
+    if(reaches)If(u.night.lessThan(1),()=>{
+      const comes=lightFrom(world,vec3(0,1,0)).toVar()
+      reaches.assign(mix(1,luminance(comes.rgb).div(max(luminance(u.shaded),1e-4)).min(1),comes.w.mul(one.sub(u.night))))
+    })
     // One half of what a rough stone mirrors is the stones before it.
     const across=u.horizon.mul(reaches??1).mul(.5).toVar()
     if(reaches){
@@ -1542,9 +1545,9 @@ export function createGround(u:GroundUniforms){
       // Its lower half would be the road itself, which the stones hide from each other. That is all, so there it has no polish of its own.
       // No lamp in that picture may outshine the sky. The share holds for level ground: a boulder by the sea was as white as the sky.
       const level=smoothstep(.95,.99,abs(flat.y)).mul(one.sub(rockLook.cover)).toVar()
-      const share=vec2(DFGLUT({roughness,dotNV:abs(view.y)}) as unknown as Node<'vec2'>).toVar()
       If(showing.greaterThan(0).and(facing.mul(level).greaterThan(.01)).and(u.night.lessThan(1)),()=>{
         const by=facing.mul(level).mul(one.sub(u.night)).toVar(),seen=vec3(0).toVar()
+        const share=vec2(DFGLUT({roughness,dotNV:abs(view.y)}) as unknown as Node<'vec2'>).toVar()
         // Grains lean aside too. With one look the strip of sky between two rows of houses lay on the road as a band with sharp edges.
         for(const {aside,up,tall,part} of STREET_LOOKS)
           seen.addAssign(groundStreak(normalize(vec3(view.x.add(view.z.mul(aside)).negate(),max(abs(view.y),up),view.z.sub(view.x.mul(aside)).negate())),float(tall)).mul(part))

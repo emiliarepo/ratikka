@@ -3,7 +3,8 @@ import {x34 as short} from '../../vehicles/x34/interior.js'
 import {standX,shoulder,ramp,type Sill} from './pose.js'
 import {angle,clamp,mix,smooth,type Routes,type Section} from '../../core/route.js'
 import {complete,type Work} from '../../core/works.js'
-import {centres,doors,lengths,type Door} from '../../vehicles/saloon/layout.js'
+import {lookOf} from '../people/body/look.js'
+import {centres,doors,lengths,seats,occupied,type Door} from '../../vehicles/saloon/layout.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
 import {clearOfStop,isIsland,passesStop,shelterBack,shelterFront,sheltered} from '../../town/stops/footprint.js'
 import {valmetSpec,valmetSections,floorHeight} from '../../vehicles/valmet/spec.js'
@@ -37,7 +38,10 @@ type Waiting=Person & {home:Point & {covered?:boolean},at:Point,face:number,clai
 export interface Roads {revision:number;waitingRoom(center:Foot,radius:number):(p:Point)=>boolean}
 type Bay={revision?:number;free?:(p:Point)=>boolean;queue:Waiting[],left:PersonAt[],acts?:readonly Foot[],platform:Platform,center:Point,watch:Point,loaded:boolean,visit:number}
 type PersonAt=Person & {point:Point,look:number,room?:Point}
-type Rider=Person & {door:Door,from?:Bay}
+export type Sitting={down:number;side:number}
+type SeatTrip={index:number;stop:number;elapsed:number;leaving:boolean;start:Foot;feet:Foot;way:number}
+type Rider=Person & {door:Door,from?:Bay,trip?:SeatTrip}
+type Saloon={selected:number;reserved:Set<number>;season:string;walker?:Foot|null}
 type Motion={
   actor:Person
   path:Foot[]
@@ -55,8 +59,8 @@ type Motion={
 }
 type Lane={rider?:Rider,motion?:Motion,delay:number,served?:Bay}
 type Car={lanes:Lane[],layout:Layout,last:number}
-type Train={s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean,number?:number,run?:{number?:number}}
-type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling,watch?:Point,covered?:boolean)=>void
+type Train={saloon?:Saloon,s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean,number?:number,run?:{number?:number}}
+type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling,watch?:Point,covered?:boolean,settle?:Sitting)=>void
 /** A pram or a wheelchair, where it is seen from its person, and how much it tilts. */
 export interface Rolling {aid:Wheels;hold?:Spot&{y:number};climb?:number}
 // A free strip beside each door, where people getting off stop, and how far
@@ -100,6 +104,43 @@ export function berth(layout:Layout,d:Door){
 function turn(a:Person,yaw:number,dt:number){
   a.yaw+=clamp(angle(a.yaw,yaw),-4.1*dt,4.1*dt)
 }
+// Only the first aisle seat facing a vestibule has a clear path from the door.
+// Its lane belongs to this rider until they have stepped back to the door.
+function takeSeat(r:Rider,room:Saloon,number:number,stop:number){
+  const d=r.door
+  const index=seats.findIndex((s,i)=>s.section===d.section&&Math.abs(s.x)<.6&&s.x*d.side<0&&
+    (s.z-d.z)*s.facing>.85&&(s.z-d.z)*s.facing<1.2&&i!==room.selected&&!occupied(number,i)&&!room.reserved.has(i))
+  if(index<0||room.walker&&Math.abs(room.walker.z-d.z)<1.6)return
+  const look=lookOf(r.id,room.season,{proportions:true})
+  if(look.bag!=='none'||look.age<16||look.age>=72)return
+  const seat=seats[index],start=berth(x54,d)
+  const feet={x:seat.x*.62,z:seat.z-centres[d.section]-.44*seat.facing}
+  room.reserved.add(index)
+  r.trip={index,stop,elapsed:0,leaving:false,start,feet,way:face(start,feet)}
+}
+
+function besideSeat(r:Rider,trip:SeatTrip,t:Train,part:Section,dt:number,submit:Submit){
+  const {index,stop,start,feet,way}=trip,seat=seats[index]
+  if(stop-t.s<=Math.max(12,Math.abs(t.speed)*3.3))trip.leaving=true
+  // Walk across, pivot in front of the cushion, then lower the hips behind
+  // planted shoes. Retrace the steps before the doors open at the next stop.
+  const walk=1.05,turnAt=1.67,duration=turnAt+.9
+  const before=trip.elapsed
+  const walker=t.saloon?.walker
+  const blocked=walker&&(before<=turnAt||before===duration)&&Math.abs(walker.z-r.door.z)<1.55&&Math.abs(walker.x)<.68
+  if(!blocked)trip.elapsed=clamp(before+(trip.leaving?-dt:dt),0,duration)
+  const across=smooth(trip.elapsed/walk),down=smooth((trip.elapsed-turnAt)/.9)
+  const x=mix(start.x,feet.x,across)+Math.sign(seat.x)*.14*down
+  const z=mix(start.z,feet.z,across)+.44*seat.facing*down
+  const yaw=seat.facing===1?0:Math.PI
+  turn(r,part.yaw+(trip.elapsed>.8?yaw:trip.leaving?way+Math.PI:way),dt)
+  if(dt)r.speed=Math.abs(across-smooth(before/walk))*gap(start,feet)/dt
+  const settle={down,side:Math.sign(seat.x)*seat.facing}
+  submit(r.id,world(part,{x,z},.36+.02*down),r.yaw,r.speed,true,0,0,undefined,undefined,undefined,undefined,settle)
+  if(trip.leaving&&trip.elapsed===0)r.trip=undefined
+  else t.saloon?.reserved.add(index)
+}
+
 function boardPath(layout:Layout,d:Door,end:Foot):Foot[]{
   const z=opening(layout,d)
   return [berth(layout,d),{x:d.side*.51,z},{x:d.side*1.86,z},end]
@@ -402,6 +443,10 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
       if(open&&!lane.motion)lane.delay+=dt
       else lane.delay=0
       const rider=lane.rider,z=opening(layout,d)
+      if(rider?.trip){
+        besideSeat(rider,rider.trip,t,part,dt,submit)
+        continue
+      }
       if(open&&bay&&!lane.motion&&lane.served!==bay&&rider?.from!==bay&&lane.delay>.19+random(i+92)*.55&&
         (t.until===undefined||t.until>4.95)){
         const place=wheelBay?.section===d.section?wheelBay:undefined
@@ -453,7 +498,13 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
         if(result.done){
           lane.motion=undefined
           lane.rider=result.rider
-          if(result.rider&&!m.exit)lane.served=bay
+          if(result.rider&&!m.exit){
+            lane.served=bay
+            if(layout===x54&&t.saloon&&number!==undefined&&!result.rider.wheels){
+              const next=routes[t.key].stops.find(stop=>stop.s>t.s+5)
+              if(next&&next.s-t.s>60)takeSeat(result.rider,t.saloon,number,next.s)
+            }
+          }
         }
       }else if(rider?.wheels&&wheelBay){
         const {door}=rider

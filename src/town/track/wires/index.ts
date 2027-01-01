@@ -323,9 +323,12 @@ export class WireRibbons extends Batch {
   finish(name:string){
     const mesh=batchMesh(this,this.round?sleeve??=wireMaterial(true):ribbon??=wireMaterial(),name)
     mesh?.geometry.setAttribute('wire',new Float32BufferAttribute(this.edges,4))
+    // The card makes a wire as wide as a point of the picture. In a map seen from above that is twenty metres, and the snow took wires for houses.
+    if(mesh)mesh.userData.line=true
     if(mesh&&!this.round&&initialLevel.passes===3){
       const near=new Mesh(mesh.geometry,holds??=heldMaterial())
       near.name=name+', held'
+      near.userData.line=true
       mesh.add(near)
     }
     return mesh

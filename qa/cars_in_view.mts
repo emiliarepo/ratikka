@@ -96,7 +96,7 @@ function ride(key:string,rate:number){
   game.start({mode:'ride',key,index:0,time:day*86400+h*3600+m*60})
   game.rate=rate
   const start=game.train.s,clock=game.clock,found:{what:string;at:string;d:number;row:Row}[]=[]
-  let before=new Map<number,Row>(),eye=chase(game),last=game.clock,frames=0,seen=0
+  let before=new Map<number,Row>(),kerb=new Map<number,{x:number;z:number}>(),eye=chase(game),last=game.clock,frames=0,seen=0
   const tiles=phone?streaming():undefined
   tiles?.start(eye)
   while(Math.abs(game.train.s-start)<from+metres&&game.key===key&&game.clock<clock+3600){
@@ -115,13 +115,16 @@ function ride(key:string,rate:number){
       for(const a of now.values()){
         const old=before.get(a.id)
         if(!underground.has(a.id)&&inside(eye,a))seen++
-        if(!old)note('appears',a,eye)
+        const stood=kerb.get(a.id)
+        // A parked car that drives off has stood in this very place.
+        if(!old){if(!stood||Math.hypot(a.x-stood.x,a.z-stood.z)>Math.max(a.speed,1)*dt*1.3+.1)note('appears',a,eye)}
         else if(Math.hypot(a.x-old.x,a.z-old.z)>Math.max(a.speed,old.speed,1)*dt*1.3+.5){
           note(`jumps ${Math.hypot(a.x-old.x,a.z-old.z).toFixed(1)} m`,a,eye)
         }
       }
       for(const a of before.values())if(!now.has(a.id))note('vanishes',a,was)
     }
+    kerb=new Map([...traffic.kerb.visible(game.clock,eye)].map(({id,x,z})=>[id,{x,z}]))
     before=new Map([...now].map(([id,a])=>[id,{...a}]))
   }
   console.log(`${key} at ${rate}x, ${hz} Hz${phone?', phone '+quality:''}: ${found.length} in view, ${frames} frames, ${(seen/frames).toFixed(1)} vehicles in view, ${(game.clock-clock).toFixed(0)} s`)
