@@ -580,7 +580,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       const x=(p[0]*v.x/facing-p[8])*.5+.5,y=(p[5]*v.y/facing-p[9])*.5+.5
       const reset=cut||!sunLens.z||Math.hypot(x-sunLens.x,y-sunLens.y)>.08
       // A mast crosses the disc in a few frames. A cut or a quick turn must leave no ghost.
-      sunLens.set(x,y,sky.u.sunBright.value*(1-sky.u.mist.value),reset?1:Math.min(.3,1-Math.exp(-dt/.055)))
+      sunLens.set(x,y,sky.u.sunBright.value*(1-sky.u.mist.value),reset?1:1-Math.exp(-dt/.12))
     }else sunLens.set(0,0,0,1)
 
     const cab=ctx.cabin,c=cab??ctx.carriage
