@@ -511,9 +511,8 @@ const saloon=seen((sum,light)=>{
         lean.assign(run.lean)
         cover.assign(run.cover.mul(wet))
       })
-      const {ray,facing}=bentRay({normal:normalView,p,along,panel:numbered,aged:valmet,run:{lean,cover}})
       // On a round edge a pixel holds a whole street, and one lamp of it would sparkle.
-      const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
+      const {ray,facing,turning}=bentRay({normal:normalView,p,along,panel:numbered,aged:valmet,run:{lean,cover}})
       // Dirt lies over the clear coat and takes its shine.
       const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(mirroredSky).toVar()
       const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning),turning),dark).toVar()
