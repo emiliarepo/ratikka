@@ -128,17 +128,18 @@ export function createStreaks(sky:V3){
 /** The copy that tells how far off the street is. */
 const AWAY=5
 /** The light that wet stone at `p` gathers from above and below the direction `way`, over about `tall` radians. How far off that is comes from
- * a smeared copy too. A search along the ray would jump at every outline of the street, and cut the line there. */
-export function streakAt(map:TextureNode,p:V3,way:V3,tall:F){
+ * a smeared copy too. A search along the ray would jump at every outline of the street, and cut the line there. `above` is the lowest angle at
+ * which it asks that. From far along a road the ray starts so flat that it found the road itself, and the road mirrored its own grey. */
+export function streakAt(map:TextureNode,p:V3,way:V3,tall:F,above?:F){
   // `ahead` leads one metre along the ground.
   const from=p.sub(aroundEye).toVar(),ahead=way.div(max(length(way.xz),.05)).toVar(),along=dot(from.xz,ahead.xz).toVar(),aside=dot(from.xz,from.xz).sub(along.mul(along)).toVar()
   const t=float(14).toVar(),d=from.add(ahead.mul(t)).toVar()
-  const at=(level:F)=>{
-    const rows=exp2(level.negate()).mul(ROWS).toVar(),down=float(1).sub(atan(d.y,length(d.xz)).sub(LOW).div(HEIGHT))
+  const at=(level:F,least?:F)=>{
+    const high=atan(d.y,length(d.xz)),rows=exp2(level.negate()).mul(ROWS).toVar(),down=float(1).sub((least?max(high,least):high).sub(LOW).div(HEIGHT))
     return smooth(map,vec2(atan(d.z,d.x).div(2*Math.PI).add(.5).mul(LONG),float(2*HIGH+ROWS).sub(rows.mul(2)).add(clamp(down.mul(rows),.5,rows.sub(.5)))))
   }
   for(let i=0;i<2;i++){
-    const gap=at(float(AWAY)).a.max(1/FAR).reciprocal().toVar()
+    const gap=at(float(AWAY),above).a.max(1/FAR).reciprocal().toVar()
     t.assign(gap.mul(gap).sub(aside).max(0).sqrt().sub(along).max(.3))
     d.assign(from.add(ahead.mul(t)))
   }
