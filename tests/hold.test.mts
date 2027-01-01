@@ -150,6 +150,35 @@ test('a new part of the city appears once all of it is ready',()=>{
   assert.deepEqual(s.frame(),['tile','roof'])
 })
 
+test('a car that is not in the city yet gets its pictures for as long as somebody asks for it',()=>{
+  const s=setup(),signed=(name:string)=>{
+    const [map,emissiveMap]=[0,1].map(()=>{
+      const picture=new T.DataTexture(new Uint8Array(4),1,1)
+      picture.needsUpdate=true
+      return picture
+    })
+    return new T.Mesh(new T.BoxGeometry(),new T.MeshLambertMaterial({name,map,emissiveMap}))
+  }
+  // Each picture takes longer than a frame has time for.
+  const slow=s.display.initTexture
+  s.display.initTexture=map=>{s.wait(40);slow(map)}
+  s.hold.begin(0)
+  const car=signed('car'),other=signed('other')
+  let pictures=0
+  for(;!s.hold.ready([car])&&pictures<10;pictures++){
+    s.frame()
+    for(const order of s.orders)order.done=true
+  }
+  assert.ok(pictures<5,`ready after ${pictures} pictures`)
+  assert.equal(s.uploaded.length,2)
+  s.hold.ready([other])
+  s.frame()
+  assert.equal(s.uploaded.length,3)
+  // Nobody comes to sit in it after all.
+  for(let i=0;i<3;i++)s.frame()
+  assert.deepEqual([s.uploaded.length,s.orders.length],[3,1],'what nobody asks for any more gets nothing')
+})
+
 test('the map of the sun and shaders built ahead pass through',()=>{
   const s=setup()
   s.hold.begin(0)

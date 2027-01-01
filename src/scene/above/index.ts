@@ -28,8 +28,8 @@ const HIGH=1500,ROOF=330,GROWS=1.9
 const TOP=8.4,LOOSE=[1.1,3.2] as const,WAITS=3.3
 /** Seconds of the fall to a place beside a vehicle, or into the shoes of somebody who walks. */
 const FALL=6.2
-/** Seconds that the pointer rests on a light before its streets are built, and the longest that a fall waits for them. */
-const RESTS=.3,PATIENCE=25
+/** Seconds that the pointer rests on a light before its streets are built, and the longest that a fall waits after the click for its shaders and for its streets. */
+const RESTS=.3,PATIENT=2.5,PATIENCE=25
 /** Metres that a vehicle may be from the place that was built for it. */
 const ASTRAY=130
 /** The moment of the way below which it hardly comes down any more. */
@@ -87,7 +87,7 @@ export class Above extends Bird {
   private boarded=0
   private hull?:Hull
   /** The vehicle that is built below while the pointer rests on it, how long that has been, and whether somebody wants to go there. */
-  private rest?:{id:string;own:boolean;since:number;wanted:boolean}
+  private rest?:{id:string;own:boolean;since:number;wanted:boolean;clicked:number}
   /** Where the streets stand in detail, and how far their hole in the far city is open. */
   private heart:{x:number;z:number}
   private open=1
@@ -272,7 +272,7 @@ export class Above extends Bird {
       if(!goal)return
       if(rest?.id!==goal.id){
         if(this.next)this.next=undefined
-        rest=this.rest={id:goal.id,own:!!goal.own,since:0,wanted:false}
+        rest=this.rest={id:goal.id,own:!!goal.own,since:0,wanted:false,clicked:0}
       }
     }
     rest.since+=dt
@@ -289,7 +289,9 @@ export class Above extends Bird {
     const made=!entry||!!car&&stage.hold.ready([car.group])
     if(rest.wanted){
       this.wait+=(1-this.wait)*(1-Math.exp(-dt*2))
-      if(made&&this.arrived&&this.open===1||rest.since>PATIENCE)this.enter(entry)
+      rest.clicked+=dt
+      // What its shaders still lack has time on the way down. A street that is not there has not.
+      if(this.arrived&&this.open===1&&(made||rest.clicked>PATIENT)||rest.clicked>PATIENCE)this.enter(entry)
     }
   }
   private roam(dt:number,{forward=0,right=0,lift=0,turn=0,run}:Parameters<Bird['update']>[2]){
@@ -429,7 +431,7 @@ export class Above extends Bird {
   /** Falls into this vehicle, or into the one that the player came from, as soon as its streets stand. */
   private want(id:string,own:boolean){
     if(this.rest?.wanted)return
-    if(this.rest?.id!==id)this.rest={id,own,since:0,wanted:false}
+    if(this.rest?.id!==id)this.rest={id,own,since:0,wanted:false,clicked:0}
     this.rest.wanted=true
     this.aimed=undefined
   }
