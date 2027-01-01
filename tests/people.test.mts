@@ -231,6 +231,20 @@ test('palms meet the pole and planted soles stand on the deck',()=>{
   life.dispose()
 })
 
+test('a tall rider holds the straight part of the curved Artic rail below the bend',()=>{
+  const level=levels.indexOf(initialLevel),life=createLife()
+  try{
+    if(startGraphics(5).passes!==3)return
+    for(const id of [510100,510101,600001,67])for(const side of [-1,1]){
+      life.update({time:100,season:'summer',people:[person(id,{x:.3*side,y:.36,yaw:-side*Math.PI/2,aboard:true,hand:side,grip:1})],eye:null})
+      const fingers=corners(life.group).filter(p=>p.bones.includes(limb(side,'fingers')))
+      const hand=bounds(fingers)
+      assert.ok(hand.high.y<1.5,`hand above bend at ${hand.high.y}`)
+      assert.ok(fingers.some(p=>Math.hypot(p.at.x-side*.62,p.at.z-.23)<.023),`missed the rail on side ${side}`)
+    }
+  }finally{life.dispose();startGraphics(level)}
+})
+
 test('a crowd takes a few draws, and nobody is drawn twice while the detail changes',()=>{
   const life=createLife(),people=Array.from({length:40},(_,i)=>person(700+i*3,{x:i*.8}))
   // The first updates give everybody a body.
