@@ -4,6 +4,7 @@ import type {Shoe} from '../../../core/gait.js'
 import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
+import {angle} from '../../../core/route.js'
 import {footRise} from '../../walkers/pose.js'
 import {BALL,boneCount,bones,drape,ease,gazing,lerp,limb,smile,type Fit} from './clay.js'
 import {ANKLE,FORE,KNUCKLE,SHOULDER,SPREAD,THIGH,THUMB,TIPS,UPPER,handSize,hip,shoulderOf} from './figure.js'
@@ -199,6 +200,15 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const backStep=waiting?actor.stepBack??0:0
   const brace=ease(backStep)
   const leading=backStep&&actor.watch?Math.sign((actor.watch.x-actor.x)*Math.cos(yaw)-(actor.watch.z-actor.z)*Math.sin(yaw)):0
+  // The feet keep their place. Let one hip settle over the supporting
+  // shoe, with the shoulders and finally the eyes turning farther.
+  const settled=atStop&&rest&&!aid&&!grip&&!hands&&!gaze&&!calls&&!actor.sky?idle*(1-brace):0
+  const to=actor.mate??actor.watch
+  const direction=settled&&to?angle(yaw,Math.atan2(actor.x-to.x,actor.z-to.z)):0
+  const company=settled&&actor.mate?Math.max(-1.5,Math.min(1.5,direction)):0
+  const along=settled&&!actor.mate&&!texting?
+    Math.max(-1.22,Math.min(1.22,direction))*ease(1.65*Math.sin(time*(.31+.12*own)+beat)-.48)*(1-(heed?.[2]??0)):0
+  const stanceTurn=settled*(company?.4*company*(1-(heed?.[2]??0)):.35*(other-.5)+.28*along)
   const resting=idle&&bias*(1-watching)*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
   const weight=backStep?lerp(resting,-bias*.78*Math.sin(2*Math.PI*backStep),ease(5*backStep)*ease(5*(1-backStep))):resting
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
@@ -206,9 +216,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const swayAtSeat=aid==='chair'&&actor.aboard?Math.max(-.01,Math.min(.01,aside)):
     byWall&&aside*side>swayRoom?side*swayRoom:aside
   const turned=(footing?.lean??0)+swayAtSeat/h
-  let shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+.007*(b%3)+.004*sway)+turned
+  let shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+settled*(.012+.012*own)+.007*(b%3)+.004*sway)+turned
   const tilt=-lerp(.05,.085,look.form)*rock**.6*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.095
-  const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
+  const twist=.44*stanceTurn-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
   // Keep both ankles within reach when one shoe is on the lower tread.
   const length=look.legs??1,leg=LEG*length,standingHip=HIP+(leg-LEG)
   const target=(side:number)=>{
@@ -253,7 +263,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.
   const follow=busy||sitting?0:actor.shoulders??(heed?.24*heed[0]*heed[2]:0)
-  const wring=actor.driving?-.22:(.05+.07*arms+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+follow,slant=actor.driving?.18:.01*sway*idle-tilt*(fit&&rest?.78:.45)-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
+  const wring=actor.driving?-.22:(.05+.07*arms+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+follow+stanceTurn,slant=actor.driving?.18:.01*sway*idle-tilt*lerp(fit&&rest?.78:.45,.91,settled)-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
     // A heavy walker rolls over the foot that stands, a sore leg makes the body dip, and one bag pulls the other shoulder up.
     +.05*(rock-1)*moving*Math.sin(gait-1.88)-.09*limp*moving*Math.max(0,Math.sign(limp)*Math.cos(gait))+(laden?.05*(Number(!!hands?.right)-Number(!!hands?.left)):0)
   // The neck bends to follow the screen, with the shoulders over the hips.
@@ -287,6 +297,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     turn=lerp(turn,-chat.side*(.96+.06*glance),share)
     nod+=share*lerp(.043*Math.sin(7*t),.086*Math.sin(5.5*t),id<chat.id?reply:1-reply)
   }
+  if(company)turn=lerp(turn,.62*company+.07*glance,settled)
+  else if(along)turn+=.69*along*settled
+  if(atStop&&calls)turn*=.4
   if(doze){nod-=.48*doze;turn*=1-doze}
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
   // A quiet breath and small changes of focus continue between looks,
@@ -364,14 +377,14 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const spread=sitting?look.form>.5||look.top==='dress'?.004:.03+.012*(a%4):0
     let footX=stands?.[i].x??s*(.092+spread+(.003+.006*(b%6))*idle)
     let footY=(stands??feet)?.[i].y??ANKLE+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
-    let pivot=0
+    let pivot=atStop&&rest&&!aid?idle*(.32*(other-.5)-s*(s===bias?.23*own:.025)):0
     if(backStep){
       // The rear shoe moves first. The other carries the weight until
       // it lands. Neither shoe drifts while it is on the ground.
       const progress=ease((backStep-(s===bias?0:.5))*2)
       // Aim the leading toe along the platform as it lifts. Once down,
       // it keeps that angle even while the head follows the cab past.
-      if(s===leading)pivot=-s*.29*progress
+      if(s===leading)pivot-=s*.31*progress
       footZ+=.16*progress
       footY+=.043*Math.sin(Math.PI*progress)
     }
@@ -419,6 +432,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     // The arm beside a window must stay tucked against the wall.
     const clearance=byWall&&s===side?0:broad
+    const atEar=atStop&&calls&&s===-bias
     const cup=fit&&sitting&&look.cup&&s===1
     let pocket=0,fold=0
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
@@ -480,6 +494,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}
       else{goal=[s*(.1+spread*.7)*h,knee+.004*(a%3),-(.285+.02*((a>>3)%4)+(s===bias?.05:0))*h];palm=1.35;curl=.22}
+    }else if(atEar){
+      // The receiver sits against the ear. Bend the elbow forward, away
+      // from the next passenger, with the wrist just below the jaw.
+      bar.set(s*(.092*look.head+.0227*palmed),-.033*look.head,-.076).applyMatrix4(head)
+      goal=[bar.x-inset,bar.y,bar.z];curl=.62;elbowOut=.16;elbowBack=-1.7
     }else if(calls&&s===-bias){
       // The hand goes where the ear goes, with the elbow in front.
       bar.set(s*.118*look.head,.035*look.head,-.02).applyMatrix4(head)
@@ -568,7 +587,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         const fx=-e[4]*.318+e[12]-inset,fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
         goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
-      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle)
+      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle,atEar?FORE:undefined)
       if(curl>1){
         // The palm goes beside what it holds, so that the fingers can close around it.
         // Near full extension the wrist turns as the elbow opens.
@@ -582,13 +601,18 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       upper[i].copy(relaxed[0]);fore[i].copy(relaxed[1])
     }
     const phoning=goal&&share>.6&&(texting&&s===readingSide||calls&&s===-bias)
-    if(phoning){
+    if(phoning&&!atEar){
       // The palm turns to the eyes, or to the ear.
       const e=head.elements,f=fore[i].elements,ahead=texting?.1:.01,to=(k:0|1|2)=>e[12+k]+e[4+k]*(texting?.1:.09)-e[8+k]*ahead-f[12+k]+f[4+k]*FORE
       const over=(o:0|8)=>f[o]*to(0)+f[o+1]*to(1)+f[o+2]*to(2)
       palm=s*Math.atan2(s*over(8),-s*over(0))
     }
     transform(fore[i],0,-FORE,0,-.95*pocket,s*palm,0,1,1,1,hand[i])
+    if(atEar){
+      // Keep the glass towards the cheek as the head moves.
+      transform(head,0,0,0,Math.PI+.27,0,0,1,1,1,relaxed[0]).copyPosition(hand[i])
+      hand[i].copy(relaxed[0])
+    }
     if(fold){
       // Keep the wrist at the end of the forearm. Turn the fingers
       // back across the waistband, thumb up, as the hands meet.
@@ -611,7 +635,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     // The knuckles bend a little less than the next joints, and the thumb closes over them.
     const close=phoning?.55:ease((curl-.45)/.8),down=THUMB[1]*palmed,ox=s*THUMB[0]*palmed,oz=THUMB[2]*palmed-.006
     const grasp=fit?ease((curl-.7)/.5):0
-    const flat=fit&&phoning
+    const flat=(fit||atEar)&&phoning
     const knuckle=cup?.35:flat?.052:phoning?.16:(fit?lerp(.46,.79,grasp):.74)*curl
     const end=cup?.79:flat?-.04:phoning?.75:(fit?lerp(.83,1.06,grasp):1.05)*curl
     transform(hand[i],0,-KNUCKLE*palmed,0,0,0,-s*knuckle,1,1,1,fingers[i])

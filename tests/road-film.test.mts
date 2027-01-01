@@ -34,6 +34,7 @@ test('a track bed is wet all over, with no hole in its film, and even between th
   assert(film({patina:.75,scatter:.7})>film({patina:.3,scatter:.4})+.25)
   assert(film({polish:.25})>film()+.5,'a path that some wheels took')
   assert(film({polish:.1})>film()+.1,'a path in a back street')
+  assert(film({polish:.8,patina:.3,scatter:.3})<film({polish:.8,patina:.7,scatter:.7})*.5,'a path is broken up along its way')
 })
 
 test('the points of the sky are as bright on the mean at every distance, never wider than a stone, and none is left ten metres off',()=>{

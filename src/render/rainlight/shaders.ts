@@ -394,7 +394,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
       const flat=view.xz.div(length(view.xz).max(.01)).toVar(),long=length(metre).toVar(),top=float(1).toVar()
       If(long.lessThan(.2),()=>{top.assign(skyPoints((stones,aside,on)=>(grains.sample(p.add(flat.mul(on)).mul(stones.div(256)).add(aside)).level(float(0)) as unknown as Node<'vec4'>).r,long.mul(view.y),long))})
       points.assign(top.mul(closed.oneMinus()).mul(pool.oneMinus()).mul(film).mul(day))
-      const open=pow(edge,4.6).mul(.34).add(.008).mul(top.mul(.2).add(.8)).mul(worn)
+      const open=pow(edge,4.6).mul(.55).add(.008).mul(top.mul(.2).add(.8)).mul(worn)
       broken.assign(mix(broken,mix(open,pow(edge,5).mul(.95).add(.022),closed),night.oneMinus()))
     })
     stone.assign(mix(stone,broken.mul(free).mul(film),rough.mul(night.mul(.6).oneMinus())))
