@@ -62,5 +62,21 @@
     "to": "0",
     "check": "tests/region-traffic.test.mjs",
     "fails": "a main street with short blocks starts with the cars its count asks for"
+  },
+  {
+    "name": "a car in front of one that blocks a join lets others go first",
+    "file": "life/traffic/flow/index.js",
+    "from": "bound(b, u, d + c.s[j] - c.s[b])",
+    "to": "false",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "cars that join a road never wait for each other in a circle"
+  },
+  {
+    "name": "drivers turn into a jammed street",
+    "file": "life/traffic/flow/index.js",
+    "from": "* Math.max(.2, 1 - (this.jam.get(key) ?? 0))",
+    "to": "",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "more drivers turn into a main street that is short of cars, and fewer into one that has too many"
   }
 ]

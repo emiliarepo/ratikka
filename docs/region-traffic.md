@@ -97,7 +97,7 @@ device. Ship this client together with the city containing the access rules and 
   junction needs to be empty.
 - Where drivers turn follows the counts. Habits alone sent 2 % of them off a busy street into Kaisaniemenkatu, whose
   count asks for a quarter. `balance` scales the turns of each junction until every street gives and gets its share.
-  Roundabouts are left out. A main street that is short of cars draws up to three times as many, one with a queue fewer.
+  Roundabouts are left out. Few drivers turn into a street that is jammed. A main street that is short of cars draws up to three times as many, one with a queue fewer.
 - A ride starts with the cars that the counts ask for on main streets, also where the blocks are short. Measure a
   street from a moving tram: one that is parked in the only lane keeps the street ahead of it empty.
 - A driver who waits 20 seconds for a road that is not loaded, or holds up a tram, asks for that
@@ -180,6 +180,7 @@ device. Ship this client together with the city containing the access rules and 
   lead there pass this on.
 - Paths of one-way roads that join take turns by their distance to the join. Every second of waiting counts as five
   metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
+  So does whoever stands right in front of such a car, or the three would wait for each other for good.
 - Nobody enters a road without space for themselves and everyone already on the way there, behind the
   first car that stands on it.
 - A request to cross several short blocks can run back to its starting lane.
