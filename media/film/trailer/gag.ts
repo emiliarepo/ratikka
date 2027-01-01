@@ -169,7 +169,9 @@ type GagApp={
       // The two inspectors have stepped out with the passenger, and nobody else stands before the door.
       crew=[1,-1].map(side=>({x:door.x+out.x*.75-out.z*side*.95,y:foot.y,z:door.z+out.z*.75+out.x*side*.95,
         yaw:Math.atan2(-out.x,-out.z),speed:0,pose:'stand',officer:true,id:side>0?70113:70241}))
-      keepClear([0,1.5,3,4.5,6].map(m=>({x:door.x+out.x*m,y:foot.y,z:door.z+out.z*m,radius:2.4})))
+      // Nor does anybody around the landing, or between it and the camera.
+      const away=Math.hypot(eye.x-soft.x,eye.z-soft.z),watch=[9,12].map(m=>({x:soft.x+(eye.x-soft.x)*m/away,y:soft.y,z:soft.z+(eye.z-soft.z)*m/away,radius:3}))
+      keepClear([...[0,1.5,3,4.5,6].map(m=>({x:door.x+out.x*m,y:foot.y,z:door.z+out.z*m,radius:2.4})),{x:soft.x,y:soft.y,z:soft.z,radius:8},...watch])
       // No car stands or stops around the landing. One that is taken away stays away.
       const {traffic}=stage.life
       if(traffic){
