@@ -1,7 +1,7 @@
 import {standing} from '../../render/standing.js'
 import {ConstantAlphaFactor,CustomBlending,DataArrayTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,OneFactor,PlaneGeometry,RGBAFormat,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,exp,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
@@ -12,6 +12,7 @@ import {byKind} from './bark.js'
 import {BARK,NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
 import {ACROSS,FRAME,HIGH,SIDES,THICK,type Portrait} from './portrait.js'
 import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,turnOf,wood,type FloraUniforms} from './shader.js'
+import {CROWD_STEPS} from './crowd.js'
 import {boughOf,freshOf,keptOf,leafTone,seasonOf,sheerOf} from './leaves.js'
 
 type F=Node<'float'>
@@ -60,6 +61,9 @@ export function easel(){
   return g.translate(0,(FRAME.top+FRAME.foot)/2,0)
 }
 
+/** How fast the sun and the sky fade on the way down into a closed wood. A picture has the mean of many leaves, and the ones in front are the sunlit ones. */
+const DEEP={sun:1,sky:1.3}
+
 /** A tree far away. It takes the light as its leaves nearby do. With `trades` it comes in where the grown tree goes. While a year goes by the bare tree is
  * beside the one with leaves (`bared`), and each changes over on a day of its own. */
 export class PortraitMaterial extends SheenMaterial {
@@ -69,7 +73,7 @@ export class PortraitMaterial extends SheenMaterial {
   readonly translucent=float(1) as Node<'float'>
   constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean,bared=false){
     super()
-    const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),tree=varyingProperty('vec4','farTree')
+    const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),stand=varyingProperty('vec2','farStand'),tree=varyingProperty('vec4','farTree')
     const from=property('vec3','farFrom'),naked=varyingProperty('float','farNaked'),covered=property('float','farCovered'),mean=property('float','farMean'),green=property('float','farGreen')
     this._from=from;this._mean=mean;this._green=green
     this.positionNode=Fn(()=>{
@@ -84,6 +88,8 @@ export class PortraitMaterial extends SheenMaterial {
       kind.assign(vec3(floor(own.x).sub(place.mul(8)),fract(own.x).mul(2),tall))
       tint.assign(vec3(floor(own.y).div(255),own.z,fract(own.y)))
       tree.assign(vec4(to.x,to.y,phase,p.y))
+      const crowd=matrix.mul(vec4(0,0,1,0)).w.toVar()
+      stand.assign(vec2(floor(crowd).div(CROWD_STEPS),fract(crowd)))
       const placed=matrix.mul(vec4(to.y.mul(p.x),p.y,to.x.mul(p.x).negate(),1)).xyz.toVar()
       placed.xz.addAssign(sway)
       shown.assign(trades?bareTrade(u,phase,distance(origin.xz,u.eye.xz)):1)
@@ -168,7 +174,10 @@ export class PortraitMaterial extends SheenMaterial {
   private readonly _mean:F
   private readonly _green:F
   override setupLightingModel(){
-    const kind=varyingProperty('vec3','farKind'),needles=step(5.5,kind.x)
-    return new LeafLight(this._u,mix(15,mix(1,2,needles),this._green),float(.7),false,false,{is:this._green,upper:normalize(this._from),seen:float(1),far:float(1),vein:float(0),crown:{from:this._from,mean:this._mean,alone:1,needles,sheer:sheerOf(kind.x)}})
+    const kind=varyingProperty('vec3','farKind'),needles=step(5.5,kind.x),stand=varyingProperty('vec2','farStand'),height=varyingProperty('vec4','farTree').w,{sky}=this._u
+    // How much of the wood around it is higher than this place, as a share of the leaves that all of it has. A bare wood takes less.
+    const above=stand.x.sub(height).div(stand.x.mul(.7).max(.01)).clamp(0,1).mul(stand.y).mul(this._u.leaves.mul(.7).add(.3)).toVar()
+    const wood={sun:exp(above.mul(-DEEP.sun).div(sky?sky.sunDir.y.max(.3):float(.7))).mul(1.1),sky:exp(above.mul(-DEEP.sky))}
+    return new LeafLight(this._u,mix(15,mix(1,2,needles),this._green),float(.7),false,false,{wood,is:this._green,upper:normalize(this._from),seen:float(1),far:float(1),vein:float(0),crown:{from:this._from,mean:this._mean,alone:1,needles,sheer:sheerOf(kind.x)}})
   }
 }

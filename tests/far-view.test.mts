@@ -130,6 +130,40 @@ test('distant ground that arrives late is laid without a jump of the player',asy
   assert.deepEqual(late,whole.distant.children.map(({userData})=>String(userData.origin)).sort())
 })
 
+test('distant ground below a near tile is not drawn, and comes back when the tile goes',async()=>{
+  const all=[0,0,1152,1152] as const,kit=terrainKit({bounds:all},await landOf(all,Int16Array.from({length:145*145},()=>300)),calm())
+  /** Square metres of ground over each square of 192 m, past the edge as one. */
+  const areas=()=>{
+    const found=new Map<string,number>()
+    for(const mesh of kit.distant.children){
+      assert.ok(mesh instanceof Mesh)
+      const p=mesh.geometry.attributes.position.array,{index}=mesh.geometry
+      for(let f=0;f<index.count;f+=3){
+        const [a,b,c]=[0,1,2].map(k=>3*index.getX(f+k)),x=(p[a]+p[b]+p[c])/3,z=(p[a+2]+p[b+2]+p[c+2])/3
+        const size=Math.abs((p[b]-p[a])*(p[c+2]-p[a+2])-(p[b+2]-p[a+2])*(p[c]-p[a]))/2,key=x<0||z<0||x>1152||z>1152?'past':Math.floor(x/192)+'_'+Math.floor(z/192)
+        if(size)found.set(key,(found.get(key)??0)+size)
+      }
+    }
+    return found
+  }
+  kit.mark({i:2,k:1},true)
+  kit.cull(576,576,2000)
+  const whole=192*192,first=areas()
+  assert.equal(first.get('2_1'),undefined,'laid after the tile')
+  assert.equal(first.size,36)
+  assert.equal(first.get('1_1'),whole)
+  kit.mark({i:3,k:4},true)
+  kit.mark({i:5,k:5},true)
+  const second=areas()
+  assert.deepEqual(['2_1','3_4','5_5'].map(key=>second.get(key)),[undefined,undefined,undefined])
+  assert.equal(second.size,34)
+  assert.equal(second.get('past'),first.get('past'),'what is pulled outwards stays')
+  for(const tile of [{i:2,k:1},{i:3,k:4},{i:5,k:5}])kit.mark(tile,false)
+  const last=areas()
+  assert.equal(last.size,37)
+  assert.ok([...last].every(([key,size])=>key==='past'||size===whole))
+})
+
 test('an opening beyond the last survey is cut out of the ground that is pulled outwards',async()=>{
   // The outermost ground reaches 288 metres past the map. This hole lies out there.
   const h=Int16Array.from({length:193*193},(_,i)=>i%193<74&&Math.floor(i/193)<74?-10:i%500),all=[0,0,1536,1536] as const
