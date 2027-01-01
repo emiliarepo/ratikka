@@ -3,7 +3,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {Raycaster,Vector3} from 'three'
+import {float} from 'three/tsl'
 import {section} from '../web/town/bridges/profile.js'
+import {addVallila} from '../web/town/places/vallila/index.js'
 import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
@@ -148,7 +151,8 @@ function world(){
   mockCanvas()
   const paths=read('paths'),rata=createRata(paths,true)
   assert.ok(rata&&levelPaths(paths)&&paths.crossings)
-  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings:coastCrossings(paths.crossings)},section)
+  const crossings=coastCrossings(paths.crossings)
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings},section)
   ground.rata=rata
   function open(x:number,z:number){
     const key=Math.floor(x/192)+'_'+Math.floor(z/192)
@@ -160,8 +164,29 @@ function world(){
     ground.tiles.set(key,tile)
   }
   const west=paths.crossings.some(c=>c.way.startsWith('w462166790-mouth'))
-  return {rata,ground,open,west}
+  return {rata,ground,open,west,crossings}
 }
+
+test('the city and the station leave the same opening from Savelanpolku to the ramp',{skip},()=>{
+  const {rata,crossings}=world(),root=group('Savelanpolku')
+  addVallila(root,{crossings:crossings.filter(d=>d.way==='w30707616')},float(0))
+  const eye=at(pukin,[-.5,-224])
+  rata.update({},eye)
+  root.add(rata.group)
+  root.updateMatrixWorld(true)
+  const toward=new Vector3(pukin.tx,0,pukin.tz)
+  for(const r of [-3,-1.7,-.5,.7,2]){
+    const {x,z}=at(pukin,[r,-224])
+    const hits=new Raycaster(new Vector3(x,11.2,z),toward,0,4).intersectObject(root)
+    assert.equal(hits.length>0,Math.abs(r+.5)>1.6,`across ${r} m, ${hits[0]?.object.name}`)
+  }
+  const {x,z}=at(pukin,[-.5,-219])
+  toward.negate()
+  for(const height of [11.2,13.4,14.2]){
+    const hits=new Raycaster(new Vector3(x,height,z),toward,0,4).intersectObject(root)
+    assert.equal(hits.length>0,height>13,`from the ramp at height ${height} m`)
+  }
+})
 
 test('street lights and retaining walls stay outside the west Vantaa stairs and ramps',{skip},()=>{
   const {rata}=world()

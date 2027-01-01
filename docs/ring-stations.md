@@ -639,7 +639,9 @@ geometry only. No photo textures ship.
 - Pukinmäki has the Eskolantie lift n3273641432 and stairs w286249352,
   the Kehä I stairs w233093256 and w53016506, and ramp w25701832
   to underpass w30707616. Check the turn from both ends of Savelanpolku
-  and walk straight through past the foot of the ramp.
+  and walk straight through past the foot of the ramp. Look up the ramp
+  from the path. The city still draws the bridge above it. Only the
+  station draws the side walls so that the opening stays clear.
   Compare the [platform columns](https://mediani.fi/media/product-images/6/MTV_Suurmestari_Pukinmki_vko_11_diginytt-1.1200x800.jpg) and [bridge profile](https://upload.wikimedia.org/wikipedia/commons/6/6d/Pukinm%C3%A4ki_station.jpg).
 - Malmi has the southern crossing w34939391, stairs w25701122, a pair
   of platform lifts at the north hall and exits toward both shopping centres.
