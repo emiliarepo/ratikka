@@ -22,7 +22,7 @@ HOLDS = [(3626, 3682)]
 CUT = [
     (0, '1a', 0), (168, '1d', 0), (336, 'x-wet-stop-3|x-wet-stop-2|1c', 0),
     (448, 'y-tram-front', 0), (560, 'y-tram-seat-2|2e-tram', 0), (672, 'y-rail-front', 0), (784, 'y-rail-seat-2|2a-rail', 0),
-    (896, 'y-metro-seat-2', 0), (1008, 'm-metro-550|m-metro-station', 0), (1120, '2b-train', 0), (1232, 'y-train-front-4', 0),
+    (896, 'y-metro-seat-2', 0), (1008, 'm-metro-350', 0), (1120, '2b-train', 0), (1232, 'y-train-front-4', 0),
     (1344, '2b-bike', 0), (1456, '2c-bike', 0), (1568, 'y-foot-sea', 0), (1680, 'y-foot-out-2', 0),
     # One storm: it stands over the sea, its wind arrives, it rains into the night, it strikes, and the sun comes out under it.
     (1792, '3r', 0), (1904, '3a', 0), (2016, '3k', 0), (2128, '3d', 0), (2240, '3n', 0), (2352, '3b', 0), (2464, 'x-cab-night-2', 0), (2576, '3h', 0),

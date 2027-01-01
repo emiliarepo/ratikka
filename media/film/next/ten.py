@@ -404,6 +404,13 @@ FINDS += [
 # Over the sound at Kulosaari, from higher up, because trees hid the train. The way is not known to the metre, so these look for the water.
 OVER = [(f'm-metro-{past}', past) for past in (350, 550, 750, 900)]
 DAY += [recorded(name, f'Outside: over the sound, {past} m', metro('p-'+name, 1, ('Kulosaari', past), [70, 34, 7], [14, 0, 1], 8.8), 1, METRO) for name, past in OVER]
+SNOWY = dict(season='winter', weather='clear')
+DAY += [
+    recorded('m-metro-near', 'Outside: the bank at Kulosaari, nearer', metro('p-near', 1, ('Kulosaari', 350), [52, 15, 4.2], [22, 0, 1.2], 8.8), 1, METRO),
+    # At 900 m the water begins to show ahead of the train.
+    *[recorded(f'm-metro-{past}', f'Outside: over the sound, {past} m', metro(f'p-{past}', 1, ('Kulosaari', past), [66, 28, 4], [18, 0, 1], 8.8), 1, METRO) for past in (1180, 1300)],
+    recorded('m-metro-ice', 'Outside: over the ice', metro('p-over-ice', 1, ('Kulosaari', 1240), [66, 28, 4], [18, 0, 1], 11.5, sky=SNOWY), 1, METRO),
+]
 DAY += [recorded('m-metro-station', 'Outside: the platform at Kalasatama, morning', kit.station('p-kala', 2, 'Kalasatama', [[0, 20, -4.6, 3.7], [2, 20, -4.6, 3.7]], [[0, -25, -3.6, 3], [2, -25, -3.6, 3]], 8.8), 1, METRO)]
 PARTS += DAY+FINDS
 
