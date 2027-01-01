@@ -238,6 +238,16 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   let hipY=cycling?.959:sitting?seat/h+.108:
     // The leg that carries the weight is straight, and the other one is bent.
     stands?standingHip+.005*idle-.0075*Math.abs(weight)+(up+(footing?.hips??0))/h:Math.min(standingHip-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):standingHip+.039)
+  // At the end of a stride the shorter leg can run out of reach
+  // before the heel rises. Let the hips give way above a planted boot.
+  if(stands&&shoes&&walking&&look.legs&&moving){
+    const low=hipY-.045*moving
+    for(let i=0;i<2;i++)if(!shoes[i].swinging){
+      const shoe=stands[i],dx=shoe.x-sides[i]*.092-shift
+      const reach=(leg*.999)**2-dx*dx-shoe.z*shoe.z
+      if(reach>0)hipY=Math.max(low,Math.min(hipY,shoe.y+Math.sqrt(reach)))
+    }
+  }
   if(watching){
     // Leave the ankles where they landed. Rise just short of locking
     // both knees, with the pelvis over the middle of the stance.
@@ -285,7 +295,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const window=rider&&still&&actor.windowSide?lerp(around,-actor.windowSide*((quiet?.8:.74)+.12*glance),outside):around
   // A look is a direction in the street. Counter the lean of the
   // shoulders so that even a stooping passenger can see down the road.
-  const levelLook=actor.driving||fit&&rest&&!bow
+  const levelLook=actor.driving||(fit||look.legs!==undefined)&&rest&&!bow
   const steady=levelLook?.018+.032*Math.cos(time+beat)+.28*chin-lean-.13*air.wet-.04*air.cold:free
   let nod=gaze?gaze[1]-(levelLook?lean:0):cycling?.32:texting?lerp(steady,(look.hat==='cap'?-.33:-.5)+.022*sway+2*phoneLift,calm):steady,turn=gaze?gaze[0]:texting?lerp(around,-.1*readingSide,calm):window
   let answering=actor.mate?talks:0
