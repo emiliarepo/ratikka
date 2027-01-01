@@ -500,6 +500,9 @@ FILMS += [reel(f'6b-{n}', f'Blizzard from the cab, {n} min past two', RIDES['bli
 # After the dawn at the stop another place, not the same people again: the whole walk along the avenue as a draft, to pick its best four oom-pahs.
 FILMS += [reel('5a-long', 'The avenue in gold, the whole way', RIDES['row-october'], 2, 14, hz=15)]
 
+# 6c from seven metres further on, past the road sign that shows it its grey back.
+FILMS += [reel('6c-2', 'A tram through the storm, past the sign', glide('12-1', 1370, 10, 14, 'overcast', 'winter', 8, [(0, (1421, 8.4, 1.7), (1389, 0, 1.2), 46), (4.6, (1421, 8.4, 1.7), (1417, .8, 1.2), 56), (8, (1421, 8.4, 1.7), (1443, .5, 1.2), 56)], blizzard=340), .3, 7, hz=15)]
+
 
 def final(name, start, beats, **more):
     """The film of a picked still at full size: from the second `start` of its ride, for so many oom-pahs."""
