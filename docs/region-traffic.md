@@ -73,9 +73,12 @@ device. Ship this client together with the city containing the access rules and 
   get at least one per 100 m before the lane caps of 300 and 560 departures per hour. These
   are tuning values for visual density. Local demand follows the tram streets' day curve,
   with a floor of one sixth at night and full strength from a 5% share of weekday traffic. Counted roads follow the full hourly profile.
-  When choosing a turn, drivers count half a class estimate in each direction, even on
-  a one-way street. For the departure rate, named street totals on separated
-  carriageways are divided equally before distributing demand over lanes. On a
+  A one-way main street with at least two lanes takes the full class estimate
+  unless a return carriageway runs within 35 m of its midpoint. That span
+  allows for tram tracks and platforms. The estimate follows the only way in
+  back to the last choice of approaches with the same lane capacity.
+  Divided roads keep half the total on each carriageway. Named road counts
+  and single-lane estimates are unchanged. On a
   counted arterial the peak caps are 700 departures per hour for a single
   lane or 1,000 per lane on a wider carriageway. An undivided arterial with one lane
   each way that continues into another arterial allows one departure every 2.5 seconds
@@ -442,7 +445,11 @@ the tram heading. It sampled roofs every four metres. It included queues, side
 streets and vehicles about to disappear around the bend. The expected number
 came from lane length, departure rate and assumed speed. The 9,000 vehicles
 a day here are a road class estimate. Helsinki has no hourly counter on this block
-in the [weekday series](sources.md). In a short line 9 replay from the central
+in the [weekday series](sources.md). [HSY’s air quality report](https://julkaisu.hsy.fi/material/sites/rekisteri/syt/2024/ilmanlaadun-vuosiraportti/1g02vmyys/Liiteosio_2023.pdf#page=41)
+gives 10,400 vehicles a day at Kaisaniemenkatu 3. Treating its two lanes as
+one side of a divided road left only 4,500 before the hourly adjustments.
+
+In a short line 9 replay before the correction from the central
 station, the 19 samples from 120 to 25 m before the stop averaged 2.4 vehicles
 in the cone. Of 45 vehicle observations, 31 were at least 100 m away and none
 was closer than 64 m. From the stop to 150 m beyond it the mean rose to 5.1,
@@ -459,7 +466,9 @@ both directions carry cars. A07 recorded 124 and 161 motor vehicles in the same
 quarter, including 12 and 13 buses. The totals exclude trams and motorcycles.
 There is no separate taxi column. On [Hämeentie](https://www.wsp.com/fi-fi/projects/hameentie-ennen-jalkeen-2)
 between Hakaniemi and Sörnäinen buses, taxis and local access share the street.
-Private cars cannot drive through.
+Private cars cannot drive through. [Helsinki’s 2023 survey](https://www.hel.fi/static/liitteet/kaupunkiymparisto/julkaisut/aineistot/aineistoja-01-24.pdf#page=18)
+estimated 5,100 to 7,450 vehicles per day in both directions together,
+including 2,300 to 2,400 buses. These totals cannot set private car demand.
 
 The 16:30 rides in `qa/wait_circles.mts` count moving passenger cars once a
 second before arrival. The CAB line gives the median and the number of seconds

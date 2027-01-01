@@ -146,6 +146,7 @@ export class Flow{
   private readonly balanced=new Set<number>()   // junctions whose turns add up to the counts
   private origins=new Map<number,number[]>()
   private cells=new Map<number,number[]>()
+  private readonly demand:Float32Array
   private fresh=new Map<number,number>()   // roads laid before all of their ground had loaded, and how much had
   private refit=new Set<number>()   // lanes that must empty before moving across tracks
   private laid:{e:number;d:number}[]=[]     // those with more of it now, nearest last
@@ -209,6 +210,49 @@ export class Flow{
         else this.cells.set(k,[e])
       }
     }
+    // A class estimate covers one lane each way. If both lanes go
+    // the same way, only a divided road has another half to supply.
+    this.demand=net.daily.map(n=>n/2)
+    const twoLanes=(e:number)=>net.rank[e]===4&&net.daily[e]===estimatedDaily[3]&&net.forward[e]>=2&&!net.back[e]&&
+      (net.open[e]&pass(false))&&!(net.flags[e]&RING)
+    const full:number[]=[]
+    for(let e=0;e<net.from.length;e++)if(twoLanes(e)&&!this.hasReturn(e))full.push(e)
+    // Keep the same flow back to the last choice of streets. A bus-only
+    // side road cannot supply the missing cars.
+    for(const e of full){
+      if(this.demand[e]===net.daily[e])continue
+      this.demand[e]=net.daily[e]
+      const node=net.from[e]
+      let only=-1
+      for(let j=net.at[node];j<net.at[node+1];j++){
+        const f=net.meet[j]
+        if(f===e||!(net.open[f]&pass(net.from[f]===node)))continue
+        if(only>=0){only=-1;break}
+        only=f
+      }
+      if(only>=0&&twoLanes(only))full.push(only)
+    }
+  }
+  private hasReturn(e:number){
+    const {points:p,first,rank,back,flags,open,length}=this.net
+    let left=length[e]/2
+    for(let i=2*first[e];i<2*first[e+1]-2;i+=2){
+      const dx=p[i+2]-p[i],dz=p[i+3]-p[i+1],d=Math.hypot(dx,dz)
+      if(!d||left>d){left-=d;continue}
+      const x=p[i]+dx*left/d,z=p[i+1]+dz*left/d
+      // Two carriageways can have tracks and a platform between them.
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const f of this.cells.get(this.cell(x+200*a,z+200*b))??[]){
+        if(f===e||rank[f]!==rank[e]||back[f]||flags[f]!==flags[e]||!(open[f]&pass(false)))continue
+        for(let j=2*first[f];j<2*first[f+1]-2;j+=2){
+          const u=p[j+2]-p[j],v=p[j+3]-p[j+1],size=u*u+v*v
+          if(u*dx+v*dz>=-.8*d*Math.sqrt(size))continue
+          const t=Math.max(0,Math.min(1,((x-p[j])*u+(z-p[j+1])*v)/size))
+          if(Math.hypot(x-p[j]-u*t,z-p[j+1]-v*t)<35)return true
+        }
+      }
+      break
+    }
+    return false
   }
   private cell(x:number,z:number){return Math.floor(x/200)+4096+16384*(Math.floor(z/200)+4096)}
   private growCars(n:number){
@@ -340,9 +384,8 @@ export class Flow{
         const straight=Math.abs(angle)<.5?through?6:2.4:1
         // A street for buses alone is there for their routes.
         const own=bus&&!(this.rights[f]&pass(b))?20:1
-        // Class estimates cover both directions even on a one-way street, as in slots().
         const split=net.back[f]||net.daily[f]===estimatedDaily[net.rank[f]-1]
-        result.push({f,back:b,angle,weight:net.daily[f]/(split?2:1)*straight*own})
+        result.push({f,back:b,angle,weight:(split?this.demand[f]:net.daily[f])*straight*own})
       }
     }
     result.sort((a,b)=>b.angle-a.angle)     // rightmost first
@@ -357,7 +400,6 @@ export class Flow{
   }
   // The habits of drivers alone would leave a street that turns off a busier one almost empty. Scale
   // the turns of a junction by turns until every street gives and gets the share its count asks for.
-  // As in slots(), half of the count goes each way, on a one-way street too.
   private balance(node:number){
     const {net}=this,rows:{give:number;exits:Exit[]}[]=[]
     if(this.balanced.has(node))return
@@ -369,11 +411,11 @@ export class Flow{
       for(const back of [false,true]){
         if((back?net.from[e]:net.to[e])!==node||!(net.open[e]&pass(back,false)))continue
         const exits=this.exits(e,back)
-        if(exits.length)rows.push({give:net.daily[e],exits})
+        if(exits.length)rows.push({give:this.demand[e],exits})
       }
     }
     const get=new Map<number,{want:number;sum:number}>()
-    for(const {exits} of rows)for(const x of exits)get.set(x.f*2+(x.back?1:0),{want:net.daily[x.f],sum:0})
+    for(const {exits} of rows)for(const x of exits)get.set(x.f*2+(x.back?1:0),{want:this.demand[x.f],sum:0})
     for(let n=0;n<12;n++){
       for(const g of get.values())g.sum=0
       for(const {give,exits} of rows){
@@ -668,7 +710,7 @@ export class Flow{
     const single=this.arterial(e)&&net.forward[e]===1&&net.back[e]===1&&
       this.exits(e,!!(lane&4)).some(x=>Math.abs(x.angle)<.5&&this.arterial(x.f))
     const most=net.rank[e]===5?1650:this.arterial(e)?single?1440:lanes>1?1000:700:net.rank[e]>2?560:300
-    const busy=net.daily[e]*(net.back[e]?1:.5)*this.strength/lanes
+    const busy=(net.back[e]?net.daily[e]:this.demand[e])*this.strength/lanes
     // Only replace the map's default estimates on car lanes beside the tracks.
     // Measured roads, bus lanes and shared rails keep their own demand.
     const l=this.links,i=l.first[link],clock=this.now*tick,rank=net.rank[e]
