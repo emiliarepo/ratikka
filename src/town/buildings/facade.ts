@@ -1526,7 +1526,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const at=vec2(uv.x.sub(.5).sub(halfW).sub(.09),y.sub(level).add(.11)),reach=max(dd,vec2(.022,.034)).toVar(),off=at.div(reach).toVar()
             glow.addAssign(vec3(1.5,1.08,.62).mul(burns).mul(exp(dot(off,off).mul(-1.2))).mul(max(.3,float(.022*.034).div(reach.x.mul(reach.y)))))
           })
-          If(rain.greaterThan(.01),()=>{
+          // On Ultra the film on the wall mirrors what really stands before it. This glow of the sky on top made brown stone blue-grey in the rain.
+          if(initialLevel.passes!==3)If(rain.greaterThan(.01),()=>{
             const damp=pow(one.sub(clamp(dot(n,v),0,1)),4).mul(.18).add(.03)
             glow.addAssign(mix(skyMid,skyTop,.3).mul(damp.mul(rain).mul(one.sub(aperture)).mul(one.sub(snow)).mul(.42)))
           })
