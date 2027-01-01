@@ -150,6 +150,7 @@ export class Flow{
   private refit=new Set<number>()   // lanes that must empty before moving across tracks
   private laid:{e:number;d:number}[]=[]     // those with more of it now, nearest last
   private survey:Survey=new Map()
+  private readonly stuck=new Set<string>()   // blocks of 250 m where a queue stands on the tracks
   private waiting=new Map<number,number[]>()   // numbers of the cars that should have driven in by now, by lane
   private jam=new Map<number,number>()   // how much each direction of a road leads into a queue, 0 to 1
   private ways:{link:number;rate:number;share:number}[]=[]   // lanes that cars from beyond come in by
@@ -873,12 +874,13 @@ export class Flow{
     const {rate,part}=this.slots(link),share=(total&&!inbound?missing/total:1)*part*(1-(this.jam.get(key)??0))
     if(share)this.ways.push({link,rate,share})
   }
-  private block(link:number){
+  private block(link:number,i=0,j=0){
     const l=this.links,p=l.first[link]
-    return Math.floor(l.x[p]/250)+','+Math.floor(l.z[p]/250)
+    return `${Math.floor(l.x[p]/250)+i},${Math.floor(l.z[p]/250)+j}`
   }
   private countMissing(){
-    const held=new Map<number,{room:number;load:number;block:string}>(),stuck=new Set<string>()
+    const held=new Map<number,{room:number;load:number;block:string}>()
+    this.stuck.clear()
     for(const {link,room,block} of this.mains){
       const load=this.load(link),lane=this.owner[link],key=(lane>>3)*2+(lane&4?1:0),all=held.get(key)
       if(all){all.room+=room;all.load+=load}
@@ -887,12 +889,12 @@ export class Flow{
     // No more cars towards a queue that stands on the tracks, where a tram may come up behind it.
     for(let i=0;i<this.high;i++){
       const k=this.cars.link[i]
-      if(k>=0&&this.wait[i]>8&&(this.urgent(i)||this.shares(i)))stuck.add(this.block(k))
+      if(k>=0&&this.wait[i]>8&&(this.urgent(i)||this.shares(i)))this.stuck.add(this.block(k))
     }
     // More drivers turn into a main street that is short of cars, and fewer into one that has too many.
     this.pull.clear()
     for(const [key,{room,load,block}] of held)
-      this.pull.set(key,stuck.has(block)?.3:Math.max(.3,Math.min(3,(room+.5)/(load+.5))))
+      this.pull.set(key,this.stuck.has(block)?.3:Math.max(.3,Math.min(3,(room+.5)/(load+.5))))
   }
   // A street with a queue is as full as it should get. Whoever waits in it counts twice.
   private load(link:number){
@@ -930,12 +932,17 @@ export class Flow{
     const at=l.first[link],s=Math.min(9,l.length[link]*.3),v=Math.min(net.speed[e]*.85,l.v[at])
     // A street that holds what its count asks for has a queue, and no more join it.
     if(this.main(e)&&this.load(link)>=Math.max(1,q*this.slots(link).part*l.length[link]/this.flowing(e)))return
-    if(!this.clear(link,s,v)||this.busyEntry(link)||!this.entersUnseen(link))return
+    if(this.nearStuck(link)||!this.clear(link,s,v)||this.busyEntry(link)||!this.entersUnseen(link))return
     const i=this.put(link,s,v,lane,due[0])?this.tail[link]:-1
     if(i<0)return
     due.shift()
     // Nobody sets out along a track whose end is full.
     if(this.shares(i)&&!this.runs(i,link,0))this.remove(i)
+  }
+  // Nobody sets out close to a queue that stands on the tracks, where a tram may come up behind it.
+  private nearStuck(link:number){
+    if(this.stuck.size)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(this.stuck.has(this.block(link,i,j)))return true
+    return false
   }
   // The side streets of a far main street are not loaded, and houses hide their corners from the player.
   private entersUnseen(link:number){
@@ -1401,7 +1408,7 @@ export class Flow{
           // A queue whose first driver needs this lane cannot drain
           // while we wait here. Test the full crossing via another exit.
           const last=this.tail[b]
-          if(via<0&&last>=0&&turns.length&&this.trapped(i,last)){
+          if(via<0&&last>=0&&turns.length&&(this.inTheWay(i)||this.trapped(i,last))){
             for(const turn of turns)for(const exit of this.turns[this.source[turn]]){
               const next=this.goal[exit]
               if(next===a||turns.some(w=>this.goal[w]===next)||!this.allows(exit,this.make[i])||this.dead(this.owner[next]))continue
@@ -1636,6 +1643,8 @@ export class Flow{
   private asks({i,at}:{i:number;at:number}){
     return this.cars.link[i]>=0&&(at>=this.now-1||at>=this.now-60&&this.urgent(i)&&this.cars.v[i]<.05)
   }
+  // Whoever has kept a tram waiting for a moment, or soon will, takes whichever exit is free.
+  private inTheWay(i:number){return this.wait[i]>6&&this.urgent(i)}
   private urgent(i:number){return this.pressed.has(i)||this.heads.has(i)}
   // Whoever has a tram close behind goes first, then whoever has waited longest.
   private sooner(i:number,j:number){
@@ -1755,7 +1764,8 @@ export class Flow{
     }
     // A short link between two junctions is no place to wait. Enter it only
     // with room beyond it too, or its queue would close the junction behind.
-    if(l.length[b]<short&&this.wait[i]<40){
+    // For those in front of a tram, crosses() looks for any way past the tracks there.
+    if(l.length[b]<short&&this.wait[i]<(this.zones[b].length&&this.inTheWay(i)?0:40)){
       const u=this.following(i,b),far=u<0?-1:this.goal[u]
       let end=far<0||far===c.link[i]?-1:this.tail[far],need=2*c.half[i]+3.5
       // Whoever still rolls towards a queue there will stand behind it in a moment.

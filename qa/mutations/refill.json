@@ -150,5 +150,13 @@
     "to": "",
     "check": "tests/kerb.test.mjs",
     "fails": "a van flashes by a shop in working hours only, one to a stretch of street, and keeps its looks"
+  },
+  {
+    "name": "cars join a street close to a queue on the tracks",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.nearStuck(link) || ",
+    "to": "",
+    "check": "tests/kerb.test.mjs",
+    "fails": "a driver who finds the way in taken waits for the next gap, and gives up after a while"
   }
 ]
