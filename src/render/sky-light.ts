@@ -44,7 +44,8 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     if(around){
       // A dull surface mirrors a wide part of what stands before it. In a street that is houses and paving, not the open sky.
       // On High only a clear sky is bright and blue enough to need it. Below a white one, wet sills and ledges shone like snow, as if they stood in a field.
-      const share=smoothstep(.12,.42,rough).mul(around.share).mul(initialLevel.passes===3?max(u.clearDay,u.lid):u.clearDay).toVar()
+      // By night no sky is, and nobody need ask the grid for each wet stone in the rain.
+      const share=smoothstep(.12,.42,rough).mul(around.share).mul(initialLevel.passes===3?max(u.clearDay,u.lid.mul(u.night.oneMinus())):u.clearDay).toVar()
       If(share.greaterThan(0),()=>{
         const seen=around.at(positionWorld,way)
         colour.assign(mix(colour,colour.mul(seen.w.oneMinus()).add(seen.rgb.div(Math.PI)),share))

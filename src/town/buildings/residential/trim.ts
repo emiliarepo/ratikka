@@ -7,7 +7,7 @@ import {BAND,coursed,type FacadeSpec} from './districts.js'
 import {localSurface,type Tile} from '../../ground/spatial.js'
 import {moulded,quarry,type Fitter} from './units.js'
 import {ageOf} from './sashes.js'
-import {streetFloor} from './street-floor.js'
+import {blocky,marginOf,streetFloor,type Ground} from './street-floor.js'
 
 // Edges where a wall ends under a roof. Where a lower roof meets a taller
 // wall, that wall carries on above the edge and gets no coping.
@@ -73,14 +73,16 @@ function shopSides(wall:PaintedWall,rows:readonly StreetRow[],beside=.06){
 
 /** The granite foot of a house, up to `high` metres above the pavement. A course under a coping runs along the whole wall below the lowest
  * sills, and where they are low another one fills the piers between the windows. On a slope it climbs in steps. `shops` reach to their frames. */
-function stoneFoot({fit}:Fitter,tile:Tile,b:Residence,walls:readonly PaintedWall[],wall:PaintedWall,shops:readonly Opening[],high:number,part:'rock'|'slab',paint:Color){
+function stoneFoot({fit}:Pick<Fitter,'fit'>,ground:Ground,b:Residence,walls:readonly PaintedWall[],wall:PaintedWall,shops:readonly Opening[],high:number,part:'rock'|'slab',paint:Color,blocks:boolean){
   const {dx,dz}=wall,look={reach:40,trim:paint},coping={...look,deep:1.7},spot=(u:number,y:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,dx,dz] as const}
-  const pavement=(u:number)=>{const [x,,z]=spot(u,b.base);return localSurface(tile,x-dz*.25,z+dx*.25).y}
+  const pavement=(u:number)=>{const [x,,z]=spot(u,b.base);return ground(x-dz*.25,z+dx*.25)}
   const doors:Opening[]=[],windows:Opening[]=[]
   let below=high
   for(const o of wall.openings){
     const sill=o.bottom-.13-pavement((o.left+o.right)/2)
-    if(o.door||o.cellar||sill<.14)doors.push({...o,left:o.left-.2,right:o.right+.2})
+    // Below blocks it ends where they do.
+    const beside=blocks&&!o.cellar?marginOf(b,o)-.05:.2
+    if(o.door||o.cellar||sill<.14)doors.push({...o,left:o.left-beside,right:o.right+beside})
     else{
       windows.push({...o,left:o.left-.13,right:o.right+.13})
       below=Math.min(below,sill)
@@ -129,14 +131,16 @@ function stoneFoot({fit}:Fitter,tile:Tile,b:Residence,walls:readonly PaintedWall
     }
     close()
   }
-  const second=high-below>.18
+  // Where the wall itself is of blocks they go on down between the windows. A foot of its own there looks like a box that hangs on the wall.
+  const second=high-below>.18&&!blocks
   if(below>.14)course(0,below,[...doors,...shops],!second)
   if(second)course(below,high,[...doors,...shops,...windows],true)
+  return second?high:below>.14?below:0
 }
 
 // District plinths, courses and corner strips. They follow the floors and
 // bays that the shell paints, so none of them crosses a window or a door.
-export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,tile:Tile,near:boolean,batch:Instance[],spec:FacadeSpec,fronts?:unknown,fitter?:Fitter,flat=batch){
+export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,tile:Tile,near:boolean,batch:Instance[],spec:FacadeSpec,fronts?:unknown,fitter?:Fitter,flat=batch,groundAt?:(x:number,z:number)=>number|undefined){
   if(b.landmark||b.top-b.base<6)return
   const cx=tile.x+96,cz=tile.z+96,{profile}=spec
   const {planes,edges}=layout(b)
@@ -228,7 +232,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     }
     const kit=near&&wall.upright?fitter:undefined
     if(kit&&age&&profile.plinth.enabled){
-      if(wall.bottom<b.base+.2)stoneFoot(kit,tile,b,painted.walls,wall,frames,profile.plinth.height,age==='modern'||age==='functional'?'slab':'rock',age==='modern'?new Color(spec.plinthColor):quarry(b.seed%251))
+      // streetFloor lays its stones.
     }else if(profile.plinth.enabled&&wall.bottom<b.base+.2){
       // Stop under the shop windows and leave gaps for the doors.
       const sills=wall.openings.map(o=>o.bottom-b.base).filter(y=>y>.25)
@@ -268,7 +272,13 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
         kit.fit('vent',[x,y,z,wall.dx,wall.dz],[1,1],{reach:14,out:.075})
     }
 
-    if(kit&&levels>=2&&profile.plinth.enabled)streetFloor(kit,{tile,b,walls:painted.walls,wall,storey,course,foot:age?profile.plinth.height:0,paint:painted.paint,shops:frames,bare})
+    if(kit&&(age||levels>=2)&&profile.plinth.enabled){
+      const ground:Ground=(x,z)=>groundAt?.(x,z)??localSurface(tile,x,z).y
+      const foot=age&&wall.bottom<b.base+.2?(own:Pick<Fitter,'fit'>)=>stoneFoot(own,ground,b,painted.walls,wall,frames,profile.plinth.height,age==='modern'||age==='functional'?'slab':'rock',age==='modern'?new Color(spec.plinthColor):quarry(b.seed%251),blocky(b)):()=>0
+      // A front that stands on the next tile waits for it.
+      const ready=()=>!groundAt||[wall.lo,(wall.lo+wall.hi)/2,wall.hi].every(u=>{const {x,z}=wall.at(u,b.base);return groundAt(x-wall.dz*.25,z+wall.dx*.25)!==undefined})
+      streetFloor(kit,{ground,ready,b,walls:painted.walls,wall,storey,course,foot,paint:painted.paint,shops:frames,bare,small:levels<2})
+    }
     if(!near||levels<2||wall.spans<3||wall.pitch<2.2||wall.pitch>4.5||!wall.upright)continue
     const low=(fitter?course+.165:b.base+storey+.12),high=b.base+storey*levels-.18
     const post=(u:number,half:number,out:number,depth:number,color:number,from=low)=>{
