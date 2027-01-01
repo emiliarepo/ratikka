@@ -15,7 +15,7 @@ export const groundPalette:readonly number[]=[
 const WORN:Readonly<Record<number,readonly number[]>>={
   // Mown grass gives back a tenth of the light. The swatches are more than twice as bright, which made lawns glow in the sun.
   0:[.5,.47,.5],1:[.5,.47,.5],2:[.55,.52,.55],3:[.55,.52,.55],14:[.6,.58,.58],
-  6:[.52,.485,.425],10:[.51,.475,.425],11:[.28,.25,.235],13:[.25,.2,.16],16:[.62,.59,.54],17:[.34,.31,.285],19:[.6,.57,.51],22:[.42,.335,.285],23:[.88,.855,.82],25:[.54,.5,.44]
+  6:[.52,.485,.425],10:[.51,.475,.425],11:[.392,.35,.329],13:[.35,.28,.224],16:[.62,.59,.54],17:[.476,.434,.399],19:[.6,.57,.51],22:[.588,.469,.399],23:[.88,.855,.82],25:[.54,.5,.44]
 }
 /** The same colours as light. Ask once the step of the graphics is known. */
 export const groundColours=():readonly (readonly number[])[]=>
