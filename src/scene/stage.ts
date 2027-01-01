@@ -164,6 +164,7 @@ import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
 import {allRoads} from '../life/traffic/flow/roads.js'
 import {decorate} from '../town/buildings/decoration.js'
 import type {RideSurface} from './metro-world.js'
+import {hallOver} from '../stations/parts/platforms/hall-over.js'
 import {createTrack} from '../town/track/index.js'
 import {deferAdverts} from '../town/adverts/sheet.js'
 import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTraffic,decodeTrafficOffThread,roads} from './scene-data.js'
@@ -1641,7 +1642,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     else if(onBoard==='sealed'||onBoard==='hidden'){below=1;rested=true}
     ctx.below=below
     // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
-    const inHall=roofed(camera.position),near=inHall?1:metroEye&&metroNetwork?metroNetwork.platform:0
+    const inHall=roofed(camera.position),near=inHall||ctx.night>.01&&hallOver(camera.position)?1:metroEye&&metroNetwork?metroNetwork.platform:0
     const cut=settled.distanceTo(camera.position)>40
     platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)

@@ -170,3 +170,22 @@ test('the lamps of Kamppi light its platform, and only for an eye below the stre
   }finally{halls.dispose()}
   assert.equal(litRoots().size,0)
 })
+
+test('an eye in a painted ticket hall is in a hall, and one on its roof or before its door is not',async()=>{
+  const {Batch}=await import('../web/stations/parts/platforms/frame.js'),{hallOver}=await import('../web/stations/parts/platforms/hall-over.js')
+  const hall=new Group(),batch=new Batch(p=>p)
+  batch.quad([-5,3,-5],[5,3,-5],[5,3,5],[-5,3,5],0xffffff)
+  const free=batch.finish(hall)
+  hall.updateMatrixWorld(true)
+  assert.equal(hallOver({x:1,y:1.6,z:1}),true)
+  assert.equal(hallOver({x:1,y:4.6,z:1}),false)
+  assert.equal(hallOver({x:7,y:1.6,z:1}),false)
+  assert.equal(hallOver({x:1,y:-9,z:1}),false)
+  assert.equal(hallOver({x:1,y:1.6,z:1}),true)
+  hall.visible=false
+  assert.equal(hallOver({x:3,y:1.6,z:1}),false)
+  hall.visible=true
+  assert.equal(hallOver({x:1,y:1.6,z:1}),true)
+  free()
+  assert.equal(hallOver({x:1,y:1.6,z:1}),false)
+})

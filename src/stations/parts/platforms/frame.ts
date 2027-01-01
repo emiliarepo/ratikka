@@ -1,4 +1,5 @@
 import {projection,type Projection} from './projection.js'
+import {paintedHall} from './hall-over.js'
 import {initialLevel} from '../../../render/levels.js'
 import {dress} from '../../../render/dress.js'
 import {withOwnLight} from '../../../render/gpu/marks.js'
@@ -286,8 +287,9 @@ export class Batch {
     mesh.receiveShadow=street
     mesh.visible=count>0
     group.add(mesh)
+    const forget=material instanceof MeshBasicMaterial&&opacity===1&&ownLight?paintedHall(mesh):undefined
     yield
-    return ()=>{geometry.dispose();material.dispose()}
+    return ()=>{forget?.();geometry.dispose();material.dispose()}
   }
 }
 
