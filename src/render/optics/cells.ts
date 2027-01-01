@@ -12,6 +12,7 @@ import {createRays} from './rays.js'
 import {eyeInRoom,roomLights,roomShare} from './rooms.js'
 import type {Space} from './space.js'
 import {planted} from '../rainlight/met.js'
+import {LONGEST,walked} from '../rainlight/walked.js'
 import type {OpticsUniforms} from './steps.js'
 
 type F=Node<'float'>
@@ -390,14 +391,16 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
     rooms.update(place,deep)
     const {near,inside}=rooms.nearness(place)
     housed*=near
+    // Houses come while the light still waits for its maps. Left behind by a jump, the tree stood whole at the old place, and trams here mirrored only sky.
+    if(by||housed)rays.follow(place,deep)
     const rounds=gathering.picture(place,by>0||housed>0,rays.state.houses>0&&!rays.state.bare)
     const known=Math.min(1,Math.max(0,turn.value-30)/60)
     share.value=by*known
     roomShare.value=housed*known
     eyeInRoom.value=roomShare.value*inside
     planted.value=by&&rays.state.houses&&!rays.state.bare?1:0
+    walked.whole.value=Math.min(LONGEST,Math.max(1,rays.state.whole))
     if(!by&&!housed||bounce.waiting())return
-    rays.follow(place,deep)
     eye.value.copy(place)
     walled.value=rays.state.walled?1:0
     if(!rays.state.houses)return

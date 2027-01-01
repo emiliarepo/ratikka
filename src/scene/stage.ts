@@ -1712,9 +1712,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const melted=frosty.step(elapsed,ctx)
     if(melted!==undefined)ctx.wet=Math.max(wetness(ctx),melted)
     if(midnight.clear&&!menu)ctx.turning=clearSky(ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},midnight.clear)
-    // The shutter can take this very frame, before the next turn of a mirror or the distant sun.
-    if(previous&&!ctx.year&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||
-       !lapse&&Math.abs(ctx.hour-previous.hour)>(preview?0:.08)))display.kept?.again()
     // The menu has the plain look of each weather, as its still pictures do.
     ctx.front=menu||game.work||preview?undefined:passing.front
     if(!menu&&!game.work){
@@ -1733,6 +1730,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!game.walking){const {car}=own;fleet.player.pose(car.s,car,ctx,undefined,settings.reduced&&INSIDE.includes(game.view)?'still':'moving')}
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
     if(!menu){act.play?.(step,ctx);act.also?.(step,ctx)}
+    // Only now is the hour that of the picture. Compared before `act` had set its own, it jumped in every picture of a film, and none of them had traced light.
+    // The shutter can take this very frame, before the next turn of a mirror or the distant sun.
+    if(previous&&!ctx.year&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||
+       !lapse&&Math.abs(ctx.hour-previous.hour)>(preview?0:.08)))display.kept?.again()
     if(!portalGated)updatePortals()
     const silent=menu||game.paused||settings.muted||lens.free||lens.bird
     if(!shared&&metroNetwork?.surface){
