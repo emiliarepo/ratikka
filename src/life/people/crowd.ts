@@ -1,3 +1,4 @@
+import {standsIn} from '../../render/bodies.js'
 import {initialLevel} from '../../render/levels.js'
 import {onPhone} from './aboard.js'
 import {errands,purchase} from './errands.js'
@@ -75,6 +76,14 @@ const ground=new Matrix4(),frame=new Matrix4()
 const standing=({x,y,z,yaw}:StreetPerson)=>transform(null,x,y,z,0,yaw,0,1,1,1,ground)
 /** A pram follows the slope, and it can stand beside its owner. */
 const pushed=(p:StreetPerson)=>standing(p).multiply(pramFrame(p,frame))
+
+// Pair neighbouring seat numbers, not visible riders. Taking a seat or
+// looking away must never change what somebody else is carrying.
+export function passengerBag(id:number,look:Look):Look['bag']{
+  if((seed((id+1)>>1)^id)&1)return 'none'
+  if(look.age<17)return 'school'
+  return look.bag==='none'?(['backpack','tote','crossbody'] as const)[seed(id+8)%3]:look.bag
+}
 
 /** Pre-cached keys for ordinary pedestrians without special flags, avoiding per-person string concatenation. */
 const plainKeys=new Map<string,readonly [string,string,string,string]>()
@@ -194,6 +203,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     slot.page.write(slot.at,row,form)
     return slot
   }
+  standsIn(group,close=>skins.shapes(close))
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null,unseen=false){
     if(person.cityBike==='saddle'){
       const base=standing(person).multiply(frame.makeRotationZ(-(person.bank??0)))
@@ -208,8 +218,9 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling&&!person.driving
-    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
-    const cup=sitting&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
+    const reading=person.routine==='book'
+    const appearance=(reading?'book ':person.routine==='suitcase'?'case ':person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
+    const cup=sitting&&!reading&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
       !person.reads&&!person.drowsy&&!person.hands&&!person.aid&&!person.grip&&!person.driving&&!person.towel&&
       (seed(id+533)>>>11)%9===0
     const key=!sitting||person.windowSide===undefined?appearance:(cup?'coffee ':'carriage ')+appearance
@@ -269,6 +280,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     const proportions=initialLevel.deep&&!smallCrowd()&&!person.sunbath&&!person.aid
     const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{proportions,driving:person.driving,rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
+    if(person.routine==='book'||person.routine==='suitcase')look.bag='none'
     if(person.routine==='shopping'){
       const item=purchase(id)
       look.bag=item===0?'backpack':item===1?'tote':'none'
@@ -291,7 +303,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
     const detailed=quality==='portrait'&&initialLevel.deep&&!person.sunbath&&!wears&&!person.singing
-    if(detailed&&key.startsWith('coffee ')&&look.age>=18&&look.bag==='none')look.cup=true
+    if(detailed&&pose==='sit'&&person.windowSide!==undefined&&!suited&&!towel&&!person.aid&&!person.driving){
+      if(key.startsWith('coffee ')&&look.age>=18&&look.bag==='none')look.cup=true
+      else if(!person.routine)look.bag=passengerBag(id,look)
+    }
     const make=(level:Detail)=>{
       const close=level===2&&detailed?sculpt:undefined
       return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))
