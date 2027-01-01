@@ -16,9 +16,11 @@ interface Lie {
  * no stones at all. The crown between the wheels and a patch that stands out shed their water. */
 export function closedFilm({polish,speck,patina,scatter,sunk,smooth,tar,iron,gutter}:Lie):F{
   // The map has a tenth of the full wear in a back street and all of it on a main road. A dent of a millimetre fills as well as a deep one.
-  const wheels=smoothstep(.02,.24,polish.mul(speck.mul(.5).add(patina.mul(.9)).add(.3))).mul(.94)
+  // No path is worn evenly along its way. With one film all along, those of a straight street lay as rays from its far end.
+  const uneven=patina.mul(.6).add(scatter.mul(.4))
+  const wheels=smoothstep(.02,.24,polish.mul(speck.mul(.5).add(patina.mul(.9)).add(.3))).mul(.94).mul(mix(.35,1,smoothstep(.3,.62,uneven)))
   // No road is even. Its broad hollows hold a thin film between the wheels too, and that is what one sees of it from far off.
-  const broad=smoothstep(.47,.66,patina.mul(.6).add(scatter.mul(.4))).mul(.5)
+  const broad=smoothstep(.47,.66,uneven).mul(.5)
   const lies=max(max(max(wheels,broad),smoothstep(.0004,.006,sunk).mul(.88)),max(smooth.mul(.5),smoothstep(.35,.95,gutter).mul(.92)))
   return min(1,max(lies.mul(smoothstep(-.0035,-.0005,sunk).mul(.6).add(.4)),max(tar,iron.mul(.8))))
 }

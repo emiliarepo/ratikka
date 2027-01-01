@@ -35,6 +35,11 @@ const BOXES=10,AROUND=28
 const SWAY=1.5,OLD=90,PACE=1.6
 /** A place in the shadow keeps this share, as light finds its way around everything. */
 const LEFT=.06
+/** From where to where the water on a road takes the shadows from somebody who rides, and how fast they go and come back. */
+const WET=[.3,.7] as const,TURN=1.2
+/** How much of the shadows somebody sees: `film` is the water on the road. Through the windows of a tram a wet street is only what it mirrors, and nobody
+ * misses them there. On foot they lie right before the eye. */
+export const shadesSeen=(film:number,aboard:boolean)=>aboard?1-T.MathUtils.smoothstep(film,...WET):1
 
 export interface Slot {x:number;y:number;z:number;taken:boolean}
 /** Gives the nearest lamps a slot each. A lamp keeps its slot, and how much of its shadow shows falls to nothing before the next nearest takes over. */
@@ -187,12 +192,16 @@ export function createLampShade(display:Display,space:Space,sky:SkyUniforms,u:Op
     slot.drawn=true
     slot.ready=casters.complete(slot.map)
   }
-  let shown=false,drawn=false
+  let shown=false,drawn=false,worth=1
   return {
     slots,
     /** Choose the lamps, and draw the map of one of them if it lacks one. */
-    update(p:T.Vector3,posts:readonly Post[],seconds:number,ctx:Pick<CinemaFrame,'cars'|'tram'|'road'|'people'>,on:boolean){
-      const given=on?share(posts.filter(([x,y,z])=>!indoors(x,y,z)),p,slots):[],cut=last.distanceTo(p)>40
+    update(p:T.Vector3,posts:readonly Post[],seconds:number,ctx:Pick<CinemaFrame,'cars'|'tram'|'road'|'people'|'cabin'>,on:boolean){
+      const wanted=shadesSeen(lamps.film.value,!!ctx.cabin&&!ctx.cabin.outside)
+      // The clock stands for a photo, and there the shadows come in by the pictures.
+      const step=seconds||1/60
+      worth+=T.MathUtils.clamp(wanted-worth,-step*TURN,step*TURN)
+      const given=on&&worth>0?share(posts.filter(([x,y,z])=>!indoors(x,y,z)),p,slots):[],cut=last.distanceTo(p)>40
       last.copy(p)
       shown=given.length>0
       if(!shown){
@@ -207,8 +216,8 @@ export function createLampShade(display:Display,space:Space,sky:SkyUniforms,u:Op
         slot.at.value.set(slot.x,slot.y,slot.z,reach)
         slot.light.value.setRGB(r,g,b)
         slot.way.value=way
-        const goal=slot.ready?much:0
-        slot.much.value=cut?goal:Math.min(goal,slot.much.value+seconds*PACE)
+        const goal=slot.ready?much*worth:0
+        slot.much.value=cut?goal:Math.min(goal,slot.much.value+step*PACE)
         const own=near.filter(one=>Math.hypot(one.x-x,one.z-z)<AROUND+one.long).sort((a,b)=>a.far-b.far).slice(0,BOXES),from=slots.indexOf(slot)*BOXES*2
         slot.boxes.value=own.length
         own.forEach(({x,y,z,high,u,v,wide,long},k)=>{
