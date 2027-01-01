@@ -84,6 +84,7 @@ test('night light falls across a rider’s face without whitening the window sid
     }
   }
   assert.ok(receive(.065,0)[1]>receive(.72,0)[1])
+  assert.ok(receive(.065,0)[0]>1&&receive(.72,0)[0]<1)
 })
 
 test('the lower edge of a sole mirrors the floor it stands on and not the sky',()=>{

@@ -68,7 +68,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       // The strip runs along the aisle. Turn the face with the head
       // before measuring how much of it looks towards the aisle.
       const aisle=select(way.z.lessThan(0),way.z.add(2),float(0))
-      strip.assign(packed.w.add(dot(a.xyz,n).mul(aisle).mul(.47)))
+      strip.assign(packed.w.add(dot(a.xyz,n).mul(aisle).mul(.37)))
     }
     lamps.assign(strip?way.z.max(0):way.z)
     fade.assign(way.w)

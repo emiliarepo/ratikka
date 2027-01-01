@@ -68,8 +68,8 @@ export function riderLight(level:Node<'float'>,up:Node<'float'>,skin:Node<'float
   const pale=smoothstep(.1,.74,red).toVar()
   const ceiling=ceilingLight(level,up.add(strip.mul(face)),skin,height)
   return {
-    ceiling:ceiling.mul(night.mul(pale).mul(-.12).add(1)),
-    window:mix(float(1),mix(.72,.22,pale),night).toVar(),
+    ceiling:ceiling.mul(mix(float(1),mix(1.38,.9,pale),night)),
+    window:mix(float(1),mix(.96,.24,pale),night).toVar(),
   }
 }
 
