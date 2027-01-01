@@ -1552,6 +1552,10 @@ export function createGround(u:GroundUniforms){
         for(const {aside,up,tall,part} of STREET_LOOKS)
           seen.addAssign(groundStreak(normalize(vec3(view.x.add(view.z.mul(aside)).negate(),max(abs(view.y),up),view.z.sub(view.x.mul(aside)).negate())),float(tall)).mul(part))
         seen.mulAssign(luminance(u.horizon).div(max(luminance(seen),1e-4)).min(1))
+        // That picture is the one from the eye, which may see over a wall at whose foot these stones lie: a church in the low sun lay there on 25 m of setts in
+        // deep orange. The grid knows what comes to this place from over there. Half of that is ground, so what stands above may be twice as bright.
+        const here=lightFrom(world,normalize(vec3(view.x.negate(),.45,view.z.negate()))).toVar(),fits=luminance(here.rgb).mul(2).div(max(luminance(seen),1e-4)).min(1).toVar()
+        seen.assign(mix(seen,mix(here.rgb,seen.mul(fits),fits),here.w))
         const mirror=seen.mul(share.x.mul(.04).add(share.y)).mul(one.sub(look.loose)).mul(one.sub(lies)).mul(one.sub(look.soaked))
         light.indirectSpecular.assign(mix(light.indirectSpecular,mirror,by))
         across.mulAssign(one.sub(by))

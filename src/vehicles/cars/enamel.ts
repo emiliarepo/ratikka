@@ -84,7 +84,7 @@ function enamelled(use:Use){
       shine.assign(vec3(1,.94,.82).mul(is(KIND.headlamp)).mul(lit.x.mul(14))
         .add(vec3(.86,.93,1).mul(is(KIND.daylight)).mul(lit.x.mul(7).add(1.5)))
         .add(vec3(1,.05,.025).mul(is(KIND.tail)).mul(lit.y.mul(2.6).add(lit.z.mul(6))))
-        .add(vec3(1,.36,.02).mul(is(KIND.amber)).mul(side).mul(5)))
+        .add(vec3(1,.36,.02).mul(is(KIND.amber)).mul(side).mul(14)))
     }else shine.assign(vec3(0))
     instanceColor.assign(vec3(1))
     return positionLocal

@@ -6,7 +6,7 @@ import {ultraShare} from '../levels.js'
 import {GLIMPSED} from '../shadows.js'
 import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
 import {above,indoors,sunbeam} from './met.js'
-import {skyIn,street} from './shaders.js'
+import {skyIn,street,windowSun} from './shaders.js'
 import {last} from './trace.js'
 import {CORNER,TALL,createYou} from './yourself.js'
 import {walked} from './walked.js'
@@ -47,7 +47,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   // The first strips wait here for the last one. Only a whole view may replace the old one, as each has one place that it was seen from.
   const left=passPicture(),join=new Pass('Surroundings, first strips',pick(pictureNode(left.texture),place,side)),from=new T.Vector3()
   let begun:View|undefined,strip=0,holes=0
-  const you=createYou(scene),streaks=createStreaks(skyIn),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
+  const you=createYou(scene),streaks=createStreaks(skyIn,windowSun),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
   sheet.texture.mipmapsAutoUpdate=false
   let open=false
   const views=[0,1].flatMap(row=>[0,1,2].map((axis):View=>{
