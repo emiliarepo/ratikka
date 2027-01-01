@@ -1398,6 +1398,51 @@ test('a long lock follows the chest below the collar',()=>{
   assert.ok(front>-.16&&front<-.09)
 })
 
+test('age and stature agree at the crown after shortening the legs',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [67,106,30,5,78,17,63,7,9,83]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const body=sculpt(model,{...look,hat:'none',hair:'bald',bag:'none'})!
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[0,0]},look,18.16,0,b,0,undefined,undefined,body.fit)
+    let top=-Infinity,chin=Infinity
+    for(let i=0;i<body.vertices;i++)if(body.skin[4*i]===bones.head&&body.color[4*i+3]===stuffs.skin){
+      const y=posedPoint(body,b,i).y
+      top=Math.max(top,y);chin=Math.min(chin,y)
+    }
+    const nominal=lookOf(id,'winter').height*1.76
+    assert.ok(Math.abs(top-nominal)<.05,`${id} measured ${top} m, expected ${nominal} m`)
+    assert.ok(top/(top-chin)>5.65&&top/(top-chin)<7.3)
+  }
+})
+
+for(const hz of [15,60])test(`schoolchildren and older walkers take shorter steps without racing at ${hz} Hz`,()=>{
+  const cadence=(id:number)=>{
+    const look=lookOf(id,'winter',{proportions:true}),speed=1.35
+    const actor={id,x:0,y:0,z:0,yaw:0,speed,pose:'walk' as const},gait=gaitOf(id,look,actor)
+    const b=new Float32Array(poseSize)
+    let start=0,flat=0
+    for(let i=0;i<=hz*4;i++){
+      const time=i/hz,walked=time*speed
+      actor.z=-walked
+      gait.follow(actor,{walked,time,speed,run:0,chance:.6})
+      if(!i)start=gait.cycle
+      const {foot}=strike(actor,look,time,walked,b,0,stepping(gait,0))
+      for(const [j,shoe] of gait.feet.entries())if(!shoe.swinging&&Math.abs(shoe.pitch)<.01){
+        const sole=new Vector3(0,-.09,0).applyMatrix4(foot[j])
+        assert.ok(Math.abs(sole.y)<.005&&Math.abs(sole.z-shoe.z)<.005,`${id} sole at ${sole.y} m`)
+        flat++
+      }
+    }
+    assert.ok(flat>hz)
+    return (gait.cycle-start)*30
+  }
+  const adult=cadence(144)
+  for(const id of [67,106,5,47,105,390]){
+    const steps=cadence(id)
+    assert.ok(steps>adult+10&&steps<180,`${id} took ${steps} steps per minute`)
+  }
+})
+
 test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{
   const winter=(id:number)=>lookOf(id,'winter',{proportions:true})
   const broad=winter(189),short=winter(356),adult=winter(8449)

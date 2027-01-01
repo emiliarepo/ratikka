@@ -238,6 +238,16 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   let hipY=cycling?.959:sitting?seat/h+.108:
     // The leg that carries the weight is straight, and the other one is bent.
     stands?standingHip+.005*idle-.0075*Math.abs(weight)+(up+(footing?.hips??0))/h:Math.min(standingHip-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):standingHip+.039)
+  // At the end of a stride the shorter leg can run out of reach
+  // before the heel rises. Let the hips give way above a planted boot.
+  if(stands&&shoes&&walking&&look.legs&&moving){
+    const low=hipY-.045*moving
+    for(let i=0;i<2;i++)if(!shoes[i].swinging){
+      const shoe=stands[i],dx=shoe.x-sides[i]*.092-shift
+      const reach=(leg*.999)**2-dx*dx-shoe.z*shoe.z
+      if(reach>0)hipY=Math.max(low,Math.min(hipY,shoe.y+Math.sqrt(reach)))
+    }
+  }
   if(watching){
     // Leave the ankles where they landed. Rise just short of locking
     // both knees, with the pelvis over the middle of the stance.
