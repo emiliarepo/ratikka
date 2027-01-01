@@ -5,6 +5,7 @@ import type {Display} from './gpu/display.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
 import {initialLevel} from './levels.js'
 import {openSky} from './gpu/lit.js'
+import {shownAt} from './overcast.js'
 import {cloudsOver,createAir} from './sky.js'
 import type {SkyUniforms} from './weather.js'
 
@@ -25,8 +26,11 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     return vec4(mix(ground,sky,smoothstep(-.05,.14,d.y)),1)
   })())
   const at=(way:Node<'vec3'>,level:Node<'float'>)=>{const uv=equirectUV(way);return texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(level).rgb}
+  /** The share of a closed sky that a mirror shows. The dome shows the lid darker than the light it sends, so with all of that light in them wet roofs,
+   * sills and cars were whiter than the sky they mirror. The picture keeps it all, for whoever lights the street by it. */
+  const held=(way:Node<'vec3'>)=>initialLevel.compact?float(1):mix(1,shownAt(u,way),u.lid)
   /** The sky with its clouds in a pane or a puddle. Lower down the picture turns into the ground, which such a mirror knows better. */
-  const mirrored=(ray:Node<'vec3'>)=>at(vec3(ray.x,max(ray.y,.15),ray.z),float(0))
+  const mirrored=(ray:Node<'vec3'>)=>{const way=vec3(ray.x,max(ray.y,.15),ray.z);return at(way,float(0)).mul(held(way))}
   const environment=Fn((_:[],builder:NodeBuilder)=>{
     const context=builder.context as unknown as {getUV():Node<'vec3'>;getTextureLevel():Node<'float'>}
     const rough=context.getTextureLevel()
@@ -35,7 +39,7 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     const way=context.getUV().toVar()
     // Match angular blur across map sizes. One level halves both axes.
     const level=max(0,rough.mul(7).add(Math.log2(height/128)))
-    const colour=at(way,level).mul(openSky).toVar()
+    const colour=at(way,level).mul(held(way)).mul(openSky).toVar()
     const around=display.surroundings
     if(around){
       // A dull surface mirrors a wide part of what stands before it. In a street that is houses and paving, not the open sky.

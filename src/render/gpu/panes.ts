@@ -1,6 +1,6 @@
 import type {Node} from 'three/webgpu'
 import {boxShade} from './box-shade.js'
-import {abs,atan,dot,float,fract,inverseSqrt,length,max,min,mix,select,smoothstep,vec2,vec3} from 'three/tsl'
+import {abs,atan,clamp,cross,dot,float,fract,inverseSqrt,length,max,min,mix,normalize,pow,select,smoothstep,vec2,vec3} from 'three/tsl'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -19,6 +19,9 @@ export const SHADES=4,BLOCKS=3
 export const SHOP_REACH=26,LONG=12
 /** Metres within which the lamps behind the glass of a shop still draw patches. Further out only the glow of the whole window is left. */
 const PATCH=8
+/** How much of those patches a shop throws. Its lamps shine down on what it sells. With all of it the pavement at the glass was four times as bright as in light
+ * that is followed ray by ray. */
+const THROWN=.08
 
 /** A way in the world as a window that faces `front` has it: along the glass, up and towards the glass. */
 export const turned=(v:V3,front:V2):V3=>vec3(dot(v.xz,vec2(front.y,front.x.negate())),v.y,dot(v.xz,front).negate())
@@ -31,6 +34,24 @@ export function seen(delta:V3,normal:V3,wide:F,tall:F):F{
   const middle=to.mul(b).sub(from.mul(a)).add(atan(wide.mul(2).div(near),off.add(from.mul(to))).mul(near)).mul(near).mul(near)
   return max(normal.z.mul(delta.z).add(normal.y.mul(delta.y)).mul(middle).add(normal.x.mul(a.sub(b))),0).mul(delta.z).mul(tall).div(Math.PI)
 }
+/** How much of what a rough stone mirrors is a window: the share of its small faces that show the glass to the eye, and what each of them gives back. `view` is the way
+ * to the eye, and all ways are as `turned` gives them. The slopes of the faces along the view and across are taken each for itself, which keeps the sum within a third
+ * of the exact one. */
+export function gleam(delta:V3,normal:V3,view:V3,wide:F,tall:F,rough:F):F{
+  const across=normalize(vec3(1,0,0).sub(normal.mul(normal.x)).add(vec3(0,0,.0001))).toVar(),along=cross(normal,across).toVar(),up=dot(normal,view).max(.05).toVar()
+  const mirrored=normal.mul(up.mul(2)).sub(view).toVar(),reach=delta.z.div(max(mirrored.z,.05)).toVar(),spread=rough.mul(rough).max(.03).toVar(),flat=spread.mul(spread).toVar()
+  // The place in the glass that a smooth stone would show, or the nearest to it.
+  const x=clamp(mirrored.x.mul(reach),delta.x.sub(wide),delta.x.add(wide)).toVar(),y=clamp(mirrored.y.mul(reach),delta.y.sub(tall),delta.y.add(tall)).toVar()
+  const below=(x:F,y:F,axis:V3)=>{
+    const half=view.add(normalize(vec3(x,y,delta.z))).toVar(),slope=dot(half,axis).div(dot(half,normal).max(.05)).toVar()
+    return slope.mul(inverseSqrt(flat.add(slope.mul(slope)))).mul(.5)
+  }
+  const share=abs(below(delta.x.add(wide),y,across).sub(below(delta.x.sub(wide),y,across))).mul(abs(below(x,delta.y.add(tall),along).sub(below(x,delta.y.sub(tall),along))))
+  const light=normalize(vec3(x,y,delta.z)).toVar(),half=normalize(view.add(light)).toVar(),met=max(dot(normal,light),0).toVar(),turn=dot(view,half).toVar()
+  const past=(to:F)=>to.mul(to).mul(flat.oneMinus()).add(flat).sqrt()
+  const hidden=met.mul(2).div(met.mul(past(up)).add(up.mul(past(met))).add(.00001))
+  return share.mul(hidden).mul(pow(turn.oneMinus().max(0),5).mul(.96).add(.04)).mul(turn).div(dot(half,normal).max(.1))
+}
 /** The square of the metres to the nearest point of the window, taken as a level line. */
 export function away({x,y,z}:V3,wide:F){
   const past=max(abs(x).sub(wide),0)
@@ -40,7 +61,7 @@ export function away({x,y,z}:V3,wide:F){
  * With one more fade over 8 m on top, the light of a shop ended at the kerb. The windows of a tram keep that, as there are many. `gap` is the square of the metres to it. */
 export function fades(gap:F,room:F):V2{
   const part=gap.div(room.mul(room)).toVar(),short=max(part.oneMinus(),0).toVar(),long=max(part.mul(part).oneMinus(),0).toVar(),near=max(gap.div(PATCH*PATCH).oneMinus(),0).toVar()
-  return select(room.greaterThan(LONG),vec2(long.mul(long),near.mul(near)),vec2(short.mul(short)))
+  return select(room.greaterThan(LONG),vec2(long.mul(long),near.mul(near).mul(THROWN)),vec2(short.mul(short)))
 }
 /** The lamps hang this far behind the glass, in metres. Along the car there are many, so a row of panes throws its patches almost straight ahead,
  * as one lamp `ROW` metres behind it would. Through a single opening they are seen at a slant too, so its patch widens as from a lamp `LONE` metres behind. */

@@ -1,5 +1,5 @@
 import {LightsNode,type Node,type NodeBuilder} from 'three/webgpu'
-import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,mix,normalView,normalWorldGeometry,normalize,positionView,positionViewDirection,select,smoothstep,sqrt,step,varyingProperty,vec3} from 'three/tsl'
+import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,min,mix,normalView,normalWorldGeometry,normalize,positionView,positionViewDirection,select,smoothstep,sqrt,step,varyingProperty,vec3} from 'three/tsl'
 import {personSun} from '../../render/people-sun.js'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
@@ -27,8 +27,8 @@ export function skinLight(skin:Node<'float'>,red:Node<'float'>,deep:boolean){
   // there, especially on downward-facing planes lit by paving.
   return {
     sky:mix(vec3(1),deep?vec3(1.79,1.72,1.57):vec3(1.33,1.04,.83),dark),
-    sheen:skin.mul(deep?.67:.76).add(dark.mul(deep?.12:.19)).oneMinus(),
-    sun:skin.mul(.37).add(dark.mul(.28)).oneMinus(),
+    sheen:skin.mul(.76).add(dark.mul(deep?.08:.19)).oneMinus(),
+    sun:skin.mul(deep?.52:.37).add(dark.mul(deep?.18:.28)).oneMinus(),
   }
 }
 
@@ -81,6 +81,17 @@ export const hairRoll=(green:Node<'float'>,hair:Node<'float'>)=>green.mul(green)
 // before the folds show up. Roll off the sun on the dye, leaving
 // dark fabric alone. Use one factor for all three colour channels.
 export const clothRoll=(green:Node<'float'>,worn:Node<'float'>)=>max(green.mul(green).sub(.11),0).mul(worn).mul(.78)
+
+// The dye can still reach the bloom pass on a shoulder lit by both
+// the sky and the sun. Above middle tones, let the reflected yellow
+// approach 1.18 on the film, below the daytime bloom knee of 1.58.
+export function workwear(light:Node<'vec3'>,ink:Node<'vec3'>,worn:Node<'float'>,exposure:Node<'float'>){
+  const dye=smoothstep(.15,.37,min(ink.r,ink.g).sub(ink.b)).mul(smoothstep(.43,.64,ink.g)).mul(worn)
+  const level=dot(light,vec3(.2126,.7152,.0722)).mul(exposure)
+  // Fluorescent yellow leans towards green in daylight.
+  const day=smoothstep(.36,.9,level).mul(dye)
+  return light.mul(vec3(-.105,0,.08).mul(day).add(1)).div(max(level.sub(.36),0).mul(dye).mul(.85).add(1))
+}
 
 // The narrow lid shades the eye even when the sun clears the brow.
 // Only people have wet surfaces this high in the unscaled rest pose.

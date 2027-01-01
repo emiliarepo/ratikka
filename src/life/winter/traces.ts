@@ -1,6 +1,7 @@
 // Who leaves prints: the player, everybody who walks nearby, and cars that leave the tracks of the others.
 import {BODY} from '../../render/rain/cars.js'
 import {grit} from '../../render/grit.js'
+import {SUNKEN,hollowNear} from '../../render/hollows.js'
 import {pressedAt} from '../../render/ruts.js'
 import {LEFT,RIGHT,TYRE,clearTraces,leave,type Trace} from '../../render/traces.js'
 import type {Gait,Shoe} from '../../core/gait.js'
@@ -35,7 +36,7 @@ const PLAYER='player'
 
 /** The noise that says where a street has sunk, as the puddles of the shaders ask it. */
 function sunk(x:number,z:number){
-  const data=grit.image.data as Uint8Array,u=x*.293-.5,v=z*.293-.5,i=Math.floor(u),k=Math.floor(v),f=u-i,g=v-k
+  const data=grit.image.data as Uint8Array,[a,b]=hollowNear(x,z),u=a*SUNKEN-.5,v=b*SUNKEN-.5,i=Math.floor(u),k=Math.floor(v),f=u-i,g=v-k
   const at=(a:number,b:number)=>data[((b&255)*256+(a&255))*4]/255
   return (at(i,k)*(1-f)+at(i+1,k)*f)*(1-g)+(at(i,k+1)*(1-f)+at(i+1,k+1)*f)*g>.68
 }

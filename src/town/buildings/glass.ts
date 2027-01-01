@@ -77,11 +77,12 @@ export function lean({at,own,old,metres}:Sheet):V2{
   const waves=vec2(sin(p.x.mul(5.3).add(cos(p.y.mul(3.7)).mul(1.4))),cos(p.y.mul(7.9).add(sin(p.x.mul(4.1)).mul(1.7)))).mul(mix(.0002,.0015,old))
   return tilt.add(swell).add(waves)
 }
-/** Two sheets of glass take the blue out of what they mirror and let through, and leave a little green. Whatever is not blue keeps its colour. */
+/** Two sheets of glass take a little of the blue out of what they mirror and let through, and leave a little green. Whatever is not blue keeps its
+ * colour. Windows that look up into a clear sky are blue, as in the traced picture and in the street. */
 export function throughGlass(light:V3){
   if(!modelled())return light
   const blue=light.b.sub(max(light.r,light.g)).div(light.b.max(.0001))
-  return mix(light,vec3(luminance(light)).mul(vec3(.93,1.03,.96)),smoothstep(0,.4,blue).mul(.72))
+  return mix(light,vec3(luminance(light)).mul(vec3(.93,1.03,.96)),smoothstep(0,.4,blue).mul(.25))
 }
 /** The ray that a pane facing `n` throws back, once it leans. */
 export const thrown=(v:V3,n:V3,by:V2)=>reflect(v.negate(),normalize(n.add(vec3(n.z.mul(by.x),by.y,n.x.mul(by.x).negate())))) as unknown as V3
@@ -96,7 +97,9 @@ const behind=(lamps:V3)=>{
 }
 let plain:ReturnType<typeof behind>|undefined
 /** Glass of a building with a model of its own: dark by day, with the street in it. Its lamps are the glow of the material, unless it says where they hang. */
-export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>dress(material,lamps?behind(lamps):plain??=behind(materialEmissive as unknown as V3))
+export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>
+  // Whoever follows the light by itself leaves out the street drawn here, and has to know that a mirror belongs there.
+  Object.assign(dress(material,lamps?behind(lamps):plain??=behind(materialEmissive as unknown as V3)),{glazed:float(1)})
 
 /** Dust that rain leaves on a pane: a rim along the lower edge and the corners, and dried runs above it. */
 export function grime(at:V2,dirt:F,run:F){

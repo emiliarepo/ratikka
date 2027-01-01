@@ -2,6 +2,7 @@ import type {Node} from 'three/webgpu'
 import {Break,If,Loop,abs,cameraPosition,cos,distance,dot,float,floor,fract,int,ivec2,length,luminance,max,min,mix,mod,select,sign,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import {ASPHALT,MEAN,METRES,askew,rutAt,scan,scanSlope,scanned,widened} from '../../render/materials.js'
 import {rutCentre} from '../../render/ruts.js'
+import {closedFilm,slabFilm} from '../../render/rainlight/road-film.js'
 import {CRACK,DEPTHS,LID,NET,OIL,PATCH,SEAM,SLAB,YEAR} from './repairs.js'
 import {listed,placed,row,two} from './shelf.js'
 
@@ -203,7 +204,7 @@ export interface Place {
 /** The asphalt of a carriageway on Ultra, for the ground and for the decks of bridges, so that one road goes on over the other. Make it outside
  * every branch and `lay` it where there is asphalt. */
 export function carriageway(){
-  const albedo=vec3(0).toVar(),lean=vec2(0).toVar(),height=float(.6).toVar(),polish=float(0).toVar(),tar=float(0).toVar(),iron=float(0).toVar(),warm=float(0).toVar()
+  const albedo=vec3(0).toVar(),lean=vec2(0).toVar(),height=float(.6).toVar(),polish=float(0).toVar(),tar=float(0).toVar(),iron=float(0).toVar(),warm=float(0).toVar(),/** How far rain closes over its stones. */closed=float(0).toVar()
   function lay({base,p,x,y,reach,speck,patina,scatter,drift,fines,gutter,water,snow,night,deck,tyres=float(1)}:Place){
     const clean=water.oneMinus().toVar(),wide=max(length(x),length(y)),traffic=(deck??rutAt(p).rg).toVar(),mark=traffic.x,oil=smoothstep(.03,.33,traffic.y)
     const lanes=smoothstep(38,51,distance(cameraPosition.xz,p)).oneMinus().mul(smoothstep(.45,1.4,wide).oneMinus()).mul(snow.oneMinus()).mul(tyres).toVar()
@@ -215,6 +216,10 @@ export function carriageway(){
     tar.assign(sealed)
     iron.assign(plate)
     warm.assign(thawed)
+    // The wheel paths show further off in the film than in the colour, as far as the map of them goes.
+    const pressed=mark.mul(smoothstep(50,61,distance(cameraPosition.xz,p)).oneMinus()).mul(smoothstep(.7,2.4,wide).oneMinus()).mul(tyres)
+    // The joints beside a track bed count, but not the noise that they are made of where it lies under the concrete.
+    closed.assign(mix(closedFilm({polish:pressed,speck,patina,scatter,sunk,smooth,tar:sealed.mul(strip.oneMinus()),iron:plate,gutter}),slabFilm(patina),strip))
     // The road ages in broad fields, and dust and drops of tar lie on it.
     const age=patina.mul(.55).add(scatter.mul(.45)).sub(.5),grain=fines.b.sub(.5).mul(.4).add(speck.sub(.5).mul(.17))
     const colour=base.mul(AGED).mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1)).toVar()
@@ -252,5 +257,5 @@ export function carriageway(){
     lean.mulAssign(iron.oneMinus())
     tar.assign(max(tar.mul(iron.oneMinus()),polish.mul(.36)))
   }
-  return {albedo,lean,height,polish,tar,iron,warm,lay}
+  return {albedo,lean,height,polish,tar,iron,warm,closed,lay}
 }
