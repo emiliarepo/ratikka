@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {vec3} from 'three/tsl'
-import {SOAKS,deepened,rainedOn} from '../web/render/soak.js'
+import {float,vec3} from 'three/tsl'
+import {HOUSED,SOAKS,deepened,housed,rainedOn} from '../web/render/soak.js'
 import {underLamp} from '../web/render/gpu/lamplight.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -25,6 +25,14 @@ test('rain wets what looks up and leaves the underside of a ledge dry',()=>{
   assert.equal(up,1)
   assert.ok(wall>.2&&wall<.8)
   assert.equal(below,0)
+})
+
+test('a wet wall mirrors the houses opposite, and only what looks up or is dry keeps the whole mirror',()=>{
+  const keeps=(n:readonly [number,number,number],wet:number)=>three(housed(vec3(...n),float(wet)))[0]
+  near(keeps([1,0,0],1),HOUSED);near(keeps([0,0,-1],1),HOUSED)
+  near(keeps([1,0,0],0),1);near(keeps([0,1,0],1),1)
+  // Between a third and a half in the traced picture, and never nothing, or the wall looks dry.
+  assert.ok(HOUSED>.25&&HOUSED<.6)
 })
 
 // Channel by channel, wet autumn grass took all the green out of an amber lamp and glowed scarlet.
