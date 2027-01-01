@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sign,sin,smoothstep,step,texture,varying,
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenSize,screenUV,select,sign,sin,smoothstep,step,texture,varying,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Lamplight} from '../gpu/lamplight.js'
 import {glint} from '../glint.js'
@@ -11,6 +11,7 @@ import type {Cover} from '../optics/cover.js'
 import {soaking} from './air.js'
 import {stands} from '../water/seen.js'
 import {HOLLOW,earthPool} from '../rainlight/shaders.js'
+import {SUNKEN,hollowAt} from '../hollows.js'
 import type {Over} from '../showers.js'
 import type {Sky} from '../weather.js'
 import type {RoadCar} from './cars.js'
@@ -202,7 +203,12 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
     // and had none above it, with a line straight across. `rise` is below zero for a ceiling.
     If(far.lessThan(REACH),()=>{
       const lies=over.normalAt(uv).toVar(),level=lies.dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).toVar(),rise=lies.dot(cameraViewMatrix.mul(vec4(view.div(far),0)).xyz).mul(sign(level)).negate().toVar()
-      If(level.abs().greaterThan(.95).and(rise.greaterThan(.004)),()=>{
+      // How high the eye is above what they burst on. At the height of the eye, as on a hedge or the top of a wall, they are only white points.
+      const above=smoothstep(.2,.55,rise.mul(far)).toVar()
+      // A leaf that happens to lie level is no ground: around it nothing else does. The road beside a car or a wall goes on to one side only. Asked on both, it kept
+      // a dark seam of steps five points wide around everything that stood on it.
+      const next=(x:number,y:number)=>over.normalAt(uv.add(vec2(x,y).div(screenSize))).dot(lies)
+      If(level.abs().greaterThan(.95).and(rise.greaterThan(.004)).and(above.greaterThan(0)).and(max(next(5,0),next(-5,0)).add(max(next(0,4),next(0,-4))).greaterThan(1.8)),()=>{
         const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),pixel=far.mul(.0011).toVar()
         // Before the feet each one can be told from the next, and as many as further off would be a pattern.
         const few=smoothstep(3,11,far).mul(.25).add(.2).toVar()
@@ -224,7 +230,7 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
           const mean=1.6e-5/size**2,fine=smoothstep(.12,.4,pixel.div(rise.max(.02)).div(size))
           return mix(spot.mul(bright).mul(step(odd.z,pour.mul(few))),pour.mul(mean).div(rise.max(.02)),fine)
         }
-        share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
+        share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(above).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
         If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
       })
     })
@@ -284,11 +290,11 @@ function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'p
       const own=fract(seed.mul(vec3(1,1,7.7)).add(turn.mul(vec3(.6180,.4142,.7321)))).toVar(),found=landing(over,own.xy,float(SQUARE),ground).toVar(),p=found.xyz.toVar(),range=length(p.sub(cameraPosition)).toVar()
       // Water stands in the hollows of the road, where the ground has its puddles. Elsewhere a film of it is only thick enough in hard rain,
       // and on a dry street there is none at all.
-      const deep=smoothstep(.36,.62,grain(p.xz.mul(.293)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
+      const deep=smoothstep(.36,.62,grain(hollowAt(p.xz).mul(SUNKEN)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
       const most=found.w.mul(smoothstep(SQUARE*.36,SQUARE*.5,range).oneMinus()).mul(deep).mul(smoothstep(.35,.7,soaking)).toVar()
       if(holdsAt){
         // Grass and sand drink the rain, and on paving the water itself has rings. These lie in the puddles of trodden earth.
-        const held=holdsAt(p.xz).toVar(),pool=smoothstep(.0,.02,earthPool(grain(p.xz.mul(.293)).x,grain(p.xz.mul(HOLLOW)).x))
+        const held=holdsAt(p.xz).toVar(),pool=smoothstep(.0,.02,earthPool(grain(hollowAt(p.xz).mul(SUNKEN)).x,grain(p.xz.mul(HOLLOW)).x))
         most.mulAssign(select(held.greaterThan(.75),stands.oneMinus(),select(held.greaterThan(.25),pool,0)))
       }
       If(most.greaterThan(.01),()=>{

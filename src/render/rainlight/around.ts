@@ -102,7 +102,7 @@ export const coatAround=(map:TextureNode)=>{
 /** Metres that a coat of paint spreads a reflection for each metre on the way. */
 const COAT=.012
 /** Ways from the eye past a thing that hides the street, as the cosine and sine of a turn to either side, and what each counts. */
-const PAST=([[0,1],[.42,.5],[-.42,.5],[.95,.2],[-.95,.2]] as const).map(([turn,count])=>[Math.cos(turn),Math.sin(turn),count] as const)
+export const PAST=([[0,1],[.42,.5],[-.42,.5],[.95,.2],[-.95,.2]] as const).map(([turn,count])=>[Math.cos(turn),Math.sin(turn),count] as const)
 /** The street along `r` where something close to the eye hides it. A street goes on to either side much as it is: paving below, then fronts,
  * then the sky. So this shows what stands left and right of that thing, as high and as far away. Whatever is much nearer than the rest
  * hides the street there too and hardly counts. */

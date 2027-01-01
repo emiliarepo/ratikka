@@ -8,6 +8,7 @@ import {classifyDistrict,described} from '../residential/districts.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {BOARD,type FrontRow} from '../solid/fronts.js'
 import {gateways,type Gateway} from '../solid/gateways.js'
+import {initialLevel} from '../../../render/levels.js'
 import {modelled} from '../../../render/models.js'
 import {window,type ShopLight} from '../../../render/optics/lamps.js'
 
@@ -130,12 +131,13 @@ export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:Stre
 
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
+ * Ultra knows a window by its size and its posts, so there one lamp does for up to 13 m. Their light crosses the street, and a square of it has room for only so many.
  * With each comes the plan by which the shop shuts. */
 export function frontLights({wall:[x0,z0,x1,z1],shops}:StreetRow,shop:StreetRow['shops'][number]):ShopLight[]{
   const {x,y,width}=shop
   const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run
   const {cool,plan}=(looksOf(shops)[shops.indexOf(shop)] as Look|undefined)??{cool:.4,plan:1}
-  const count=Math.max(1,Math.round(width/4)),part=width/count
+  const count=Math.max(1,Math.round(width/(initialLevel.passes===3?9:4))),part=width/count
   return Array.from({length:count},(_,i)=>{
     const u=x-width/2+part*(i+.5)
     return [window(x0+dx*u-dz*.15,y+1.5,z0+dz*u+dx*.15,-dz,dx,part,cool),plan]

@@ -5,7 +5,8 @@ import {float,vec3,vec4} from 'three/tsl'
 import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {FROM_STREET,saloonLight} from '../web/scene/saloon-light.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
-import {boxShade,share,type Post} from '../web/render/optics/lamp-shade.js'
+import {boxShade} from '../web/render/gpu/box-shade.js'
+import {shadesSeen,share,type Post} from '../web/render/optics/lamp-shade.js'
 import {valueOf} from './tsl-value.mjs'
 
 type Three=readonly [number,number,number]
@@ -29,6 +30,16 @@ test('the nearest street lamps throw shadows, and none of these springs up or aw
       if(seen.has(key)&&before.has(post(px,pz).join()))assert.equal(seen.get(key),at,'a lamp keeps its map')
       seen.set(key,at)
     }
+    before=now
+  }
+})
+
+test('only whoever rides through a wet street goes without these shadows, and they fade with the water',()=>{
+  assert.deepEqual([shadesSeen(1,true),shadesSeen(0,true),shadesSeen(1,false),shadesSeen(0,false)],[0,1,1,1])
+  let before=1
+  for(let film=0;film<=1;film+=.01){
+    const now=shadesSeen(film,true)
+    assert.ok(now<=before&&before-now<.05,`${before-now} at once`)
     before=now
   }
 })

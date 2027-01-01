@@ -7,6 +7,7 @@ import type {Shape} from '../../render/gpu/lit.js'
 import {colour,steady} from '../../render/gpu/nodes.js'
 import {dress} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
+import {lampsOnFloor,tracedRooms} from '../../render/optics/rooms.js'
 import {fromEye,turned} from '../parts/platforms/gleam.js'
 
 /** An arched window in the end wall of a hall and the rings of lamps along its middle, in the hall's own metres. */
@@ -145,6 +146,8 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
 
 /** A honed stone floor. It shows the window and the lamps softly, and picks up the passing crowd when the room mirror is active. */
 export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from,to,window,rings,clerestory}:HallGloss):Shape{
+  // Where the light of the lamps is traced, `lampShine` has them.
+  const plainly=initialLevel.passes===3?tracedRooms.oneMinus():float(1)
   const pane=colour(window.light)
   return ({directSpecular})=>{
     // Three clears the light where it is first used, so use it outside the branch.
@@ -179,7 +182,7 @@ export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from
       // Rough stone spreads the smaller chandelier images well before
       // the broad window disappears at the far end of the hall.
       const distance=smoothstep(11,38,far)
-      const glint=lamp.mul(mix(1.54,.18,distance)).mul(smoothstep(1.7,2.1,abs(ring)).oneMinus())
+      const glint=lamp.mul(plainly).mul(mix(1.54,.18,distance)).mul(smoothstep(1.7,2.1,abs(ring)).oneMinus())
       const reflected=pane.mul(glass).mul(.34).mul(mix(panes,1,distance.mul(.76))).add(vec3(1,.86,.62).mul(glint))
       shine.assign(mirror.mul(reflected).mul(through))
     })
@@ -189,7 +192,7 @@ export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from
       const bay=fract(reflected.x.add(middle-long.u0-2.3).div(4.6).add(.5)).sub(.5).mul(4.6)
       const span=reflected.y.sub((long.v0+long.v1)/2)
       const streak=exp(bay.pow2().mul(-.28).sub(span.pow2().mul(.55)))
-      shine.addAssign(vec3(.72,.49,.25).mul(streak).mul(down.oneMinus()))
+      shine.addAssign(vec3(.72,.49,.25).mul(plainly).mul(streak).mul(down.oneMinus()))
       if(clerestory.length){
         const north=way.z.negate(),deep=spot.y.sub(long.v0)
         const travel=deep.div(max(.01,north))
@@ -208,10 +211,20 @@ export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from
       shine.mulAssign(hall.live.mul(-.87).add(1))
       shine.addAssign(polishedStone(stone,level))
     }
-    directSpecular.addAssign(shine)
+    directSpecular.addAssign(shine.add(lampShine(stone)))
   }
 }
 
+/** Tells whoever follows the light by itself how smooth this floor is. The joints are dull. */
+export const polished=<M extends object>(material:M,stone:Texture,smooth=STONE)=>Object.assign(material,{polish:roughness(stone,smooth)})
+/** How rough the smoothest slabs of a stone floor are, and the oiled boards of a restaurant. */
+const STONE=.17
+export const BOARDS=.36
+const roughness=(stone:Texture,smooth:number)=>mix(.42,smooth,smoothstep(.07,.31,texture(stone,uv()).g))
+/** What a floor of this `stone` shows of the lamps over it, where their light is traced. Tables and chairs hide all but a `share`, and dull grains break up the streaks. A floor under a dark ceiling has little that is `pale` to show. */
+export const lampShine=(stone:Texture,share=1,smooth=STONE,pale?:number)=>initialLevel.passes===3?lampsOnFloor(roughness(stone,smooth),pale).mul(smoothstep(.07,.31,texture(stone,uv()).g).mul(.6).add(.4)).mul(share):vec3(0)
+/** The picture that polished stone has of its hall holds the lamps and pale walls as well. Both together turned a dark floor white, so where the light is traced only this much of it is left. */
+export const imageShare=initialLevel.passes===3?mix(1,.25,tracedRooms):float(1)
 /** Roughness spreads distant images. Individual slabs differ in polish,
  * while the dull joints lose nearly all the reflected light. */
 export function polishedStone(stone:Texture,level:number){

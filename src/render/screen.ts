@@ -152,6 +152,9 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
   const state={on},person={x:0,y:0,z:0,rx:1.5,ry:2,rz:1.5}
   /** The horizon is that of the picture, and not of one of the views all around. */
   let own=false
+  /** What the last picture left out, if nothing else was drawn since. */
+  const last:T.Object3D[]=[]
+  let kept=false
 
   function restore(){
     for(let i=0;i<hidden.length;i++)hidden[i].layers.mask=masks[i]
@@ -214,11 +217,22 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
       next.push(row)
     }
   }
-  function hide(eye:T.Camera){
+  function leave(mesh:T.Object3D){
+    hidden.push(mesh)
+    masks.push(mesh.layers.mask)
+    mesh.layers.mask=0
+  }
+  /** `same` when the last picture had the same eye and nothing has moved since. */
+  function hide(eye:T.Camera,again=false){
     restore()
-    own=false
-    if(!state.on)return
     const kind=eye===camera?AHEAD:AROUND
+    if(again&&kept&&kind===AHEAD){
+      for(const mesh of last)if(mesh.layers.mask)leave(mesh)
+      own=true
+      return
+    }
+    own=kept=false
+    if(!state.on)return
     if(kind===AHEAD)for(const began=performance.now();later.length&&performance.now()-began<.3;)later.shift()!()
     // A deep station is drawn without the streets.
     if(!houses?.visible||!scene.children.includes(houses))return
@@ -253,12 +267,14 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
         if(frustum.intersectsObject(mesh))row.warm|=kind
         continue
       }
-      hidden.push(mesh)
-      masks.push(mesh.layers.mask)
-      mesh.layers.mask=0
+      leave(mesh)
     }
+    if(!own)return
+    kept=true
+    last.length=0
+    last.push(...hidden)
   }
-  scene.onBeforeRender=(_display,_scene,eye)=>{if(eye===camera||around.has(eye))hide(eye)}
+  scene.onBeforeRender=(display,_scene,eye)=>{if(eye===camera||around.has(eye))hide(eye,(display as {same?:boolean}).same)}
   scene.onAfterRender=restore
   return {
     state,

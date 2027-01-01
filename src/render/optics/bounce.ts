@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {mains,mainsAt} from '../mains.js'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,bool,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {MOVING,WINDOW} from '../gpu/lamplight.js'
+import {Lamplight,MOVING,WINDOW} from '../gpu/lamplight.js'
 import {lanternLight} from '../gpu/street-pool.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
@@ -11,7 +11,7 @@ import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import {brightOf,comfortable,darkOf,exposure,metered} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
-import {WHITE,whiteIn} from '../film.js'
+import {LAMPS,WHITE,whiteIn,whiteOf} from '../film.js'
 import {vaultAt} from '../overcast.js'
 import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
@@ -66,6 +66,8 @@ export const measured=(drawn:F,lit:F,hidden:F)=>select(lit.greaterThan(0).and(li
 
 /** What is left of the light in a place that gets the share `sunlit` of the sun when a cloud takes that. Most walls and paving face the sun by half. */
 export const shadeOf=(sunlit:F,beam:F,sky:F)=>float(1).sub(sunlit.mul(beam.mul(.5).div(beam.mul(.5).add(sky).max(.001))))
+/** What a pane sends back by day, as a share of the light of the sky: a little mirror and a dim room. */
+const PANE=.12
 /** Beyond so many metres lies the sky, or what no map of the sun knows. */
 const FAR_AWAY=900
 
@@ -104,22 +106,22 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return share
   }
   const lamplit=(p:V3,n:V3)=>{
-    const sum=vec3(0).toVar()
-    lamps?.around(p,(place,light)=>{
+    const sum=vec3(0).toVar(),air=lamps?.air,share=air?.share(p).toVar()
+    lamps?.around(p,(place,light,size)=>{
       const pane=light.w.greaterThan(WINDOW)
       // Trams and cars pass faster than the points can follow, and would leave a trail.
       If(select(pane,light.w.lessThan(WINDOW+MOVING),light.w.lessThanEqual(0)),()=>{
         const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=max(0,float(1).sub(d.div(reach.mul(reach)))).toVar()
         const l=delta.mul(inverseSqrt(max(d,.0001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).toVar()
-        If(pane,()=>{
-          const way=light.w.sub(4+WINDOW)
-          shape.assign(smoothstep(.02,.7,l.x.mul(sin(way)).add(l.z.mul(cos(way))).negate()))
-        })
         const sent=left.mul(left).mul(shape).div(d.add(30)).mul(4.1).toVar()
         If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,left,light.w))})
-        sum.addAssign(light.rgb.mul(sent).mul(max(0,dot(n,l))))
+        sent.mulAssign(max(0,dot(n,l)))
+        // The paving before a shop throws its light back at the wall around the window.
+        if(initialLevel.passes===3)If(pane,()=>{sent.assign(Lamplight.fromPane(place,light.w.sub(4+WINDOW),size(),p,n,share))})
+        sum.addAssign(light.rgb.mul(sent))
       })
     })
+    if(air&&share)If(share.greaterThan(0),()=>{sum.addAssign(air.at(p,n).mul(share))})
     // A spot right by a lamp must not outshine the whole street. On Ultra the lit foot of a wall lights the road before it, as it is all that a shadow there gets.
     return sum.div(max(sum.r,max(sum.g,sum.b)).mul(initialLevel.passes===3?.2:.5).add(1))
   }
@@ -143,12 +145,29 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     })
     return seen
   }
+  /** Does a ray go through a house on its `far` metres? The front of a shop is a hole in the walls that rays know. The sky shone through it onto the
+   * pavement, and so did a sunny wall in the yard behind. The first metres do not count and the ray starts a step in front of its wall, as the edge of
+   * a house lies between two points of the heights from above. Whoever stands below a roof sees out from there. */
+  const through=(p:V3,n:V3,d:V3,far:F)=>{
+    const from=p.add(n).toVar(),met=bool(false).toVar(),t=float(3).toVar()
+    If(groundAt(from.xz).lessThan(from.y.add(1.5)),()=>{
+      Loop(9,()=>{
+        If(t.greaterThan(far),()=>{Break()})
+        const q=from.add(d.mul(t)).toVar()
+        If(groundAt(q.xz).greaterThan(q.y.add(1.5)),()=>{met.assign(true);Break()})
+        t.mulAssign(1.5)
+      })
+    })
+    return met
+  }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
-  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F)=>{
-    const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar()
-    If(found.greaterThanEqual(0),()=>{
-      const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
-      If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,n.y.lessThan(-2),q.y))})
+  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3},street?:{n:V3;beside:(q:V3,n:V3)=>V3})=>{
+    // The grid knows only coarse walls and takes a little off their paint. Cells keep as much as the traced picture, for what is lost adds up from wall to wall.
+    const keeps=street?.9:.8
+    const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar(),holes=street?through(p,street.n,d,select(found.lessThan(0),1e4,metres.sub(3))):bool(false)
+    If(holes,()=>{seen.assign(skyFill.mul(PANE))}).ElseIf(found.greaterThanEqual(0),()=>{
+      const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(keeps).toVar()
+      If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,abs(n.y).lessThan(.5),q.y))})
       const dry=indoors?albedo.toVar():albedo
       albedo.mulAssign(float(1).sub(rain.mul(max(n.y,0)).mul(.45)))
       albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
@@ -156,16 +175,20 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       // A room has no sky, and no map of the street knows its walls. There `indoors` finds the light and says so.
       const housed=indoors?indoors(q,n,light):float(0)
       // Neither snow nor rain falls in there, and its paint is clean. What is lost from wall to wall adds up.
-      if(indoors)albedo.assign(mix(albedo,select(paint.w.lessThan(LEAF+.5),dry,dry.mul(.9/.8)),housed))
+      if(indoors)albedo.assign(mix(albedo,select(paint.w.lessThan(LEAF+.5),dry,dry.mul(.9/keeps)),housed))
       If(housed.lessThan(.5),()=>{
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
       // Without the lamps on the wall across, the shadow of a tram was black.
       If(night.greaterThan(.01),()=>{light.addAssign(lamplit(off,n))})
-      const around=surroundings.at(q.add(n.mul(.6)),n)
-      light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      if(street)light.addAssign(street.beside(q,n))
+      else{
+        const around=surroundings.at(q.add(n.mul(.6)),n)
+        light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      }
       })
       seen.assign(light.mul(albedo))
-    }).ElseIf(d.y.lessThan(.35),()=>{
+    // No way out of a room leads to the roofs of the city. Its windows are among its lamps.
+    }).ElseIf(lost?lost.inside:bool(false),()=>{if(lost)seen.assign(lost.light)}).ElseIf(d.y.lessThan(.35),()=>{
       // Beyond the triangles only the heights from above are known.
       const t=float(reach).toVar()
       Loop(10,()=>{
@@ -345,6 +368,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       // Without current the plan of that night opens the eye, and both together made a blue dusk of it.
       wanted.mulAssign(mix(1,DARK_STREET,seen.mul(mains.gone.oneMinus()).mul(night).mul(smoothstep(.5,1,sky.u.shutter))))
     })
+    // No street lies in the dark around somebody in a lit room, so by night the eye begins there as it does by day.
+    if(initialLevel.passes===3)wanted.assign(mix(wanted,1,eyeInRoom.mul(night)))
     // A grey day has no light of its own to go by: a narrow street in the rain was black under a white sky. So whatever the weather, the eye of Ultra brings a
     // view that drowns or glares back into the range that a film can show. The sky counts for less than the street.
     if(initialLevel.passes===3)If(night.lessThan(BY_DAY).or(eyeInRoom.greaterThan(0)),()=>{
@@ -356,12 +381,12 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         sum.addAssign(vec2(log2(light.mul(shown).clamp(.004,1.5)),1).mul(counts))
       })
       const mean=exp2(sum.x.div(max(sum.y,1))),lid=sky.u.lid
-      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid)),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
+      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid),eyeInRoom),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
     })
     // In a room the eye gets used to the colour of its lamps as well, though not all the way: white plaster stays a little warm.
     if(initialLevel.passes===3)If(eyeInRoom.greaterThan(0),()=>{
       const rooms=roomLights(),room=rooms.of(eyeAt).toVar()
-      If(room.greaterThanEqual(int(0)),()=>{white.assign(mix(white,whiteIn(rooms.mean(room,dome(vec3(0,1,0))),WHITE[0]),eyeInRoom))})
+      If(room.greaterThanEqual(int(0)),()=>{white.assign(mix(white,whiteOf(rooms.mean(room,dome(vec3(0,1,0))),LAMPS),eyeInRoom))})
     })
     const held=eye.element(int(0))
     held.assign(mix(held,vec4(wanted,white),pace))
@@ -382,7 +407,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   let placed=false,grown=0
   /** The city from above is still being drawn. */
   let waiting=false
-  const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3()
+  const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3(),clock=new T.Vector3(),before=new T.Vector3()
   /** Look around from a block of points, given in points of the grid `k`. */
   function fill(k:number,from:T.Vector3,x:number,y:number,z:number,step:number,fresh:boolean){
     far.value=k
@@ -468,15 +493,19 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     distantClip.value.copy(maps.distant)
     // Another time of day or weather.
     light.set(sun.intensity,even.intensity,night.value*3+snow.value*3).addScaledVector(towards.value,2)
-    const change=light.distanceTo(was)
-    if(change>.25){
+    if(light.distanceTo(was)>.25){
       was.copy(light)
       hasty=TURNS[1]*6
       moved.times++
-      if(change>1)moved.jumps++
     }
-    // Day light must not linger after a jump into the night.
-    if(change>1)filled=[false,false]
+    // Day light must not linger after a jump into the night. The clock shows in what the sky gives by itself: a rocket, a strike and the moon take the place of
+    // the sun from one picture to the next, and when that counted as a jump, all light went from the shade and the eye opened at once.
+    clock.set(sky.own.sun,sky.own.fill,night.value*3+snow.value*3).addScaledVector(sunDir.value,2)
+    if(clock.distanceTo(before)>1){
+      filled=[false,false]
+      moved.jumps++
+    }
+    before.copy(clock)
     memory.value=hasty>0?HASTY:CALM
     hasty--
     picture++

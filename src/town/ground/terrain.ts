@@ -31,13 +31,14 @@ type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,num
 type RockSkin={map:T.DataTexture;at:T.Vector3}
 type TerrainLevel=0|1|2
 type TerrainMesh=T.Mesh<T.BufferGeometry,GroundMaterial>
-type Patch={surveyed?:boolean; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null; /** Square of the way to the eye, for the order. */ away:number; laying?:Work<Laid|null>; laid?:Laid|null}
+type Patch={surveyed?:boolean; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null; /** Square of the way to the eye, for the order. */ away:number; laying?:Work<Laid|null>; laid?:Laid|null; /** All its triangles, once some are left out. */ whole?:Faces}
 /** The shape of distant ground, the text of its openings and what of that is left to a shader. */
 type Laid={shape:T.BufferGeometry; cuts:string; rest:string}
 
 export {groundColours} from './colours.js'
 const perimeterReach=SIZE*1.5
-const indices=new Map<string,Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>>()
+type Faces=Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>
+const indices=new Map<string,Faces>()
 // How surely each metre is rock, blended between them.
 function rockMap(data:Uint8Array<ArrayBuffer>,side:number){
   const map=arrayTexture(data,side,side,T.RGFormat)
@@ -446,6 +447,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
         patch.mesh.removeFromParent()
         patch.mesh.geometry.dispose()
         patch.mesh=null
+        patch.whole=undefined
       }
       if(survey&&!patch.surveyed&&d2<(limit+SURVEY)**2){
         patch.surveyed=true
@@ -475,6 +477,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
         mesh.userData.cuts=cuts
         mesh.renderOrder=10
         mesh.userData.origin=origin
+        clear(patch)
         distant.add(mesh)
         freezeStaticSubtree(mesh)
       }
@@ -484,6 +487,29 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     }
     if(changed)coverage.needsUpdate=true
     return hurried
+  }
+  /** Leaves out the triangles that lie below a near tile. The shader throws their pixels away, but a card works out all the light of a pixel first. In a street
+   * full of lamps, ground that nobody sees took a third of the whole picture. */
+  function clear(patch:Patch){
+    const {mesh,col,row,dx,dz}=patch,g=mesh?.geometry,index=g?.index
+    if(!g||!index)return
+    const near=(a:number,b:number)=>{
+      const i=Math.floor((a-x)/SIZE),k=Math.floor((b-z)/SIZE)
+      return i>=0&&k>=0&&i<maskW&&k<maskH&&maskData[i+k*maskW]>0
+    }
+    let any=!!patch.whole
+    for(let k=row*step;!any&&k<(row+dz)*step;k+=SIZE)for(let i=col*step;!any&&i<(col+dx)*step;i+=SIZE)any=near(x+i,z+k)
+    if(!any)return
+    // The list may belong to other patches too.
+    const whole=patch.whole??=index.array as Faces,own=index.array===whole?whole.slice():index.array,p=g.attributes.position.array
+    for(let f=0;f<whole.length;f+=3){
+      const a=3*whole[f],b=3*whole[f+1],c=3*whole[f+2],out=near((p[a]+p[b]+p[c])/3,(p[a+2]+p[b+2]+p[c+2])/3)
+      own[f]=whole[f]
+      own[f+1]=out?whole[f]:whole[f+1]
+      own[f+2]=out?whole[f]:whole[f+2]
+    }
+    index.array=own
+    index.needsUpdate=true
   }
   /** Whether distant ground has arrived that `cull` has not seen. */
   const arrived=()=>late||far.arrivals!==seen
@@ -620,6 +646,8 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     const i=tile.i-x/SIZE,k=tile.k-z/SIZE
     maskData[i+k*maskW]=value?255:0
     mask.needsUpdate=true
+    const at=(n:number)=>Math.floor(n*SIZE/step/stride),patch=patches[at(i)+at(k)*across]
+    if(patch)clear(patch)
   }
   const gone=new WeakMap<object,(x:number,y:number,z:number)=>boolean>()
   /** Has a station taken the ground of this tile away here? Whatever grows or lies on it goes too. */

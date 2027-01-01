@@ -2,6 +2,7 @@ import {initialLevel} from '../../render/levels.js'
 import {streetLight} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
+import {outputMode} from '../../render/gpu/marks.js'
 import {sides,traced,tracesAt} from '../../render/traces.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
@@ -40,6 +41,7 @@ import {storm} from '../../render/storm.js'
 import {SPLASHED,steeped,waterline} from '../../render/waterline.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,setts,widened,tyrePaths} from '../../render/materials.js'
+import {SUNKEN,hollowAt} from '../../render/hollows.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -52,6 +54,8 @@ export class GroundMaterial extends SheenMaterial {
   edges:Texture|null=null
   rock:Texture|null=null
   rockAt:Vector3|null=null
+  /** Lit windows show in it. */
+  readonly gleams=true
   /** `origin` holds the corner in metres and the texels to a metre. */
   constructor(readonly land:Texture,readonly origin:Vector3,shape:(light:Light)=>void){super(shape)}
 }
@@ -81,7 +85,7 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   shaded:hold('groundShaded'),kerb:hold('groundKerb'),/** The share of its upright side. */front:hold('groundFront'),/** Whether the sun comes to the street there. */reached:hold('groundReached'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
   lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** The water that stands there: metres deep, how it leans, and how much of the place it has to say. */water:property('vec4','groundWater'),/** How it foams. */foam:hold('groundFoam'),/** How far the first rain has closed to a film that shines. */closes:hold('groundCloses'),/** What the first drops leave of the light of the stone. */damp:hold('groundDamp'),
-  /** How much wheels have polished a carriageway, and below zero elsewhere. */worn:hold('groundWorn'),tar:hold('groundTar'),
+  /** How much wheels have polished a carriageway, and below zero elsewhere. */worn:hold('groundWorn'),tar:hold('groundTar'),/** How far rain closes over the stones of asphalt. */closed:hold('groundClosed'),
   /** The share of the sky that what stands on the ground leaves to it. */
   contact:hold('groundContact'),/** The share of grass. */grass:hold('groundGrass'),
   /** On a cleared street: how much snow lies at this very place, and how wet it is beside it. */
@@ -95,6 +99,8 @@ const DULL=initialLevel.passes===3?1:.46
 /** What a road of roughness .58 mirrors when seen along the ground, by the formula that Three has for the sun: half of it comes from less than .13 to the side
  * and a fifth from beyond .4, and most from .14 to .9 above the horizon. Each look is about a third as wide as it is `tall`. */
 const STREET_LOOKS=[{aside:0,up:.4,tall:.75,part:.5},{aside:-.38,up:.5,tall:1.1,part:.25},{aside:.38,up:.5,tall:1.1,part:.25}] as const
+/** How rough wet slabs and setts are. */
+const FILM=.24
 export function createGround(u:GroundUniforms){
   const {sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // Where streets are cleared, snow and water are not the season of the whole picture but what lies at one place.
@@ -293,6 +299,7 @@ export function createGround(u:GroundUniforms){
     look.drift.assign(1)
     look.ice.assign(0)
     look.tar.assign(0)
+    if(initialLevel.passes===3)look.closed.assign(0)
     look.iron.assign(0)
     look.shaded.assign(0)
     look.kerb.assign(0)
@@ -320,7 +327,7 @@ export function createGround(u:GroundUniforms){
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
     near.assign(one.sub(smoothstep(27,initialLevel.deep?230:155,reach)))
     const vegetation=id.lessThan(3.5).or(id.equal(14)).toVar()
-    const mineral=grains.sample(p.mul(.293/256)).rgb.toVar()
+    const mineral=grains.sample(hollowAt(p).mul(SUNKEN/256)).rgb.toVar()
     const speck=noise(p.mul(6.2)).toVar(),scatter=noise(p.mul(.049)).toVar()
     patina.assign(mineral.r)
     // Bend the repeating aggregate with metre-scale noise. Keep derivatives
@@ -523,6 +530,7 @@ export function createGround(u:GroundUniforms){
             look.tar.assign(max(line.mul(.45),clamp(mended.mul(-1.6),0,.5)))
           })
         })
+        if(road)look.closed.assign(select(driven,road.closed,max(look.tar,smoothstep(.35,.95,gutter).mul(.9))))
         look.tar.assign(road?select(driven,road.tar,max(look.tar,polish.mul(.36))):max(look.tar,polish.mul(.36)))
         moisture.assign(.67)
       }).ElseIf(id.equal(25),()=>{
@@ -1076,20 +1084,20 @@ export function createGround(u:GroundUniforms){
     })
     // Real prints of shoes and tyres. The snow of a cleared street has them already, in its height.
     if(traced){
-      const prints=swept?{cut:float(0).toVar(),lip:float(0).toVar(),wet:swept.wet.toVar(),lean:vec2(0).toVar()}:tracesAt(p,across,down)
-      if(swept)If(paved.not().or(u.snow.lessThanEqual(0)),()=>{
+      const prints={cut:float(0).toVar(),lip:float(0).toVar(),wet:(swept?.wet??float(0)).toVar(),lean:vec2(0).toVar()}
+      // On a stone that is wet already nobody sees a wet sole. So in rain there is nothing to look for.
+      const thick=smoothstep(.25,.7,lies).toVar(),shows=look.wetness.mul(1.6).min(1).mul(look.dried.oneMinus()).oneMinus().toVar(),here=thick.greaterThan(0).or(shows.greaterThan(0))
+      If(swept?here.and(paved.not().or(u.snow.lessThanEqual(0))):here,()=>{
         const own=tracesAt(p,across,down)
         for(const [to,from] of [[prints.cut,own.cut],[prints.lip,own.lip],[prints.wet,own.wet]] as const)to.assign(from)
         prints.lean.assign(own.lean)
       })
-      const thick=smoothstep(.25,.7,lies).toVar()
       If(prints.cut.add(prints.lip).mul(thick).greaterThan(.01),()=>{
         look.lean.assign(mix(look.lean,look.lean.mul(.3),prints.cut.mul(thick)).add(sides(prints,select(vegetation,.075,.045)).mul(thick)))
         look.drift.mulAssign(prints.lip.mul(.14).sub(prints.cut.mul(.3)).mul(thick).add(1))
         albedo.mulAssign(mix(vec3(1),vec3(.86,.875,.9),prints.cut.mul(thick)))
       })
-      // On a stone that is wet already nobody sees a wet sole.
-      const damp=prints.wet.mul(max(look.cover,thick).oneMinus()).mul(look.wetness.mul(1.6).min(1).mul(look.dried.oneMinus()).oneMinus()).mul(select(paved,1,.4)).toVar()
+      const damp=prints.wet.mul(max(look.cover,thick).oneMinus()).mul(shows).mul(select(paved,1,.4)).toVar()
       If(damp.greaterThan(.01),()=>{
         albedo.mulAssign(damp.mul(-.46).add(1))
         rough.assign(mix(rough,.42,damp.mul(.7)))
@@ -1170,8 +1178,12 @@ export function createGround(u:GroundUniforms){
       look.front.assign(kerb.face)
       // A film of water lies on level stone. On the upright side it would mirror whatever is brightest far down the street, and a wet kerb turned white.
       const upright=max(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone),kerb.face).toVar()
-      // Without a mirror the wet stone is still dark. By night it ran along the black road like a dry white strip.
-      if(initialLevel.passes===3)albedo.mulAssign(upright.mul(look.soaked).mul(underLamps.wet).mul(-.62).add(1))
+      // Without a mirror the wet stone is still dark. It ran along the road like a dry white strip, and by night more so.
+      // The gutter at its foot runs, but its own top sheds the water: a closed film there showed the sky as a white line.
+      if(initialLevel.passes===3){
+        albedo.mulAssign(upright.mul(look.soaked).mul(mix(.45,.62,underLamps.wet)).oneMinus())
+        look.closed.mulAssign(kerb.stone.oneMinus())
+      }
       look.soaked.mulAssign(upright.oneMinus())
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
@@ -1584,7 +1596,7 @@ export function createGround(u:GroundUniforms){
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(grainLight(directSpecular)).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
       // The film makes a stone dark by itself, so the first drops must not do it twice.
-      const film=wetPaving(u,u.grains.value,initialLevel.passes===3?dry.div(look.damp):dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,...initialLevel.passes===3?{water:look.water,foam:look.foam,worn:look.worn,setts:look.granite}:{}})
+      const film=wetPaving(u,u.grains.value,initialLevel.passes===3?dry.div(look.damp):dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,...initialLevel.passes===3?{water:look.water,foam:look.foam,worn:look.worn,setts:look.granite,closed:look.closed}:{}})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })
@@ -1651,7 +1663,9 @@ export function createGround(u:GroundUniforms){
   // One node for all tiles, or Three would write the whole shader once more for each of them.
   const position=facetPosition(u.grains.value,rock),plain=mix(look.rough,.9,look.snow)
   // Gravel and the edges of setts turn inside one pixel, and a lamp in smooth wet stone would light single pixels of them.
-  const finish=initialLevel.compact?plain:plain.pow(4).add(unevenness(look.lean).mul(2)).pow(.25).min(1)
+  const calm=initialLevel.compact?plain:plain.pow(4).add(unevenness(look.lean).mul(2)).pow(.25).min(1)
+  // Whoever follows the light by itself looks at each pixel hundreds of times, so there the stone is as smooth as it is. A film of rain fills its pores.
+  const finish=initialLevel.compact?calm:select(outputMode.lessThan(-10.5),mix(plain,plain.min(FILM),look.soaked.clamp(0,1).mul(step(plain,.72))),calm)
   function near(map:Texture,at:Vector3,skin:{map:Texture;at:Vector3},edgeMap:Texture|null,facets:boolean){
     const m=new GroundMaterial(map,at,nearLight)
     m.rock=skin.map

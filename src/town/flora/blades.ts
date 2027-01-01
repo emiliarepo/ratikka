@@ -8,6 +8,7 @@ import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
   select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {SUNKEN,hollowAt} from '../../render/hollows.js'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import type {Dry} from '../../render/gpu/lamplight.js'
@@ -71,7 +72,7 @@ function bladePosition({grains,t,autumn,rain,snow}:Shared,pixel:F,reach:F){
     const kept=one.sub(smoothstep(reach.mul(mix(.42,.73,short)),reach.mul(mix(.93,.99,short)),away.add(pick.mul(reach).mul(mix(.19,.07,short))))).mul(spare).toVar()
     const lush=smoothstep(.3,.72,grain(p.mul(1.7)).mul(.6).add(grain(p.mul(.43)).mul(.4)))
     // In autumn some blades lie down as fallen leaves, in drifts. On the ground itself the grass would hide them.
-    const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar()
+    const patina=grain(hollowAt(p).mul(SUNKEN)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar()
     const fallen=step(mix(1.01,.72,autumn.mul(smoothstep(.34,.66,stain))),fract(own.mul(29.3))).toVar()
     const tall=mix(kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)),pick.mul(.03).add(.045),fallen).mul(kept).mul(smoothstep(pick.mul(.7),pick.mul(.7).add(.3),snow).oneMinus()).toVar()
     // A blade never gets thinner than its pixel. Far rows stay calm.

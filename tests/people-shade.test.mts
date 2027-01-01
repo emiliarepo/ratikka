@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,darkHair,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,clothRoll,darkHair,legCloth,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,sunSpread,warmShade,workwear} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -100,6 +100,50 @@ test('the crown of dark hair reflects less white light than blond hair',()=>{
   assert.equal(shade(.015,0),0)
 })
 
+test('sunlit workwear keeps the folds, reflective stripe and yellow dye distinct',()=>{
+  const receive=(sun:number,dye:number,fold=1,worn=1)=>{
+    const roll=clothRoll(float(Math.sqrt(dye)),float(worn))
+    return sun*dye*fold/valueOf(sunDivisor(float(0),float(0),float(sun),true,undefined,roll))[0]
+  }
+  const yellow=ink(0xd9dc35)[1],stripe=ink(0xc9cfbc)[1]
+  assert.equal(receive(.6,yellow),.6*yellow)
+  assert.equal(receive(4,.07),4*.07)
+  assert.equal(receive(4,yellow,1,0),4*yellow)
+  assert.ok(receive(4,yellow)>receive(4,stripe))
+  assert.ok(receive(4,yellow)>receive(2,yellow)&&receive(4,yellow)<2*yellow)
+  assert.ok(Math.abs(receive(4,yellow,.7)/receive(4,yellow)-.7)<1e-6)
+})
+
+test('a yellow shoulder stays below the bloom knee after adding sky, sun and sheen',()=>{
+  const receive=(green:number,blue=.18,worn=1,exposure=1)=>valueOf(workwear(
+    vec3(.96*green,green,.14*green),vec3(.83,.85,blue),float(worn),float(exposure)))
+  for(const exposure of [.65,1,1.3]){
+    let before=0
+    for(const level of [.18,.52,1,2,4,8]){
+      const [r,g,b]=receive(level,.18,1,exposure)
+      assert.ok(g>before&&g*exposure<1.58)
+      if(level*exposure>=.9)assert.ok(r/g>.84&&r/g<.9&&b/g<.16)
+      if(level*exposure<=.36)assert.ok(Math.abs(r/g-.96)<1e-5&&Math.abs(b/g-.14)<1e-5)
+      before=g
+    }
+  }
+  assert.ok(receive(4)[1]>1)
+  assert.equal(receive(.25)[1],.25)
+  assert.equal(receive(3,.8)[1],3)
+  assert.equal(receive(3,.18,0)[1],3)
+})
+
+test('sun from the side leaves the white of an eye in the shade of its lid',()=>{
+  const receive=(sun:number,height=1.6,wet=1)=>{
+    const roll=eyeRoll(float(wet),float(height))
+    return sun/valueOf(sunDivisor(float(0),float(.2),float(sun),true,undefined,roll))[0]
+  }
+  assert.equal(receive(.8),.8)
+  assert.equal(receive(4,.6),4) // A dog’s nose shares the wet material.
+  assert.equal(receive(4,1.6,0),4)
+  assert.ok(receive(2)>1&&receive(4)>receive(2)&&receive(4)<1.4)
+})
+
 test('blond strands stay distinct in direct sun and keep their colour in shade',()=>{
   const receive=(sun:number,dye:number,texture=1)=>{
     const roll=sunDivisor(float(0),float(0),float(sun),true,undefined,hairRoll(float(Math.sqrt(dye)),float(1)))
@@ -166,6 +210,17 @@ test('the underside of a nose sees less of an open sky, with no change under lam
   assert.ok(plane(.4,.65)-plane(-.4,.65)>.2)
 })
 
+test('sunlight fades smoothly across the edge of a cheek without washing out either side',()=>{
+  const light=(cosine:number)=>Math.max(cosine,0)+valueOf(sunSpread(float(cosine)))[0]
+  assert.equal(light(-.5),0)
+  assert.equal(light(.5),.5)
+  assert.ok(light(0)>.05&&light(0)<.1)
+  for(let i=-49;i<=49;i++){
+    const x=i/100,left=light(x)-light(x-.01),right=light(x+.01)-light(x)
+    assert.ok(left>=0&&right>=0&&Math.abs(right-left)<.0002)
+  }
+})
+
 test('a lamp reaches around a cheek without a hard edge beneath the nose',()=>{
   let last=0
   for(let i=-60;i<=100;i++){
@@ -204,4 +259,13 @@ test('overhead strips leave detail on a raised hand without dimming a cheek or s
   const hand=receive(1,1,.86)
   assert.ok(hand>receive(0,1,.86)&&hand<1,`upward hand takes ${hand} times the light`)
   assert.ok(receive(.6,1,1.09)<hand)
+})
+
+test('the matte finish on long folds leaves shoes, upper clothing and bare legs alone',()=>{
+  const matte=(y:number,cloth=1)=>valueOf(legCloth(float(cloth),float(y)))[0]
+  assert.equal(matte(.09),0)
+  assert.equal(matte(.54),1)
+  assert.equal(matte(.54,0),0)
+  assert.equal(matte(1.05),0)
+  assert.ok(matte(.87)>0&&matte(.87)<1)
 })

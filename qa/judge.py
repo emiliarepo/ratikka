@@ -21,14 +21,21 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from qa.immersion import SCENES, TAKE, fly, graphics_step, open_game  # noqa: E402
+from qa.immersion import SCENES, STREET as STREET_VIEW, TAKE, fly, graphics_step, open_game  # noqa: E402
 
-VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast')} | {
+# In shop-dusk a café lights the setts before it, and `across` measures that by the metres from its front.
+VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast', 'shop-dusk', 'street-rain-night', 'hero-still')} | {
+    'street-snowfall': fly(*STREET_VIEW, 15.5, 'snow', 'winter'),
     'kaivopuisto-overcast': fly([445, 1.7, 1728], [400, 4, 1800], 62, 15, 'overcast'),
     'kannelmaki-lowsun': fly([-3330, 1.7, -7892], [-3400, 26, -7925], 62, 10, 'clear', 'autumn'),
     'parked-car': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 11),
+    'parked-rain': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 13, 'rain', 'autumn'),
+    'helsinginkatu-rain': fly([700, 1.7, -1962], [790, 3, -1975], 62, 13, 'rain'),
+    'kannelmaki-rain': fly([-3330, 1.7, -7892], [-3400, 1.7, -7925], 62, 13, 'rain', 'autumn'),
     'doorway': fly([7689.127, 1.7, -6463.358], [7705.775, 27.775, -6465.515], 62, 13),
-}
+    'park-shore': fly([2627.6, 3, -982], [2604.2, 7, -1037.3], 62, 14), 'park-overcast': fly([2627.6, 3, -982], [2604.2, 7, -1037.3], 62, 14, 'overcast'),
+} | {f'limes-{name}': fly([-3560, 1.7, -3046], [-3680, 9, -3089], 58, 13, weather, season, '4-0', 7060)
+     for name, weather, season in (('noon', 'clear', 'summer'), ('overcast', 'overcast', 'summer'), ('october', 'clear', 'autumn'))}
 # Fields of the picture, from its upper left corner: x, y, width and height as shares.
 STREET = {
     'road in the shade': (.4, .85, .12, .1), 'the same further on': (.38, .6, .08, .04), 'road in the sun': (.05, .8, .12, .1), 'pavement in the shade': (.75, .75, .12, .06),
@@ -131,7 +138,9 @@ def table(films, spots):
         cut = np.s_[int(y*high):max(int(y*high)+1, round((y+h)*high)), int(x*wide):max(int(x*wide)+1, round((x+w)*wide))]
         good = counts[cut]
         if not good.any():
-            raise SystemExit(f'{name}: no paint there')
+            # One spot of glass must not end a whole run.
+            print(f'{name}: no paint there, left out')
+            continue
         live, traced = (one[cut][good].mean(0) for one in alone)
         off, warm = float(stops(live@LUM, traced@LUM)), float(stops(live[0]/live[2], traced[0]/traced[2]))
         seen = [one[cut].reshape(-1, 3).mean(0)@LUM for one in whole]
@@ -142,12 +151,61 @@ def table(films, spots):
     return rows
 
 
+def leaves(films):
+    """How bright leaves are, live beside traced, near and far: their mean and their 10th and 90th percentile, then red and blue beside green, live and traced.
+    The tracer takes a tree beyond some 70 m for the flat card that it is, and lights half of it in full, so it knows less about the far ones."""
+    if 'city' not in films:
+        return {}
+    (live, traced), _, _ = lights(films)
+    paint, metres, rows = films['paint'], films['paint'][..., 3], {}
+    # Leaves leave next to nothing in the alpha of the picture. Autumn leaves may be red.
+    leaf = (films['city'][..., 3] < .3) & (metres > 0) & (paint[..., 1] > paint[..., 2]*1.15)
+    for name, low, high in (('to 60 m', 0, 60), ('60 to 90 m', 60, 90), ('90 to 150 m', 90, 150)):
+        here = leaf & (metres >= low) & (metres < high)
+        if here.sum() < 300:
+            continue
+        marks = [np.array([(one[here]@LUM).mean(), *np.percentile(one[here]@LUM, [10, 90])]) for one in (live, traced)]
+        rows[name] = [[round(float(v), 2) for v in marks[0]/marks[1]], *([round(float(v), 2) for v in (one[here].mean(0)/one[here].mean(0)[1])[[0, 2]]] for one in (live, traced))]
+    return rows
+
+
+def across(films, fov=62, steps=(2, 3, 4, 6, 8, 10, 12)):
+    """The light on level ground by the metres from the front in the middle of the picture, live and traced. The camera looks level to the sides."""
+    whole, alone, counts = lights(films)
+    high, wide = counts.shape
+    tall = np.tan(np.radians(fov/2))
+    x, y = np.meshgrid(((np.arange(wide)+.5)/wide*2-1)*tall*wide/high, (1-(np.arange(high)+.5)/high*2)*tall)
+    ray = np.stack([x, y, -np.ones_like(x)], -1)
+    at = ray/np.linalg.norm(ray, axis=-1, keepdims=True)*films['paint'][..., 3:].astype(float)
+    normal, near = films['faces'][..., :3].astype(float), counts & (films['paint'][..., 3] < 25)
+    # The ground as a plane tells which way is up for the camera.
+    ground = near & (normal[..., 1] > .85)
+    up = np.linalg.svd(at[ground]-at[ground].mean(0), full_matrices=False)[2][2]
+    up *= np.sign(up[1])
+    middle = np.zeros_like(counts)
+    middle[int(high*.15):int(high*.5), int(wide*.35):int(wide*.65)] = True
+    front = at[near & middle & (np.abs(normal[..., 1]) < .15)]
+    flat = front-np.outer(front@up, up)
+    out = np.cross(up, np.linalg.svd(flat-np.median(flat, 0), full_matrices=False)[2][0])
+    out *= -np.sign(np.median(flat@out)) or 1
+    metres, rows = (at-np.median(flat, 0))@out, {}
+    side = np.abs(x/tall*high/wide) < .35
+    for step in steps:
+        cut = ground & side & (np.abs(metres-step) < .4)
+        if cut.sum() > 50:
+            rows[step] = [round(float((one[cut]@LUM).mean()), 4) for one in (*alone, *whole)]
+    return rows
+
+
 def read(folder, against=None, only='*'):
     for path in sorted(folder.glob(only+'.npz')):
         name, films, spots = path.stem, dict(np.load(path)), SPOTS.get(path.stem, {})
         shown = [Image.open(folder/f'{name}-{one}.jpg') for one in ('live', 'traced')]
         picture(films, shown, spots).save(folder/f'{name}-judge.jpg', quality=88)
         rows, older = table(films, spots), {}
+        if name == 'shop-dusk':
+            for far, (live, traced, seen, real) in across(films).items():
+                print(f'  {far:3} m from the front: light {live/traced:.2f} of the traced one, seen {seen/real:.2f}', live, traced)
         if against and (against/path.name).exists():
             older = table(dict(np.load(against/path.name)), spots)
         (folder/f'{name}.json').write_text(json.dumps(rows, indent=1))
@@ -155,6 +213,8 @@ def read(folder, against=None, only='*'):
         for spot, row in rows.items():
             print(f'  {spot:28} {row["seen"]:+.2f} seen {row["stops"]:+.2f} light {row["warm"]:+.2f} warm', f'(was {older[spot]["seen"]:+.2f}, {older[spot]["stops"]:+.2f} and {older[spot]["warm"]:+.2f})' if spot in older else '',
                   ' live', *row['live'], ' traced', *row['traced'])
+        for name, (times, live, traced) in leaves(films).items():
+            print(f'  leaves {name:21} mean x{times[0]}, dark x{times[1]}, bright x{times[2]}  red and blue', *live, ' traced', *traced)
 
 
 def main():
@@ -183,8 +243,6 @@ def main():
         # One day for all runs, or each has other clouds, and under cloud those are worth half a stop.
         page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16), day='2026-06-21')
         page.evaluate(code)
-        # The calendar draws a day by lot for each opening, and two runs would have two suns.
-        page.evaluate('()=>{player.stage.calendar.fixed=false}')
         for name in [name for name in VIEWS if name in (args.names or VIEWS)]:
             films, shown, told = take(page, name, args.samples, args.seconds)
             np.savez_compressed(args.out/f'{name}.npz', **{k: v.astype(np.float16) for k, v in films.items()})

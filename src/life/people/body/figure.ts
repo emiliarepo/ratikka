@@ -20,14 +20,19 @@ export const SHOULDER=.401
 // Both the fitted shirts and the sculpted coats expose this same slope.
 export function neckVertex(clay:Clay,p:XYZ,skin:Ink,tone:number,bone:Skin){
   const [x,y,z]=p
+  // The attachment under the ear is narrower than the muscle
+  // fanning out towards the clavicle. Leave the collar seam fixed.
+  const flare=ease((y-1.433)/.034)*ease((1.53-y)/.062)
+  let side=x*(1+.12*flare),depth=z+(z+.031)*.085*flare
   if(z>-.018&&y>1.44){
     const back=ease((z+.018)/.035),rise=ease((y-1.44)/.034),high=ease((y-1.485)/.042)
     const spread=back*rise*(1-high)
     const ridge=bump(Math.abs(x),.019+.013*ease((1.5-y)/.05),.014)-bump(x,0,.017)
-    p=[x*(1+.09*spread*ease((1.5-y)/.04)),y,z+.0034*spread*ridge]
+    side*=1+.09*spread*ease((1.5-y)/.04)
+    depth+=.0034*spread*ridge
     tone+=.095*spread*ridge-.23*back*high
   }
-  return clay.vertex(p,shade(skin,tone),bone)
+  return clay.vertex([side,y,depth],shade(skin,tone),bone)
 }
 
 // Height above the hips, half width, front and back.
@@ -122,6 +127,14 @@ export function gathers(look:Look,seated:boolean){
 }
 const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',robe:'knit',towel:'knit',jacket:'shell',puffer:'shell',parka:'shell',raincoat:'shell',uniform:'shell',coat:'wool',blazer:'wool'}
 
+// Keep the same weave when a passenger crosses the five metre boundary.
+// Coated rainwear still catches the sky along its folds.
+export function topFabric(look:Look):Stuff{
+  const {top}=look
+  if(look.legs&&(top==='jacket'||top==='parka'||top==='puffer'))return 'cloth'
+  return stuffOf[top]??'cloth'
+}
+
 /** The whole person as one mesh, standing straight with the arms a little out. A `spare` one leaves out what nobody sees on the screen of a phone. */
 export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,quality:'spare'|'normal'|'portrait'='normal'):Form{
   const clay=new Clay()
@@ -146,8 +159,10 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'&&look.top!=='towel'
   // A long coat opens over the thighs of somebody who sits, so its front ends at the hips.
   const cut=seated&&!skirt&&look.top==='tee'?{...plain,ease:.016}:tucked?{...plain,hem:.03}:seated&&plain.hem<-.12&&open?{...plain,hem:-.1}:plain
-  // Boots go over tights and slim trousers, and under wide ones.
-  const tall=!furry&&look.shoes==='boots'&&look.bottom!=='jeans'&&look.bottom!=='wide'&&look.bottom!=='work'
+  // Match the tucked trousers of the close winter mesh. Other figures
+  // wear boots over tights and slim trousers, and under wide ones.
+  const winterBoots=look.legs!==undefined&&look.shoes==='boots'&&!furry&&!skirt
+  const tall=winterBoots||!furry&&look.shoes==='boots'&&look.bottom!=='jeans'&&look.bottom!=='wide'&&look.bottom!=='work'
   const cols=full(angles[detail]),n=cols.length
   // Down stands off the body, and what is tight has nothing to fold.
   const limp=furry||look.top==='towel'?0:look.top==='puffer'?.035:look.top==='shirt'||look.top==='raincoat'?.12:look.top==='blazer'?.06:look.top==='sweater'?.08:.1
@@ -203,8 +218,9 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // towards the shoulder even on a broad torso.
       const rise=ease((y-.28)/.14),side=ease((Math.abs(p[0])-.051)/.105)
       // Keep a small rise where the clavicle ends above the armhole.
-      p[1]-=(.012*side-.006*bump(Math.abs(p[0]),.143,.029))*rise
-      p[0]*=1-(.075+.22*Math.max(0,girth-1))*side*rise
+      const adult=look.age>=18
+      p[1]+=((adult?.006:-.012)*side+.006*bump(Math.abs(p[0]),.143,.029))*rise
+      p[0]*=1-((adult?.024:.075)+.22*Math.max(0,girth-1))*side*rise
     }
     if(adultTee&&y>.19&&y<.413){
       // Two shallow folds fan out from the front of the armhole.
@@ -345,6 +361,11 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       a*from[1]-b*lead*(.32+.7*(1-over))+d*to[1]-e*c*fall,
       a*from[2]+d*to[2],
     ]
+    if(gather&&look.age>=18){
+      // Round the sleeve over the joint before it falls to the elbow.
+      p[0]+=side*.005*over*Math.sin(Math.PI*u)
+      p[1]+=.005*over*Math.sin(Math.PI*u)
+    }
     if(adultTee){
       // Carry the cap of the deltoid round the front and back of
       // the shoulder, fading to the arm before the sleeve ends.
@@ -483,10 +504,14 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
             const r=width*(1-.07*bump(y,.519,.03)-.22*ease((y-.54)/.08))
             const t=Math.min(1,(h-.465)/.07)**.7
             const x=lerp(x0,r*side*(1+.058*back),t)
-            const z=lerp(z0,-r*front-.031,t)+.008*back*Math.max(0,-front)
+            const z=lerp(z0,-r*front-.031+.008*back*Math.max(0,-front),t)
             const p:XYZ=[x,TORSO+y,z-.004*tendon-.002*front+.004*pit]
             const tone=.87-.14*ease((y-.51)/.058)+.11*tendon-.36*pit
-            const v=neckVertex(clay,p,skin,tone,joint(y-.505,.045,bones.torso,bones.neck,bones.head))
+            // The higher back edge stays with the shirt. Blend towards
+            // the head by row so lowering the head cannot fold the first
+            // strip of skin down through the binding.
+            const at=lerp(y,h,ease(-front))
+            const v=neckVertex(clay,p,skin,tone,joint(at-.505,.045,bones.torso,bones.neck,bones.head))
             return clay.comb(v,[side,0,-front],ease((.54-y)/.026)*ease(front))
           })
           return cols.map((_,i)=>row[Math.floor(i/2)])
@@ -717,6 +742,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const wide=(t:number)=>(under||t<.1-cut.hem?loose*(.3+.7*clear(t))-under*(1-clear(t)):furry?loose*(1-ease((t-.8)/.07)):loose*(.2+.8*ease((t-.1)/.22)))+(bottom==='wide'?.022*ease((t-.35)/.4):bottom==='jeans'||bottom==='work'?.012*ease((t-.5)/.3):bottom==='slim'?.004*ease((t-.7)/.1):0)
     const at=(side:number,a:number,t:number,extra:number):XYZ=>{
       const s=legWidth(-t)
+      if(winterBoots)extra=lerp(extra,-.012,ease((t-.69)/.06))
       const g=lerp(1,girth,.75)*lean,c=Math.cos(a)
       return [side*hip[0]*lerp(1,.94,t)+Math.sin(a)*(s[0]*g+extra),hip[1]-t,-c*((c>0?s[1]:s[2])*g+extra)]
     }
@@ -976,7 +1002,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   }
   // Cotton twill that was dyed blue is denim, also when it is black by now.
   clay.of(furry?'cloth':look.bottom==='jeans'||look.bottom==='shorts'&&look.bottomInk%2?'denim':skirt&&look.scarf!==undefined?'wool':'cloth',legs)
-  clay.of(!furry&&stuffOf[look.top]||'cloth',top)
+  clay.of(furry?'cloth':topFabric(look),top)
   if(suit)buildRuff(clay,suit,detail,surface,TORSO,!furry)
   else if(!adultTee)clay.of('skin',neck)
   if(look.scarf!==undefined&&!suit)clay.of('knit',()=>scarf(ink(look.scarf??0)))

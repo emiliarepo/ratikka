@@ -4,7 +4,7 @@ import {Batch,group,paint,type Ink,type Point} from '../../render/mesh.js'
 import {doorRow} from '../../town/landmarks/asema/door-leaf.js'
 import {doorBays,openBays,railFrontage} from '../../town/landmarks/asema/hall-frontage.js'
 import type {Deck} from '../../town/ground/spatial.js'
-import {departureBoard as board,dining,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,hallShops,hallWorld,lobbies,lobby,outdoors,rooms,screens,sheltered,stalls,well,westWay,westWays,
+import {diningTop,departureBoard as board,dining,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,hallShops,hallWorld,lobbies,lobby,outdoors,rooms,screens,sheltered,stalls,well,westWay,westWays,
   type Area,type Stall} from '../../town/landmarks/asema/hall-plan.js'
 import {inWing,overUnderpass} from '../../town/landmarks/asema/wing-plan.js'
 import {shopRooms,type Trade} from '../parts/passage/shops.js'
@@ -15,7 +15,7 @@ import {HALL_HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departures} 
 import {initialLevel} from '../../render/levels.js'
 import {surfaceWater} from '../../render/materials.js'
 import {roomLight} from '../../render/room-light.js'
-import {shopGlass,stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
+import {polished,shopGlass,stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
 import {wideShow} from '../../town/adverts/wide-show.js'
 import {stationPrint} from './slabs.js'
 import * as has from './hall-furniture.js'
@@ -93,12 +93,14 @@ const STEP=1.2
 /** The rooms are lit evenly already, so the lamps only add a little warmth below them. */
 const SOFT=.15
 
+/** How bright the sky in the tall windows is drawn by day where the light is traced. */
+const WINDOW=.45
 /** The entrance hall and the long hall of Helsinki Central with their kiosks, signs and lobbies. */
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),tables=new StationBatch(),slippery=new StationBatch(),wet=wetWays(),disposables:{dispose():void}[]=[]
   let job:Steps|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   let shopLight:ReturnType<typeof shopsByDay>|undefined
-  const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
+  const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),outside=new Color(),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
   let reflected:Group['children']=[],dined:Group['children']=[],restaurants:Group|undefined,boards:Mesh|undefined
   /** What stops people in these halls now. */
   const standing=()=>boards?.visible?[m,tables,slippery]:[m,tables]
@@ -266,6 +268,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       for(let i=0;i<16;i++){
         const a=-round+i*round/8,b=a+round/8
         m.quad(at(u,way+a,crown(a)),at(u,way+b,crown(b)),at(room,way+b,crown(b)),at(room,way+a,crown(a)),moulding)
+        // The arch is higher than the ceiling behind it. Without a board one looked over the restaurant at the bricks and roofs of the yard.
+        if(Math.max(crown(a),crown(b))>diningTop)for(const [s,t] of [[a,b],[b,a]] as const)
+          m.quad(at(room,way+s,Math.min(diningTop,crown(s))-.02),at(room,way+t,Math.min(diningTop,crown(t))-.02),at(room,way+t,crown(t)),at(room,way+s,crown(s)),moulding)
         m.beam(at(inner(.05),way+a,crown(a)+.1),at(inner(.05),way+b,crown(b)+.1),.12,.26,oak)
         m.beam(at(screen,way+a,crown(a)-.08),at(screen,way+b,crown(b)-.08),.16,.16,wood)
       }
@@ -647,9 +652,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
     const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,passage:ARCH,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
-      clerestory:initialLevel.stations==='high'?low:[],window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
+      clerestory:initialLevel.stations==='high'?low:[],window:{half:bow,low:8.1,arch:12.7,light:outside},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
     const lighting=initialLevel.stations==='high'?vaultedLight(plan,[ox,oz]):undefined,gloss=stoneGloss(plan)
-    const paved=roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)},'traced')
+    const paved=polished(roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)},'traced'),stone)
     const plain=roomLight(paint(),40,.56,3,.2,lighting,'traced'),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting,'traced')
     const ink=new MeshBasicMaterial({map:text.map}),hung=new MeshBasicMaterial({map:pictures.map,color:0xd9d2c6}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
     const clear=paint({transparent:true,opacity:.16,depthWrite:false})
@@ -745,7 +750,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       root.visible=d<SEEN
       if(restaurants)restaurants.visible=u> -92&&u< -5&&v> -56&&v<14
       if(!ready||!root.visible)return
-      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?1.3:1.4)*(1-night))
+      outside.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?1.3:1.4)*(1-night))
+      // With traced light the eye is open for the hall, and the panes would be blank paper. The floor keeps their full light.
+      pane.color.copy(outside).multiplyScalar(initialLevel.passes===3?1-(1-WINDOW)*(1-night):1)
       shopLight?.(night)
       show?.update(clock??43200,night)
       wet.update()

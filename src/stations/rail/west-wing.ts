@@ -15,7 +15,7 @@ import * as has from './hall-furniture.js'
 import {Printed,Skin,at,dice,fit,grain,lampsOn,lightUp,sheetOf,shopsByDay,yard,type Facing,type Hole,type RoomLamp} from './hall-kit.js'
 import {traceIn,wingRooms} from './hall-rooms.js'
 import {wetWays} from './hall-wet.js'
-import {polishedStone,shopGlass,wingDaylight} from './hall-light.js'
+import {imageShare,lampShine,polished,polishedStone,shopGlass,wingDaylight} from './hall-light.js'
 import {StationBatch,glowing} from './station-batch.js'
 
 /** Walls, and what they are made of. */
@@ -631,10 +631,10 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     // ---- One mesh of each kind
     const stone=grain('terrazzo'),trowel=grain('plaster'),polish=initialLevel.stations==='high'
     yield* lightUp(floor,light,.2);yield* lightUp(walls,light,.24);yield* lightUp(m,light,.27,true)
-    const shine=roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{
+    const shine=polished(roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{
       wingDaylight(light)
-      light.directSpecular.addAssign(polishedStone(stone,F).mul(.75))
-    }:undefined,'baked'),day=polish?wingDaylight:undefined
+      light.directSpecular.addAssign(polishedStone(stone,F).mul(imageShare).mul(.4).add(lampShine(stone,1,undefined,.05)))
+    }:undefined,'baked'),stone),day=polish?wingDaylight:undefined
     const plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day,'baked'),plain=roomLight(paint(),40,.6,3,.16,day,'baked')
     const clear=paint({transparent:true,opacity:.13,depthWrite:false}),ink=new MeshBasicMaterial({map:board.map}),pictured=new MeshBasicMaterial({map:pictures.map,color:0xd9d2c6}),timed=new MeshBasicMaterial({map:times.map,color:0xd2cec6})
     disposables.push(stone,trowel,shine,plaster,plain,clear,ink,pictured,timed,board.map,pictures.map,times.map)

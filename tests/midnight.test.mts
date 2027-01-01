@@ -234,3 +234,25 @@ test('every great willow near the eye finds a place of its own, however many fie
     assert.ok(near>8&&near<=row.rockets,near+' for '+row.rockets+' places')
   }
 })
+
+test('the light on the ground never jumps as one burst makes room for the next',async()=>{
+  const {createGlow}=await import('../web/scene/midnight/glow.js'),T=await import('three')
+  const colour=(r:number,g:number,b:number)=>({value:new T.Color(r,g,b)}),night=()=>colour(.01,.015,.03),names=['horizon','hazeTint','skyMid','skyTop','townLight','sunside','cloudShade','vault','shaded','open']
+  for(const [salt,calibre,gold] of [['charcoal',GOLD.calibre,0],['charcoal',GOLD.calibre,.3],['charcoal',GOLD.calibre,.8],...Object.keys(SALTS).map(salt=>[salt,100,0] as const)] as const){
+    const sun=new T.DirectionalLight(0x8fa8ff,.3),fill=new T.HemisphereLight(0x10182a,0x080a10,1),u=Object.fromEntries(names.map(name=>[name,night()]))
+    const glow=createGlow({sun,fill,u} as unknown as Parameters<typeof createGlow>[0]),eye=new T.Vector3(0,2,0)
+    const chosen={salt,calibre,x:40,z:-300,dx:0,dz:0,up:180}
+    const at=(level:number)=>{
+      glow.restore()
+      glow.light({chosen,level,gold,strongest:[],town:[0,0,0]} as unknown as Parameters<typeof glow.light>[0],1,eye,()=>0,1,.5)
+      const down=sun.position.clone().sub(sun.target.position).normalize().y
+      return ['r','g','b'].map(c=>{const k=c as 'r'|'g'|'b';return fill.color[k]*fill.intensity+sun.color[k]*sun.intensity*down})
+    }
+    let last=at(0)
+    for(let level=.01;level<1.2;level+=.01){
+      const now=at(level)
+      now.forEach((v,i)=>assert.ok(Math.abs(v-last[i])<.05,`${salt}, gold ${gold}, at ${level.toFixed(2)}: ${last[i]} to ${v}`))
+      last=now
+    }
+  }
+})

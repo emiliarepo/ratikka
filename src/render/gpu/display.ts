@@ -1,10 +1,11 @@
 import type {Behind} from '../behind.js'
 import {initialLevel,limitedMemory,ultraShare} from '../levels.js'
+import {SHOP_ROWS,ShopAir} from './shop-air.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {capped} from './lit.js'
-import {CanvasTexture,Color,CustomToneMapping,DepthTexture,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Sphere,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {CodeNode,MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {CanvasTexture,Color,CustomToneMapping,DepthTexture,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Sphere,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type InstancedMesh,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {CodeNode,MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder,type StorageBufferAttribute} from 'three/webgpu'
 import {Fn,color,float,max,min,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {watchLeaving,type Part} from './leaving.js'
@@ -28,6 +29,7 @@ import './varyings.js'
 import './slender.js'
 import '../standing.js'
 import {nearView} from './precise.js'
+import {noneWithin} from './spread.js'
 import {staticBoundsOf,staticLayerOf,syncStaticLayer,type StaticEntry,type StaticLayer} from './still.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
@@ -102,6 +104,8 @@ export function keepWhileLinking(backend:Pick<Internals['backend'],'createRender
 }
 
 const POWER='high-performance'
+/** What Three calls a list that shaders read. */
+const STORAGE=3
 
 /** Shapes on their way to the graphics card. */
 export interface Order {
@@ -139,6 +143,10 @@ class FilteringPipeline extends StandardDrawingPipeline {
   skipBranch:((object:Object3D)=>boolean)|null=null
   /** Shapes whose radius is a smaller share of their distance than this are left out. */
   least=0
+  /** Metres from the eye beyond which `keep` holds for nothing. Whole squares and containers out there are skipped. */
+  reach=Infinity
+  /** The repeated shapes that views with a `least` have drawn, by what those are drawn on. */
+  private readonly shown=new WeakMap<RenderTarget,WeakMap<InstancedMesh,Material|Material[]>>()
   private readonly caches=new WeakMap<Camera,WeakMap<StaticLayer,ViewCache>>()
   private p0x=0;private p0y=0;private p0z=0;private p0d=0
   private p1x=0;private p1y=0;private p1z=0;private p1d=0
@@ -186,6 +194,10 @@ class FilteringPipeline extends StandardDrawingPipeline {
       &&this.p3x*x+this.p3y*y+this.p3z*z+this.p3d>=neg
       &&this.p4x*x+this.p4y*y+this.p4z*z+this.p4d>=neg
       &&this.p5x*x+this.p5y*y+this.p5z*z+this.p5d>=neg
+  }
+  private beyond(x:number,y:number,z:number,r:number){
+    const dx=x-this.cx,dy=y-this.cy,dz=z-this.cz,far=this.reach+r
+    return dx*dx+dy*dy+dz*dz>far*far
   }
   private tiny(x:number,y:number,z:number,r:number){
     const dx=x-this.cx,dy=y-this.cy,dz=z-this.cz
@@ -256,7 +268,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
       for(let i=0;i<unbounded.length;i++)this.emit(unbounded[i],camera,camMask,layerOrder,sortObjects,renderList,clippingContext,keep)
       for(let i=0;i<cells.length;i++){
         const cell=cells[i]
-        if(!this.inFrustum(cell.cx,cell.cy,cell.cz,cell.r))continue
+        if(!this.inFrustum(cell.cx,cell.cy,cell.cz,cell.r)||this.beyond(cell.cx,cell.cy,cell.cz,cell.r))continue
         const {entries}=cell
         for(let j=0;j<entries.length;j++)this.emit(entries[j],camera,camMask,layerOrder,sortObjects,renderList,clippingContext,keep)
       }
@@ -277,7 +289,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
         }
         if(object.frustumCulled){
           const sphere=staticBoundsOf(object)
-          if(sphere&&!this.inFrustum(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius))return
+          if(sphere&&(!this.inFrustum(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius)||this.beyond(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius)))return
         }
       }
       const any=object as Object3D&{isGroup?:boolean;isClippingGroup?:boolean;isBundleGroup?:boolean}
@@ -296,7 +308,18 @@ class FilteringPipeline extends StandardDrawingPipeline {
     if(this.keep&&!this.keep(object))return true
     if(super.isCulled(object,camera))return true
     const {geometry,isInstancedMesh}=object as Object3D&{geometry?:BufferGeometry;isInstancedMesh?:boolean}
-    if(!this.least||!object.frustumCulled||isInstancedMesh||!geometry?.boundingSphere)return false
+    if(!this.least)return false
+    if(isInstancedMesh){
+      // Its first drawing in such a view gets its shader ready, so that nothing comes late when a copy gets there.
+      const target=this.renderer!.getRenderTarget(),mesh=object as InstancedMesh
+      if(!target)return false
+      let shown=this.shown.get(target)
+      if(!shown)this.shown.set(target,shown=new WeakMap())
+      if(shown.get(mesh)===mesh.material)return noneWithin(mesh,this._frustum.planes)
+      shown.set(mesh,mesh.material)
+      return false
+    }
+    if(!object.frustumCulled||!geometry?.boundingSphere)return false
     const {center,radius}=ball.copy(geometry.boundingSphere).applyMatrix4(object.matrixWorld)
     return this.tiny(center.x,center.y,center.z,radius)
   }
@@ -452,15 +475,32 @@ export class Display extends WebGPURenderer {
     super.setSize(width,height,style)
     this.queue?.owe()
   }
-  /** Skip objects that fail `keep` before Three's frustum test during `draw`, and skip whole subtrees where `skipBranch` holds. */
-  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T,skipBranch?:(object:Object3D)=>boolean){
-    const previous=this.culling.keep,previousSkip=this.culling.skipBranch
+  /** Skip objects that fail `keep` before Three's frustum test during `draw`, and skip whole subtrees where `skipBranch` holds. `keep` holds for
+   * nothing whose sphere is more than `reach` metres from the eye. */
+  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T,skipBranch?:(object:Object3D)=>boolean,reach=Infinity){
+    const previous=this.culling.keep,previousSkip=this.culling.skipBranch,previousReach=this.culling.reach
+    this.culling.reach=reach
     this.culling.keep=keep
     this.culling.skipBranch=skipBranch??null
     try{return draw()}
     finally{
       this.culling.keep=previous
       this.culling.skipBranch=previousSkip
+      this.culling.reach=previousReach
+    }
+  }
+  /** `draw` begins with the eye of the last picture of `scene`, and nothing has moved since. */
+  same=false
+  /** Draw the scene once more for the same eye, before anything has moved. Places stay, and `render/screen.ts` hides what it hid. */
+  again(scene:Scene,draw:()=>void){
+    const {updateMatrixWorld}=scene
+    // Only the first look at all places is spared. Pictures within this one, such as the sun's, take their own.
+    scene.updateMatrixWorld=()=>{scene.updateMatrixWorld=updateMatrixWorld}
+    this.same=true
+    try{draw()}
+    finally{
+      this.same=false
+      scene.updateMatrixWorld=updateMatrixWorld
     }
   }
   /** Leave out shapes during `draw` whose radius is a smaller share of their distance than `least`. */
@@ -540,6 +580,8 @@ export class Display extends WebGPURenderer {
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
   /** Is this picture on the graphics card as it is now? */
   holds(map:Texture){return (this as unknown as Internals)._textures.get(map).version===map.version}
+  /** Send a list that shaders read, as it is now. */
+  sendList(list:StorageBufferAttribute){(this as unknown as Internals)._attributes.update(list,STORAGE)}
   /** Send the numbers of a shape before it is drawn, and say how many bytes those are. */
   sendShape(shape:BufferGeometry){
     const {_geometries,_attributes}=this as unknown as Internals
@@ -806,7 +848,9 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   note(display.api+' ready')
   if(display.api==='WebGPU'&&!initialLevel.compact){
     display.lamps=new Lamplight()
-    display.surroundings=new Surroundings()
+    const ultra=initialLevel.passes===3
+    display.surroundings=new Surroundings(ultra?SHOP_ROWS:0)
+    if(ultra)display.lamps.air=new ShopAir(display.surroundings,display.lamps)
     display.lighting=new LampLighting(display.lamps,display.surroundings)
   }
   display.adjust(display.limitedMemory)

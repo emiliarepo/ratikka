@@ -74,6 +74,7 @@ import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
+import {metresToRoom} from '../render/optics/rooms.js'
 import type {Still} from './still.js'
 import type {MovingCar} from '../render/optics/velocity.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
@@ -296,13 +297,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // What stands half empty when the city comes stays half empty for the whole ride, so a phone tidies between the steps.
   const tidy=async()=>{if(limitedMemory)await collect()}
-  // Often while a journey loads, now and then while somebody plans one or rides.
+  // Now and then while somebody plans a journey or rides. While one loads, `prepare` has its own moments for it.
   let busy=!launch
   /** Nothing on the way that a short stop of the picture would spoil. */
   let calm=()=>true
   if(launch)void launch.then(()=>{busy=true})
   if(limitedMemory){
-    keepTidy(()=>busy?100:1500)
+    keepTidy(()=>1500,undefined,()=>busy||document.hidden)
     sweep(20000,undefined,undefined,undefined,()=>calm())
   }
   let metroUnavailable=false
@@ -956,7 +957,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const farSea=watchSea(sky.water,display,camera)
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group,...city.beds?[city.beds.group]:[]]
-  const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
+  const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain,...litter?[litter.mesh]:[]]
   const forward=new T.Vector3(),ownTram=()=>({entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player})
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
@@ -1908,9 +1909,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:initialLevel.passes===3?300:64);i++){
         const v=fleet.visible[i]
-        if(v.dist>6400)continue
-        pushTramLamps(v.train,v.pos,beam,lampmap,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
-        pushTramWindows(v.train,v.pos,v.entry,beam,lampmap)
+        // On High and Ultra the beam of a tram fades out with the metres, and does not come on at once.
+        const far=passes>1?beam*(1-T.MathUtils.smoothstep(Math.sqrt(v.dist),90,130)):v.dist>6400?0:beam
+        if(far<=0)continue
+        pushTramLamps(v.train,v.pos,far,lampmap,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
+        if(v.dist<=6400)pushTramWindows(v.train,v.pos,v.entry,beam,lampmap)
       }
       if(life.group.visible&&life.fleet.group.visible)tramLamps.push(...life.fleet.pools)
       yard.lamps(tramLamps,beam,game.clock)
@@ -2064,7 +2067,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     /** What belongs to houses and what stands in the streets, but in no layer of the city. */
     homes:()=>[details.units?.group],kerbside:()=>[signals.group,life.lenses,marine.group,harbour?.group,yard.group,farTrains.group,...stationShapes()],
     /** Whether the eye is out of doors, with a way up. */
-    skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+    skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),
+    /** Whether the eye is in a hall or a tunnel whose lamps are known, so that rays find its light. */
+    amongLamps:()=>metresToRoom(camera.position.toArray())===0,waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,hush,blizzard,flags,days,photoDays,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}

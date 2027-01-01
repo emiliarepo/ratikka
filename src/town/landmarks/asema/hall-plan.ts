@@ -56,6 +56,8 @@ export const doors:readonly HallDoor[]=[
 ]
 /** The three doorways between the west end and the long hall, and the ways from the entrance hall into its restaurants. */
 export const westWays=[-49.9,-46.1,-42.3] as const,westWay=1.45
+/** The ceiling of the restaurants. Their arches rise higher. */
+export const diningTop=10.4
 export const dining={at:-20,half:1.35,arch:4.5} as const
 const gaps:readonly Gap[]=[...wingGaps,
   ...westWays.map((at):Gap=>({along:'u',at,half:westWay,from:-82.7,to:-81.8})),

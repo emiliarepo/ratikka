@@ -241,13 +241,19 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       const jaw=.105*(face.chin-.5)-.14*(face.round-.54)-.45*(face.width-1)
       const chin=.003-.094*jaw
       look.head=Math.max(1,Math.min(1.09,(stature-.277)/(6.5*.229-7.5*chin)))
-      look.height=Math.max(1.51/stature,Math.min(1.93/stature,look.height))
-      if(look.manner.stoop>.08)look.manner.stoop+=.14*build()+.074*ease((age-60)/16)
+      const senior=ease((age-60)/16)
+      look.height=Math.max((1.51+.035*senior)/stature,Math.min(1.93/stature,look.height))
+      if(look.manner.stoop>.08)look.manner.stoop+=.082*build()+.049*senior
     }else{
       // The youngest have a relatively long trunk and narrower shoulders.
       const young=ease((17-age)/11)
       look.legs=1-.177*young+.038*length
-      look.head+=.16*young
+      look.head+=.16*young-.067*ease((10-age)/4)
+      // The child's height already sets the intended crown. Shortening
+      // both legs must not also take those centimetres off the top.
+      const stature=1.483-.035+.88*(look.legs-1)+.229*look.head
+      look.height*=lerp(1,1.76/stature,ease((18-age)/5))
+      look.manner.elbows+=.13*young
       look.shoulders=.018*wide-.006
     }
     look.manner.step*=look.legs
@@ -282,6 +288,10 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
         bag:w()<.45?bag:'none'}:look.top==='tee'||look.top==='dress'?{top:'hoodie',pattern:'plain'}:{}),
       ...(look.bottom==='shorts'||look.bottom==='skirt'?{bottom:'jeans'}:{})})
   }
+  // The heavier coats come with gloves. Draw them separately so that
+  // a passenger keeps the same clothes and bag in the other seasons.
+  if(cold&&!role.suit&&(look.top==='puffer'||look.top==='parka'||look.top==='coat'))
+    look.gloves??=pick(dice(id,9),muted)
   // Choose the dye once the final garment is known. A raincoat can
   // replace a T-shirt, and prescribed colours take precedence.
   if(warm&&role.proportions&&look.top==='tee'&&!role.dress){

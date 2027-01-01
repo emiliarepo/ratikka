@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Vector3} from 'three'
-import {growLump} from '../web/render/optics/lumps.js'
+import {vec3} from 'three/tsl'
+import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {meanWith} from '../web/render/optics/cells.js'
+import {GROUND,growLump} from '../web/render/optics/lumps.js'
+import {pieceOf} from '../web/render/optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
-import {allAround,bodiesOf,joinTrees} from '../web/render/real/near.js'
+import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
+import {cityGlass} from '../web/town/buildings/glass.js'
 import {opened} from '../web/render/real/meter.js'
 import {Still} from '../web/scene/still.js'
 import {parcels,type RealLight} from '../web/render/real/index.js'
@@ -124,6 +129,8 @@ test('a camera leaves a night dark and closes for bright snow',()=>{
   const lit=place(.04)
   for(let i=0;i<lit.length;i+=40)lit[i]=3
   assert.ok(opened(lit).gain<opened(place(.04)).gain,'a lit tram does not burn out')
+  // The white tunnel below the tracks gave .32 on average and was opened to 1.65.
+  assert.ok(opened(place(.32)).gain*.32<.31,'white walls keep their tiles')
   assert.equal(opened(sky).gain,1)
   assert.equal(opened(new Float32Array(0)).gain,1)
 })
@@ -136,4 +143,64 @@ test('the card gets the work in small parcels that leave no row out',()=>{
     for(let i=1;i<all.length;i++)assert.equal(all[i][0],all[i-1][0]+all[i-1][1])
     assert.equal(all.at(-1)![0]+all.at(-1)![1],Math.min(high,row+rows))
   }
+})
+
+test('the dome of the sky and what writes no colour keep no sun from the city',()=>{
+  const dome=Object.assign(new MeshBasicMaterial(),{vertexNode:{}}),scene=town(),before=allAround(scene,[],new Vector3(0,2,0)).length
+  assert.ok(hidden(dome)&&hidden(new MeshBasicMaterial({colorWrite:false}))&&hidden(new MeshLambertMaterial({polygonOffset:true})))
+  assert.ok(!hidden(stone)&&!hidden(Object.assign(new MeshBasicMaterial(),{vertexNode:null})))
+  scene.add(new Mesh(new BoxGeometry(900,900,900),dome))
+  scene.updateMatrixWorld(true)
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,before)
+})
+
+test('in a lit room the photograph opens as the game does',()=>{
+  const dim=Float32Array.from({length:4000},(_,i)=>[.06,.2,.4,5][i%4])
+  assert.ok(opened(dim).gain>1.35)
+  assert.equal(Math.round(opened(dim,1).gain*100),110)
+})
+
+test('a shape that no camera sees darkens nothing',()=>{
+  const scene=town(),{length}=allAround(scene,[],new Vector3(0,2,0)),off=new Mesh(new BoxGeometry(200,2,200),stone)
+  scene.add(off)
+  scene.updateMatrixWorld(true)
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,length+1)
+  off.layers.mask=0
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,length)
+})
+
+test('what only its shader paints does not count as white',()=>{
+  const inks=(material:Mesh['material'],housed=false)=>{
+    const piece=pieceOf(new Mesh(new BoxGeometry(9,.1,9),material),housed)
+    assert.ok(piece)
+    const {shapes,count}=growLump({name:'paving',pieces:[piece]})
+    return Array.from({length:count},(_,i)=>shapes[i*SHAPE*4+3])
+  }
+  const paving=new MeshStandardNodeMaterial()
+  paving.colorNode=vec3(.1)
+  assert.ok(inks(paving).every(ink=>ink===GROUND))
+  assert.ok(inks(paving,true).every(ink=>ink>=0),'a room is not in the picture from above')
+  assert.ok(inks(stone).every(ink=>ink>=0))
+})
+
+test('a pane of a building tells the rays that it is a mirror',()=>{
+  const pane=cityGlass(new MeshLambertMaterial()) as MeshLambertMaterial&{glazed?:unknown}
+  assert.ok(pane.glazed)
+})
+
+test('light that never changes stays as bright as it is, however long one looks',()=>{
+  class Sum {
+    constructor(readonly v:number){}
+    mul(o:Sum){return new Sum(this.v*o.v)}
+    add(o:Sum){return new Sum(this.v+o.v)}
+    div(o:Sum){return new Sum(this.v/o.v)}
+  }
+  const mean=meanWith as unknown as (mean:Sum,had:Sum,sum:Sum,came:Sum)=>Sum
+  let light=new Sum(1),rays=1
+  for(let i=0;i<4000;i++){
+    const came=i%3?1:4
+    light=mean(light,new Sum(rays),new Sum(came),new Sum(came))
+    rays=Math.min(rays+came,1024)
+  }
+  assert.ok(Math.abs(light.v-1)<1e-9)
 })

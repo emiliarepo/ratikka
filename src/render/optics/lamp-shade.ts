@@ -5,7 +5,9 @@ import type {Display} from '../gpu/display.js'
 import {Lamplight,WINDOW,underLamps} from '../gpu/lamplight.js'
 import {colour,four,number} from '../gpu/nodes.js'
 import {Pass,lightMap,pick,pictureNode,place} from '../gpu/passes.js'
-import {lanternLight} from '../gpu/street-pool.js'
+import {beamOf,ofCar,taken} from '../gpu/beam.js'
+import {HEAD,SOFTEST,boxShade} from '../gpu/box-shade.js'
+import {POWER,lanternLight} from '../gpu/street-pool.js'
 import type {SkyUniforms} from '../weather.js'
 import {inOwnCar,type CinemaFrame,type CinemaUniforms} from './cinema.js'
 import type {Casters} from './distance.js'
@@ -25,8 +27,6 @@ const LAMPS=8,REACH=60,LEAVES=.72
 /** Texels to a side of the map of a lamp, and what it sees: from so many metres below the lamp to so many, and so far to the sides for each metre down. Its
  * own head and the end of its arm hang above that. On the ground 8 m below a texel is 8 cm wide. */
 const TEXELS=1024,NEAR=1,FAR=45,WIDE=5
-/** Half the width of a lantern, in metres, which makes shadows soft, and the widest edge. */
-const HEAD=.4,SOFTEST=1.8
 /** The post right below a lamp throws no shadow around its own foot. */
 const FOOT=[.992,.965] as const
 /** What moves throws its shadow as a box. Most boxes for one lamp, and how far from it they may stand. */
@@ -35,6 +35,11 @@ const BOXES=10,AROUND=28
 const SWAY=1.5,OLD=90,PACE=1.6
 /** A place in the shadow keeps this share, as light finds its way around everything. */
 const LEFT=.06
+/** From where to where the water on a road takes the shadows from somebody who rides, and how fast they go and come back. */
+const WET=[.3,.7] as const,TURN=1.2
+/** How much of the shadows somebody sees: `film` is the water on the road. Through the windows of a tram a wet street is only what it mirrors, and nobody
+ * misses them there. On foot they lie right before the eye. */
+export const shadesSeen=(film:number,aboard:boolean)=>aboard?1-T.MathUtils.smoothstep(film,...WET):1
 
 export interface Slot {x:number;y:number;z:number;taken:boolean}
 /** Gives the nearest lamps a slot each. A lamp keeps its slot, and how much of its shadow shows falls to nothing before the next nearest takes over. */
@@ -59,20 +64,6 @@ export function share<S extends Slot>(posts:readonly Post[],eye:{x:number;y:numb
   }
   for(const slot of free)slot.taken=false
   return given
-}
-
-/** How much of a lamp a box hides: `o` is the place and `to` the way to the lamp, both as the box sees them from its middle, and `r` half its size. It goes by
- * how deep the light would pass through the box at most, or how far beside it, against how wide the lantern looks there. So an edge is sharp at the foot
- * of a thing and soft far behind it, and somebody thin and far away hides only a part of the lamp. */
-export function boxShade(o:V3,to:V3,r:V3){
-  const turn=vec3(1).div(to.add(1e-5)),middle=o.mul(turn).negate(),deep=abs(turn).mul(r)
-  const from=middle.sub(deep),until=middle.add(deep)
-  const first=max(max(from.x,from.y),max(from.z,0)),last=min(min(until.x,until.y),min(until.z,1))
-  const at=first.add(last).mul(.5).clamp(0,1).toVar(),inside=r.sub(abs(o.add(to.mul(at))))
-  const near=min(first,last).clamp(0,1),edge=near.div(max(near.oneMinus(),.05)).mul(HEAD).add(.02).min(SOFTEST)
-  // What stands in its own box is lit as before, or a coat and a door would flicker.
-  const out=max(max(abs(o.x).sub(r.x),abs(o.y).sub(r.y)),abs(o.z).sub(r.z))
-  return smoothstep(edge.negate(),edge,min(inside.x,min(inside.y,inside.z))).mul(smoothstep(.02,.12,out))
 }
 
 /** By night posts, bare trees, parked cars, people and trams stand before the street lamps, and their long shadows turn as one walks by. The nearest lamps
@@ -143,15 +134,20 @@ export function createLampShade(display:Display,space:Space,sky:SkyUniforms,u:Op
       const bright=(c:V3)=>dot(c,vec3(.2126,.7152,.0722)),lost=bright(hidden).toVar()
       If(lost.greaterThan(.0005),()=>{
         const all=bright(bounce.light(p,n,mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5)))).toVar()
+        const {air}=lamps,share=air?.share(p).toVar()
+        if(air&&share)If(share.greaterThan(0),()=>{all.addAssign(bright(air.at(p,n)).mul(share))})
         lamps.around(p,(at,light,size)=>{
           const to=at.xyz.sub(p).toVar(),d=dot(to,to).toVar(),reach=at.w.floor().div(16),free=max(float(1).sub(d.div(reach.mul(reach))),0).toVar(),l=to.div(sqrt(max(d,.0001))).toVar()
           const sent=float(0).toVar()
           If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,free,light.w).mul(max(0,dot(n,l))))})
-            .ElseIf(light.w.greaterThan(WINDOW),()=>{sent.assign(Lamplight.fromPane(at,light.w.sub(4+WINDOW),size(),p,n))})
+            .ElseIf(light.w.greaterThan(WINDOW),()=>{sent.assign(Lamplight.fromPane(at,light.w.sub(4+WINDOW),size(),p,n,share))})
+            .ElseIf(light.w.greaterThan(0),()=>{
+              const facing=max(0,dot(n,l)).toVar()
+              sent.assign(free.mul(free).mul(beamOf(l,light.w,reach,to.y)).mul(POWER).div(d.add(8)).mul(facing).mul(select(ofCar(reach),taken(facing),1)))
+            })
             .Else(()=>{
-              // Headlights and small lamps, as roughly as the light around knows them.
-              const turn=light.w.sub(4),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate()
-              sent.assign(free.mul(free).mul(select(light.w.equal(0),1,smoothstep(.02,.9,ahead))).mul(4.1).div(d.add(30)).mul(max(0,dot(n,l))))
+              // Small lamps, as roughly as the light around knows them.
+              sent.assign(free.mul(free).mul(4.1).div(d.add(30)).mul(max(0,dot(n,l))))
             })
           all.addAssign(bright(light.rgb).mul(sent))
         })
@@ -198,12 +194,16 @@ export function createLampShade(display:Display,space:Space,sky:SkyUniforms,u:Op
     slot.drawn=true
     slot.ready=casters.complete(slot.map)
   }
-  let shown=false,drawn=false
+  let shown=false,drawn=false,worth=1
   return {
     slots,
     /** Choose the lamps, and draw the map of one of them if it lacks one. */
-    update(p:T.Vector3,posts:readonly Post[],seconds:number,ctx:Pick<CinemaFrame,'cars'|'tram'|'road'|'people'>,on:boolean){
-      const given=on?share(posts.filter(([x,y,z])=>!indoors(x,y,z)),p,slots):[],cut=last.distanceTo(p)>40
+    update(p:T.Vector3,posts:readonly Post[],seconds:number,ctx:Pick<CinemaFrame,'cars'|'tram'|'road'|'people'|'cabin'>,on:boolean){
+      const wanted=shadesSeen(lamps.film.value,!!ctx.cabin&&!ctx.cabin.outside)
+      // The clock stands for a photo, and there the shadows come in by the pictures.
+      const step=seconds||1/60
+      worth+=T.MathUtils.clamp(wanted-worth,-step*TURN,step*TURN)
+      const given=on&&worth>0?share(posts.filter(([x,y,z])=>!indoors(x,y,z)),p,slots):[],cut=last.distanceTo(p)>40
       last.copy(p)
       shown=given.length>0
       if(!shown){
@@ -218,8 +218,8 @@ export function createLampShade(display:Display,space:Space,sky:SkyUniforms,u:Op
         slot.at.value.set(slot.x,slot.y,slot.z,reach)
         slot.light.value.setRGB(r,g,b)
         slot.way.value=way
-        const goal=slot.ready?much:0
-        slot.much.value=cut?goal:Math.min(goal,slot.much.value+seconds*PACE)
+        const goal=slot.ready?much*worth:0
+        slot.much.value=cut?goal:Math.min(goal,slot.much.value+step*PACE)
         const own=near.filter(one=>Math.hypot(one.x-x,one.z-z)<AROUND+one.long).sort((a,b)=>a.far-b.far).slice(0,BOXES),from=slots.indexOf(slot)*BOXES*2
         slot.boxes.value=own.length
         own.forEach(({x,y,z,high,u,v,wide,long},k)=>{

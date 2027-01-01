@@ -268,7 +268,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   /** How much more light of lamps the picture gets than one of the street. */
   shutter:number(1),
   canopyLight:triple(1.34,1.36,1.38),
-  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),/** How far a bridge hangs over the eye on Ultra. */decked:number(),adaptation:number(),film:number(),
+  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),/** The same air where no sun gets in. */airShade:colour(),cover:number(),/** How far a bridge hangs over the eye on Ultra. */decked:number(),adaptation:number(),film:number(),
 })
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
@@ -319,6 +319,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   if(swells)sky.material.addEventListener('dispose',swells.dispose)
   scene.add(sky,water,sun,sun.target,fill)
   let last='',streetHaze=0,streetAir=0,exposure=1,film=0,wider=0
+  /** How strong the sun or the moon and the open sky are by themselves, before a rocket or a strike stands in for them. */
+  const own={sun:0,fill:0}
   const mirrorCamera=new T.PerspectiveCamera()
   /** What stands still while nobody sees it. The waves follow the clock, so they go on as if they had never stopped. */
   const rests={sea:false}
@@ -576,7 +578,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
         const rake=u.raking.value
         const dust=strength*look.open*(1-night)*(.00114+.00087*rake)
         u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
-        u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
+        u.airTint.value.copy(u.airShade.value.copy(u.horizon.value).lerp(u.skyMid.value,.64)).lerp(u.sunlight.value,.61*rake)
       }
       if(webGPU(renderer)){
         const rake=u.raking.value*(1-clearDay)
@@ -767,9 +769,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     }
     sun.position.copy(aim).addScaledVector(d,160)
     if(d.y<.09)sun.position.y=aim.y+14.4
+    own.sun=sun.intensity
+    own.fill=fill.intensity
     return u.night.value
   }
-  return {u,update,rests,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen,/** The sky as light, where WebGPU draws one. */around:panorama?.picture}
+  return {u,update,rests,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,own,reflect,sharpen,/** The sky as light, where WebGPU draws one. */around:panorama?.picture}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end
