@@ -26,7 +26,7 @@ CUT = [
     (1344, '2b-bike-2|2b-bike', 0), (1456, '2c-bike', 0), (1568, 'y-foot-sea', 0), (1680, 'y-foot-out-2', 0),
     # One storm: it stands over the sea, its wind arrives, it rains into the night, it strikes, and the sun comes out under it.
     (1792, '3r', 0), (1904, '3a', 0), (2016, '3k', 0), (2128, '3d', 0), (2240, '3n', 0), (2352, '3b', 0), (2464, 'x-cab-night-2', 0), (2576, '3h', 0),
-    (2688, 'glide-hall|glide-central', 0), (3024, 'glide-deep', 0), (3136, 'hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),
+    (2688, 'glide-hall-2|glide-hall|glide-central', 0), (3024, 'glide-deep', 0), (3136, 'hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),
     (3472, 'hit-airport-3|hit-airport-2', 0), (3584, 'hit-puistola-5|hit-puistola-4|hit-puistola-2', 0),
     (3808, 'x-kallio-dawn', 0), (3920, '5a', 0), (4032, '5b-2|5b', 0), (4144, '5h-sweep', 4.25),
     (4256, '6b-16', 0), (4368, '6c-3|6c-2|6c', 0), (4480, 'x-january-tram-2', 0), (4592, 'x-january-square-2', 0), (4704, '6f-2|6f', 0), (4816, '6i-metro', 0),
