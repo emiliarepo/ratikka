@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
+import {float,vec3} from 'three/tsl'
 import {paintedWalls} from '../web/town/buildings/index.js'
 import {carved} from '../web/town/buildings/residential/carving.js'
+import {createResidential} from '../web/town/buildings/residential/index.js'
 import {streetFloor} from '../web/town/buildings/residential/street-floor.js'
-import {createFitter,type Unit} from '../web/town/buildings/residential/units.js'
-import type {Tile} from '../web/town/ground/spatial.js'
+import {createFitter,type Crowd,type Unit} from '../web/town/buildings/residential/units.js'
+import {localSurface,type Tile} from '../web/town/ground/spatial.js'
 
 type P=[x:number,y:number,z:number]
 const quad=(a:P,b:P,c:P,d:P)=>[...a,...b,...c,...a,...c,...d],X=1500,Z=600,TOP=1900
@@ -17,7 +19,7 @@ function front(kind:string,seed:number,climb=0,facade='plaster',blind=false){
   for(let i=0;i<tile.h.length;i++)tile.h[i]=Math.max(0,climb*(i%193-81))
   const painted=paintedWalls(b,0,0)!,drawn=painted.walls.find(w=>w.at((w.lo+w.hi)/2,2).z>5.5)!,wall=blind?{...drawn,openings:[]}:drawn,fitter=createFitter()
   const shops=[{left:wall.lo+20,right:wall.lo+26,bottom:-1,top:3.7}]
-  streetFloor(fitter,{tile,b,walls:painted.walls,wall,storey:painted.storey,course:painted.storey-.1,foot:.4,paint:0xc8b070,shops,bare:(l,r,_b,_t,least=1)=>r-l>least?[[l,r]]:[]})
+  streetFloor(fitter,{ground:(x,z)=>localSurface(tile,x,z).y,b,walls:painted.walls,wall,storey:painted.storey,course:painted.storey-.1,foot:()=>.4,paint:0xc8b070,shops,bare:(l,r,_b,_t,least=1)=>r-l>least?[[l,r]]:[]})
   const units=fitter.crowds.flatMap(c=>c.make()),a=wall.at(wall.lo,0)
   const span=({matrix:{elements:e},size:[w]}:Unit)=>{
     const u=wall.lo+(e[12]-a.x)*wall.dx+(e[14]-a.z)*wall.dz
@@ -56,6 +58,35 @@ test('the joints of the blocks are those that the wall paints',()=>{
     const row=Math.ceil((y+high-.12)/storey*rows)-1,at=(l-wall.lo)/each+row%2/2
     assert.ok(Math.abs(at-Math.round(at))<.02,`a joint at ${l} in row ${row}`)
   }
+})
+
+test('the lowest stones know that they stand in the dirt of the street, and no other does',()=>{
+  const {units,span}=front('functional',3)
+  for(const u of units.filter(stone))assert.ok(Math.abs(u.bay[0]-span(u)[2])<.01)
+})
+
+test('no sliver of a stone stays beside the phone of a door or a box',()=>{
+  for(let seed=1;seed<40;seed++){
+    const {units,span,wall}=front(seed%2?'classic':'functional',seed),all=units.filter(stone).map(span),door=wall.openings.find(o=>o.door)
+    if(door)for(const [l,r,y] of all)if(y<door.bottom+1.56&&y>door.bottom+.9&&l>door.right&&l<door.right+.7)assert.ok(r-l>.3,`${seed}: a stone of ${r-l} m`)
+  }
+})
+
+test('a front on the next tile lies on the ground of that tile, and waits until it is there',()=>{
+  const [x,z]=[0,0],b={id:'edge',kind:'functional',facade:'plaster',year:1930,seed:3,floors:5,base:0,top:19,mesh:true,tri:new Int16Array([...quad([-X,0,9800],[X,0,9800],[X,TOP,9800],[-X,TOP,9800]),
+    ...quad([X,0,8800],[-X,0,8800],[-X,TOP,8800],[X,TOP,8800]),...quad([X,0,9800],[X,0,8800],[X,TOP,8800],[X,TOP,9800]),...quad([-X,0,8800],[-X,0,9800],[-X,TOP,9800],[-X,TOP,8800])]),
+    rings:[[[[81,184],[111,184],[111,194],[81,194]]]]}
+  const tile=(k:number,high:number,buildings:unknown[])=>({key:`0_${k}`,x,z:z+k*192,i:0,k,factor:1,dim:194,buildings,ground:new Uint8Array(194**2),h:new Int16Array(193**2).fill(high),blocked:new Uint8Array(4657),edgePixels:{},props:[],plants:[]}) as unknown as Tile
+  const crowds:Crowd[]=[],units={offer:(_:string,_u:unknown,own:readonly Crowd[])=>{crowds.push(...own)},drop(){},ready:{fronts:float(1),windows:float(1),shops:float(1)},eye:vec3(0)} as unknown as Parameters<typeof createResidential>[3]
+  const city=createResidential(undefined,{},undefined,units),own=()=>crowds.flatMap(c=>[...c.make()]).filter(u=>u.part.startsWith('soil')&&u.matrix.elements[14]>193)
+  city.makeTile(tile(0,0,[b]),0)
+  assert.equal(own().length,0)
+  const next=tile(1,-30,[])
+  city.makeTile(next,2)
+  assert.ok(own().length>10)
+  for(const u of own())assert.ok(Math.abs(u.matrix.elements[13]+.304)<.01,`dirt at ${u.matrix.elements[13]}`)
+  assert.ok(next.h.length)
+  city.dispose()
 })
 
 test('a house whose frame is of brick has blocks where it has plaster, as five in six have',()=>{
