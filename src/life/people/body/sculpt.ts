@@ -123,7 +123,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     !['jacket','puffer','sweater','parka','coat','work','raincoat','dress','tee','shirt','hoodie'].includes(look.top)||
     !['wide','slim','jeans','work','shorts','skirt','midi'].includes(look.bottom)||
     !['none','beanie','pompom','earflaps','sunhat','cap','beret','helmet','headscarf','hood'].includes(look.hat))return
-  const lightClothes=['dress','tee','shirt','hoodie'].includes(look.top)||['shorts','skirt','midi'].includes(look.bottom)
+  // A knitted band needs two colours at the same seam. Share the
+  // street cut, whose rings can split there without more triangles.
+  const lightClothes=look.trim==='bands'||['dress','tee','shirt','hoodie'].includes(look.top)||['shorts','skirt','midi'].includes(look.bottom)
   const brim=look.hat==='cap'||look.hat==='sunhat',helmet=look.hat==='helmet'
   const covered=look.hat==='headscarf'||look.hat==='hood'
   const {face,form}=look,old=ease((look.age-23)/47),mass=Math.max(-.25,Math.min(1.38,(look.girth-.95)*3.3))
