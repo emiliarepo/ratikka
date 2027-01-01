@@ -389,6 +389,8 @@ FINDS += [
     still('m-kallio', 'Midnight: a tram at Kallio', fly([448, 1.7, -1908], [395, 20, -1962], 66, SOON(14), 'clear', 'winter', **{**STOP, 'midnight': True})),
     moment('m-shore', 'Midnight: people at the sea', walk([445, 1728], [400, 1800], SOON(8), 'clear', 'winter', midnight=True, up=.1), 5, FOOT),
     moment('m-bridge-tram', 'Midnight: the tram on the bridge from the side', glide('12-1', 3330, 9, SOON(50), 'clear', 'winter', 16, [(t, (3400+9*t, 24, 2.4), (3372+9*t, 0, 5), 62) for t in (0, 16)], midnight=True), 9),
+    moment('m-bridge-tram-2', 'Midnight: beside the tram on the bridge', glide('12-1', 3330, 9, SOON(50), 'clear', 'winter', 16, [(t, (3356+9*t, 20, 1.6), (3336+9*t, 0, 4.6), 60) for t in (0, 16)], midnight=True), 9),
+    moment('m-bridge-tram-3', 'Midnight: the tram comes over the bridge', glide('12-1', 3330, 9, SOON(50), 'clear', 'winter', 16, [(t, (3446, 11, 1.2), (3424, 0, 5), 62) for t in (0, 16)], midnight=True), 9),
     moment('m-seat', 'Midnight: from a seat on the bridge', drive('12-1', 3380, SOON(44), 'clear', 'winter', 'saloon', seconds=16, speed=9, midnight=True), 14),
 ]
 PARTS += DAY+FINDS
