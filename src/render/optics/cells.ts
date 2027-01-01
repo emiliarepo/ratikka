@@ -413,7 +413,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
   }
   /** What the lamps of a room give to a surface that no cell knows yet. */
   const guess=(p:V3,n:V3)=>rooms.guess(p,n,rooms.of(p.add(n.mul(.1))).toVar(),bounce.dome)
-  return {at,guess,update,share,gathering,dispose(){
+  return {at,guess,update,share,gathering,/** What the graphics card runs for it in each round. */work:[trace,fold] as const,dispose(){
     trace.dispose()
     fold.dispose()
     rays.dispose()

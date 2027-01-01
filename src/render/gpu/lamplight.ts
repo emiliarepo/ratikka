@@ -1,8 +1,8 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {IrradianceNode,Lighting,LightsNode,StorageBufferAttribute,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,fwidth,length,max,min,mix,mod,
-  metalness,normalView,normalWorld,normalWorldGeometry,positionWorld,pow,roughness,select,sin,smoothstep,storage,texture,vec2,vec3,vec4} from 'three/tsl'
-import {BEAM,BESIDE,FILMED,GLINT,HELD,LOOSE,beamOf,beamSide,lumps,ofCar,packed,scattered,taken} from './beam.js'
+  metalness,normalView,normalWorld,normalWorldGeometry,positionWorld,pow,roughness,select,sin,smoothstep,storage,texture,uint,vec2,vec3,vec4} from 'three/tsl'
+import {BEAM,BESIDE,FILMED,GLINT,HELD,LAST,LOOSE,beamOf,beamSide,lumps,ofCar,packed,scattered,taken} from './beam.js'
 import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
@@ -447,14 +447,36 @@ export class Lamplight implements ShopList {
   /** Run through the lamps of a list, eight to a point of the picture, that starts at `from`. The place of a lamp also says how far it
    * reaches, so ask for its light only where that arrives. */
   private each(from:Node<'int'>,most:number,use:(place:V4,light:()=>V4,size:()=>V4)=>void){
+    if(this.rows){
+      // Each wait for the memory is longer than the whole sum for a lamp. So eight numbers come at once and move up one by one, and the light comes with the place.
+      const eight=[uint(0).toVar(),uint(0).toVar(),uint(0).toVar(),uint(0).toVar()]
+      Loop(most,({i}:{i:Node<'int'>})=>{
+        If(i.bitAnd(PACK-1).equal(0),()=>{
+          const next=this.at(from.add(i.shiftRight(3))).toVar()
+          for(const [k,part] of [next.x,next.y,next.z,next.w].entries()){
+            const both=uint(part).toVar()
+            eight[k].assign(both.bitAnd(uint(1023)).bitOr(both.shiftRight(uint(10)).shiftLeft(uint(16))))
+          }
+        })
+        const id=int(eight[0].bitAnd(uint(0xffff))).toVar()
+        If(id.greaterThanEqual(NONE),()=>{Break()})
+        const o=id.mul(2).add(FIRST*WIDE).toVar(),place=this.at(o).toVar(),light=this.at(o.add(1)).toVar()
+        for(const [k,part] of eight.entries())part.assign(k<3?part.shiftRight(uint(16)).bitOr(eight[k+1].shiftLeft(uint(16))):part.shiftRight(uint(16)))
+        use(place,()=>light,()=>this.at(id.add(SIZES*WIDE)).toVar())
+      })
+      return
+    }
+    const give=(id:Node<'int'>)=>{
+      const o=id.mul(2).add(FIRST*WIDE).toVar()
+      use(this.at(o).toVar(),()=>this.at(o.add(1)).toVar(),()=>this.at(id.add(SIZES*WIDE)).toVar())
+    }
     const four=vec4(0).toVar()
     Loop(most,({i}:{i:Node<'int'>})=>{
       If(i.mod(PACK).equal(0),()=>{four.assign(this.at(from.add(i.div(PACK))))})
       const both=(four as unknown as {element(i:Node<'int'>):F}).element(i.div(2).mod(4)).toVar()
       const id=i.mod(2).equal(0).select(mod(both,1024),floor(both.div(1024))).toVar()
       If(id.greaterThanEqual(NONE),()=>{Break()})
-      const o=int(id).mul(2).add(FIRST*WIDE).toVar()
-      use(this.at(o).toVar(),()=>this.at(o.add(1)).toVar(),()=>this.at(int(id).add(SIZES*WIDE)).toVar())
+      give(int(id))
     })
   }
   /** Find the square of a place in the world. Does nothing where there are no lamps. */
@@ -503,13 +525,23 @@ export class Lamplight implements ShopList {
             If(bool(seesThrough).or(met.greaterThan(lightingModel?.lampEdge??0)).or(level?level.greaterThan(0).and(car):bool(false)),()=>{
               const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar(),beam=float(0).toVar()
               If(light.w.greaterThan(0),()=>{
+                // Ultra works its windows out further down, and what lies beside a beam gets none of it.
+                if(initialLevel.passes===3){
+                  const turn=light.w.sub(4),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate()
+                  If(ahead.mul(inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01))).greaterThan(LAST),()=>{
+                    // Much of the light that grazes a wet street stays on the water and runs on.
+                    const runs=pow(float(1).sub(l.y.clamp(0,1)),4).mul(select(car,FILMED[1],FILMED[0])).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))
+                    beam.assign(beamOf(l,light.w,reach,delta.y))
+                    shape.assign(beam.mul(select(car,taken(max(met,0)),1)).mul(runs.oneMinus()))
+                  }).Else(()=>{shape.assign(0)})
+                  near.assign(8)
+                  return
+                }
                 const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(4+WINDOW),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
                 beam.assign(beamOf(l,light.w,reach,delta.y))
                 shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),beam.mul(select(car,taken(max(met,0)),1))))
-                // Much of the light that grazes a wet street stays on the water and runs on.
-                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(select(ofCar(reach),FILMED[1],FILMED[0])).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
               })
               const gloss=initialLevel.passes===3?float(1).toVar():null

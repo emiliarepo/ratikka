@@ -5,6 +5,7 @@ import {number} from '../gpu/nodes.js'
 import {ROOMY,outputMode} from '../gpu/marks.js'
 import {tunnelledLike,type Shape} from '../gpu/lit.js'
 import {initialLevel} from '../levels.js'
+import {stationPower} from '../current.js'
 
 type F=Node<'float'>
 type I=Node<'int'>
@@ -63,6 +64,8 @@ const flat=(room:LitRoom,x:number,z:number)=>{
 }
 /** Is the eye deep below the street? */
 let below=false
+const deepDown=number()
+export const farBelow=()=>below
 /** Is this drawing there, and on the same side of the street as the eye? A station hangs in a frame of its own, which comes and goes. */
 const there=(drawn:Object3D,rooms:readonly LitRoom[],deep:boolean)=>drawn.visible&&!!drawn.parent&&!!rooms[0]?.deep===deep&&(!deep||drawn.parent.visible)
 /** Metres to the nearest room whose lamps are known, and 0 inside. */
@@ -194,6 +197,7 @@ function plantRooms(){
   /** Sends the rooms around the eye when they have changed or it has gone on. */
   function update(eye:Vector3,deep:boolean){
     below=deep
+    deepDown.value=Number(deep)
     const now=version+'/'+deep+'/'+[...known].filter(([drawn,rooms])=>there(drawn,rooms,deep)).length
     if(sent===now&&Math.hypot(eye.x-last.x,eye.z-last.z)<12)return
     sent=now
@@ -268,11 +272,11 @@ export const tracedHere=()=>{
   here??=varying(Fn(()=>select(roomLights().of(positionWorld).greaterThanEqual(int(0)),1,0))() as unknown as F)
   return step(.5,here).mul(tracedRooms) as unknown as F
 }
-/** The plain paint of a room in place of all light so far. No sky is mirrored there: it drew a pale line around everybody. */
+/** The plain paint of a room in place of all light so far. Without current a station is dark, and so is whoever stands there. No sky is mirrored there: it drew a pale line around everybody. */
 export const plainHere:Shape=({directDiffuse,indirectDiffuse,directSpecular,indirectSpecular})=>{
   const traced=tracedHere()
   for(const part of [directDiffuse,directSpecular,indirectSpecular])part.mulAssign(traced.oneMinus())
-  indirectDiffuse.assign(mix(indirectDiffuse,diffuseColor.rgb.add(SHEEN).mul(PLAIN),traced))
+  indirectDiffuse.assign(mix(indirectDiffuse,diffuseColor.rgb.add(SHEEN).mul(PLAIN).mul(mix(1,stationPower(),deepDown)),traced))
 }
 const roamers=new Map<Shape|undefined,Shape>()
 /** The light of people and of what they carry. In a room whose light is traced it gives way, and the cells of the air around them answer. */
