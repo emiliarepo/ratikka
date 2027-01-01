@@ -105,6 +105,8 @@ interface Wanted {
   spare?:boolean
   /** Names its shader. */
   shader?:string
+  /** The last picture before which somebody asked whether it is ready. */
+  asked?:number
 }
 
 /** What the player soon reaches goes first, then what is seen now, the ground, what waited to be painted, and what is near. */
@@ -385,12 +387,15 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     shown.clear()
     phone?.eyes?.dispose()
   }
+  let picture=0
+  /** Is it in the city, or does somebody wait for it who will bring it there? */
+  const needed=(item:Wanted)=>item.asked===picture||attached(item.o)
   function step(view:T.Camera){
     const began=now(),end=began+5
     still=looksStill(view)
     eye.setFromMatrixPosition(view.matrixWorld)
     // What left while it waited gets no pictures, and would never give them back. An order that is under way goes on.
-    working=working.filter(item=>(item.order||attached(item.o))&&(now()>end||!finish(item,end)))
+    working=working.filter(item=>(item.order||needed(item))&&(now()>end||!finish(item,end)))
     turn=false
     const later:Wanted[]=[]
     // Many at once would delay the frames behind them.
@@ -402,7 +407,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       if(some.length>=4||phone&&some.some(item=>item.order))break
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
-      if(!attached(item.o))continue
+      if(!needed(item))continue
       if(waitsToBePainted(item)){later.push(item);continue}
       if(finish(item,end))continue
       // Those that are ordered together also travel together.
@@ -514,7 +519,10 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     finally{if(own)display.patient=asked}
     if(!own||!on)return
     if(after>0)after--
-    else step(view)
+    else{
+      step(view)
+      if(view===camera)picture++
+    }
   }
   /** Get ready what stands this near to the eye, also behind it, and what `all` names at any distance, most needed
    * first. The loading cover must be up. What takes longer than `patience` comes later.
@@ -656,7 +664,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       }
       return all
     },
-    /** Whether all of these can be drawn without a wait. Asks for the others. */
+    /** Whether all of these can be drawn without a wait. Asks for the others. They need not be in the scene yet, as long as
+     * somebody asks before every picture. */
     ready(objects:readonly T.Object3D[]){
       if(!on||after>0)return true
       const items:Wanted[]=[],earlier:Wanted[]=[]
@@ -669,8 +678,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
         for(const material of [o.material].flat()){
           if(known.get(material)?.has(key)||items.some(item=>item.material===material&&item.key===key))continue
           const item=asked(material,key)
-          if(item){item.seen=true;earlier.push(item);ready=false}
-          else items.push(wanted(o,material,key,true))
+          if(item){item.seen=true;item.asked=picture;earlier.push(item);ready=false}
+          else items.push({...wanted(o,material,key,true),asked:picture})
         }
       })
       if(near)for(const item of [...items,...earlier])item.soon=true

@@ -17,7 +17,8 @@ import {FarCity} from './world.js'
 import {LowClouds} from './clouds.js'
 import {Lights,type Vehicle} from './lights.js'
 import {interior} from '../../vehicles/stock.js'
-import {BOARD,Landing,places,smoother,STEP,wallAt,type Hull} from './landing.js'
+import {unitLength,unitsAt} from '../../vehicles/commuter/coupling.js'
+import {ALONG,BOARD,Landing,places,smoother,STEP,wallAt,type Hulk,type Hull} from './landing.js'
 
 export interface AbovePlayer extends BirdPlayer {game:Session;stage:Stage;settings:LensSettings}
 type Lens=Parameters<Bird['update']>[0]
@@ -28,8 +29,12 @@ const HIGH=1500,ROOF=330,GROWS=1.9
 const TOP=8.4,LOOSE=[1.1,3.2] as const,WAITS=3.3
 /** Seconds of the fall to a place beside a vehicle, or into the shoes of somebody who walks. */
 const FALL=6.2
-/** Seconds that the pointer rests on a light before its streets are built, and the longest that a fall waits for them. */
-const RESTS=.3,PATIENCE=25
+/** Seconds of it until the eye sets off for the pane of a vehicle. */
+const SETS=4.3
+/** Metres around the seat within which another tram or train can come beside it meanwhile, and how long the longest tram is. */
+const AFAR=250,TRAM=32
+/** Seconds that the pointer rests on a light before its streets are built, and the longest that a fall waits after the click for its shaders and for its streets. */
+const RESTS=.3,PATIENT=2.5,PATIENCE=25
 /** Metres that a vehicle may be from the place that was built for it. */
 const ASTRAY=130
 /** The moment of the way below which it hardly comes down any more. */
@@ -87,7 +92,7 @@ export class Above extends Bird {
   private boarded=0
   private hull?:Hull
   /** The vehicle that is built below while the pointer rests on it, how long that has been, and whether somebody wants to go there. */
-  private rest?:{id:string;own:boolean;since:number;wanted:boolean}
+  private rest?:{id:string;own:boolean;since:number;wanted:boolean;clicked:number}
   /** Where the streets stand in detail, and how far their hole in the far city is open. */
   private heart:{x:number;z:number}
   private open=1
@@ -272,7 +277,7 @@ export class Above extends Bird {
       if(!goal)return
       if(rest?.id!==goal.id){
         if(this.next)this.next=undefined
-        rest=this.rest={id:goal.id,own:!!goal.own,since:0,wanted:false}
+        rest=this.rest={id:goal.id,own:!!goal.own,since:0,wanted:false,clicked:0}
       }
     }
     rest.since+=dt
@@ -289,7 +294,9 @@ export class Above extends Bird {
     const made=!entry||!!car&&stage.hold.ready([car.group])
     if(rest.wanted){
       this.wait+=(1-this.wait)*(1-Math.exp(-dt*2))
-      if(made&&this.arrived&&this.open===1||rest.since>PATIENCE)this.enter(entry)
+      rest.clicked+=dt
+      // What its shaders still lack has time on the way down. A street that is not there has not.
+      if(this.arrived&&this.open===1&&(made||rest.clicked>PATIENT)||rest.clicked>PATIENCE)this.enter(entry)
     }
   }
   private roam(dt:number,{forward=0,right=0,lift=0,turn=0,run}:Parameters<Bird['update']>[2]){
@@ -429,7 +436,7 @@ export class Above extends Bird {
   /** Falls into this vehicle, or into the one that the player came from, as soon as its streets stand. */
   private want(id:string,own:boolean){
     if(this.rest?.wanted)return
-    if(this.rest?.id!==id)this.rest={id,own,since:0,wanted:false}
+    if(this.rest?.id!==id)this.rest={id,own,since:0,wanted:false,clicked:0}
     this.rest.wanted=true
     this.aimed=undefined
   }
@@ -438,16 +445,42 @@ export class Above extends Bird {
     const {route,car}=this.player.game,start=route.pose(car.s+along),{x,y,z,tx,tz}=route.pose(this.soon(seconds)+along)
     return {x:x-start.x,y:y-start.y,z:z-start.z,turn:wrap(Math.atan2(tx,-tz)-Math.atan2(start.tx,-start.tz)),tx,tz}
   }
-  private later(hull:{along:number}){return Array.from({length:Math.round((BOARD+1)/STEP)+1},(_,i)=>this.after(hull,FALL-1+i*STEP))}
+  private later(hull:{along:number}){return Array.from({length:Math.round((BOARD+1)/STEP)+1},(_,i)=>this.after(hull,SETS-1+i*STEP))}
+  /** Where the other trams and trains near the seat will be at the moments of `later`. */
+  private others({x,z}:View):Hulk[][]{
+    const {stage:{routes,table},game}=this.player,near=game.traffic.flatMap(t=>{
+      const route=routes[t.key],at=route.pose(t.s)
+      if(t.uid===game.controlled||t.uid===game.displaced||Math.hypot(at.x-x,at.z-z)>AFAR)return []
+      const train=route.vehicle==='sm5'
+      return [{t,route,chart:table.charts[t.key],long:train?unitLength('sm5')/2:TRAM/2,half:train?1.6:1.22}]
+    })
+    return Array.from({length:Math.round((BOARD+1)/STEP)+1},(_,i)=>near.flatMap(({t,route,chart,long,half})=>{
+      let gone=0
+      if(!t.parked){
+        const local=game.clock-t.offset,now=chart.sample(t.run,local),then=chart.sample(t.run,local+SETS-1+i*STEP)
+        if(now.active&&then.active)gone=Math.max(0,then.s-now.s)
+      }
+      return unitsAt(route,t).flatMap(({s})=>{
+        const pieces:Hulk[]=[]
+        for(let along=ALONG-long;along<long;along+=2*ALONG){
+          const at=s+gone+along
+          if(at>0&&at<route.length)pieces.push({...route.pose(at),half})
+        }
+        return pieces
+      })
+    }))
+  }
   /** Takes the best seat whose way in stays clear of the signs and lamps of a stop. A stop is shorter than a tram. */
   private sit(){
     const {game,stage}=this.player,{seats,freeSeat}=interior(game.stock)
-    let best=game.seat,least=Infinity
+    let best=game.seat,least=Infinity,others:Hulk[][]|undefined
     for(const i of places(game.stock,seats,i=>freeSeat(game.number,i)===i&&!game.boardingSeats.has(i)).slice(0,8)){
       game.seat=i
       stage.lens.reset()
-      const seat=this.seated(0),hull=this.hullAt(seat),{glare}=new Landing(seat,hull,{walls:NOTHING,people:[],clearance:stage.lens.clearance,later:this.later(hull)})
-      if(glare<least-.05){least=glare;best=i}
+      const seat=this.seated(0),hull=this.hullAt(seat)
+      others??=this.others(seat)
+      const {glare,struck}=new Landing(seat,hull,{walls:NOTHING,people:[],clearance:stage.lens.clearance,later:this.later(hull),others}),amiss=glare+2*struck
+      if(amiss<least-.05){least=amiss;best=i}
       if(!least)break
     }
     game.seat=best
@@ -473,7 +506,7 @@ export class Above extends Bird {
       const hull=this.hull=this.hullAt(seat),fov=frameOf(this.eye.aspect).fov
       fleet.passengers.length=0
       fleet.addPassengers(fleet.player,game.view==='saloon'?game.seat:null)
-      this.landing=new Landing(seat,hull,{walls:around(fleet.player.group,seat),people:fleet.passengers,clearance:lens.clearance,later:this.later(hull)})
+      this.landing=new Landing(seat,hull,{walls:around(fleet.player.group,seat),people:fleet.passengers,clearance:lens.clearance,later:this.later(hull),others:this.others(seat)})
       // The way down leads to where it will be.
       const there=this.after(hull,FALL)
       seat=this.landing.at(0,{...seat,x:seat.x+there.x,y:seat.y+there.y,z:seat.z+there.z},there,fov)
