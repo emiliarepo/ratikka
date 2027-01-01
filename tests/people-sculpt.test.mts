@@ -292,6 +292,22 @@ test('tied hair has its own profile and curls fit beside the heaviest school bag
   }
 })
 
+test('small curls turn back into the hair with fine outer edges',()=>{
+  const look=lookOf(251,'summer',{proportions:true})
+  look.bag='none'
+  const {vertices}=sculpt(model,look,false,false)!
+  const {position,grain,index}=sculpt(model,look)!
+  let edges=0
+  for(let i=0;i<index.length;i++){
+    const a=index[i],b=index[i%3===2?i-2:i+1]
+    if(a<vertices||b<vertices||grain[2*a+1]<.4)continue
+    const length=Math.hypot(...[0,1,2].map(k=>position[4*a+k]-position[4*b+k]))/UNIT/look.head
+    assert.ok(length<.021)
+    edges++
+  }
+  assert.ok(edges>200)
+})
+
 test('tied hair clears the neck and separates into fine ends below the tie',()=>{
   const look=lookOf(57,'summer',{proportions:true})
   for(const hair of ['bun','ponytail','pigtails'] as const){
@@ -557,7 +573,7 @@ test('the ear rim clears the cheek on both sides, and short hair meets a childâ€
       return (b[off+1]*1.483-b[off+2]*.036+b[off+3])/look.height
     }
     const drop=pivot(false)-pivot(true)
-    assert.ok(child?drop>.025&&drop<.04:Math.abs(drop)<.003)
+    assert.ok(child?drop>.025&&drop<.04:drop>.015&&drop<.021)
   }
 })
 
@@ -884,6 +900,7 @@ test('the folds beside the nose and the stubble stay close to the colour of the 
     // Colour stores the square root of the linear channel. A cheek
     // may blush, but the crease should not look like different skin.
     const fold=landmark(23,61)
+    assert.ok(grain[landmark(32,32)/2]>.035)
     for(const v of [landmark(43,78),fold,landmark(32,32)]){
       const red=color[v]/color[hand],blue=color[v+2]/color[hand+2]
       const minimum=v===fold&&look.age>55?.87:.91
@@ -916,7 +933,8 @@ test('a sunlit complexion keeps the folds of an older face and a pinker cheek th
   assert.ok(aged[brow]<.94*aged[forehead]&&young[brow]>.97*young[forehead])
   assert.ok(aged[fold]<.94*young[fold]&&aged[fold]>.84*aged[cheek])
   const blush=(v:number)=>aged[v]/aged[v+1]
-  assert.ok(blush(cheek)>1.05*blush(forehead))
+  assert.ok(blush(cheek)>1.09*blush(forehead))
+  assert.ok(blush(landmark(0,81))>1.09*blush(forehead))
 })
 
 test('a childâ€™s cheek shades gradually into the temple on both sides',()=>{
@@ -1294,9 +1312,9 @@ test('a slim and a broad adult keep a gentle slope at the neck and taper from th
       }
     }
     const [arm,bend,muscle,wrist]=sections.map(s=>s.back-s.front)
-    // Keep the 3.15 shoulder line and a small rise above the armhole.
-    assert.ok(width>.19&&width<.205&&high>.45&&high<.46)
-    assert.ok(throat>.043&&throat<.06&&base>throat+.002&&base<throat+.014)
+    // The shoulder extends past the armhole and rises towards the neck.
+    assert.ok(width>.21&&width<.235&&high>.46&&high<.475)
+    assert.ok(throat>.049&&throat<.066&&base>throat+.009&&base<throat+.02)
     assert.ok(wrist>.05&&bend>.065&&arm>bend+.014&&muscle>bend+.008&&muscle>wrist+.025)
   }
 })
@@ -1440,6 +1458,21 @@ test('the jaw, cheek and chin distinguish four outlines on the same adult',()=>{
   assert.ok(tapered.cheek-tapered.lower>long.cheek-long.lower+7)
 })
 
+test('a broad nose tip rolls into the wings on both sides of the bridge',()=>{
+  for(const id of [96,1486,251,108,184,43,308,37,113]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p}=sculpt(model,look)!
+    const depth=(x:number,y:number)=>-p[landmark(x,y)+2]/UNIT/look.head
+    const tip=depth(0,80)
+    for(const side of [-1,1]){
+      const rim=depth(7*side,80),wing=depth(14*side,76)
+      assert.ok(tip-rim<.0055&&tip>wing,`${id} tip and rim`)
+      assert.ok(wing>depth(7*side,76)+.003,`${id} nostril`)
+      assert.ok(tip-depth(3.5*side,95)<.009,`${id} bridge`)
+    }
+  }
+})
+
 test('in profile an older face has a heavier lid, lower cheek and lobe, longer nose and finer lips',()=>{
   const look=lookOf(170,'winter',{proportions:true})
   const {groups,ordinals}=model.get('head')!
@@ -1466,6 +1499,11 @@ test('the resting mouth follows the two bends of the upper lip without stretchin
   const {position:p}=sculpt(model,look)!
   const span=(p[landmark(24,47.5)]-p[landmark(-24,47.5)])/UNIT/look.head
   assert.ok(span>.05&&span<.058)
+  const crease=p[landmark(0,47)+2]
+  for(const height of [44,49]){
+    const relief=(crease-p[landmark(0,height)+2])/UNIT/look.head
+    assert.ok(relief>.002&&relief<.004)
+  }
   const middle=p[landmark(0,47.5)+1]
   for(const side of [-1,1]){
     const rise=(p[landmark(7*side,47.5)+1]-middle)/UNIT
@@ -1589,6 +1627,22 @@ test('a beard thins to stubble and grows down from the moving jaw',()=>{
   assert.ok(full.edge>10&&stubble.tufts>30&&full.tufts>90)
   assert.ok(full.mean>2*stubble.mean)
   assert.ok(stubble.tufts<90&&full.tufts<220)
+})
+
+test('short sides fade above the ear and stay close to the back of the head',()=>{
+  for(const id of [108,43,96,37]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,grain}=sculpt(model,look)!
+    let depth=0,fading=0
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.hair)continue
+      const y=(p[i+1]/UNIT-headPivot[1])/look.head,z=(p[i+2]/UNIT-headPivot[2])/look.head
+      if(y>.115&&y<.19)depth=Math.max(depth,z)
+      if(y>.115&&y<.155&&z>-.025&&grain[i/2+1]>.34)fading++
+    }
+    assert.ok(depth<.101&&depth>.094,`back of ${id} reaches ${depth}`)
+    assert.ok(fading>8,`only ${fading} fine roots on ${id}`)
+  }
 })
 
 test('a short cut tapers to the neck below the brow and stays full above it',()=>{
@@ -1939,6 +1993,26 @@ test('the throat and the skin above a round collar face the sun together',()=>{
   // Facing the same way at the chest and throat matters more than
   // painting the join dark. The previous flare changed the slope by .34.
   assert.ok(neck.length>=4&&Math.max(...neck)-Math.min(...neck)<.1*127)
+})
+
+test('the nape rises from the back of a T-shirt when the head settles and turns',()=>{
+  const pose=new Float32Array(poseSize)
+  for(const id of [96,1486,488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const form=sculpt(model,look)!,{position:p,color}=form
+    const nape:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]===stuffs.skin&&Math.abs(p[i])/UNIT<.003&&p[i+2]/UNIT>.035&&p[i+1]/UNIT>1.45)nape.push(i/4)
+    }
+    nape.sort((a,b)=>p[4*a+1]-p[4*b+1])
+    assert.ok(nape.length>=3)
+    for(const turn of [-.5,0,.5]){
+      const {torso}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[turn,0]},look,18.16,0,pose,0,undefined,undefined,form.fit)
+      const inverse=torso.clone().invert()
+      const [edge,low,high]=nape.slice(0,3).map(i=>posedPoint(form,pose,i).applyMatrix4(inverse).y)
+      assert.ok(edge<low&&low<high,`nape of ${id} folds into the collar at ${turn}`)
+    }
+  }
 })
 
 test('the base of the neck stays inside the collar when the head turns',()=>{
