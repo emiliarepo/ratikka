@@ -681,7 +681,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       streetAir=u.air.value
       if(gloom){
         fill.intensity*=1-.74*gloom
-        fill.color.lerp(color(0xa9c4c4),.55*(storm?.gloom??0))
+        fill.color.lerp(color(0xb2bfcc),.55*(storm?.gloom??0))
         sun.intensity*=1-.9*gloom
       }
       // What the city threw up at the sky came down on every roof.

@@ -17,11 +17,14 @@ type V4=Node<'vec4'>
 export const LARGE=[.125,.19] as const,SMALL=[.1,.1] as const
 /** Granite of the coast as light: the grey, the red and the few that are yellow. Beside a photograph a street in the sun is not half as bright
  * as its white houses, and brown. */
-export const GREY=[.088,.076,.065] as const,RED=[.116,.079,.062] as const,YELLOW=[.115,.09,.061] as const
+export const GREY=[.123,.106,.091] as const,RED=[.162,.111,.087] as const,YELLOW=[.161,.126,.085] as const
+/** What rubber and oil leave of that where wheels run. People leave the cubes of a square as they are. With one stone for both, either the Senate Square was dark at
+ * noon or a street in the sun was brighter than its pavement, and glowed under its lamps. */
+export const DRIVEN=.72
 /** How much brighter the same stone is where it was sawn: kerbs and the edges of platforms. */
-export const SAWN=1.67
+export const SAWN=1.2
 /** What fills the joints nearly to the top: sand, and the dirt that makes it dark. */
-export const SAND=[.094,.073,.053] as const,DIRT=[.044,.036,.027] as const
+export const SAND=[.132,.102,.074] as const,DIRT=[.062,.05,.038] as const
 /** Two rows of long blocks lie along a kerb and beside the outer rail, and a ring of setts around a lid: metres along the row and across it. The
  * count along a kerb begins again after `RUN` metres, so whole blocks fit into that. */
 export const KERB=[.32,.13] as const,ROWS=2,RING=16
@@ -188,12 +191,12 @@ export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow,kerb
   // Tyres polish the tops and sweep the sand off them.
   const {mark,close}=tyrePaths(p,x,y),rolled=mix(.3,smoothstep(.06,.6,mark),close).mul(snow.oneMinus()).toVar()
   stone.assign(mix(stone,mix(vec3(dot(stone,vec3(.3,.59,.11))),stone,.76).mul(1.16),rolled))
-  const colour=mix(stone,fill,open).toVar(),height=mix(lot.z.sub(.5).mul(.12).mul(single).add(.62).add(rough.y.sub(.5).mul(.06)),.3,open).toVar()
+  const worn=mix(DRIVEN,1,small).toVar(),colour=mix(stone,fill,open).mul(worn).toVar(),height=mix(lot.z.sub(.5).mul(.12).mul(single).add(.62).add(rough.y.sub(.5).mul(.06)),.3,open).toVar()
 
   // What falls off wheels and brakes lies along a rail: bitumen right beside it, then rust.
   const loose=speck.sub(.5).mul(.7).add(clouds.z.sub(.5).mul(.4)).toVar(),reach=foot.x.max(.004)
   const rust=smoothstep(.07,.34,rail.add(loose.mul(.12))).oneMinus().mul(.62).toVar(),sand=smoothstep(.12,.44,off).oneMinus().mul(track).mul(loose.add(.42).clamp(0,.6)).toVar()
-  colour.assign(mix(colour,vec3(.079,.062,.043).mul(crystals.z.mul(.5).add(.75)),sand))
+  colour.assign(mix(colour,vec3(.111,.087,.06).mul(worn).mul(crystals.z.mul(.5).add(.75)),sand))
   colour.assign(mix(colour,RUST.mul(crystals.z.mul(.6).add(.7)),rust))
   const seal=float(.096).add(rough.z.sub(.5).mul(.026)).sub(rail).div(reach).add(.5).clamp(0,1).toVar()
   colour.assign(mix(colour,mix(BITUMEN,RUST,clouds.w.mul(.35)).mul(crystals.x.mul(.6).add(.7)),seal.mul(.94)))
