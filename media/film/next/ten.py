@@ -105,7 +105,10 @@ def display(key, stop, side, close=False):
     eye, aim, fov = ((stop-.3, -2.5*side, 2.2), (stop-1.14, 3.4*side, 2.62), 12) if close else ((stop+2.5, -2.5*side, 2), (stop+.3, 3.2*side, 2.3), 27)
     if close == 2:
         # So close that the small clock can be read at a glance, with the head of whoever waits below it.
-        aim, fov = (stop-1.14, 3.4*side, 2.2), 6.6
+        # The game has no longer lens than 28 degrees, so the eye goes nearer.
+        eye, aim, fov = (stop-.5, .2*side, 2.2), (stop-1.14, 3.4*side, 2.27), 28
+    if close == 3:
+        eye, aim, fov = (stop+.2, -.6*side, 2), (stop-1.14, 3.4*side, 2.15), 28
     path = [(t, eye, aim, fov) for t in (0, 6)]
     return glide(key, stop-90, 2, SOON(-40), 'snow', 'winter', 6, path)
 
@@ -239,6 +242,7 @@ PARTS = [
     moment('7f-hush', '23:59 at Korkeasaari, close', display('12-0', 2902, 1, True), 2),
     moment('7g-hush', '23:59 at Kaisaniemenkatu, close', display('12-0', 295, 1, True), 2),
     moment('7h-hush', '23:59 at Kaisaniemenkatu, the clock', display('12-0', 295, 1, 2), 2),
+    moment('7j-hush', '23:59 at Kaisaniemenkatu, the clock, one step back', display('12-0', 295, 1, 3), 2),
     moment('7i-hush', '23:59 at Korkeasaari, the clock', display('12-0', 2902, 1, 2), 2),
     moment('7e-hush', '23:59 at Kaisaniemenkatu', display('12-0', 295, 1), 2),
     # 9 Midnight
