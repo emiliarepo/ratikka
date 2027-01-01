@@ -1027,9 +1027,16 @@ test('a sunlit complexion keeps the folds of an older face and a pinker cheek th
   const aged=sculpt(model,{...look,age:65})!.color
   assert.ok(aged[brow]<.94*aged[forehead]&&young[brow]>.97*young[forehead])
   assert.ok(aged[fold]<.94*young[fold]&&aged[fold]>.84*aged[cheek])
-  const blush=(v:number)=>aged[v]/aged[v+1]
-  assert.ok(blush(cheek)>1.09*blush(forehead))
-  assert.ok(blush(landmark(0,81))>1.09*blush(forehead))
+  // Keep the blush, without a second strong warm patch on top
+  // of the transmitted light. Compare packed colour before lighting.
+  for(const id of [5,17,50,67,109,170,207]){
+    const {color}=sculpt(model,lookOf(id,'winter',{proportions:true}))!
+    const blush=(v:number)=>color[v]/color[v+1]
+    for(const v of [cheek,landmark(0,81)]){
+      const ratio=blush(v)/blush(forehead)
+      assert.ok(ratio>1.015&&ratio<1.09,`passenger ${id} blush ratio ${ratio}`)
+    }
+  }
 })
 
 test('a child’s cheek shades gradually into the temple on both sides',()=>{
