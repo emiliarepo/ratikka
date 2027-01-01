@@ -3,7 +3,7 @@ import {x34 as short} from '../../vehicles/x34/interior.js'
 import {standX,shoulder,ramp,type Sill} from './pose.js'
 import {angle,clamp,mix,smooth,type Routes,type Section} from '../../core/route.js'
 import {complete,type Work} from '../../core/works.js'
-import {lookOf} from '../people/body/look.js'
+import {ageOf,lookOf} from '../people/body/look.js'
 import {centres,doors,lengths,seats,occupied,type Door} from '../../vehicles/saloon/layout.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
 import {clearOfStop,isIsland,passesStop,shelterBack,shelterFront,sheltered} from '../../town/stops/footprint.js'
@@ -104,13 +104,18 @@ export function berth(layout:Layout,d:Door){
 function turn(a:Person,yaw:number,dt:number){
   a.yaw+=clamp(angle(a.yaw,yaw),-4.1*dt,4.1*dt)
 }
+/** The same traveller keeps a small case from platform to platform. */
+export function withCase(id:number){
+  return id>=510000&&id<600000&&id%23===8&&ageOf(id)>=20&&ageOf(id)<66
+}
+
 // Only the first aisle seat facing a vestibule has a clear path from the door.
 // Its lane belongs to this rider until they have stepped back to the door.
 function takeSeat(r:Rider,room:Saloon,number:number,stop:number){
   const d=r.door
   const index=seats.findIndex((s,i)=>s.section===d.section&&Math.abs(s.x)<.6&&s.x*d.side<0&&
     (s.z-d.z)*s.facing>.85&&(s.z-d.z)*s.facing<1.2&&i!==room.selected&&!occupied(number,i)&&!room.reserved.has(i))
-  if(index<0||room.walker&&Math.abs(room.walker.z-d.z)<1.6)return
+  if(index<0||withCase(r.id)||room.walker&&Math.abs(room.walker.z-d.z)<1.6)return
   const look=lookOf(r.id,room.season,{proportions:true})
   if(look.bag!=='none'||look.age<16||look.age>=72)return
   const seat=seats[index],start=berth(x54,d)

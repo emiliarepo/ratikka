@@ -1,3 +1,4 @@
+import {smallCrowd} from '../life/people/budget.js'
 import {seatedFace} from '../life/people/portraits.js'
 import {PassingRooms} from './passing.js'
 import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
@@ -340,12 +341,17 @@ export class Fleet{
       people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit',towel,...tram.springs.aboard.sway(0,seed,0,false)})
     }
     const first=people.length,base=firstPassenger(tram.fleetNumber)
+    let section=-1
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
       if(i===selected||!occupied(tram.fleetNumber,i))continue
-      tmp.set(seat.x,seat.floor??.38,seat.z)
-      body.localToWorld(tmp)
-      // Grade adds a tiny world-space vertical correction through localToWorld.
+      // Every seat in this section shares one transform for the frame.
+      if(section!==seat.section){
+        body.updateWorldMatrix(true,false)
+        section=seat.section
+      }
+      tmp.set(seat.x,seat.floor??.38,seat.z).applyMatrix4(body.matrixWorld)
+      // The transform also follows the grade of the track.
       const turn=seat.yaw??(seat.facing===1?0:Math.PI)
       const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
       const id=base+i
@@ -362,9 +368,11 @@ export class Fleet{
       // Space readers and sleepers by occupied seats, even in a sparse
       // carriage. Four consecutive neighbours cannot all be looking down.
       const resting=(people.length-first+1)%8===0
-      const drowsy=resting&&id%3===0
+      const close=resting&&initialLevel.deep&&!smallCrowd()&&!towel
+      const drowsy=resting&&id%3===0&&(!close||lining[tram.stock]-Math.abs(seat.x)<.4)
+      const book=close&&!drowsy&&id%4===1
       people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',seat:initialLevel.deep&&tram.stock==='x54'?.48:undefined,windowSide,windowGap:lining[tram.stock]-Math.abs(seat.x),towel,beside,
-        reads:resting&&!drowsy,drowsy,
+        reads:resting&&!drowsy&&!book,drowsy,routine:book?'book':undefined,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }
   }

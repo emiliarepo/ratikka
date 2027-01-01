@@ -18,7 +18,7 @@ import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
 import {rooms,Skins} from '../web/life/people/skin.js'
 import {setSmallCrowd,smallCrowd} from '../web/life/people/budget.js'
-import {prepareSculptor} from '../web/life/people/crowd.js'
+import {passengerBag,prepareSculptor} from '../web/life/people/crowd.js'
 import {doorFloor,gaitOf,stepping} from '../web/life/people/steps.js'
 import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
@@ -791,6 +791,23 @@ test('a short passenger can sit on an adult cushion without burying either knee'
       assert.ok(front>.26&&height>.54,`rider ${id} knee ${side}: ${front}, ${height}`)
     }
   }
+})
+
+test('neighbours share out bags without losing all three silhouettes',()=>{
+  const counts=new Map<string,number>(),width=new Map<string,number>()
+  for(let id=64753;id<64817;id++){
+    const look=lookOf(id,'summer',{proportions:true})
+    look.bag=passengerBag(id,look)
+    counts.set(look.bag,1+(counts.get(look.bag)??0))
+    if(look.bag==='none'||width.has(look.bag))continue
+    const form=sculpt(model,look,true)!
+    let edge=0
+    for(let i=0;i<form.vertices;i++)if(form.skin[4*i]===bones.pelvis&&form.position[4*i+2]<-.17*UNIT)
+      edge=Math.max(edge,Math.abs(form.position[4*i])/UNIT)
+    width.set(look.bag,edge)
+  }
+  assert.equal(counts.get('none'),32)
+  assert.ok(width.get('crossbody')!<width.get('backpack')!&&width.get('backpack')!<width.get('tote')!)
 })
 
 test('the hands of a passenger without a phone rest on the top or side of the bag',()=>{
@@ -2152,7 +2169,9 @@ test('the cup stays level as the rider sways and turns',()=>{
     const heights=cup.map(i=>posedPoint(body,b,i).y)
     const top=Math.max(...heights)
     assert.ok(top-Math.min(...heights)>.09)
-    assert.ok(heights.filter(y=>top-y<.00025).length>=16)
+    const rim=cup.filter((_,i)=>top-heights[i]<.00025)
+    assert.ok(rim.length>=16)
+    assert.ok(rim.every(i=>body.color[4*i]<120),'dark lid under the saloon lights')
   }
 })
 
@@ -2721,5 +2740,41 @@ test('both shoes stay planted while a boarding rider lowers onto a seat and rise
     }
     const start=feet(0)
     for(let i=1;i<=120;i++)for(const [j,p] of feet(1-Math.abs(1-i/60)).entries())assert.ok(p.distanceTo(start[j])<.001)
+  }
+})
+
+test('a child and an adult hold hands on either heading and let go to walk single file',async()=>{
+  const {handInHand}=await import('../web/life/walkers/routines.js')
+  const bones=new Float32Array(poseSize)
+  for(const id of [101,130,149])for(const yaw of [0,1.3,-2.5]){
+    const actor=(id:number,side:number):StreetPerson=>({id,x:side*Math.cos(yaw),y:0,z:-side*Math.sin(yaw),yaw,speed:1.1,pose:'walk'})
+    const parent=actor(id,0),child=actor(-2*id,.61)
+    handInHand(parent,child)
+    assert.equal(child.stage,'child')
+    assert.ok(parent.hands?.right&&child.hands?.left)
+    const hand=(a:StreetPerson,i:number)=>{
+      const look=lookOf(a.id,'summer',{stage:a.stage,proportions:true}),form=sculpt(model,look)!
+      const held=strike(a,look,3,1,bones,0,undefined,undefined,form.fit).palms[i]
+      return new Vector3(...held).applyAxisAngle(new Vector3(0,1,0),yaw).add(new Vector3(a.x,a.y,a.z))
+    }
+    assert.ok(hand(parent,1).distanceTo(hand(child,0))<.045)
+    const next=actor(id,0),behind={...actor(-2*id,0),x:.9*Math.sin(yaw),z:.9*Math.cos(yaw)}
+    handInHand(next,behind)
+    assert.ok(!next.hands&&!behind.hands)
+  }
+})
+
+test('the paperback spans the palms and leaves the phone put away',()=>{
+  const bones=new Float32Array(poseSize)
+  for(const id of [64769,64985,65189]){
+    const look=lookOf(id,'summer',{proportions:true})
+    look.bag='none'
+    const form=sculpt(model,look,true)!
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',routine:'book',seat:.48,windowSide:1}
+    const {palms,phone}=strike(actor,look,3,0,bones,0,undefined,undefined,form.fit)
+    assert.ok(!phone)
+    const [left,right]=palms
+    assert.ok(left[0]<-.05&&right[0]>.05&&Math.abs(left[1]-right[1])<.055)
+    assert.ok(left[1]>.69&&left[2]<-.19)
   }
 })
