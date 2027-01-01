@@ -6,6 +6,28 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.18.0',
+    date:'2027-01-01',
+    notes:[
+      'Press G to rise out of your seat until all of Helsinki lies below you, out to the islands and the far towers. Point at any tram or commuter train to fall into it.',
+      'Helsinki Central has its renovated halls, restaurants and west wing, full of travellers. The passages under the tracks have their real shape, and Pukinmäki has its covered ramp.',
+      'Passengers have natural faces, hands and clothes on Ultra. They read, doze, look up from their phones and hold a child by the hand, and a late one may run to catch your tram.',
+      'Every ride has one real day of its season, with a sky, sun, moon and shops to match. Rain wets each material in its own way, and now and then a snowstorm hides the end of the street.',
+      'At night street lamps, shop windows and headlights throw real pools and beams of light on High and Ultra, and low sun turns only the walls gold that it can reach.',
+      'Hold still in Photo mode and choose Real light, on High or Ultra, and the picture follows the light ray by ray until it looks like a photograph.',
+      'Trams sway and trains lean into the bends. On wet leaves and snow a full lever makes the wheels slip, and you hear points, joints and footsteps one by one.',
+      'Main streets have more cars, vans with their hazard lights on and waiting taxis. Roads under bridges keep their own colours, and 480 more street lamps are lit.',
+      'On phones, the first ride after an update starts about a third sooner, and a ride on another tram line starts sooner too.'
+    ]
+  },
+  {
+    version:'3.17.2',
+    date:'2026-12-31',
+    notes:[
+      'Drops that fall from the wires on a wet night no longer flash white beside street lamps, and none fall into the cab.'
+    ]
+  },
+  {
     version:'3.17.1',
     date:'2026-12-31',
     notes:[

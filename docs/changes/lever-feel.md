@@ -1,3 +1,0 @@
-Every bogie of the tram that you drive has a grip of its own. On wet leaves, first drops, frost and snow a full lever makes one or two of them slip: the push goes soft, the motors run up and fall back, sand falls before those wheels, and the tram takes hold again.
-The motors brake first, and at walking speed the discs take over with a small knock. Let go of the brake just before the tram stands, and it stops without a nod.
-The old Valmet brakes as hard as it did in tests, and its quick brake lies past the detent of the lever. On slippery rails a stop needs more room, so brake earlier or with half the lever.
