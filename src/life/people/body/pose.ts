@@ -295,7 +295,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const window=rider&&still&&actor.windowSide?lerp(around,-actor.windowSide*((quiet?.8:.74)+.12*glance),outside):around
   // A look is a direction in the street. Counter the lean of the
   // shoulders so that even a stooping passenger can see down the road.
-  const levelLook=actor.driving||fit&&rest&&!bow
+  const levelLook=actor.driving||(fit||look.legs!==undefined)&&rest&&!bow
   const steady=levelLook?.018+.032*Math.cos(time+beat)+.28*chin-lean-.13*air.wet-.04*air.cold:free
   let nod=gaze?gaze[1]-(levelLook?lean:0):cycling?.32:texting?lerp(steady,(look.hat==='cap'?-.33:-.5)+.022*sway+2*phoneLift,calm):steady,turn=gaze?gaze[0]:texting?lerp(around,-.1*readingSide,calm):window
   let answering=actor.mate?talks:0

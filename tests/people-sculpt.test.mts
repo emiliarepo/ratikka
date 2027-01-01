@@ -409,6 +409,58 @@ test('a fringe and the parting of loose hair follow the forehead in profile',()=
   }
 })
 
+test('winter hats leave a band of short hair over the nape and earflaps cover both ears',()=>{
+  for(const id of [17,56,67]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const first=firstMaterial(sculpt(model,look)!)
+    for(const x of [-.055,-.044,.044,.055])for(const y of [.099,.113,.138]){
+      const ray=new Ray(new Vector3(x*look.head,headPivot[1]+y*look.head,.4),new Vector3(0,0,-1))
+      assert.equal(first(ray,true),y<.12?stuffs.hair:stuffs.knit,`nape of ${id} at ${x},${y}`)
+    }
+  }
+  const look=lookOf(47,'winter',{proportions:true})
+  const first=firstMaterial(sculpt(model,look)!)
+  for(const side of [-1,1])for(const h of [.07,.1,.132]){
+    const at=new Vector3(side*.3,headPivot[1]+h*look.head,headPivot[2])
+    assert.equal(first(new Ray(at,new Vector3(-side,0,0)),true),stuffs.knit)
+  }
+})
+
+test('winter boots cover both trouser cuffs when the detail changes',()=>{
+  for(const id of [5,17,47,105]){
+    const look=lookOf(id,'winter',{proportions:true})
+    for(const [form,material] of [[sculpt(model,look)!,stuffs.hard],[buildFigure(look,1,{},false,'portrait'),stuffs.shell]] as const){
+      const first=firstMaterial(form)
+      for(const side of [-1,1]){
+        const ray=new Ray(new Vector3(side*.092,.207,-.4),new Vector3(0,0,1))
+        assert.equal(first(ray,true),material,`boot of ${id}`)
+        ray.origin.y=.27
+        assert.equal(first(ray,true),look.bottom==='jeans'?stuffs.denim:stuffs.cloth)
+      }
+    }
+  }
+})
+
+test('winter layers keep the loose end of a scarf just above each coat front',()=>{
+  for(const id of [5,17,105,110]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const {index,position,skin,color,vertices}=sculpt(model,{...look,bag:'none'})!
+    const points=Array.from({length:vertices},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    for(const y of [1.115,1.17,1.206,1.248,1.285]){
+      const ray=new Ray(new Vector3(.052,y,-.4),new Vector3(0,0,1))
+      let scarf=Infinity,coat=Infinity
+      for(let j=0;j<index.length;j+=3){
+        const a=index[j],b=index[j+1],c=index[j+2]
+        if(!ray.intersectTriangle(points[a],points[b],points[c],false,hit))continue
+        if(color[4*a+3]===stuffs.knit&&skin[4*a]===bones.torso&&skin[4*a+1]===bones.neck)scarf=Math.min(scarf,hit.z)
+        else coat=Math.min(coat,hit.z)
+      }
+      assert.ok(coat-scarf>.005&&coat-scarf<.032,`${look.top} at ${y} has ${Math.round((coat-scarf)*1000)} mm to scarf front`)
+    }
+  }
+})
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})
