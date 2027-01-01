@@ -29,9 +29,9 @@ const TOP=8.4,WAITS=3.3
  * the roofs melt into each other in so many seconds, at this moment of the way. */
 const MELTS=.9,OVER_ROOFS=2.1
 /** There the gaze is so far above the horizon. Between these moments it sinks to the city, slowly, since the roofs flicker as well. `qa.above` counts the flashes of the whole way. */
-const SKYWARD=.32,LOOKS_DOWN=[2.4,7.6] as const
+const SKYWARD=.25,LOOKS_DOWN=[2.2,8.4] as const
 /** The pace of a fall, where the way up has 1. */
-const FALLS=1.15
+const FALLS=.85
 /** Seconds that the pointer rests on a light before its streets are built, and the longest that a fall waits for them. */
 const RESTS=.3,PATIENCE=25
 /** Metres that a vehicle may be from the place that was built for it. */
@@ -56,6 +56,8 @@ const ROADS=9000
 const HIDDEN=[520,1150] as const
 const smoother=(x:number)=>{const t=clamp(x,0,1);return t*t*t*(t*(6*t-15)+10)}
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+/** It rises at this share of its pace while the roofs are still near. */
+const low=(seen:number)=>mix(.65,1,smooth((seen-3.1)/1.1))
 /** How much of the way it falls in a second. It sets off gently, and is slow above the roofs. */
 const falls=(seen:number,since:number)=>FALLS*mix(.25,1,Math.min(smooth(since/1.2),smooth((seen-OVER_ROOFS)/.8)))
 /** Milliseconds of a picture for what still has to be built: as much of a second on a slow computer as on a fast one. */
@@ -259,7 +261,7 @@ export class Above extends Bird {
     // It waits above the roofs for the rest of the city, if that is not there yet.
     const free=this.far.ready||this.seen<WAITS?1:.05
     this.pace+=(free-this.pace)*(1-Math.exp(-dt*3))
-    this.seen=Math.min(TOP,this.seen+dt*this.pace)
+    this.seen=Math.min(TOP,this.seen+dt*this.pace*low(this.seen))
     this.melt(dt)
     // Nothing ever stands still: a wait is a slow look around.
     if(this.seen>=WAITS&&!this.far.ready)this.wait+=(1-this.wait)*(1-Math.exp(-dt*2))
