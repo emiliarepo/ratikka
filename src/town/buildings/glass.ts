@@ -96,7 +96,9 @@ const behind=(lamps:V3)=>{
 }
 let plain:ReturnType<typeof behind>|undefined
 /** Glass of a building with a model of its own: dark by day, with the street in it. Its lamps are the glow of the material, unless it says where they hang. */
-export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>dress(material,lamps?behind(lamps):plain??=behind(materialEmissive as unknown as V3))
+export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>
+  // Whoever follows the light by itself leaves out the street drawn here, and has to know that a mirror belongs there.
+  Object.assign(dress(material,lamps?behind(lamps):plain??=behind(materialEmissive as unknown as V3)),{glazed:float(1)})
 
 /** Dust that rain leaves on a pane: a rim along the lower edge and the corners, and dried runs above it. */
 export function grime(at:V2,dirt:F,run:F){

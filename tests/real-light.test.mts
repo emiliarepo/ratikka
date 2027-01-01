@@ -7,6 +7,7 @@ import {GROUND,growLump} from '../web/render/optics/lumps.js'
 import {pieceOf} from '../web/render/optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
 import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
+import {cityGlass} from '../web/town/buildings/glass.js'
 import {opened} from '../web/render/real/meter.js'
 import {Still} from '../web/scene/still.js'
 import {parcels,type RealLight} from '../web/render/real/index.js'
@@ -179,4 +180,9 @@ test('what only its shader paints does not count as white',()=>{
   assert.ok(inks(paving).every(ink=>ink===GROUND))
   assert.ok(inks(paving,true).every(ink=>ink>=0),'a room is not in the picture from above')
   assert.ok(inks(stone).every(ink=>ink>=0))
+})
+
+test('a pane of a building tells the rays that it is a mirror',()=>{
+  const pane=cityGlass(new MeshLambertMaterial()) as MeshLambertMaterial&{glazed?:unknown}
+  assert.ok(pane.glazed)
 })
