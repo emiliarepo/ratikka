@@ -43,7 +43,7 @@ INSTALL = """async journey => {
     }
   }
   const width=1440,height=900
-  const target=new T.RenderTarget(width,height,{type:T.FloatType,format:T.RGFormat})
+  const target=new T.RenderTarget(width,height,{type:T.FloatType,format:T.RGBAFormat})
   const scene=new T.Scene(), paint=new T.MeshBasicNodeMaterial({fog:false,blending:T.NoBlending})
   const base=uniform(0).onObjectUpdate(({object})=>offsets.get(object))
   const metres=uniform(new T.Vector2())
@@ -64,6 +64,7 @@ INSTALL = """async journey => {
       slots.push(...row)
       scene.children.push(mesh)
     }
+    if(optics.city.width<=1)throw Error('Missing street depth')
     size.value.set(optics.city.width,optics.city.height)
     metresOf(camera,metres.value)
     const previous=display.getRenderTarget()
@@ -72,17 +73,18 @@ INSTALL = """async journey => {
       display.render(scene,camera)
     }finally{display.setRenderTarget(previous)}
     const data=await display.readRenderTargetPixelsAsync(target,0,0,width,height)
-    const stride=data.length/height
-    for(let y=0;y<height;y++)for(let i=y*stride;i<y*stride+width*2;i+=2){
+    const stride=data.length/height,webgl=display.api==='WebGL 2'
+    for(let y=0;y<height;y++)for(let i=y*stride;i<y*stride+width*4;i+=4){
       const car=slots[Math.round(data[i])]
       if(!car?.kind||Math.abs(data[i+1])>=.15)continue
-      const x=(i-y*stride)/2
-      if(!pixels.has(car))pixels.set(car,{area:0,left:x,right:x,top:y,bottom:y})
+      const x=(i-y*stride)/4,top=webgl?height-1-y:y
+      if(!pixels.has(car))pixels.set(car,{area:0,left:x,right:x,top,bottom:top})
       const box=pixels.get(car)
       box.area++
       box.left=Math.min(box.left,x)
       box.right=Math.max(box.right,x)
-      box.bottom=y
+      box.top=Math.min(box.top,top)
+      box.bottom=Math.max(box.bottom,top)
     }
     return {clock:player.game.clock,s:player.game.car.s,vehicles:[...pixels].map(([a,box])=>
       ({id:a.id,type:a.type,speed:a.speed,distance:Math.sqrt(a.d),...box}))}
@@ -101,8 +103,12 @@ ADVANCE = """async goal=>{
   }
   if(game.clock>goal+.02||goal-game.clock>120)throw Error('Departure outside sample window: '+game.clock)
   while(goal-game.clock>.02){
-    const until=Math.min(goal,game.clock+2)
-    while(until-game.clock>.02)game.advance(Math.min(.1,until-game.clock-1/60))
+    const until=Math.min(goal,game.clock+6)
+    while(until-game.clock>.02){
+      const before=game.clock
+      game.advance(Math.min(.1,until-before-1/60))
+      if(game.clock<=before)throw Error('Ride stopped at '+before)
+    }
     player.step(player.last+1000/60)
     await frame()
     if(goal-game.clock<=.02)await settle()

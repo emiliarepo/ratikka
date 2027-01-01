@@ -288,7 +288,9 @@ jobs:
       - uses: ./.github/actions/city
         with:
           browsers: chromium
-      - run: python -u -m qa.cab_traffic .local/ci/stage .local/cab --street "${{ matrix.street }}"
+      - env:
+          FALLBACK: '1'
+        run: python -u -m qa.cab_traffic .local/ci/stage .local/cab --street "${{ matrix.street }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
