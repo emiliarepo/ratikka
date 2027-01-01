@@ -11,6 +11,7 @@ import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {cutAround,finish,levelFaces} from '../web/stations/rail/ground-cuts.js'
 import {Batch,paint,xyz,type Point} from '../web/render/mesh.js'
 import {end,entrances,run} from '../web/stations/rail/airport-plan.js'
+import {kivistoEntries} from '../web/stations/rail/kivisto-plan.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 
 // City checks unpack the city in web/city.
@@ -48,6 +49,27 @@ function walk([x,y,z]:Point,[u,,v]:Point){
   for(let i=0;i<n;i++)if(!ground.move(p,(u-x)/n,(v-z)/n))return false
   return true
 }
+
+test('The three escalator lanes at Kivistö stay open between solid posts at both ends',{skip},()=>{
+  for(const p of kivistoEntries)for(const d of [-1,1]){
+    const h=d<0?0:p.street-p.y,s=d<0?-1:p.run+1.3
+    for(const r of [-1.52,0,1.52])assert.ok(walk(xyz(p,r,h,s+d*1.25),xyz(p,r,h,s-d*1.45)),p.exit+' lane')
+    for(const side of [-1,1]){
+      const r=side*.86
+      assert.ok(!walk(xyz(p,r-.63,h,s),xyz(p,r+.63,h,s)),p.exit+' indicator')
+      assert.ok(!walk(xyz(p,side*2.5,h,s+d*1.1),xyz(p,side*2.5,h,s-d*.7)),p.exit+' outer post')
+    }
+  }
+})
+
+test('The closed bridge at Kannelmäki stops a walker at the orange bars but leaves space beside them',{skip},()=>{
+  const p={x:-3800.71,z:-7764.3,y:24.56,tx:-.841,tz:-Math.sqrt(1-.841**2)}
+  for(const [side,r,s] of [[-1,-7.2,20],[1,8.4,26]]){
+    const from=(along:number)=>xyz(p,r+side*1.1,0,s+along)
+    for(const a of [-1.4,0,1.4])assert.ok(!walk(from(a),xyz(p,r-side*.3,0,s+a)))
+    for(const a of [-2.7,2.7])assert.ok(walk(from(a),xyz(p,r-side*.3,0,s+a)))
+  }
+})
 
 test('Aviapolis gates keep all three lanes open and stop people at the posts',{skip},()=>{
   for(const entry of entrances.filter(e=>e.station==='Aviapolis')){

@@ -80,11 +80,13 @@ export function* kivistoLobby(m:StationBatch,panes:Batch,kit:RingKit<KivistoPrin
   const rise=p.street-p.y
   for(const [s,h,way] of [[-1,0,-1],[p.run+1.3,rise,1]] as const)for(const side of [-1,1]){
     const r=side*.86,up=side===-way
-    m.post(at(r,s,h),.075,1.12,0xb9bcbc,.075,12)
+    m.solid.whole(()=>{
+      for(const t of [.45,.9])m.solid.beam(at(r,s,h+t),at(r,s-way*.8,h+t),.035,.035,0xa7abab)
+      m.solid.post(at(r,s,h),.075,1.12,0xb9bcbc,.075,12)
+      m.solid.axis(p,r+side*.09,h+1.04,s,.05,.12,.09,0xb3261e)
+    })
     m.glow.axis(p,r,h+.96,s+way*.076,.07,.07,.012,up?0x3dff7a:0xff3a2c)
-    m.axis(p,r+side*.09,h+1.04,s,.05,.12,.09,0xb3261e)
-    for(const t of [.45,.9])m.beam(at(r,s,h+t),at(r,s-way*.8,h+t),.035,.035,0xa7abab)
-    m.post(at(side*2.5,s,h),.075,.95,0xb9bcbc,.075,12)
+    m.solid.post(at(side*2.5,s,h),.075,.95,0xb9bcbc,.075,12)
   }
 
   // The low ceiling, open over the stairs, with an edge up to the ceiling of the hall.

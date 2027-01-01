@@ -180,8 +180,10 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
       for(const r of [-31.9,-9.1])m.axis(p,r,3.04,s,.3,6.1,.3,steel)
     }
     for(const [side,r,s] of [[-1,-7.2,20],[1,8.4,26]]){
-      for(const d of [-2,2])m.axis(p,r,1.1,s+d,.1,2.2,.1,steel)
-      for(const h of [.46,1.1,1.8])m.axis(p,r,h,s,.09,.16,4.1,0xe68c34)
+      m.solid.whole(()=>{
+        for(const d of [-2,2])m.solid.axis(p,r,1.1,s+d,.1,2.2,.1,steel)
+        for(const h of [.46,1.1,1.8])m.solid.axis(p,r,h,s,.09,.16,4.1,0xe68c34)
+      })
       sign(p,r-side*.13,1.66,s,side,'Asemasilta suljettu · Stängd')
     }
     const at=(r:number,s:number,y:number)=>xyz(p,r,y-p.y,s)
