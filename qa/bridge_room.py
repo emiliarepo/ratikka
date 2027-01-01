@@ -53,9 +53,13 @@ def rooms(decks, points):
     return room, by
 
 
-def tight(new, old):
+def tight(new, old, cells=None):
     """Bridges with too little room, as {bridge: (room, room in the old city, x, z)} at the worst place."""
     points, need = tracks(new)
+    if cells is not None:
+        from compiler.geo import T
+        selected = [tuple(q) in cells for q in (points[:, [0, 2]]//T).astype(int)]
+        points, need = points[selected], need[selected]
     now, by = rooms(new['crossings'], points)
     was, _ = rooms(old['crossings'], points)
     out = {}
