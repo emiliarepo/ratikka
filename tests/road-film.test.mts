@@ -32,7 +32,8 @@ test('a track bed is wet all over, with no hole in its film, and even between th
   const slab=[...Array(41).keys()].map(i=>valueOf(slabFilm(float(i/40)))[0])
   assert(Math.min(...slab)>.8&&slab.every((v,i)=>!i||Math.abs(v-slab[i-1])<.02))
   assert(film({patina:.75,scatter:.7})>film({patina:.3,scatter:.4})+.25)
-  assert(film({polish:.25})>film()+.25,'a path that few wheels took')
+  assert(film({polish:.25})>film()+.5,'a path that some wheels took')
+  assert(film({polish:.1})>film()+.1,'a path in a back street')
 })
 
 test('the points of the sky are as bright on the mean at every distance, never wider than a stone, and none is left ten metres off',()=>{

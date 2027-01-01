@@ -15,9 +15,10 @@ interface Lie {
 /** How far the rain closes over the stones of a road, from 0 to 1. Wheel paths, new patches and what has sunk carry a whole film. So does bitumen, which has
  * no stones at all. The crown between the wheels and a patch that stands out shed their water. */
 export function closedFilm({polish,speck,patina,scatter,sunk,smooth,tar,iron,gutter}:Lie):F{
-  const wheels=smoothstep(.04,.42,polish.add(speck.sub(.5).mul(.1)).add(patina.sub(.5).mul(.16))).mul(.72)
+  // The map has a tenth of the full wear in a back street and all of it on a main road. A dent of a millimetre fills as well as a deep one.
+  const wheels=smoothstep(.02,.24,polish.mul(speck.mul(.5).add(patina.mul(.9)).add(.3))).mul(.78)
   // No road is even. Its broad hollows hold a thin film between the wheels too, and that is what one sees of it from far off.
-  const broad=smoothstep(.45,.72,patina.mul(.6).add(scatter.mul(.4))).mul(.42)
+  const broad=smoothstep(.47,.66,patina.mul(.6).add(scatter.mul(.4))).mul(.46)
   const lies=max(max(max(wheels,broad),smoothstep(.0004,.006,sunk).mul(.88)),max(smooth.mul(.5),smoothstep(.35,.95,gutter).mul(.92)))
   return min(1,max(lies.mul(smoothstep(-.0035,-.0005,sunk).mul(.6).add(.4)),max(tar,iron.mul(.8))))
 }
