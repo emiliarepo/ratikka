@@ -1,5 +1,7 @@
 import {projection,type Projection} from './projection.js'
 import {initialLevel} from '../../../render/levels.js'
+import {dress} from '../../../render/dress.js'
+import {withOwnLight} from '../../../render/gpu/marks.js'
 import {storingPanels} from '../../../render/packed.js'
 import {normalSteps,panelSteps} from '../../../render/panels.js'
 import {complete,type Work} from '../../../core/works.js'
@@ -147,6 +149,8 @@ export const followLight=(world:Projection)=>{followed.add(world)}
 const TERRAZZO=.62
 /** From this much light on a surface is a lamp itself. */
 export const LAMP=1.24
+/** One node for all halls, so that they share their shaders. */
+const ownLight=initialLevel.passes===3?withOwnLight():undefined
 export class Batch {
   private quads=0
   /** Is a picture on this batch a stone and no sign? */
@@ -236,6 +240,7 @@ export class Batch {
         transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
     if(plain)material.userData.ofRoom=true
+    if(material instanceof MeshBasicMaterial&&opacity===1&&ownLight)dress(material,{outputNode:ownLight})
     const count=this.quads
     const p=this.buffers.positions.subarray(0,count*12),c=this.buffers.colors.subarray(0,count*12)
     if(street&&!this.map)likePlaster(c)
