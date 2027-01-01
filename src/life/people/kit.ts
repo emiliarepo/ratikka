@@ -1,3 +1,4 @@
+import {spreadOut} from '../../render/gpu/spread.js'
 import * as THREE from 'three'
 import {diffuseColor,output,materialEmissive,positionGeometry,varying} from 'three/tsl'
 import {cloth,contactShade,dress} from '../../render/dress.js'
@@ -203,6 +204,7 @@ export function batches(group:THREE.Group,glide?:Glide,light:Shape|undefined=ini
       next.setColorAt(0,color)
       next.instanceColor?.setUsage(THREE.DynamicDrawUsage)
       next.frustumCulled=false
+      spreadOut(next,1)
       next.matrixAutoUpdate=false
       next.castShadow=shadows&&(material==='cloth'||material==='paint')
       next.receiveShadow=material!=='lamp'&&material!=='shade'

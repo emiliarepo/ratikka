@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
+import {buildFigure,FORE,handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -66,6 +66,19 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   // An outfit for which the new surface has no geometry keeps the ordinary shape.
   assert.equal(sculpt(model,lookOf(124,'winter',{wears:'hardhat'})),undefined)
   assert.throws(()=>unpack(new ArrayBuffer(4)))
+})
+
+test('dry jacket sleeves stay matte across the stop, while a raincoat keeps its sheen',()=>{
+  const base=lookOf(184,'summer',{proportions:true})
+  for(const top of ['jacket','puffer','parka','raincoat'] as const){
+    const look={...base,top}
+    for(const {color,skin} of [sculpt(model,look)!,buildFigure(look,1,{},false,'portrait')]){
+      const sleeve=new Set<number>()
+      for(let i=0;i<skin.length;i+=4)if(skin[i]===limb(1,'upper'))sleeve.add(color[i+3])
+      assert.ok(sleeve.has(top==='raincoat'?stuffs.shell:stuffs.cloth),top)
+      assert.equal(sleeve.has(stuffs.shell),top==='raincoat',top)
+    }
+  }
 })
 
 test('a raised collar turns back inside the jacket and the zip stays together below the chest',()=>{
@@ -1776,6 +1789,69 @@ test('a phone call keeps the handset by the ear as another tram passes the stop'
   }
 })
 
+test('a caller keeps the screen against the ear and the elbow in front of the chest',()=>{
+  const out=new Float32Array(poseSize)
+  for(const [id,side] of [[96,-1],[510101,-1],[60,1]]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0}}
+    for(const fit of [form.fit,undefined])for(const time of [0,4,8,13,18.16,22,25,30,37,48,60]){
+      const {head,phone,fore}=strike(actor,look,time,0,out,0,undefined,undefined,fit)
+      assert.ok(phone)
+      const elbow=new Vector3().setFromMatrixPosition(fore[side<0?0:1])
+      assert.ok(side*elbow.x<.32&&elbow.z<head.elements[14]-.10&&elbow.y<head.elements[13]-.12)
+      const local=phone.clone().premultiply(head.clone().invert())
+      const screen=new Vector3(0,.033,.005).applyMatrix4(local)
+      assert.ok(-side*new Vector3(0,0,1).transformDirection(local).x>.95)
+      assert.ok(side*screen.x>.075&&side*screen.x<.105&&Math.abs(screen.z)<.04&&Math.abs(screen.y-.10)<.035)
+    }
+  }
+})
+
+test('waiting neighbours share a conversation only within earshot at the same stop',()=>{
+  const level=levels.indexOf(initialLevel),compact=smallCrowd()
+  startGraphics(5)
+  setSmallCrowd(false)
+  const life=createLife()
+  try{
+    const watch={x:-25,y:2,z:0},eye={x:0,y:1.55,z:-7}
+    const turns=(distance:number,same:boolean,reverse=false)=>{
+      const face=[0,0]
+      const people:StreetPerson[]=[390,164].map((id,i)=>({
+        id,x:i*distance,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:same||!i?watch:{x:25,y:2,z:0},
+        worn:head=>{face[i]=new Vector3(0,0,-1).transformDirection(head).x}
+      }))
+      life.update({time:18.16,people:reverse?people.reverse():people,eye})
+      return face[0]-face[1]
+    }
+    assert.ok(turns(1.2,true)>1.5)
+    assert.ok(turns(1.2,true,true)>1.5)
+    assert.ok(turns(1.2,false)<1)
+    assert.ok(turns(3,true)<1)
+  }finally{
+    life.dispose()
+    startGraphics(level)
+    setSmallCrowd(compact)
+  }
+})
+
+test('waiting neighbours turn towards one another without shuffling their feet',()=>{
+  const b=new Float32Array(poseSize)
+  for(const [id,side] of [[390,1],[164,-1]]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    for(const fit of [form.fit,undefined]){
+      const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:-25,y:2,z:0},mate:{x:side*1.1,y:0,z:0}}
+      const facing=(time:number)=>{
+        const {head,torso,pelvis,foot}=strike(actor,look,time,0,b,0,undefined,undefined,fit)
+        const [face,chest,hips]=[head,torso,pelvis].map(m=>side*new Vector3(0,0,-1).transformDirection(m).x)
+        return {face,chest,hips,feet:foot.map(m=>m.elements.slice())}
+      }
+      const a=facing(18.16)
+      assert.ok(a.face>.75&&a.chest>.3&&a.hips>.08)
+      assert.deepEqual(facing(26).feet,a.feet)
+    }
+  }
+})
+
 test('a waiting passenger turns only the lifted shoe towards the tram, unless busy talking',()=>{
   const id=144,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
   const out=new Float32Array(poseSize)
@@ -1926,6 +2002,30 @@ test('the fingers support the case and only the thumb reaches the display throug
       assert.ok(high-low>.004)
     }
   }
+})
+
+test('waiting readers use either hand and keep it across the close-up boundary',()=>{
+  const b=new Float32Array(poseSize),sides=new Set<number>(),drops:number[]=[]
+  for(const id of [108,308,291,184,144,4801,390,164,43,33,96,113]){
+    const look=lookOf(id,'summer',{proportions:true}),body=sculpt(model,look)!
+    const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand' as const,watch:{x:-25,y:2,z:0},reads:true}
+    const hands=[body.fit,undefined].map(fit=>{
+      const {phone,head,fore}=strike(actor,look,18.16,0,b,0,undefined,undefined,fit)
+      assert.ok(phone)
+      const screen=new Vector3(0,.033,.005).applyMatrix4(phone)
+      const eye=new Vector3(0,.1,-.076).applyMatrix4(head)
+      const [left,right]=fore.map(m=>new Vector3(0,-FORE,0).applyMatrix4(m).distanceTo(screen))
+      assert.ok(Math.min(left,right)<.16&&Math.max(left,right)>.25)
+      assert.ok(screen.distanceTo(eye)>.27&&screen.distanceTo(eye)<.43)
+      assert.ok(new Vector3(0,0,1).transformDirection(phone).dot(eye.clone().sub(screen).normalize())>.88)
+      if(fit)drops.push(eye.y-screen.y)
+      return Math.sign(left-right)
+    })
+    assert.equal(hands[0],hands[1])
+    sides.add(hands[0])
+  }
+  assert.equal(sides.size,2)
+  assert.ok(Math.max(...drops)-Math.min(...drops)>.10)
 })
 
 test('an approaching tram draws the gaze and the reader lowers the phone without dropping it',()=>{

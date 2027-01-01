@@ -129,7 +129,8 @@ interface LifeFrame {
 }
 
 import * as THREE from 'three'
-import {batches,type Instance} from './kit.js'
+import {batches,seed,type Instance} from './kit.js'
+import {word} from '../walkers/whims.js'
 import {cleared} from './clear.js'
 import type {Glide} from './glide.js'
 import type {Shape} from '../../render/gpu/lit.js'
@@ -147,6 +148,29 @@ export function createLife(glide?:Glide,light?:Shape) {
   const pedestrians=group.children.slice(),car=vehicles(pool.part)
   const skywatch=createSkywatch()
   const steps=odometer(), wheels=odometer()
+  const queue:StreetPerson[]=[],pairs=new Map<number,StreetPerson>()
+  function waitingTogether(actors:readonly StreetPerson[],eye?:Position|null){
+    queue.length=0
+    pairs.clear()
+    // A stop has one shared point to watch. Pair neighbours in a stable
+    // order even when the camera moves past them and changes their rank.
+    for(const p of actors)if(p.watch&&p.pose==='stand'&&!p.mate&&!p.aid&&!p.look&&!p.reads&&!p.hands&&!p.aboard&&
+      (!eye||(p.x-eye.x)**2+(p.z-eye.z)**2<18**2))queue.push(p)
+    queue.sort((a,b)=>a.id-b.id)
+    for(let i=0;i<queue.length;i++){
+      const a=queue[i]
+      if(pairs.has(a.id))continue
+      let neighbour:StreetPerson|undefined,near=1.55**2
+      for(const b of queue){
+        if(a===b||a.watch!==b.watch)continue
+        const d=(a.x-b.x)**2+(a.z-b.z)**2
+        if(d<near){neighbour=b;near=d}
+      }
+      if(neighbour&&!pairs.has(neighbour.id)&&seed(a.id+neighbour.id)%5===0){
+        pairs.set(a.id,neighbour);pairs.set(neighbour.id,a)
+      }
+    }
+  }
   return {
     group,pedestrians,
     footfalls:people.footfalls,feet:people.feet,
@@ -154,10 +178,17 @@ export function createLife(glide?:Glide,light?:Shape) {
       pool.reset()
       if(sofa)(couch??=pool.part(1,sofaShape))(origin,undefined,sofa.x,sofa.y,sofa.z,0,sofa.yaw)
       people.begin(night,rain,time)
-      const watching=skywatch.begin(initialLevel.deep&&!smallCrowd()?midnight:undefined,clock)
+      const detailed=initialLevel.deep&&!smallCrowd()
+      const watching=skywatch.begin(detailed?midnight:undefined,clock)
+      if(detailed)waitingTogether(actors,eye)
       for(const actor of actors)if(!cleared(actor.x,actor.y,actor.z)){
         const heed=watching&&actor.windowSide&&skywatch.windowLook(actor)
-        const person=heed?{...actor,heed}:actor
+        const other=detailed&&actor.watch&&pairs.get(actor.id)
+        let person=heed?{...actor,heed}:actor
+        if(other){
+          const speaker=word(Math.min(actor.id,other.id),time)
+          person={...actor,mate:other,talks:Math.max(0,actor.id<other.id?speaker:-speaker)}
+        }
         people.draw(glide?.place('person',person)??person,time,season,steps.advance(actor,time),eye,unseen?.(actor))
       }
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)

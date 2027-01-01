@@ -139,14 +139,27 @@ function likePlaster(c:Float64Array){
   }
 }
 
+/** Stations whose lamps are followed on Ultra, by the frame they are built in. */
+const followed=new WeakSet<Projection>()
+/** Everything built in this frame keeps its plain paint, for its light is traced. Lamps keep their glow. */
+export const followLight=(world:Projection)=>{followed.add(world)}
+/** Painted light makes a pale floor dark. Under traced light worn terrazzo needs its own tone. */
+const TERRAZZO=.62
+/** From this much light on a surface is a lamp itself. */
+export const LAMP=1.24
 export class Batch {
   private quads=0
+  /** Is a picture on this batch a stone and no sign? */
+  private stone=false
+  /** Tells that the picture on this batch is a stone, which shows the light of its room. */
+  ofRoom(){this.stone=true;return this}
+  private get plain(){return followed.has(this.world)&&(!this.map||this.stone)}
   private buffers=empty
   private polished=false
   static platformFloor(world:(p:Point)=>Point,map:Texture,projectUV?:(p:Point)=>[number,number],finish?:Paving){
     if(finish)pavingOf.set(map,finish)
     const batch=new Batch(world,map,undefined,projectUV)
-    batch.polished=true
+    batch.polished=batch.stone=true
     return batch
   }
   private street=false
@@ -172,6 +185,12 @@ export class Batch {
       next.colors.set(this.buffers.colors)
       recycle(this.buffers)
       this.buffers=next
+    }
+    if(this.plain){
+      // A white thing on a platform is the glass of a lamp.
+      if(color===0xffffff&&!this.map)light=[1.5,1.5,1.5,1.5]
+      else if(this.polished)light=[TERRAZZO,TERRAZZO,TERRAZZO,TERRAZZO]
+      else if(this.map||Math.min(...light)<LAMP)light=fullLight
     }
     const {positions,colors}=this.buffers
     // Copying so few numbers with `set` takes longer than one by one.
@@ -211,11 +230,12 @@ export class Batch {
   }
   /** The same mesh, made in steps. */
   *finishing(group:Group,opacity=1):Work<()=>void>{
-    const {street}=this
-    const material=street?new MeshLambertMaterial({map:this.map??null,vertexColors:true,side:DoubleSide}):
+    const {street}=this,plain=this.plain&&opacity===1,solid=street||plain
+    const material=solid?new MeshLambertMaterial({map:this.map??null,vertexColors:true,side:DoubleSide}):
       new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
         transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
+    if(plain)material.userData.ofRoom=true
     const count=this.quads
     const p=this.buffers.positions.subarray(0,count*12),c=this.buffers.colors.subarray(0,count*12)
     if(street&&!this.map)likePlaster(c)
@@ -249,7 +269,7 @@ export class Batch {
     yield
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
     yield
-    if(street)yield* normalSteps(geometry)
+    if(solid)yield* normalSteps(geometry)
     if(initialLevel.compact)yield* storingPanels(geometry)
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)
