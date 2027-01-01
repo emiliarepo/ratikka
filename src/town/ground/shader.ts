@@ -1178,8 +1178,12 @@ export function createGround(u:GroundUniforms){
       look.front.assign(kerb.face)
       // A film of water lies on level stone. On the upright side it would mirror whatever is brightest far down the street, and a wet kerb turned white.
       const upright=max(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone),kerb.face).toVar()
-      // Without a mirror the wet stone is still dark. By night it ran along the black road like a dry white strip.
-      if(initialLevel.passes===3)albedo.mulAssign(upright.mul(look.soaked).mul(underLamps.wet).mul(-.62).add(1))
+      // Without a mirror the wet stone is still dark. It ran along the road like a dry white strip, and by night more so.
+      // The gutter at its foot runs, but its own top sheds the water: a closed film there showed the sky as a white line.
+      if(initialLevel.passes===3){
+        albedo.mulAssign(upright.mul(look.soaked).mul(mix(.45,.62,underLamps.wet)).oneMinus())
+        look.closed.mulAssign(kerb.stone.oneMinus())
+      }
       look.soaked.mulAssign(upright.oneMinus())
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
