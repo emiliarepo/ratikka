@@ -13,8 +13,9 @@ import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
-import {limitedMemory} from './render/levels.js'
+import {initialLevel,limitedMemory} from './render/levels.js'
 import {createFitting} from './render/fitting.js'
+import {createPoints} from './render/points.js'
 import {createSteady,settled} from './render/steady.js'
 import {createComeback} from './core/comeback.js'
 import {avoidWebGPU} from './render/gpu/device.js'
@@ -175,6 +176,7 @@ export class Player{
   // Phones slow down under load and heat, so only they trade detail for pace.
   /** How trams are driven. It stays on this device. */
   readonly manners=new Manners({read:()=>getItem('manners'),write:rides=>{putItem('manners',rides)}})
+  private readonly points=initialLevel.passes===3?createPoints(share=>{this.stage.points(share);this.note(`points ${share.toFixed(2)}`,false)}):undefined
   private readonly steady=createSteady(steps=>this.stage.reduce(steps),line=>this.note(line,false),state=>putItem('steady',state))
   nextMap:number
   private nextSky=0
@@ -1169,8 +1171,13 @@ export class Player{
           `${this.where()}, ${this.game.rate}x`,this.stage.display.built)
       }else this.slow.pause()
       const {free,bird}=this.stage.lens
-      if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird)this.steady.frame(gap)
-      else this.steady.pause()
+      if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird){
+        this.steady.frame(gap)
+        this.points?.frame(gap)
+      }else{
+        this.steady.pause()
+        this.points?.pause()
+      }
       this.guard.passed()
     }catch(error){
       const over=this.guard.failed()
