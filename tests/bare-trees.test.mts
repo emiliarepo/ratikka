@@ -108,6 +108,17 @@ const lime=species.indexOf('street linden'),share=(body:Uint8Array,side:number,f
   for(let q=Math.floor(HIGH*from);q<HIGH*to;q++)for(let p=0;p<ACROSS;p++)sum+=body[((side*HIGH+q)*ACROSS+p)*4+3]/255
   return sum/ACROSS
 }
+test('every corner that a copy draws looks somewhere, or its place in the map of the sun is no number and a whole leaf is sunlit in the shade',()=>{
+  for(const id of [0,1,2,7])for(const deep of [false,true]){
+    const {normal,rings}=growTree(id,0,deep)
+    for(const [ring,{index}] of rings.entries()){
+      let blind=0
+      for(const i of index)if(Math.hypot(normal[i*4],normal[i*4+1],normal[i*4+2])<90)blind++
+      assert.equal(blind,0,`kind ${id}, copy ${ring}`)
+    }
+  }
+})
+
 test('the crown of a lime is closed in June, with a lit top and a deep shade inside',()=>{
   const tree=growTree(lime),june=paintTree(tree,lime,'summer'),bare=paintTree(tree,lime,'winter')
   for(let side=0;side<SIDES;side++){
