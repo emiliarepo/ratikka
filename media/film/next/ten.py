@@ -7,7 +7,7 @@
 """
 import argparse
 import json
-from math import hypot
+from math import cos, hypot, pi, radians, sin
 from pathlib import Path
 import subprocess
 import sys
@@ -237,6 +237,54 @@ PARTS = [
     moment('9e-fire', 'The gold in the water', glide('12-1', 3300, 9, SOON(50), 'clear', 'winter', 16, [(0, (3420, 60, -12), (3600, 0, 24), 66), (16, (3420, 60, -12), (3600, 0, 24), 66)], midnight=True), 12.5),
     moment('9f-train', 'Rockets from a commuter train, Töölönlahti', drive('K-1', 20700, SOON(44), 'clear', 'winter', speed=10, midnight=True), 14, TRAIN),
 ]
+def through(beats=12, slow=2.6, calm=4):
+    """From the long hall of Helsinki Central through the arch and the great hall on to the stairs to the Metro: keys of the eye
+    and of the look, in the city. Places are those of hall-plan.ts, across and along. The pace is even and eases down to
+    `calm` metres a second in the last `slow` beats, as on the escalator of the next shot."""
+    corner, turn = (-47.5, -46.2), 7
+    places = [(-29, corner[1], 6.1), (-33.5, corner[1], 6.1)]
+    places += [(corner[0]+turn*(1-sin(a)), corner[1]+turn*(1-cos(a)), 6.1) for a in (k*pi/20 for k in range(11))]
+    places += [(-47.5, -37.2, 6.15), (-47.5, -31, 6.5), (-47.6, -25, 6.65), (-48.5, -20, 6.6), (-49.7, -15.5, 6.5), (-50.2, -13, 6.15), (-50.2, -5, 1.65)]
+    marks = [0]
+    for a, b in zip(places, places[1:]):
+        marks.append(marks[-1]+hypot(*(q-p for p, q in zip(a, b))))
+    first, goal = marks[1], marks[-2]+2.2
+    # Looks: share of the way, turn to the right of north, tilt up, in degrees.
+    looks = [(-1, 283, 5), (.04, 283, 5), (.42, 182, 7), (.6, 180, 9), (.72, 180, 2), (.94, 180, -32.5), (2, 180, -32.5)]
+
+    def along(pace):
+        """The way at each eighth of a beat, from half a beat before the first to half a beat after the last."""
+        way, out = first-pace*28/60/2, []
+        for i in range(-4, beats*8+5):
+            out.append((i/8, way))
+            way += (pace+(calm-pace)*min(1, max(0, (i/8-beats+slow)/slow)))*28/60/8
+        return out
+    low, high = 1, 20
+    for _ in range(40):
+        pace = (low+high)/2
+        low, high = (pace, high) if dict(along(pace))[beats] < goal else (low, pace)
+
+    def at(way):
+        k = next(k for k in range(1, len(marks)) if way <= marks[k] or k == len(marks)-1)
+        q = (way-marks[k-1])/(marks[k]-marks[k-1])
+        return [x+(y-x)*q for x, y in zip(places[k-1], places[k])]
+    eye, look = [], []
+    for beat, way in along(low)[::2]:
+        u, v, y = at(way)
+        x, z = -200+u*.9988+v*.0499, -100-u*.0499+v*.9988
+        yaw, tilt = (radians(a) for a in kit.between(looks, (way-first)/(goal-first)))
+        yaw -= .05
+        eye.append([beat, x, y, z])
+        look.append([beat, x+10*cos(tilt)*sin(yaw), y+10*sin(tilt), z-10*cos(tilt)*cos(yaw)])
+    return eye, look, low
+
+
+def travel(name, label, beats, eye, look, fov, mode, hz=15, key='15-0', s=11600, **more):
+    """A shot of the recorder, filmed whole in the city."""
+    return dict(name=name, label=label, mode=mode, film=True, hz=hz, take=beats,
+                shot=kit.shot('p-'+name, beats, key, s, 12 if key == '15-0' else 0, 13, fov, **{'warm': 2, **more}, cam=dict(**kit.WORLD, eye=eye, look=look)))
+
+
 # The gold from 56 s after midnight on, from three distances: which of them stays under the flash limit?
 FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride, hz=60 if name == 'gold-water' else 30) for name, label, ride in [
     ('gold-near', 'Cab, end of the bridge towards the town', drive('12-1', 4000, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
@@ -244,6 +292,12 @@ FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride,
     ('gold-water', 'Under the bridge, the gold in the water', glide('12-1', 3440, 9, SOON(56), 'clear', 'winter', 8, [(t, (3420, 60, -12), (3600, 0, 24), 66) for t in (0, 8)], midnight=True)),
     ('gold-far', 'Cab, before the bridge', drive('12-1', 2900, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
 ]]
+# One way down through two stations: the second escalator goes on at the pace and the tilt of the first.
+STEP = (5.4/14, -6.5/14, -11.2/14)
+FILMS += [
+    travel('glide-central', 'Central: long hall, great hall, down', 12, *through()[:2], 70, FOOT, key='12-0', s=245),
+    travel('glide-deep', 'Helsingin yliopisto, further down', 4, *[[[b, *(o+d*way for o, d in zip(at, STEP))] for b, way in ((0, 0), (4, 7.5))] for at in ((92.4, -1, -210.3), (103.7, -17.5, -233.6))], 70, METRO, hide=['water']),
+]
 SHOTS = COUNT+PARTS+FILMS
 CITY = None
 

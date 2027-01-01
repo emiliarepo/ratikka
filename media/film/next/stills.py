@@ -7,6 +7,7 @@ A shot of ten.py with `ride` is one of qa/ride.py, stopped at the second `take`.
 """
 import base64
 from pathlib import Path
+import subprocess
 import sys
 from time import monotonic
 
@@ -114,6 +115,18 @@ def rides(stage, out, web, shots, began):
     return bad
 
 
+def reel(page, out, shot):
+    """Film a shot of the recorder without sound. A draft at 15 pictures a second moves the game in steps of four."""
+    step = 60//shot['hz']
+    encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', str(shot['hz']), '-i', '-',
+                                '-c:v', 'h264_nvenc' if sys.platform == 'win32' else 'h264_videotoolbox', '-b:v', '12M', '-pix_fmt', 'yuv420p', out/f"{shot['name']}.mp4"], stdin=subprocess.PIPE)
+    for i in range(0, shot['shot']['frames'], step):
+        encoder.stdin.write(base64.b64decode(page.evaluate(shoot.GRAB['stage'], [i, step])))
+    encoder.stdin.close()
+    if encoder.wait():
+        raise RuntimeError('ffmpeg failed')
+
+
 def recorded(stage, out, web, shots, began):
     bad = 0
     shoot.ROOT = web.parent
@@ -126,6 +139,10 @@ def recorded(stage, out, web, shots, began):
                 if 'beyond' in meet:
                     meet['s'] = page.evaluate(ALONG, [meet['direction'], *meet.pop('beyond')])
                 shoot.start(page, shot['shot'])
+                if shot.get('film'):
+                    reel(page, out, shot)
+                    print(shot['name'], round(monotonic()-began), flush=True)
+                    continue
                 last = round(shot['take']*28)
                 step = 7 if shot['shot']['kind'] == 'stage' else 1
                 for i in range(last % step, last+1, step):
