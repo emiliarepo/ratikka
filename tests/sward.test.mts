@@ -142,3 +142,37 @@ test('no grass grows on the ground below the sea',()=>{
   assert.ok(grown[0]>0)
   assert.equal(grown[1],0)
 })
+
+test('grass that begins on the way comes a little in each picture, and all at once only behind the loading cover',t=>{
+  const lawn=tile(()=>GRASS),{u}=calm(),kit=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),{u} as Parameters<typeof terrainKit>[2])
+  const blades=createBlades(kit.shared,{},()=>never,()=>null),eye=new PerspectiveCamera(60,1.6),here=new Map([['0_0',{tile:lawn}]]),none=new Map<string,{tile:typeof lawn}>()
+  Object.assign(globalThis,{innerHeight:900,devicePixelRatio:1})
+  // Each look at the clock takes a twentieth of a millisecond.
+  let clock=0
+  t.mock.method(performance,'now',()=>clock+=.05)
+  const look=(x:number,active:typeof here,covered=false)=>{
+    eye.position.set(x,2,96)
+    const began=clock
+    blades.update(eye,active,46,'summer',covered)
+    return {took:clock-began,cells:blades.group.children.length}
+  }
+  const loaded=look(60,here,true).cells
+  assert.ok(loaded>20,`${loaded} cells behind the cover`)
+  // A train leaves the grass behind, rides where there is none, and comes back to it.
+  let x=60
+  for(;x<300;x+=2){clock+=33;look(x,none)}
+  assert.equal(blades.group.children.length,0)
+  for(;x>134;x-=2){clock+=33;look(x,none)}
+  const first=look(x,here)
+  assert.ok(first.took<60,`${first.took} ms in one picture`)
+  assert.ok(first.cells<5,`${first.cells} cells in one picture`)
+  for(let i=0;i<2000;i++){clock+=33;look(x,here)}
+  const grown=blades.group.children.length
+  assert.ok(grown>20,`${grown} cells in the end`)
+  // A camera that a tool sets down elsewhere finds all of it at once.
+  clock+=33
+  look(900,none)
+  clock+=33
+  assert.ok(look(60,here).cells>20)
+  blades.dispose()
+})

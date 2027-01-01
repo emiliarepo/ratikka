@@ -31,6 +31,8 @@ const PATCHES=3
 const SURVEY=2
 /** Milliseconds a frame to plant the next cell, and with bare ground closer than `SHY` of the reach, where a player would see it. */
 const PLANT=4,HURRY=12,SHY=.7
+/** An eye that is this many metres further on, beside what it makes in a millisecond, has leapt. No train and no fall from above is as fast. */
+const LEAP=60,FASTEST=.15
 /** Metres of bare gravel on each side of the middle of a train track. */
 const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
@@ -443,9 +445,18 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
   }
   function clear(){planting=undefined;next.tile=undefined;for(const [key,cell] of cells)drop(key,cell)}
 
-  function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,radius:number,season?:Season){
+  const last={eye:new T.Vector3(Infinity),at:0,covered:false}
+  /** Whether all of it may come in one picture. That takes seconds, so never on the way. */
+  let atOnce=true
+  function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,radius:number,season?:Season,/** The loading cover is up, or a recording waits. */covered=false){
+    const now=performance.now(),leapt=!(camera.position.distanceTo(last.eye)<LEAP+(now-last.at)*FASTEST)
+    if(leapt||covered)atOnce=true
+    else if(last.covered||cells.size)atOnce=false
+    last.eye.copy(camera.position)
+    last.at=now
+    last.covered=covered
     if(radius!==reach.value){clear();reach.value=radius}
-    if(winter!==(season==='winter')){clear();winter=!winter}
+    if(winter!==(season==='winter')){clear();winter=!winter;atOnce=true}
     group.visible=radius>0&&(rich||!winter)
     low?.show(group.visible&&!winter&&radius===REACH)
     if(!group.visible){clear();return}
@@ -459,8 +470,9 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
       if(d<radius&&!cell)wanted.push([d,i,k])
     }
     wanted.sort((a,b)=>a[0]-b[0])
-    let budget=radius<REACH?1:cells.size?2:Infinity
-    const until=cells.size||radius<REACH?performance.now()+SURVEY:Infinity
+    const whole=atOnce&&!cells.size&&radius>=REACH
+    let budget=radius<REACH?1:whole?Infinity:2
+    const until=whole?Infinity:performance.now()+SURVEY
     const began=until===Infinity?Infinity:performance.now()
     for(const [d,i,k] of wanted){
       if(budget<=0)break
