@@ -26,7 +26,7 @@ CUT = [
     (1344, '2b-bike', 0), (1456, '2c-bike', 0), (1568, 'y-foot-sea', 0), (1680, 'y-foot-out-2', 0),
     (1792, 'x-front-sea-2|3a', 0), (1904, '3b', 0), (2016, '3k', 0), (2128, 'x-cab-night-2', 0), (2240, '3e', 0), (2352, '3f', 0), (2464, '3i-metro', 0), (2576, '3g', 0),
     (2688, 'glide-central', 0), (3024, 'glide-deep', 0), (3136, 'hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),
-    (3472, 'hit-airport-2|hit-airport', 0), (3584, 'hit-puistola-2|hit-puistola-3|hit-puistola', 0),
+    (3472, 'hit-airport-3|hit-airport-2', 0), (3584, 'hit-puistola-5|hit-puistola-4|hit-puistola-2', 0),
     (3808, 'x-kallio-dawn', 0), (3920, 'x-october-low', 0), (4032, '5f-bike', 0), (4144, '5h-curling', 0),
     (4256, 'x-january-square-2', 0), (4368, '6h-train', 0), (4480, '6c', 0), (4592, '6i-metro', 0), (4704, 'x-january-tram-2|6f', 0), (4816, '6g', 0),
     (4928, '7m-hush|7k-hush|7j-hush', 0), (5096, '7c-hush', 0),

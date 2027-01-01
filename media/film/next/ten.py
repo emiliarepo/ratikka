@@ -440,6 +440,10 @@ FILMS += [
     # The nose is nine metres away when everything stands still, and afterwards the whole train goes past.
     comes('hit-puistola-2', 'Puistola, the train held before the eye', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 19, RAIN, hour=18.2),
     comes('hit-puistola-3', 'Puistola, the same against a low sun', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 19, dict(season='autumn', weather='clear'), hour=17.4),
+    # The nose ends large at the airport, and it stands nearer in the dead stop.
+    comes('hit-airport-3', 'Lentoasema', 'I-0', 24003, ((27, 5, 2.4), (23, 5, 2.4)), (-10, 1, 3.6), 4, 44),
+    comes('hit-puistola-4', 'Puistola, the train held before the eye', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 14, RAIN, hour=18.2),
+    comes('hit-puistola-5', 'Puistola, the same in the last sun', 'I-0', 13673, ((38, 4.4, 1.9), (37.4, 4.4, 1.9)), (8, .6, 2.3), 6, 14, dict(season='autumn', weather='clear'), hour=18),
 ]
 
 
