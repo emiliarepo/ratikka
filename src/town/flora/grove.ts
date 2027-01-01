@@ -16,7 +16,7 @@ import {PortraitMaterial,createAlbum,easel} from './far.js'
 export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
 /** Trees of all kinds in a tile as pictures. `simple` stands in for `mesh` until the pictures are there. */
 export interface Row {mesh:InstancedMesh;simple:InstancedMesh;ids:Uint8Array;seeds:Int32Array;trades:boolean}
-const STEP=3,/** The copy that panes and puddles show: that of the farthest trees, of which every tree has one. */GLIMPSE=RINGS.length,WHITE=new Color(1,1,1),tint=new Color()
+const STEP=3,/** From this number on come the copies that panes and puddles show: those of the farthest trees, of which every tree has one. */GLIMPSE=RINGS.length,/** Slices of the street around the eye, each with copies of its own. What mirrors is drawn in narrow strips, and a strip needs only the trees on its side. */SLICES=8,WHITE=new Color(1,1,1),tint=new Color()
 /** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
 const DENSE=4,EASE=.01
 /** Three shares of a colour in two numbers: red before the point and blue after it, and then green. */
@@ -42,6 +42,9 @@ const planes=new Frustum(),both=new Matrix4()
 /** Whether any of a tree can be in the picture. An upright column stands for it. */
 const inView=({x,y,z,tall,wide}:Grown)=>planes.planes.every(({normal:n,constant})=>
   n.x*x+n.y*y+n.z*z+constant+(n.y>0?n.y*(tall+ROOM):-n.y*ROOM)+Math.hypot(n.x,n.z)*(wide+ROOM)>=0)
+
+/** On which side of the eye a tree stands. */
+const sliceOf=(at:ArrayLike<number>,i:number,x:number,z:number)=>Math.floor((Math.atan2(at[i*16+14]-z,at[i*16+12]-x)/Math.PI+1)*SLICES/2)%SLICES
 
 /** How light a tree is, in the part of its kind behind the point. */
 const lightOf=(seed:number)=>.43+(Math.imul(seed,2654435761)>>>24)/255*.14
@@ -87,10 +90,11 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   function room(id:number,form:number,ring:number,count:number){
     const key=id+':'+form+':'+ring,old=drawn.get(key)
     if(old&&old.instanceMatrix.count>=count)return old
-    let size=8
+    // Trees change their slice all the time, and a larger copy would need its shader again.
+    let size=ring>=GLIMPSE?32:8
     while(size<count)size*=2
     if(old){old.removeFromParent();within.delete(old);old.dispose()}
-    const mesh=new InstancedMesh(bareTree(id,form)[ring===GLIMPSE?CAST-1:ring],ring?material:close,size)
+    const mesh=new InstancedMesh(bareTree(id,form)[ring>=GLIMPSE?CAST-1:ring],ring?material:close,size)
     mesh.setColorAt(0,WHITE)
     // It goes with the eye, and the eye is always among the trees that it holds.
     mesh.frustumCulled=false
@@ -99,7 +103,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       mesh.castShadow=true
       mesh.layers.set(SHADE)
     }
-    if(ring===GLIMPSE){
+    if(ring>=GLIMPSE){
       mesh.layers.set(GLIMPSED)
       // Wind bends the boughs, and from afar the shader makes leaves larger.
       spreadOut(mesh,4)
@@ -107,7 +111,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     mesh.matrixAutoUpdate=false
     drawn.set(key,mesh)
     dress(mesh,id)
-    ;(ring===GLIMPSE?glimpse:group).add(mesh)
+    ;(ring>=GLIMPSE?glimpse:group).add(mesh)
     return mesh
   }
   /** Which copy a tree shows at a distance. Beside the eye it is the finest, however dense the wood. */
@@ -163,7 +167,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     for(const [stand,i,d,fine] of near){
       if(d>reach.value+STEP)continue
       const own=formOf(stand.id,stand.seeds[i]),form=grown.has(stand.id+':'+own)?own:0
-      for(const ring of initialLevel.deep?[copy(d,built*fine),caster(d),GLIMPSE]:[copy(d,built*fine),caster(d)]){
+      for(const ring of initialLevel.deep?[copy(d,built*fine),caster(d),GLIMPSE+sliceOf(stand.mesh.instanceMatrix.array,i,x,z)]:[copy(d,built*fine),caster(d)]){
         const key=stand.id+':'+form+':'+ring,list=found.get(key)
         if(list)list.push([stand,i])
         else found.set(key,[[stand,i]])
@@ -198,7 +202,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     for(const [n,{stand,i}] of all.entries()){
       const [red,green]=packed(ring===CAST||ring===CAST_FAR?SHADOW:colour(id,stand.seeds[i]))
       mesh.setMatrixAt(n,matrix.fromArray(stand.mesh.instanceMatrix.array,i*16))
-      tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),red,ring===GLIMPSE?-1-Math.max(green,1/255):green)
+      tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),red,ring>=GLIMPSE?-1-Math.max(green,1/255):green)
     }
     mesh.instanceMatrix.needsUpdate=tints.needsUpdate=true
   }
