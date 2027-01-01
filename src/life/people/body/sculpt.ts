@@ -261,7 +261,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(child){
         // Shorten the chin below the lips. Raising the whole lower face
         // would squeeze the mouth flat and crowd the nose.
-        y+=child*(.017*jaw-.0035*mouth)*(1-.45*side)
+        y+=child*(.019*jaw-.0045*mouth)*(1-.56*side)
         // Round the angle of the shortened mandible into the cheek.
         x*=1+child*side*(.073*bump(y,.074,.035)-.043*bump(y,.041,.021))
         if(z<-.037){
@@ -293,7 +293,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         const bow=.00072*bump(a,.008,.0055)-.00028*bump(a,.016,.005)
         x*=1+(lipWidth-1-(.013+.019*softFace)*grown)*mouth
         const part=.00067*face.parted*Math.tanh(seam/.0018)
-        y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+(.0037*child+(.0015+.0011*relaxed+.00115*mature)*grown)*corner*ease((.036-a)/.012))
+        const turn=(.0037*child+(.0007*(1-relaxed)+.00155*mature)*grown)*bump(seam,0,.006)
+        const lift=(.00065+.00115*relaxed)*grown+turn
+        y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+lift*corner*ease((.036-a)/.012))
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
       }
     }
@@ -321,7 +323,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         z-=grown*width*(.0024*(upperLip+lowerLip)+.00085*bump(seam,0,.0021))
         z+=.00032*bump(a,.025,.005)*mouth
         y+=grown*(.45-.33*mature)*seam*bump(seam,0,.009)*width
-        y-=.00018*(1-relaxed)*grown*mouth*corner
+        y-=.0006*(1-relaxed)*grown*mouth*corner
       }
     }
     // Move the socket, lids and cornea together, including the shared
