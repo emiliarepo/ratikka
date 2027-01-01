@@ -16,6 +16,7 @@ import {createFeet} from './feet.js'
 import {createLow} from './low.js'
 import {createGrove} from './grove.js'
 import {habits} from './habits.js'
+import {crowdOf,uncrowd} from './crowd.js'
 import {WoodMaterial} from './wood.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
@@ -90,7 +91,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     out.setRGB(level?Math.min(1.97,red)+projection*2:red,light*sg,light*(.88+r()*.24)*sb)
   }
 
-  function makeTile(plants:readonly Shoot[],level:0|2=0,blend:boolean|'small'=false,roots=false,bed?:(plant:Shoot)=>boolean) {
+  function makeTile(plants:readonly Shoot[],level:0|2=0,blend:boolean|'small'=false,roots=false,bed?:(plant:Shoot)=>boolean,/** The trees that bushes stand among. */among:readonly Shoot[]=[]) {
     const paired=initialLevel.compact&&blend===true
     const group=new Group(), buckets=new Map<number,[Shoot,number][]>()
     const patches=roots?new Batch():undefined
@@ -111,7 +112,10 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     }
     // Pack per-instance species IDs (1B) and seeds (4B) instead of retaining
     // full JS Plant tuple arrays for hundreds of thousands of resident crowns.
-    const meshes:[InstancedMesh,Uint8Array,Int32Array,Uint8Array?][]=[],felled:(()=>void)[]=[]
+    const meshes:[InstancedMesh,Uint8Array,Int32Array,Uint8Array?,Float32Array?][]=[],felled:(()=>void)[]=[]
+    // What the wood around a far tree takes from its light. The map of the sun ends before it.
+    const shaded=(p:Shoot)=>p[3]>0&&(blend==='small'?p[4]==='bush':woody(species.indexOf(p[4] as typeof species[number])))
+    const standing=grove&&level?[...plants.filter(shaded),...among]:[],crowd=new Map(standing.length?[...crowdOf(standing.map(([x,y,z,h])=>[x,y,z,h] as const))].map((v,i)=>[standing[i],v]):[])
     for(const [key,items] of buckets) {
       const count=items.length
       // Far trees turn towards whoever looks, so towards the sun they cast a whole crown.
@@ -155,8 +159,11 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       }
       mesh.computeBoundingSphere()
       if(mesh.boundingSphere)mesh.boundingSphere.radius+=2
+      // The last row again, where the card has no depth, so that no bound of it moves.
+      if(crowd.size&&blend!=='small')for(let i=0;i<count;i++)mesh.instanceMatrix.array[i*16+11]=crowd.get(items[i][0])??0
       group.add(mesh)
-      meshes.push([mesh,ids,seeds,bedded])
+      // A bush is a card that no shadow falls on, so its colour has the shade of the wood.
+      meshes.push([mesh,ids,seeds,bedded,blend==='small'&&crowd.size?Float32Array.from(items,([plant])=>1-.6*uncrowd(crowd.get(plant)??0).cover):undefined])
       if(grove&&key>species.length){
         const row=grove.row(mesh,ids,seeds,blend===true)
         group.add(row.mesh)
@@ -165,12 +172,14 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       if(grove&&blend===true&&!level&&key in habits)felled.push(grove.plant({mesh,id:key,seeds}))
     }
     const recolour=()=>{
-      for(const [mesh,ids,seeds,bedded] of meshes) {
+      for(const [mesh,ids,seeds,bedded,dim] of meshes) {
         // The near mesh has no species index in the shader. Mark both
         // halves of a bare tree in the sign of the existing blue tint.
         const winter=blend===true&&!initialLevel.compact&&season==='winter',always=blend===true&&!!grove
         for(let i=0;i<ids.length;i++){
           colour(seeds[i],ids[i],level,tint)
+          // Red carries the cell of the sheet as well.
+          if(dim){const cell=Math.floor(tint.r/2)*2;tint.setRGB(cell+(tint.r-cell)*dim[i],tint.g*dim[i],tint.b*dim[i])}
           if(winter&&crown[ids[i]]<2||always&&ids[i] in habits||bedded?.[i])tint.b=-tint.b
           // The two signs let the phone draw wood and distant portraits
           // with the same material and the same vertex layout.
