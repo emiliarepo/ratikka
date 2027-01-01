@@ -315,6 +315,7 @@ export class Session{
   traffic:SessionTraffic[]
   /** Furniture and other people in the way of the player on foot. */
   solids?:Solids
+  readonly boardingSeats=new Set<number>()
   bystanders:readonly Bystander[]=[]
   /** Trains outside this timetable, such as the Metro where it runs outdoors. */
   passing:readonly Vehicle[]=[]
@@ -423,7 +424,7 @@ export class Session{
       const p=this.rider
       if((unitsOf(this.train)<2||this.unit===endUnit(this.train,1))&&this.interior.atDesk(p,cabEnd(this.train)))return 'take'
       const index=this.interior.seatInSight(p,this.number)
-      if(index>=0)return index
+      if(index>=0&&!this.boardingSeats.has(index))return index
     }
     return !this.walking&&canExit(this.train)&&this.stop>=0?'exit':null
   }
@@ -472,6 +473,7 @@ export class Session{
   private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,arrived,manual,parked,bike,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
+    this.boardingSeats.clear()
     this.aside.reset()
     this.hire.reset(mode==='walk'?bike:undefined)
     const loop=work&&mode==='drive'?nightLoop(route):undefined

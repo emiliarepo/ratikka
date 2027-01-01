@@ -7,6 +7,9 @@ import {bePage,createCard,GONE} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {lightMap,scenePicture} from '../web/render/gpu/passes.js'
 import {createCasters} from '../web/render/optics/distance.js'
+import {createCover} from '../web/render/optics/cover.js'
+import {lightPlatforms,platformPaint} from '../web/render/platform-light.js'
+import {number} from '../web/render/gpu/nodes.js'
 import {WireRibbons} from '../web/town/track/wires/index.js'
 import {createShadows} from '../web/render/shadows.js'
 import {displays} from '../web/town/buildings/stone/display.js'
@@ -64,7 +67,7 @@ async function setup(){
   display.adjust(false)
   display.setSize(320,180,false)
   display.shadowMap.enabled=true
-  return {display,pipelines,passes,submits:()=>submits,copies:()=>copies,reset(){pipelines.length=0;passes.length=0;submits=copies=0}}
+  return {display,pipelines,passes,take:card.take,submits:()=>submits,copies:()=>copies,reset(){pipelines.length=0;passes.length=0;submits=copies=0}}
 }
 
 test('a masked opaque material drops its colour graph in the shadow pass, while alphaTest keeps it',async()=>{
@@ -350,6 +353,33 @@ test('VSM shadow pass keeps non-casting shadow receivers',async()=>{
   assert.equal(draws.seen.shadow.has(caster),true,'caster draws in VSM shadow pass')
   assert.equal(draws.seen.shadow.has(receiverOnly),true,'receiveShadow mesh stays in VSM shadow pass')
   assert.equal(draws.seen.shadow.has(neither),false,'mesh that neither casts nor receives is excluded')
+})
+
+test('the Pasila bicycle markings keep their cutouts without reading the roof map being drawn',async()=>{
+  const {initialLevel,levels,startGraphics}=await import('../web/render/levels.js')
+  const before=levels.indexOf(initialLevel),{display,take}=await setup()
+  startGraphics(5)
+  const room=new Group(),map=new DataTexture(new Uint8Array(4*6*4),4,6)
+  map.needsUpdate=true
+  const ink=platformPaint({map,alphaTest:.5,vertexColors:false})
+  const print=new Mesh(new BoxGeometry(),ink)
+  room.add(print)
+  const casters=createCasters(display,{layers:{landmarks:room},active:new Map(),palette:[]})
+  const cover=createCover(display,casters,new Group(),()=>[room]),eye=new PerspectiveCamera()
+  const unlight=lightPlatforms(room,[[1,4,0,9,38,1,1,1]],0,number())
+  assert.ok(unlight)
+  try{
+    cover.update(eye,true,false)
+    await new Promise<void>(done=>setImmediate(done))
+    cover.again()
+    cover.update(eye,true,false)
+    const reads=take().join('\n')
+    assert.match(reads,/\/4\/6\/1\/rgba8unorm/,'the pass needs the print mask')
+    assert.doesNotMatch(reads,/\/depth/,'a depth attachment cannot also be a texture binding')
+  }finally{
+    startGraphics(before)
+    unlight();cover.dispose();casters.dispose();print.geometry.dispose();ink.dispose();map.dispose();display.dispose()
+  }
 })
 
 test('createCasters keeps non-casting tile houses and roofs for distant sun and rain cover',async()=>{
