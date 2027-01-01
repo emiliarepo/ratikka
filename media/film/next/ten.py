@@ -137,6 +137,7 @@ PARTS = [
     moment('2e-tram', 'Seat: the lime avenue, a moment earlier', RIDES['row-cab'], 5.2),
     moment('2b-tram', 'Seat: up the long bridge', drive('12-0', 3450, 15.5, 'clouds', speed=12), 4),
     moment('2c-tram', 'Outside: Helsinginkatu, June', front('8-0', 1905, 9, 10.5, stock='x34'), 3),
+    moment('2g-tram', 'Outside: Helsinginkatu, the tram is close', front('8-0', 1905, 9, 10.5, stock='x34'), 5.6),
     moment('2d-tram', 'Outside: Kruununhaka, June', front('7-1', 7330, 8, 17.5, side=-1), 1.8),
     moment('2f-tram', 'Outside: Kruununhaka, later', front('7-1', 7330, 8, 17.5, side=-1), 4.4),
     moment('2a-rail', 'Seat: line 15 through the wood at Viikinmäki', drive('15-0', 6180, 17, speed=14), 4, LIGHT),
