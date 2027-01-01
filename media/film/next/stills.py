@@ -102,18 +102,19 @@ ABOARD = """async hz=>{
 def rides(stage, out, web, shots, began):
     bad, errors = 0, []
     with pinned_city(stage, web) as url, chromium() as browser:
-        page, used, size = None, 0, None
+        page, used, size, joke = None, 0, None, False
         for shot in shots:
             try:
                 wide = shot.get('wide', ten.WIDTH)
-                if page is None or used == 8 or size != wide:
+                # A joke goes on until the page is closed: its rings once lay in the shot after it.
+                if page is None or used == 8 or size != wide or joke:
                     if page:
                         page.close()
                     page, used = open_game(browser, url, errors, wide, level=5, height=wide*9//16), 0
                     size = wide
                     # The game on the web calls itself `ratikka`, and the bicycle and the Metro below ask for that name.
                     page.evaluate('()=>{window.ratikka??=window.player}')
-                used += 1
+                used, joke = used+1, 'word' in shot.get('ride', {})
                 if used > 1 and page.evaluate('()=>!!player.subway?.world') and 'below' not in shot:
                     page.evaluate('()=>player.subway.end()')
                 errors.clear()
