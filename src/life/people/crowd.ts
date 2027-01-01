@@ -347,7 +347,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     body.seen=round
     body.owner=glide?.slot??-1
     body.walker=undefined
-    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade)
+    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade,body.slot.fit&&pose==='sit'?person.windowSide:undefined)
     // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
     if(unseen)return
     const at=poseFor(person,body,time,distance,true),size=look.head
