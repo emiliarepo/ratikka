@@ -5,7 +5,7 @@ import {SIZE,type Tile} from '../ground/spatial.js'
 import {ages,plotNumber,slotOf} from '../../render/standing.js'
 import {sashFlag} from './stone/survey.js'
 import {AGES,ageOf} from './residential/sashes.js'
-import {coursed} from './residential/districts.js'
+import {bareBrick,coursed} from './residential/districts.js'
 import {modelled} from '../../render/models.js'
 import * as T from 'three'
 import {shareShaders} from '../../render/gpu/forget.js'
@@ -139,13 +139,6 @@ const hash=(v:number)=>{
   return (v^v>>>16)>>>0
 }
 const color=new T.Color()
-// A masonry frame does not imply a bare red facade. Plaster and pale
-// brick are common in the inner city and the contemporary harbour blocks.
-function bareBrick(b:BuildingFinish){
-  if(b.facade!=='brick')return false
-  if(['classic','jugend','functional','civic'].includes(b.kind))return b.seed%6===0
-  return true
-}
 // Glazed walkways, lift towers and greenhouses are mapped as sheds. They get the wide panes of an office between dark frames.
 const glazed=(b:BuildingFinish)=>b.facade==='glass'&&(b.kind==='small'||b.kind==='timber')
 const frames=[0x5a6874,0x6c7985,0x4d5964,0x7d8892]

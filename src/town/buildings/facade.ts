@@ -729,11 +729,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
         })
         If(share.greaterThan(0),()=>{
+          // In the shade a joint is dark because the blocks beside it hide most of the sky from it. Its flanks alone would shine in the rain.
           const lie=groove(off.y,.017,.03,ray.y,metre.y),post=groove(off.x,.015,.03,ray.x,metre.x)
           beds.assign(max(lie.open,post.open))
-          joints?.tint(mix(1,lot.sub(.5).mul(uneven).add(1).mul(one.sub(beds.mul(.2))),share))
+          joints?.tint(mix(1,lot.sub(.5).mul(uneven).add(1).mul(one.sub(beds.mul(mix(.5,.2,inSun)))),share))
           joints?.shade(max(lie.dark,post.dark).mul(inSun).mul(share).mul(SHADED))
-          joints?.tilt(vec2(post.lean,lie.lean).mul(.95).mul(share))
+          joints?.tilt(vec2(post.lean,lie.lean).mul(mix(.3,.95,inSun)).mul(share))
         })
       }
       // A storey-high precast panel ends at a bay. Brick and older
