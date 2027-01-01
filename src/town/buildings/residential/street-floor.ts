@@ -59,6 +59,8 @@ type Own=Pick<Fitter,'fit'>
 type Laid=Omit<Floor,'foot'>&{foot:number}
 /** Whether the street floor of a house is of stones. */
 export const blocky=(b:{seed:number;kind?:unknown;facade?:unknown})=>!bareBrick(b)&&(b.kind==='classic'||b.kind==='jugend'||b.kind==='civic'||b.kind==='functional')
+/** How far the blocks stay away from the side of a door or a window, which is the width of its surround. */
+export const marginOf=(b:{kind?:unknown},o:Pick<Opening,'door'>)=>b.kind==='functional'?o.door?.14:.06:o.door?DOOR:ROUND
 const pavementOf=({ground,wall,b}:Laid)=>(u:number)=>{
   const {x,z}=wall.at(u,b.base)
   return ground(x-wall.dz*.25,z+wall.dx*.25)
@@ -77,13 +79,13 @@ function stones({fit}:Own,floor:Laid,things:readonly Opening[]){
   const plain=new Color(paint),grey=plain.r*.2126+plain.g*.7152+plain.b*.0722,own=new Color(grey,grey,grey).lerp(plain,1.09),stone=funz?quarry(seed).lerp(own.clone().multiplyScalar(.7),.22):own.clone()
   // The street floor of many old houses has a darker coat, by the dice of the wall's shader.
   if(!funz&&dice(seed,37)<.5)stone.multiply(new Color(.7,.66,.62))
-  const taken:Opening[]=[...shops,...things]
+  const taken:Opening[]=[...shops],small:Opening[]=[...things]
   for(const o of wall.openings){
     if(o.cellar){taken.push({...o,left:o.left-.03,right:o.right+.03});continue}
-    const by=o.door?funz?.14:DOOR:funz?.06:ROUND
+    const by=marginOf(b,o)
     taken.push({...o,left:o.left-by,right:o.right+by,bottom:o.door?-Infinity:o.bottom-.14,top:o.top+(o.door&&!funz?.45:.06)})
     // The phone beside a door.
-    if(o.door)taken.push({...o,left:o.right+.26,right:o.right+.46,bottom:o.bottom+1.18,top:o.bottom+1.56})
+    if(o.door)small.push({...o,left:o.right+.26,right:o.right+.46,bottom:o.bottom+1.18,top:o.bottom+1.56})
     const half=(o.right-o.left)/2,cell=b.base+Math.floor((o.top-b.base)/storey)*storey,lintel=o.top-cell
     const high=Math.min(Math.ceil((lintel+FAN)/tall),rows)*tall-lintel
     if(half<ARCHED&&high>.3)taken.push({...o,left:o.left-high*.34,right:o.right+high*.34,bottom:o.top-.01,top:o.top+high})
@@ -91,7 +93,9 @@ function stones({fit}:Own,floor:Laid,things:readonly Opening[]){
   const ends=(['left','right'] as const).map(side=>PROUD*mitre(walls,wall,side,course))
   for(let j=0;j*tall<course-b.base-.05;j++){
     const row=j%rows,shift=row%2/2,y=b.base+j*tall,top=Math.min(y+tall,course)
-    for(const [left,right] of free(taken,wall.lo,wall.hi,y+.03,top-.03).flatMap(([l,r])=>bare(l,r,y+.03,top-.03,.12))){
+    // A narrow pier has narrow stones, but no sliver of one stays beside a box or the phone of a door.
+    const whole=free(taken,wall.lo,wall.hi,y+.03,top-.03),runs=free([...taken,...small],wall.lo,wall.hi,y+.03,top-.03).filter(([l,r])=>r-l>.34||whole.some(([a,c])=>a===l&&c===r))
+    for(const [left,right] of runs.flatMap(([l,r])=>bare(l,r,y+.03,top-.03,.12))){
       // A stone shorter than two hands goes with the next one.
       const cuts=[left]
       for(let k=Math.ceil((left-wall.lo)/each+shift);wall.lo+(k-shift)*each<right;k++){
@@ -103,7 +107,7 @@ function stones({fit}:Own,floor:Laid,things:readonly Opening[]){
         const [l,r]=[cuts[i-1],cuts[i]],low=Math.max(y,pavement((l+r)/2)+foot-.03),own=dice(seed+j*5+Math.round(l*3),i+j*11)
         if(top-low<.12||r-l<.12)continue
         const from=l<wall.lo+.02?l-ends[0]-JOINT:l,to=r>wall.hi-.02?r+ends[1]+JOINT:r
-        fit(`${part}-${Math.floor(own*97)%BLOCKS}`,spot((from+to)/2,low),[to-from,top-low],{reach:SEEN,bay:[low-pavement((l+r)/2),0,0,0],trim:stone.clone().multiplyScalar(.95+.1*dice(j*3+i,seed+Math.round(l)))})
+        fit(`${part}-${Math.floor(own*97)%BLOCKS}`,spot((from+to)/2,low),[to-from,top-low],{reach:SEEN,bay:[low-pavement((l+r)/2),0,0,0],trim:stone.clone().multiplyScalar(.84+.32*dice(j*3+i,seed+Math.round(l)))})
       }
     }
   }

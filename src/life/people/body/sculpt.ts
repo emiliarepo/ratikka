@@ -1066,17 +1066,17 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // both in the hand frame so they follow the wrist without another draw.
   if(seated&&look.cup&&look.bag==='none')clay.of('shell',()=>{
     const right=limb(1,'hand'),bone:Skin=[right,right,0]
-    const paper=ink(0xb57840),lid=ink(0xf4eee1),band=ink(0x23595a)
+    const paper=ink(0xb57840),lid=ink(0x443c35),rim=ink(0x63564a),band=ink(0x23595a)
     const put=(x:number,y:number,z:number):XYZ=>{
       const along=.577+(.077+z)*hand,out=(x-.055)*hand
       return [jointAt+along*Math.sin(SPREAD)+out*Math.cos(SPREAD),
         1.362-along*Math.cos(SPREAD)+out*Math.sin(SPREAD),-y*hand]
     }
-    const rows=([[.064,.035,lid],[.06,.04,lid],[.05,.041,lid],[.048,.038,paper],[.034,.037,band],
+    const rows=([[.06,.029,lid],[.064,.032,rim],[.064,.036,rim],[.06,.04,lid],[.05,.041,lid],[.048,.038,paper],[.034,.037,band],
       [-.031,.032,band],[-.034,.032,paper],[-.05,.031,paper]] as const).map(([y,r,colour])=>
       Array.from({length:16},(_,i)=>clay.vertex(put(r*Math.sin(i*Math.PI/8),y,r*Math.cos(i*Math.PI/8)),colour,bone)))
     clay.sheet(rows,true)
-    clay.lid(rows[0],put(0,.064,0),lid,bone,true)
+    clay.lid(rows[0],put(0,.06,0),lid,bone,true)
     clay.lid(rows[rows.length-1],put(0,-.05,0),paper,bone)
   })
   let strap:XYZ|undefined

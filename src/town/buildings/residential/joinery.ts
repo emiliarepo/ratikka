@@ -18,7 +18,7 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {LONE,isOpen,type Hours} from '../../../render/shop-hours.js'
 import {LIGHTS} from '../shopfronts/looks.js'
 import {billow} from '../shopfronts/cloth.js'
-import {glint,masonryLight} from '../facade.js'
+import {glint,masonryLight,wetWall} from '../facade.js'
 import {mains} from '../../../render/mains.js'
 import {byHand} from '../after-dark.js'
 import {daylightAt,BOUNCED,HOME,SHOP,SKYLIT,facing,grime,lampShare,lean,roomLamp,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
@@ -84,7 +84,7 @@ export function yields(ready:F,camera:V3){
 const MADE:Readonly<Record<string,readonly [r:number,g:number,b:number,rough:number]>>={
   plaster:[0,0,0,.9],wood:[0,0,0,.55],putty:[0,0,0,.62],sheet:[.24,.255,.265,.5],white:[.62,.6,.55,.5],cloth:[0,0,0,.95],
   leaf:[.045,.12,.032,.45],pot:[.4,.16,.075,.7],iron:[.035,.037,.04,.5],glow:[1,.62,.26,.6],bulb:[1,.74,.42,.5],
-  frame:[0,0,0,.45],oak:[.28,.15,.07,.5],linen:[.7,.64,.54,.9],ink:[.03,.03,.034,.5],cream:[.76,.69,.55,.7],red:[.42,.05,.035,.55],teal:[.04,.2,.22,.4],goods:[0,0,0,.85],canvas:[0,0,0,.92],boards:[0,0,0,.42],tiles:[0,0,0,.35],chalk:[.72,.72,.68,.9],amber:[.62,.33,.07,.5],rose:[.62,.3,.32,.6],sky:[.3,.43,.52,.4],granite:[0,0,0,.8],door:[0,0,0,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],dirt:[.068,.059,.047,.96],moss:[.06,.085,.028,.9],steel:[.21,.22,.215,.55],
+  frame:[0,0,0,.45],oak:[.28,.15,.07,.5],linen:[.7,.64,.54,.9],ink:[.03,.03,.034,.5],cream:[.76,.69,.55,.7],red:[.42,.05,.035,.55],teal:[.04,.2,.22,.4],goods:[0,0,0,.85],canvas:[0,0,0,.92],boards:[0,0,0,.42],tiles:[0,0,0,.35],chalk:[.72,.72,.68,.9],amber:[.62,.33,.07,.5],rose:[.62,.3,.32,.6],sky:[.3,.43,.52,.4],granite:[0,0,0,.8],door:[0,0,0,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],dirt:[.17,.155,.13,.96],moss:[.06,.085,.028,.9],steel:[.21,.22,.215,.55],
 }
 /** What stands behind the glass, where little of the day arrives and the lamp of the room does. */
 const INDOORS:ReadonlySet<string>=new Set(['white','cloth','leaf','pot','glow'])
@@ -157,6 +157,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }
   const solid=Object.assign(new SheenMaterial(light=>{
     masonryLight(light,u,n)
+    wetWall(light,n,one.sub(finish.y))
     // The shaft is that of the sun. By night all direct light is that of lamps in the street, and with the same gain a curtain was white fog in the beam of a car.
     if(!shop)light.directDiffuse.mulAssign(mix(1,mix(shaft(),.4,smoothstep(0,.3,u.night)),flags.x))
     addLamplight(light,positionWorld,n)
@@ -185,8 +186,9 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       // The foot of the house takes what wheels and boots throw up, and is wet for as long as the street.
       const stone=granite(grit,metres,pixel,one),low=one.sub(smoothstep(.02,.5,finish.w.add(grit(metres.mul(2.3)).x.sub(.5).mul(.3)))).toVar()
       const damp=u.rain.mul(one.sub(u.snow)).mul(one.sub(smoothstep(.2,1.5,finish.w))).toVar()
+      // Blocks above the foot have hardly any, or the streaks of all of them join to a curtain.
       // A band over a shop is washed with its windows, so the rain has drawn little on it.
-      const runs=shop?select(finish.w.greaterThan(2.9),-.1,-.3):float(-.3)
+      const runs=shop?select(finish.w.greaterThan(2.9),-.1,-.3):mix(-.3,-.06,smoothstep(.4,.9,finish.w))
       out.mulAssign(stone.paint.mul(threads(grit,metres,pixel).mul(runs).add(1)).mul(one.sub(damp.mul(.34))))
       // Dry dirt from the street, in grains, up to where the splashes reach.
       const splash=smoothstep(.3,.62,low.mul(.75).add(grit(metres.mul(31)).x.sub(.5).mul(.5)).add(.02))

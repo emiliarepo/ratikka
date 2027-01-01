@@ -56,10 +56,43 @@ export function errands(part:Part){
     }
   })
   const box=part(64,({box})=>box(0xffffff,0,0,0,1,1,1))
+  let book:ReturnType<Part>|undefined,caseBody:ReturnType<Part>|undefined
   const steel=0x5d686b,red=0xe63326
   /** `palms` is where the left and the right hand are, in metres in the frame of the person. */
   return (base:Matrix4,p:StreetPerson,time:number,palms:Stance['palms'])=>{
     switch(p.routine){
+      case 'book':{
+        // Centre the spine between the hands and open the two halves towards the reader.
+        book??=part(4,({box})=>{
+          for(const s of sides){
+            box(0x23575c,s*.063,-.012,0,.131,.006,.186,0,0,s*.18)
+            box(0xefe4cc,s*.061,0,0,.122,.018,.177,0,0,s*.18)
+            box(0xe4b557,s*.063,-.016,-.05,.091,.002,.013,0,0,s*.18)
+            box(0xdcd2ad,s*.063,-.016,-.031,.057,.002,.005,0,0,s*.18)
+            for(let i=0;i<8;i++)box(0x9a8b7b,s*.061,.0095,-.05+i*.014,i===7?.046:.089,.001,.002,0,0,s*.18)
+          }
+          box(0x173b40,0,-.021,0,.016,.017,.186)
+          box(0xb64932,0,.002,.087,.009,.003,.08)
+        })
+        const [l,r]=palms,size=(r[0]-l[0])/.24
+        book(base,undefined,(l[0]+r[0])/2,(l[1]+r[1])/2,(l[2]+r[2])/2,.72,0,0,size,size,size)
+        break
+      }
+      case 'suitcase':{
+        caseBody??=part(4,({box,rod})=>{
+          box(0x25445d,0,.306,0,.24,.49,.35)
+          box(0x182637,0,.306,0,.249,.5,.022)
+          for(const s of sides){
+            for(const z of [-.132,.132])rod(0x171b22,new V(s*.087,.036,z),new V(s*.113,.036,z),.036)
+            for(const z of [-.11,-.055,.055,.11])box(0x375873,.119*s,.306,z,.012,.408,.012)
+          }
+        })
+        const [x,y,z]=palms[1]
+        caseBody(base,undefined,x,0,z)
+        for(const offset of [-.068,.068])box(base,0xb7bdc3,x,(y+.54)/2,z+offset,0,0,0,.013,y-.54,.013)
+        box(base,0x191f28,x,y,z,0,0,0,.027,.028,.166)
+        break
+      }
       case 'shopping':{
         const item=purchase(p.id)
         if(item<2)break

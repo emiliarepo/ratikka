@@ -5,6 +5,7 @@ import {BRANCH,NAMES,SHAPE} from '../optics/tree.js'
 import {crownsOf} from '../optics/rays.js'
 import {litRoots} from '../optics/rooms.js'
 import {complete,type Work} from '../../core/works.js'
+import {everybody} from '../bodies.js'
 
 /** Metres to the last house whose shape counts, and the share of its distance that anything has to be large. */
 const REACH=420,LEAST=.006
@@ -21,37 +22,11 @@ export interface Patch {key:string;x:number;z:number;h:Int16Array<ArrayBuffer>}
  * Paint on a road lies on what is there already. Above its own snow it left dark bars. */
 export const hidden=(m:Material)=>'positionNode' in m&&!!m.positionNode||'vertexNode' in m&&!!m.vertexNode||!m.colorWrite||m.polygonOffset||'translucent' in m||m.userData.unsolid===true
 
-/** Somebody who stands, walks or sits. The card alone knows the true shape. */
-export interface Body {x:number;y:number;z:number;yaw:number;pose?:string}
-/** Metres to the last person who darkens the ground, and corners around a body. */
-const CLOSE=60,ROUND=8
-/** Legs, coat and head as rings with a middle, half a width and half a depth, a little inside the clothes, so that no light from a sleeve ends in its own body. */
-const STANDS=[[[-.1,.02,.055,.09],[-.1,.42,.05,.055],[-.09,.86,.07,.075]],[[.1,.02,.055,.09],[.1,.42,.05,.055],[.09,.86,.07,.075]],[[0,.8,.13,.09],[0,1.15,.13,.085],[0,1.42,.16,.085],[0,1.5,.05,.05]],[[0,1.5,.04,.05],[0,1.6,.065,.08],[0,1.7,.045,.055]]]
-const cloth=[.07,.07,.08] as const
-/** Simple bodies for the people nearby, which only the later rays meet. */
-export function bodiesOf(people:Iterable<Body>,eye:Vector3):Lump|undefined{
-  const corners:number[]=[],index:number[]=[],places:number[]=[]
-  for(const {x,y,z,yaw,pose} of people){
-    // Whoever sits is on a bench or in a vehicle that already darkens the ground.
-    if(pose==='sit'||Math.hypot(x-eye.x,z-eye.z)>CLOSE)continue
-    const c=Math.cos(yaw),s=Math.sin(yaw)
-    places.push(c,0,-s,0,0,1,0,0,s,0,c,0,x,y,z,1)
-  }
-  if(!places.length)return
-  for(const part of STANDS)part.forEach(([x,y,wide,deep],k)=>{
-    const from=corners.length/3
-    for(let i=0;i<ROUND;i++){
-      const a=i/ROUND*Math.PI*2
-      corners.push(x+Math.sin(a)*wide,y,Math.cos(a)*deep)
-      if(k){
-        const j=(i+1)%ROUND,below=from-ROUND
-        index.push(below+i,below+j,from+j,below+i,from+j,from+i)
-      }
-      if(k===part.length-1&&i>1)index.push(from,from+i-1,from+i)
-    }
-  })
-  return {name:'people',pieces:[{at:{array:new Float32Array(corners),stride:3,offset:0,scale:1},index:new Uint16Array(index),first:0,end:index.length,both:false,places:new Float32Array(places),
-    tints:Float32Array.from({length:places.length/16*3},(_,i)=>cloth[i%3])}]}
+/** Metres to the last person who darkens the ground. */
+const CLOSE=60
+/** The people drawn nearby, on the street, in a hall or in a train, just as they stand. A plain doll for each cut into the neck of whoever looked down, and it had no shoes to darken the floor. */
+export function bodiesOf(scene:Object3D,eye:Vector3):Lump[]{
+  return everybody(scene,eye,CLOSE).map((piece,i)=>({name:'person '+i,pieces:[piece]}))
 }
 
 interface Heap {name:string;pieces:Piece[];near:number}

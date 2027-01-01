@@ -67,14 +67,22 @@ type Keys=[number|undefined,number|undefined]
 interface View {lights:object;rests:WeakMap<Object3D,Rest>;cells:Map<string,Cell>;turn:number}
 
 const at=new Sphere(),{onBeforeRender,onAfterRender}=Object3D.prototype
-function cellOf({geometry,object,groupOrder,renderOrder}:Item){
+function cellOf(item:Item){
+  const {geometry,object,groupOrder,renderOrder}=item
   if(!geometry.boundingSphere)geometry.computeBoundingSphere()
   const {center:{x,z},radius}=at.copy(geometry.boundingSphere!).applyMatrix4(object.matrixWorld),size=groupOrder||renderOrder||radius>CELL/2?WIDE:CELL
-  return `${groupOrder} ${renderOrder} ${size} ${Math.floor(x/size)} ${Math.floor(z/size)}`
+  return `${groupOrder} ${renderOrder} ${holed(item)} ${size} ${Math.floor(x/size)} ${Math.floor(z/size)}`
 }
 /** Can a recording hold this at all? A set order may be there for a shape that ignores depth, so that stays with Three. */
 const recordable=({object,material:m,groupOrder,renderOrder}:Item)=>(!groupOrder&&!renderOrder||m.depthTest&&m.depthWrite)&&!m.transparent&&!m.transmission&&!m.stencilWrite&&m.blending!==CustomBlending
   &&!object.isBatchedMesh&&!object.occlusionTest&&object.onBeforeRender===onBeforeRender&&object.onAfterRender===onAfterRender
+type Cut=Material&{alphaHash?:boolean;maskNode?:object|null;alphaTestNode?:object|null}
+const cut=(m:Cut)=>m.alphaTest>0||!!m.alphaHash||!!m.maskNode||!!m.alphaTestNode
+/** Whether a shader may leave points of this shape out. The card only knows once it has worked the point out, so it cannot skip one that something will stand before. */
+const holed=({object}:Item)=>{
+  const {material}=object as Item['object']&{material?:Cut|Cut[]}
+  return Array.isArray(material)?material.some(cut):!!material&&cut(material)
+}
 const byShape=(a:Item,b:Item)=>a.object.id-b.object.id
 const byZ=(a:Item,b:Item)=>a.z-b.z
 const sameShape=(a:Copy,b:Item)=>a.object===b.object&&a.material===b.material&&a.group===b.group
@@ -102,6 +110,7 @@ export class Recorder {
   /** Turn it off to compare. */
   on=true
   private readonly views=new WeakMap<Scene,WeakMap<Camera,WeakMap<object,View>>>()
+  private readonly partsBuf:Item[]=[]
   private readonly sorted:Item[]=[]
   private readonly firstBuf:Item[]=[]
   private readonly nearBuf:Cell[]=[]
@@ -152,15 +161,23 @@ export class Recorder {
     const nested=this.depth++>0
     const keys:Keys=nested?[undefined,undefined]:this.keysBuf
     keys[0]=undefined;keys[1]=undefined
+    const parts:Item[]=nested?[]:this.partsBuf
     try{
       // Three has sorted by order. What has the same one is drawn together, before the next.
       for(let from=0,to=0;from<list.length;from=to){
         const {groupOrder,renderOrder}=list[from]
         while(to<list.length&&list[to].groupOrder===groupOrder&&list[to].renderOrder===renderOrder)to++
-        this.drawOrder(list,from,to,camera,view,context,keys,direct,spare?scene:undefined,nested)
+        // First all that is solid. It covers much of the ground, of leaves and of house fronts, and those are worked out in full unless it is there before them.
+        parts.length=0
+        for(let i=from;i<to;i++)if(!holed(list[i]))parts.push(list[i])
+        const solid=parts.length
+        if(solid<to-from)for(let i=from;i<to;i++)if(holed(list[i]))parts.push(list[i])
+        if(solid)this.drawOrder(parts,0,solid,camera,view,context,keys,direct,spare?scene:undefined,nested)
+        if(solid<parts.length)this.drawOrder(parts,solid,parts.length,camera,view,context,keys,direct,spare?scene:undefined,nested)
       }
       if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
     }finally{
+      if(!nested)parts.length=0
       this.depth--
     }
   }

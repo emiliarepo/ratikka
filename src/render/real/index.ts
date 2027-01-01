@@ -7,7 +7,7 @@ import type {Grown,Lump} from '../optics/lumps.js'
 import {eyeInRoom,farBelow,roomRows} from '../optics/rooms.js'
 import {exposure as opens} from '../optics/photographer.js'
 import type {Sky} from '../weather.js'
-import {bodiesOf,joinTrees,lumpsAround,type Body,type Patch} from './near.js'
+import {bodiesOf,joinTrees,lumpsAround,type Patch} from './near.js'
 import {opened} from './meter.js'
 import {SETTLE,TRACE} from './wgsl.js'
 
@@ -38,7 +38,7 @@ const ROUNDS=5
 const BUFFER={MAP_READ:1,COPY_SRC:4,COPY_DST:8,UNIFORM:64,STORAGE:128},SHEET={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16}
 
 interface Backend {device:GPUDevice;get(of:object):{texture:GPUTexture;msaaTexture?:GPUTexture}}
-interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Patch>;people():Iterable<Body>;develop(picture:Texture):void;
+interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Patch>;develop(picture:Texture):void;
   /** The colours of the ground, for the shapes that have none. Four bytes for each square, and those of walls beside them. */
   ground?():{paint:Uint8Array;across:number;step:number;x:number;z:number}|undefined;
   /** Draws with only what this eye sees. */
@@ -89,8 +89,8 @@ export class RealLight {
     this.phase='gathers'
     const began=performance.now(),{display,scene,camera,tiles}=this.place,gone=()=>this.phase==='gone'
     const pause=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-    const bodies=bodiesOf(this.place.people(),camera.position),lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone()),pause,12)
-    if(bodies)lumps.unshift(bodies)
+    const bodies=bodiesOf(scene,camera.position),lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone()),pause,12)
+    lumps.unshift(...bodies)
     if(gone())return
     let near:readonly Grown[]|undefined
     const whole=this.grow(lumps,began+EARLY,some=>{near=some}),[trace,settle]=await Promise.all([this.pipeline(TRACE,['main']),this.pipeline(SETTLE,['begin','even','finish','meter'])])

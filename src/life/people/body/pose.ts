@@ -151,7 +151,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const a=seed(id+117),b=seed(id+533),beat=a%71,own=(b>>>9)%16/15,other=(a>>>9)%16/15
   const lowering=actor.settle??0
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
-  const costume=!!look.suit,laden=actor.routine==='shopping'
+  const book=actor.routine==='book',costume=!!look.suit,laden=actor.routine==='shopping'
   const h=cycling?1:look.height,old=Math.max(0,look.age-66)/24
   // The cushion extends under the sill. Sit far enough inboard for
   // a winter sleeve and lean into turns only as far as the panel allows.
@@ -177,7 +177,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const seated=rider&&look.legs!==undefined
   // Some read their phone on the way.
   const calm=sitting?1:walking&&!run&&a%11===3?1:idle
-  const still=!hands&&!gaze&&!grip&&calm>0
+  const still=!book&&!hands&&!gaze&&!grip&&calm>0
   const companion=fit&&seated&&still&&!actor.reads&&!actor.drowsy?actor.beside:undefined
   const pair=companion?seed(Math.min(id,companion.id)+317):0
   const chat=companion&&pair%3===0?companion:undefined
@@ -314,6 +314,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   if(company)turn=lerp(turn,.62*company+.07*glance,settled)
   else if(along)turn+=.69*along*settled
   if(atStop&&calls)turn*=.4
+  if(book){nod=-.56-lean+.025*sway;turn=.11*Math.sin(time*.58+beat)}
   if(doze){nod-=.48*doze;turn*=1-doze}
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
   // A quiet breath and small changes of focus continue between looks,
@@ -459,7 +460,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const cup=fit&&sitting&&look.cup&&s===1
     let pocket=0,fold=0,onBag=false,holdSide=false
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
-    if(goal&&actor.driving){
+    if(book){
+      goal=[s*.117*h,(hipY+.304+.008*sway)*h,-.325*h]
+      palm=.7;curl=.77;elbowOut=.24
+    }else if(goal&&actor.driving){
       // Knuckles over the controller, fingers around the far side.
       palm=1.47;curl=1.34;elbowOut=.32
     }else if(goal){
@@ -519,10 +523,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         onBag=true
         holdSide=s!==bias&&(b>>>13)%3!==0
         if(holdSide){
-          goal=[(shift+s*(w+.021))*h,(hipY+top-.032)*h,(-.266+d)*h]
+          goal=[(shift+s*(w+.021))*h,(hipY+top-.032)*h,(-.266+Math.max(d,.08))*h]
           palm=.1;curl=.54
         }else{
-          goal=[(shift+s*w*.61)*h,(hipY+top+.023)*h,-(.184+.013*s*bias+.022*own)*h]
+          goal=[(shift+s*w*.61)*h,(hipY+top+.023)*h,-(.184+.013*s*bias+.022*own-(look.bag==='tote'?.012:0))*h]
           palm=1.54;curl=s===bias?.23:.12
         }
       }else{
@@ -679,7 +683,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       transform(null,e[12],e[13],e[14],0,yaw,0,h,h,h,hand[i])
       hand[i].multiply(frameCup)
     }
-    if(load||actor.dog||actor.driving){
+    if(load||actor.dog||actor.driving||book||hands){
       const {elements:e}=hand[i],held=stance.palms[i]
       for(let k=0;k<3;k++)held[k]=e[12+k]-e[k]*s*FIST[0]-e[4+k]*FIST[1]*palmed
     }
