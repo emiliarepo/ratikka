@@ -7,7 +7,7 @@ import {BAND,coursed,type FacadeSpec} from './districts.js'
 import {localSurface,type Tile} from '../../ground/spatial.js'
 import {moulded,quarry,type Fitter} from './units.js'
 import {ageOf} from './sashes.js'
-import {blocky,streetFloor,type Ground} from './street-floor.js'
+import {blocky,marginOf,streetFloor,type Ground} from './street-floor.js'
 
 // Edges where a wall ends under a roof. Where a lower roof meets a taller
 // wall, that wall carries on above the edge and gets no coping.
@@ -80,7 +80,9 @@ function stoneFoot({fit}:Pick<Fitter,'fit'>,ground:Ground,b:Residence,walls:read
   let below=high
   for(const o of wall.openings){
     const sill=o.bottom-.13-pavement((o.left+o.right)/2)
-    if(o.door||o.cellar||sill<.14)doors.push({...o,left:o.left-.2,right:o.right+.2})
+    // Below blocks it ends where they do beside a door, and at the outer edge of the frame of a window, which is thinner than the foot.
+    const beside=blocks&&!o.cellar?(o.door?marginOf(b,o):.16)-.05:.2
+    if(o.door||o.cellar||sill<.14)doors.push({...o,left:o.left-beside,right:o.right+beside})
     else{
       windows.push({...o,left:o.left-.13,right:o.right+.13})
       below=Math.min(below,sill)
@@ -120,8 +122,8 @@ function stoneFoot({fit}:Pick<Fitter,'fit'>,ground:Ground,b:Residence,walls:read
         block(0,left,right-left,true)
         continue
       }
-      // Its stones begin anew behind a window that reaches down into them, or one would fill half of a pier.
-      const low=from?windows.filter(o=>o.bottom-.13-pavement((o.left+o.right)/2)<to).map(o=>({...o,bottom:0,top:1})):[]
+      // Its stones begin anew behind a door or a window that reaches down into them. Cut from a fixed length, a short rest would be missing there.
+      const low=openings.filter(o=>!o.cellar&&!shops.includes(o)&&o.bottom-.13-pavement((o.left+o.right)/2)<to).map(o=>({...o,bottom:0,top:1}))
       for(const [l,r] of clearRuns({openings:low},left,right,0,1)){
         const n=Math.max(1,Math.round((r-l)/2)),each=(r-l)/n
         for(let i=0;i<n;i++)block(i,l+i*each,each)
