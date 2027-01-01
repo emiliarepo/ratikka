@@ -19,7 +19,7 @@ import {nearbyStations} from './nearby.js'
 import {BESIDE,stationsAt,stationsBeside,stationsWithin} from './beside.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {mains} from '../render/mains.js'
-import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
+import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory,recommended} from '../render/levels.js'
 import {stationOnMains} from '../render/dress.js'
 import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
@@ -103,6 +103,7 @@ import {createHold,type Drawn} from '../render/hold.js'
 import {createEyes} from '../render/unseen.js'
 import {watchSea} from '../render/unseen-sea.js'
 import {createSettle} from '../render/settle.js'
+import {buildForChoice} from '../render/ready-made.js'
 import {buildEarly,firstGuess,firstOfViews,firstShadows} from './early.js'
 import {createWarmup,type View} from './warm.js'
 import * as T from 'three'
@@ -569,6 +570,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   if(idle)await idle()
   const display=earlyDisplay??await createDisplay(canvas,lost,note)
+  /** The journey now builds what is left by itself, or there is none. */
+  let ownShaders=false
+  const {device}=(display as unknown as {backend:{device?:GPUDevice}}).backend
+  const readyMade=limitedMemory&&!cautious&&launch&&begins&&device&&display.api==='WebGPU'&&settings.graphics===recommended?
+    buildForChoice(device,()=>begins()?.key.split('-')[0],(opening??settings).season,()=>!ownShaders).then(built=>{if(built!==undefined)note(built+' shaders built from the list')},error=>console.warn('No shaders were built from the list',error)):undefined
   if(idle)await idle()
   if(compact||display.api==='WebGPU')installFilm(display)
   const seaCuts=()=>[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea),tunnelSea()]
@@ -845,8 +851,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let standIns=(_:readonly Drawn[]):T.Mesh[]=>[]
   /** The first picture of the chosen journey, once it has been rehearsed. */
   let foreseen:{views:readonly View[];rest:readonly View[]}|undefined
-  /** The journey now builds what is left by itself, or there is none. */
-  let ownShaders=false
   if(limitedMemory&&!cautious&&launch&&begins&&post&&display.api==='WebGPU'){
     fitCity()
     const eye=camera.clone(),{terrain,buildings}=city.layers
@@ -865,7 +869,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       display.adopt(eye)
       return firstGuess([sky.sky,sky.water,fleet.player.group],[terrain,buildings,track.railLayer],eye,optics.city)
     }
-    void buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !ownShaders},o=>display.alone(()=>shadows.ahead(scene,camera,o)))
+    void Promise.resolve(readyMade).then(()=>buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !ownShaders},o=>display.alone(()=>shadows.ahead(scene,camera,o))))
       .then(built=>note(built+' shaders built early'),error=>console.warn('No shaders were built early',error))
   }
   // Keep the bridge live. The first surface journey needs the regional
