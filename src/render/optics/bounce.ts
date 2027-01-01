@@ -8,7 +8,7 @@ import {lanternLight} from '../gpu/street-pool.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
-import {brightOf,comfortable,darkOf,exposure,metered} from './photographer.js'
+import {brightOf,burntOf,comfortable,darkOf,exposure,metered,shielded} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
 import {LAMPS,WHITE,whiteIn,whiteOf} from '../film.js'
@@ -63,6 +63,9 @@ const LIT_PLACE=[.02,.07] as const,LIT_SHARE=[.05,.18] as const
 const BELOW=.68
 /** Until how dark a day it goes by the whole picture, and what a place in the sky counts beside one in the street. */
 const BY_DAY=.5,SKY_COUNTS=.35
+/** The heights of the sun, as a sine, between which a street in the shade begins to be one of a low sun, those at which it no longer is, and those between which the camera of a noon takes over.
+ * It is no such street when more than so many of its places lie in the sun. */
+const RISEN=[-.03,.03] as const,LOW=[.35,.6] as const,NOON=[.215,.485] as const,IN_SUN=[.15,.45] as const
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -379,14 +382,20 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // view that drowns or glares back into the range that a film can show. The sky counts for less than the street.
     if(initialLevel.passes===3)If(night.lessThan(BY_DAY).or(eyeInRoom.greaterThan(0)),()=>{
       const sum=vec2(0).toVar(),size=vec2(maps.lit.size(int(0) as unknown as Node) as unknown as V2).toVar(),shown=wanted.mul(exposure).toVar()
+      // Below seven degrees there is no `daylit`, and that is where this counts most.
+      const risen=smoothstep(...RISEN,sunDir.y).mul(sky.u.sunBright).mul(sky.u.outdoors).toVar(),low=risen.mul(smoothstep(...LOW,sunDir.y).oneMinus()).toVar(),reached=vec2(0).toVar(),burnt=float(0).toVar()
       Loop(PLACES,({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
         const light=luminance(pick(maps.lit,at,size).rgb).toVar(),z=pick(maps.range,at,size).r.toVar()
         const counts=step(ABOARD,z).mul(step(1e-5,light)).mul(mix(1,SKY_COUNTS,step(FAR_AWAY,z)))
         sum.addAssign(vec2(log2(light.mul(shown).clamp(.004,1.5)),1).mul(counts))
+        burnt.addAssign(burntOf(light.mul(shown)).mul(step(ABOARD,z)))
+        If(low.greaterThan(0).and(z.lessThan(FAR_AWAY)),()=>{reached.addAssign(vec2(1,sunlit(maps.seat(at,z.sub(z.mul(.004).add(.3))))).mul(step(ABOARD,z)))})
       })
       const mean=exp2(sum.x.div(max(sum.y,1))),lid=sky.u.lid
-      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid),eyeInRoom),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
+      low.mulAssign(smoothstep(...IN_SUN,reached.y.div(max(reached.x,1))).oneMinus().mul(lid.oneMinus()))
+      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid),eyeInRoom,low),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
+      wanted.mulAssign(mix(1,shielded(burnt.div(PLACES)),risen.mul(smoothstep(...NOON,sunDir.y).oneMinus())))
     })
     // In a room the eye gets used to the colour of its lamps as well, though not all the way: white plaster stays a little warm.
     if(initialLevel.passes===3)If(eyeInRoom.greaterThan(0),()=>{
