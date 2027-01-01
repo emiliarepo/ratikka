@@ -1,7 +1,7 @@
 import {ultraShare} from './levels.js'
 
 /** The shares of the points of the screen, along each side, that Ultra can draw. The pictures before make up for the rest, see optics/rebuild.ts. */
-export const SHARES=[ultraShare,2/3,.6] as const
+export const SHARES=[ultraShare,2/3,.6,.5] as const
 /** Milliseconds from picture to picture. Above the first, Ultra draws fewer points. Below the second there is room for more. */
 const SLOW=25,ROOM=17.6
 /** What fewer points must win back, or the card is not what the picture waits for. */

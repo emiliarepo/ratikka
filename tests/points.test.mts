@@ -26,10 +26,10 @@ test('a ride that keeps its pace keeps all its points',()=>{
 
 test('heavy rain at night takes points away within seconds, and dry weather brings them back',()=>{
   const r=ride((points,at)=>at<60?6+44*points:16.7)
-  assert.equal(r.go(8),SHARES[2])
-  assert.equal(r.go(50),SHARES[2])
-  assert.equal(r.go(60),SHARES[0])
-  assert.deepEqual(r.shares,[SHARES[1],SHARES[2],SHARES[1],SHARES[0]])
+  assert.equal(r.go(10),SHARES[3])
+  assert.equal(r.go(48),SHARES[3])
+  assert.equal(r.go(80),SHARES[0])
+  assert.deepEqual(r.shares,[SHARES[1],SHARES[2],SHARES[3],SHARES[2],SHARES[1],SHARES[0]])
 })
 
 test('one step is enough where it is enough',()=>{
