@@ -41,6 +41,8 @@ interface Backend {device:GPUDevice;get(of:object):{texture:GPUTexture;msaaTextu
 interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Patch>;develop(picture:Texture):void;
   /** The colours of the ground, for the shapes that have none. Four bytes for each square, and those of walls beside them. */
   ground?():{paint:Uint8Array;across:number;step:number;x:number;z:number}|undefined;
+  /** How high the street lies over an eye below it. */
+  street?():number;
   /** Draws with only what this eye sees. */
   seen(draw:()=>void):void}
 /** The parcels of the next `rows` rows from `row` on, in a picture so high. */
@@ -57,7 +59,7 @@ export class RealLight {
   /** How many samples each point has. */
   samples=0
   /** What was gathered, for checks. */
-  known={triangles:0,lumps:0,ready:0,gain:1,falls:0}
+  known={triangles:0,lumps:0,people:0,ready:0,gain:1,falls:0}
   /** What the light meter last read, four numbers for each point. */
   read=new Float32Array(0)
   private readonly device:GPUDevice
@@ -89,7 +91,8 @@ export class RealLight {
     this.phase='gathers'
     const began=performance.now(),{display,scene,camera,tiles}=this.place,gone=()=>this.phase==='gone'
     const pause=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-    const bodies=bodiesOf(scene,camera.position),lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone()),pause,12)
+    const street=farBelow()&&this.place.street?.()||Infinity,lid=this.lid=street>camera.position.y?street-1:Infinity
+    const bodies=bodiesOf(scene,camera.position,lid),lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone(),lid),pause,12)
     lumps.unshift(...bodies)
     if(gone())return
     let near:readonly Grown[]|undefined
@@ -98,7 +101,7 @@ export class RealLight {
     const all=await Promise.race([whole,(async()=>{while(!near&&!gone())await pause()})()])
     if(gone())return
     const tree=joinTrees(all??near!)
-    this.known={triangles:tree.count,lumps:tree.lumps,ready:performance.now()-began,gain:1,falls:0}
+    this.known={triangles:tree.count,lumps:tree.lumps,people:bodies.length,ready:performance.now()-began,gain:1,falls:0}
     display.getDrawingBufferSize(this.size)
     const by=Math.min(1,Math.sqrt(POINTS/(this.size.x*this.size.y)))
     this.size.multiplyScalar(by).round()
@@ -251,6 +254,8 @@ export class RealLight {
   }
   /** Where the lamps of rooms begin in the list, and how many rooms there are. */
   private indoors=[0,0]
+  /** No ray goes higher than this. */
+  private lid=Infinity
   private tell(row=0,rows=0){
     const {numbers:n,size,work}=this,{camera,sky,display}=this.place,{u,sun}=sky,lamps=display.lamps?.list,way=new Vector3().copy(sun.position).sub(sun.target.position).normalize()
     const shines=sun.intensity>.004&&!!sun.shadow.map
@@ -261,7 +266,7 @@ export class RealLight {
     const {r,g,b}=u.hazeTint.value
     n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT*(1-eyeInRoom.value),opens.value||1],56)
     n.set(this.street,68)
-    n.set([...this.indoors,u.lid.value,u.pale.value,farBelow()?1:0],72)
+    n.set([...this.indoors,u.lid.value,u.pale.value,farBelow()?1:0,Math.min(this.lid,1e9)],72)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
   }
   /** One frame: some rows of the next sample, and the picture as it is now. Tells whether there was one. */

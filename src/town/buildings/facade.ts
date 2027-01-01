@@ -17,6 +17,7 @@ import {addLamplight} from '../../render/lamplight.js'
 import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,SNOW,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
+import {finelySeen} from '../../render/rainlight/around.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
 import {withPane} from '../../render/gpu/marks.js'
 import {createAir} from '../../render/sky.js'
@@ -288,7 +289,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const balcony=homes.and(ground.not()).and(mod(cell.x.add(seed),3).lessThan(.1)).toVar()
     const address=deep?cell.add(seed).add(fract(house.z).mul(256)).toVar():cell.add(seed)
     const glassID=hash(address).toVar(),fullRow=hash(vec2(seed,cell.y)).toVar()
-    const n=normalize(normalLocal).toVar(),eye=cameraPosition.sub(surface).toVar(),dist=length(eye).toVar(),v=eye.div(dist).toVar()
+    const n=normalize(normalLocal).toVar(),eye=cameraPosition.sub(surface).toVar(),apart=length(eye).toVar(),v=eye.div(apart).toVar(),dist=finelySeen(apart).toVar()
     const refl=reflect(v.negate(),n).toVar()
     const fade=smoothstep(.04,extended?.61:.44,dd.x.add(dd.y)).toVar(),close=one.sub(smoothstep(40,extended?218:149,dist)).toVar()
     const x=abs(uv.x.sub(.5)).toVar(),y=uv.y,floorNo=max(.1,field.z).toVar(),headRoom=floorNo.sub(wp.y).toVar()
