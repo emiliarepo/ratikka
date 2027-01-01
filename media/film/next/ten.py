@@ -374,6 +374,16 @@ DAY += [
     moment('y-train-front-4', 'Outside: the K train, closer', K(18), 2.95, TRAIN),
     moment('y-train-front-5', 'Outside: the K train, sun behind it', K(18.8, 1), 2.85, TRAIN),
 ]
+# A better picture for the people under the rockets: places that were strong by day, at midnight.
+NEWYEAR = dict(weather='clear', season='winter', midnight=True)
+FINDS += [
+    still('m-senate', 'Midnight: Senate Square from the steps of the statue', fly([315, 1.65, 50], [345, 36, -56], 62, SOON(14), **NEWYEAR), FOOT),
+    still('m-square', 'Midnight: Railway Square', turned(SEEN['x-january-square'], 0, (0, -4), **dict(NEWYEAR, hour=SOON(14))), FOOT),
+    still('m-kallio', 'Midnight: a tram at Kallio', fly([448, 1.7, -1908], [395, 20, -1962], 66, SOON(14), 'clear', 'winter', **{**STOP, 'midnight': True})),
+    moment('m-shore', 'Midnight: people at the sea', walk([445, 1728], [400, 1800], SOON(8), 'clear', 'winter', midnight=True, up=.1), 5, FOOT),
+    moment('m-bridge-tram', 'Midnight: the tram on the bridge from the side', glide('12-1', 3330, 9, SOON(50), 'clear', 'winter', 16, [(t, (3400+9*t, 24, 2.4), (3372+9*t, 0, 5), 62) for t in (0, 16)], midnight=True), 9),
+    moment('m-seat', 'Midnight: from a seat on the bridge', drive('12-1', 3380, SOON(44), 'clear', 'winter', 'saloon', seconds=16, speed=9, midnight=True), 14),
+]
 PARTS += DAY+FINDS
 
 
@@ -438,7 +448,7 @@ GOLD = next(f for f in FILMS if f['name'] == 'gold-water')['ride']
 FILMS += [
     reel('film-9a', 'Bridge, the first wall', RIDES['midnight-bridge'], 12.5, 8),
     reel('film-9c', 'Two people from behind, the rockets over them', towards(RIDES['midnight-people'], -22), 3.5, 8, up=.17),
-    reel('film-9d', 'Above the roofs', above(SCENES['roofs'], SOON(24), midnight=True), 0, 4),
+    reel('film-9d', 'Above the roofs', above(SCENES['roofs'], SOON(24), midnight=True), .4, 4),
     reel('film-9e', 'The gold in the water', GOLD, 4.2, 8),
     # The ice turns from gold to blue in one picture at 2.8, 6.68 and 7.35 s of the ride. This one lies between the first two.
     reel('film-9e-2', 'The gold in the water, before the ice changes', GOLD, 2.9, 8),
