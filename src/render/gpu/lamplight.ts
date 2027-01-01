@@ -1,7 +1,7 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
-import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
+import {IrradianceNode,Lighting,LightsNode,StorageBufferAttribute,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,fwidth,length,max,min,mix,mod,
-  metalness,normalView,normalWorld,normalWorldGeometry,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+  metalness,normalView,normalWorld,normalWorldGeometry,positionWorld,pow,roughness,select,sin,smoothstep,storage,texture,vec2,vec3,vec4} from 'three/tsl'
 import {BEAM,BESIDE,FILMED,GLINT,HELD,LOOSE,beamOf,beamSide,lumps,ofCar,packed,scattered,taken} from './beam.js'
 import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
@@ -182,6 +182,10 @@ export class Lamplight implements ShopList {
   private readonly corner=pair()
   private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?SOLID+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
+  /** The same numbers as a plain list for the shaders of Ultra. Each point of a wet street by night reads some sixty of them, and from a picture of such
+   * exact numbers that took a graphics chip several times as long. */
+  private readonly row=initialLevel.passes===3?new StorageBufferAttribute(this.data,4):undefined
+  private readonly rows=this.row&&storage(this.row,'vec4').toReadOnly()
   /** The list for who reads it without a shader of Three: the corner of the squares, and where the lamps and the sizes of the windows start. */
   get list(){
     this.widen()
@@ -383,8 +387,13 @@ export class Lamplight implements ShopList {
     if(initialLevel.passes===3)this.fade()
     const wBase=CELLS*WIDE*4
     for(let k=0;k<ways.length;k+=2)data[wBase+(k>>1)]=ways[k]+1024*ways[k+1]
-    this.picture.needsUpdate=true
     return true
+  }
+  /** Send the list to the card, once it is complete. */
+  send(display:{initTexture(map:DataTexture):void;sendList(list:StorageBufferAttribute):void}){
+    const {row,picture}=this
+    ;(row??picture).needsUpdate=true
+    if(row)display.sendList(row);else display.initTexture(picture)
   }
   /** Enter the shops in the squares that they have left out, for who does not know the points in the air. */
   private widen(){
@@ -423,7 +432,7 @@ export class Lamplight implements ShopList {
     }
   }
 
-  private at(i:Node<'int'>){return this.node.load(ivec2(i.mod(WIDE),i.div(WIDE))) as unknown as V4}
+  private at(i:Node<'int'>){return (this.rows?this.rows.element(i):this.node.load(ivec2(i.mod(WIDE),i.div(WIDE)))) as unknown as V4}
   shop(i:Node<'int'>){
     const id=int((this.at(i.div(4).add(SHOPS)) as unknown as {element(i:Node<'int'>):F}).element(i.mod(4))).toVar(),o=id.mul(2).add(FIRST*WIDE).toVar()
     return {place:this.at(o).toVar(),light:()=>this.at(o.add(1)).toVar(),front:(light:V4)=>frontOf(light.w.sub(4+WINDOW)),size:()=>this.at(id.add(SIZES*WIDE)).toVar()}

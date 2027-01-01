@@ -5,7 +5,7 @@ import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {capped} from './lit.js'
 import {CanvasTexture,Color,CustomToneMapping,DepthTexture,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Sphere,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type InstancedMesh,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {CodeNode,MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {CodeNode,MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder,type StorageBufferAttribute} from 'three/webgpu'
 import {Fn,color,float,max,min,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {watchLeaving,type Part} from './leaving.js'
@@ -104,6 +104,8 @@ export function keepWhileLinking(backend:Pick<Internals['backend'],'createRender
 }
 
 const POWER='high-performance'
+/** What Three calls a list that shaders read. */
+const STORAGE=3
 
 /** Shapes on their way to the graphics card. */
 export interface Order {
@@ -578,6 +580,8 @@ export class Display extends WebGPURenderer {
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
   /** Is this picture on the graphics card as it is now? */
   holds(map:Texture){return (this as unknown as Internals)._textures.get(map).version===map.version}
+  /** Send a list that shaders read, as it is now. */
+  sendList(list:StorageBufferAttribute){(this as unknown as Internals)._attributes.update(list,STORAGE)}
   /** Send the numbers of a shape before it is drawn, and say how many bytes those are. */
   sendShape(shape:BufferGeometry){
     const {_geometries,_attributes}=this as unknown as Internals
