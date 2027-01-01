@@ -116,8 +116,16 @@ function stoneFoot({fit}:Fitter,tile:Tile,b:Residence,walls:readonly PaintedWall
     // Between two shops the foot is one stone at one height, from frame to frame, or there is none, as where a cellar window
     // is in the way. Only a long pier climbs in steps like a wall.
     for(const [left,right] of shops.length?clearRuns({openings:shops.map(o=>({...o,bottom:0,top:1}))},wall.lo,wall.hi,0,1):[[wall.lo,wall.hi]]){
-      const whole=!!shops.length&&right-left<PIER,n=whole?1:Math.max(1,Math.round((right-left)/2)),each=(right-left)/n
-      for(let i=0;i<n;i++)block(i,left+i*each,each,whole)
+      if(shops.length&&right-left<PIER){
+        block(0,left,right-left,true)
+        continue
+      }
+      // Its stones begin anew behind a window that reaches down into them, or one would fill half of a pier.
+      const low=from?windows.filter(o=>o.bottom-.13-pavement((o.left+o.right)/2)<to).map(o=>({...o,bottom:0,top:1})):[]
+      for(const [l,r] of clearRuns({openings:low},left,right,0,1)){
+        const n=Math.max(1,Math.round((r-l)/2)),each=(r-l)/n
+        for(let i=0;i<n;i++)block(i,l+i*each,each)
+      }
     }
     close()
   }

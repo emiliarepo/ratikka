@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,Vector3,BoxGeometry,MeshLambertMaterial} from 'three'
+import type {Station} from '../web/stations/parts/platforms/frame.js'
 import {startGraphics} from '../web/render/levels.js'
 startGraphics(5)
 const {LAMP,ROOM,ROOMS,lightRooms,litRoots,roaming,roomLights,roomRows}=await import('../web/render/optics/rooms.js')
@@ -12,6 +13,8 @@ const {rooms:ways,inCity,walls}=await import('../web/stations/rail/central-tunne
 const {lamps:tubes}=await import('../web/stations/rail/central-tunnel-light.js')
 const {Faces}=await import('../web/stations/rail/central-tunnel-shell.js')
 const {piecesOf}=await import('../web/render/optics/shapes.js')
+const {createStations}=await import('../web/stations/parts/platforms/index.js')
+const {withStationCanvas}=await import('./fixtures/metro-geometry.mjs')
 
 const lit=()=>{
   const lamps=[{u:-92.6,v:-80,h:7,power:5,room:wing.south},{u:-72,v:-20,h:7,power:9,room:rooms.westDining},{u:-72,v:-15.2,h:7,power:9,room:rooms.westDining,window:true as const}]
@@ -138,4 +141,32 @@ test('white tiles give back more light than plaster, stone and wood',()=>{
     try{return roomRows({x:0,z:0}).rows[12]!}finally{back()}
   }
   assert.ok(mean({...box,keeps:.8})>mean(box)*2.5)
+})
+
+test('the lamps of Kamppi light its platform, and only for an eye below the street',()=>{
+  const station:Station={id:'1000102',fi:'Kamppi',sv:'Kampen',platform:[[-817.7186,-15,141.4597],[-718.3872,-15,74.1301],[-737.1104,-15,46.2804],[-836.5954,-15,113.3828]],entrances:[]}
+  const halls=withStationCanvas(()=>createStations([station],'high',false,[station],new Map([['1000102',[]]])))
+  try{
+    const scene=new Group(),host=halls.group.children[0]
+    scene.add(halls.group)
+    const eye={x:-777,z:94},{rows,rooms:count}=roomRows(eye,undefined,true),lamps=Array.from({length:count},(_,i)=>rows[i*ROOM*4+9])
+    assert.ok(count>15&&count<20,String(count))
+    // Every piece of the hall has its own row of tubes, and what shines stands over the platform and looks down.
+    assert.ok(lamps.every(n=>n>12&&n<=64),lamps.join())
+    for(let i=0;i<count;i++)for(let k=0;k<rows[i*ROOM*4+9];k++){
+      const o=(rows[i*ROOM*4+8]+k*LAMP)*4,[,y]=rows.subarray(o,o+3)
+      assert.ok(y>-15+2&&y<-15+6.5,String(y))
+      if(rows[o+7]%4)assert.ok(rows[o+10]*rows[o+12]-rows[o+8]*rows[o+14]<0)
+    }
+    // Nobody in the street pays for it, and below nobody pays for the halls above.
+    assert.equal(roomRows(eye,undefined,false).rooms,0)
+    const back=lightRooms(lit(),new Group().add(new Group()).children[0])
+    try{assert.equal(roomRows(eye,undefined,true).rooms,count)}finally{back()}
+    host.visible=false
+    assert.equal(roomRows(eye,undefined,true).rooms,0)
+    // Painted light and traced light never lie on one surface.
+    const stone=host.children.filter(o=>o instanceof Mesh&&o.material.userData.platformFloor)
+    assert.ok(stone.length>0&&stone.every(o=>o instanceof Mesh&&o.material instanceof MeshLambertMaterial))
+  }finally{halls.dispose()}
+  assert.equal(litRoots().size,0)
 })

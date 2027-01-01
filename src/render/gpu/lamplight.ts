@@ -506,7 +506,12 @@ export class Lamplight {
                   })
                   // Somebody before a shop hides only a small part of the long glass.
                   const around=mix(1,free,select(reach.sub(pane.x).greaterThan(LONG),.35,.85)).toVar()
-                  const lit=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(around).mul(FACE).mul(left.x).add(thrown(delta,n,way,pane.x,pane.y,parts).mul(free).mul(left.y))
+                  const lit=(n:V3)=>{
+                    const whole=seen(delta,n,pane.x,pane.y).mul(around).mul(FACE).mul(left.x).toVar()
+                    // Those of a shop have gone a few metres from the glass, and most places are further away.
+                    If(left.y.greaterThan(0),()=>{whole.addAssign(thrown(delta,n,way,pane.x,pane.y,parts).mul(free).mul(left.y))})
+                    return whole
+                  }
                   const part=lit(facing).toVar()
                   if(seesThrough)part.assign(max(part,lit(facing.negate())))
                   // An awning and the edge above the glass keep the light off the houses opposite.

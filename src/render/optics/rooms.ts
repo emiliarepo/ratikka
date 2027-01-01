@@ -19,7 +19,9 @@ export interface RoomSource {at:Triple;ink:Triple;size?:number;a?:Triple;b?:Trip
 /** A room that lamps light: its middle on the map, the way of its sides as cosine and sine, half its length along both, and the heights of floor and ceiling. */
 export interface LitRoom {x:number;z:number;cos:number;sin:number;u:number;v:number;low:number;high:number;sources:readonly RoomSource[];
   /** The share of the light that its walls give back, if that is not `KEEPS`. */
-  keeps?:number}
+  keeps?:number;
+  /** A station so far down that no street shows there. Its light is traced only from down there, and that of the other rooms only from above. */
+  deep?:boolean}
 /** Rooms, lamps for each of them, and rows of numbers for both. */
 export const ROOMS=48,MOST=64,ROOM=4,LAMP=4,ROWS=ROOMS*ROOM+ROOMS*MOST*LAMP
 /** Metres that a room reaches into its walls, metres between two rooms that open into each other, and metres to the last room that counts. */
@@ -59,10 +61,14 @@ const flat=(room:LitRoom,x:number,z:number)=>{
   const dx=x-room.x,dz=z-room.z
   return [dx*room.cos-dz*room.sin,dx*room.sin+dz*room.cos] as const
 }
+/** Is the eye deep below the street? */
+let below=false
+/** Is this drawing there, and on the same side of the street as the eye? A station hangs in a frame of its own, which comes and goes. */
+const there=(drawn:Object3D,rooms:readonly LitRoom[],deep:boolean)=>drawn.visible&&!!drawn.parent&&!!rooms[0]?.deep===deep&&(!deep||drawn.parent.visible)
 /** Metres to the nearest room whose lamps are known, and 0 inside. */
-export const metresToRoom=(eye:Triple)=>{
+export const metresToRoom=(eye:Triple,deep=below)=>{
   let far=Infinity
-  for(const [drawn,rooms] of known)if(drawn.visible&&drawn.parent)for(const r of rooms){
+  for(const [drawn,rooms] of known)if(there(drawn,rooms,deep))for(const r of rooms){
     const [u,v]=flat(r,eye[0],eye[2])
     far=Math.min(far,Math.hypot(Math.max(0,Math.abs(u)-r.u),Math.max(0,Math.abs(v)-r.v),Math.max(0,r.low-eye[1],eye[1]-r.high)))
   }
@@ -88,8 +94,8 @@ function touches(a:LitRoom,b:LitRoom){
 
 /** All rooms around the eye as rows of four numbers. First four rows for each room: middle and way, size, the lamps it has, and the light that
  * comes back from its walls on average. Then the lamps. */
-export function roomRows(eye:{x:number;z:number},out=new Float32Array(ROWS*4)){
-  const all=[...known].flatMap(([drawn,rooms])=>drawn.visible&&drawn.parent?[...rooms]:[])
+export function roomRows(eye:{x:number;z:number},out=new Float32Array(ROWS*4),deep=below){
+  const all=[...known].flatMap(([drawn,rooms])=>there(drawn,rooms,deep)?[...rooms]:[])
   const far=(r:LitRoom)=>{const [u,v]=flat(r,eye.x,eye.z);return Math.hypot(Math.max(0,Math.abs(u)-r.u),Math.max(0,Math.abs(v)-r.v))}
   const near=all.filter(r=>far(r)<REACH).sort((a,b)=>far(a)-far(b)).slice(0,ROOMS)
   let row=ROOMS*ROOM
@@ -183,12 +189,14 @@ function plantRooms(){
     })
     return sum
   }
-  let sent=-1
+  let sent=''
   const last={x:Infinity,z:Infinity}
   /** Sends the rooms around the eye when they have changed or it has gone on. */
-  function update(eye:Vector3){
-    if(sent===version&&Math.hypot(eye.x-last.x,eye.z-last.z)<12)return
-    sent=version
+  function update(eye:Vector3,deep:boolean){
+    below=deep
+    const now=version+'/'+deep+'/'+[...known].filter(([drawn,rooms])=>there(drawn,rooms,deep)).length
+    if(sent===now&&Math.hypot(eye.x-last.x,eye.z-last.z)<12)return
+    sent=now
     last.x=eye.x;last.z=eye.z
     const {value}=store,{rooms,used}=roomRows(eye,value.array as Float32Array<ArrayBuffer>)
     count.value=rooms
@@ -214,9 +222,11 @@ export const withRoom=(rest:V4,inside:F=float(1))=>vec4(rest.rgb,select(outputMo
 const STONE=.04
 /** How much of the light on the walls a floor shows past chairs, benches and people. */
 const WALLS=.7
+/** A streak of a lamp stays below so many times what white paint would be there. One without an end is a solid white bar, and real stone breaks it up. */
+const STREAK=.35
 /** The lamps of the room on a polished floor, as soft streaks as wide as the stone is `rough`, and the pale walls behind them. The paint of the floor tells
- * only what falls on it, so without them it was a third darker than it is. Nothing stands between here: that takes rays. */
-export const lampsOnFloor=(rough:F)=>Fn(()=>{
+ * only what falls on it, so without them it was a third darker than it is. Nothing stands between here: that takes rays. Under a dark ceiling `pale` is next to nothing. */
+export const lampsOnFloor=(rough:F,pale=WALLS)=>Fn(()=>{
   const out=vec3(0).toVar()
   If(tracedRooms.greaterThan(0),()=>{
     const {rows,of,mean}=roomLights(),p=positionWorld,room=of(p.add(vec3(0,.1,0))).toVar()
@@ -242,9 +252,10 @@ export const lampsOnFloor=(rough:F)=>Fn(()=>{
         })
       })
       // A rough mirror fades towards the horizon.
-      const walls=mean(room,vec3(0)).mul(WALLS/Math.PI).mul(nv.oneMinus().pow(5).mul(max(rough.oneMinus().sub(STONE),0)).add(STONE))
+      const walls=mean(room,vec3(0)).mul(pale/Math.PI).mul(nv.oneMinus().pow(5).mul(max(rough.oneMinus().sub(STONE),0)).add(STONE))
       // The light pass multiplies all it finds here by the light on the floor.
-      out.assign(glare.min(8).add(walls).mul(tracedRooms).div(max(all,.02).div(PLAIN*Math.PI)))
+      const most=max(all,.02).mul(STREAK/Math.PI)
+      out.assign(glare.mul(most.div(most.add(max(glare.r,max(glare.g,glare.b))))).add(walls).mul(tracedRooms).div(max(all,.02).div(PLAIN*Math.PI)))
     })
   })
   return out
