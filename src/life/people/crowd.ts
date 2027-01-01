@@ -99,7 +99,6 @@ function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolea
   return season+(rain?' rain':'')+(officer?'o':'')+(robe?'r':'')+(towel?'w':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(stage??'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.second},${dress.paint},${dress.kind}`:'')+(sitting?' s':'')
 }
 
-interface Spot extends Position {yaw:number;pose:StreetPerson['pose']}
 interface CastEntry {
   away:number;body?:Drawn;id:number;grouped?:boolean;leashed?:boolean
   person?:StreetPerson;time:number;season:string;distance:number;suit:boolean;slot:number;key:string
@@ -196,13 +195,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     slot.page.write(slot.at,row,form)
     return slot
   }
-  /** Where everybody of this update is. The places are used again. */
-  const spots:Spot[]=[]
-  let stood=0
-  standsIn(group,()=>spots.slice(0,stood))
+  standsIn(group,close=>skins.shapes(close))
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null,unseen=false){
-    const spot=spots[stood++]??=({x:0,y:0,z:0,yaw:0,pose:undefined})
-    spot.x=person.x;spot.y=person.y;spot.z=person.z;spot.yaw=person.yaw;spot.pose=person.pose
     if(person.cityBike==='saddle'){
       const base=standing(person).multiply(frame.makeRotationZ(-(person.bank??0)))
       ;(hireBike??=bicycles(part,true))(base,0xffc400,person.footing?.phase??0,person.wheel,person.steer,true)
@@ -442,7 +436,6 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
       else if(wet!==rain)turned=round?time:-Infinity
       now=time
       round++;night=dark;rain=wet
-      stood=0
       known=0;moved=false
       for(let i=0;i<cast.length;i++){cast[i].body=undefined;cast[i].person=undefined}
       cast.length=0

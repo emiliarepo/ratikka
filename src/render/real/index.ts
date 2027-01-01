@@ -90,7 +90,7 @@ export class RealLight {
     const began=performance.now(),{display,scene,camera,tiles}=this.place,gone=()=>this.phase==='gone'
     const pause=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
     const bodies=bodiesOf(scene,camera.position),lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone()),pause,12)
-    if(bodies)lumps.unshift(bodies)
+    lumps.unshift(...bodies)
     if(gone())return
     let near:readonly Grown[]|undefined
     const whole=this.grow(lumps,began+EARLY,some=>{near=some}),[trace,settle]=await Promise.all([this.pipeline(TRACE,['main']),this.pipeline(SETTLE,['begin','even','finish','meter'])])

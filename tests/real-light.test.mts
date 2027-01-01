@@ -7,7 +7,8 @@ import {meanWith} from '../web/render/optics/cells.js'
 import {GROUND,growLump} from '../web/render/optics/lumps.js'
 import {pieceOf} from '../web/render/optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
-import {everybody,standsIn} from '../web/render/bodies.js'
+import {contactShade} from '../web/render/dress.js'
+import {Undershade} from '../web/vehicles/undershade.js'
 import {createPeople} from '../web/life/people/crowd.js'
 import {batches} from '../web/life/people/kit.js'
 import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
@@ -78,27 +79,6 @@ test('what is far, small, hidden or bent by the card stays out, and the nearest 
   const eye=new Vector3(75,2,60),[first]=allAround(town(),[],eye)
   assert.ok('pieces' in first)
   assert.ok(Math.hypot(first.pieces[0].places[12]-eye.x,first.pieces[0].places[14]-eye.z)<30)
-})
-
-test('people nearby have a closed body that looks outwards, and those who sit or are far have none',()=>{
-  const eye=new Vector3(),crowd=new Group(),hidden=new Group(),scene=new Scene().add(crowd,hidden)
-  // In a car that drove 3 m on, and in a hall that nobody sees.
-  crowd.position.x=3
-  hidden.visible=false
-  standsIn(crowd,()=>[{x:1,y:3,z:2,yaw:1},{x:90,y:0,z:0,yaw:0},{x:1,y:0,z:1,yaw:0,pose:'sit'}])
-  standsIn(hidden,()=>[{x:9,y:0,z:0,yaw:0}])
-  scene.updateMatrixWorld()
-  const one=bodiesOf(scene,eye)!,{shapes,count,low,high}=growLump(one)
-  assert.ok(low[1]>=3&&high[1]<3+1.8&&low[0]>3.6&&high[0]<4.4)
-  const p=new Vector3(),u=new Vector3(),v=new Vector3()
-  let outwards=0
-  for(let i=0;i<count;i++){
-    p.fromArray(shapes,i*12);u.fromArray(shapes,i*12+4);v.fromArray(shapes,i*12+8)
-    const n=u.clone().cross(v),middle=p.clone().addScaledVector(u,1/3).addScaledVector(v,1/3).sub(new Vector3(4,p.y,2))
-    if(n.y>1e-6||n.dot(middle.setY(0))>0)outwards++
-  }
-  assert.ok(outwards>count*.8,`${outwards} of ${count}`)
-  assert.equal(bodiesOf(new Scene(),eye),undefined)
 })
 
 test('an empty place has a tree that no ray can hit',()=>{
@@ -215,16 +195,42 @@ test('light that never changes stays as bright as it is, however long one looks'
   assert.ok(Math.abs(light.v-1)<1e-9)
 })
 
-test('whoever draws people says where they are, without being asked by a place',()=>{
-  const group=new Group(),pool=batches(group),people=createPeople(group,pool.part),eye={x:0,y:1.7,z:0}
-  const draw=(...at:number[])=>{
-    people.begin()
-    at.forEach((x,i)=>people.draw({id:i+1,x,y:0,z:1,yaw:0,pose:'stand',speed:0},100,'summer',0,eye))
-    people.finish()
-    return everybody(new Scene().add(group)).map(({place})=>place.elements[12])
+test('people throw shade just as they are drawn: in shoes, seated, with a bent neck, in a hall as on the street',()=>{
+  const group=new Group(),pool=batches(group),people=createPeople(group,pool.part),eye=new Vector3(0,1.7,0),scene=new Scene().add(group)
+  const draw=(...cast:Partial<Parameters<typeof people.draw>[0]>[])=>{
+    // One body is made in a picture, so give everybody time.
+    for(let n=0;n<12;n++){
+      people.begin()
+      cast.forEach((one,i)=>people.draw({id:i+1,x:0,y:0,z:0,yaw:0,pose:'stand',speed:0,tall:1,...one},100,'summer',0,eye))
+      people.finish()
+    }
+    scene.updateMatrixWorld(true)
+    return bodiesOf(scene,eye).map(lump=>growLump(lump))
   }
-  assert.deepEqual(draw(2,5,9),[2,5,9])
-  // Who has left is gone, though their place is used again.
-  assert.deepEqual(draw(3),[3])
+  // In a car that drove 3 m on.
+  group.position.x=3
+  const all=draw({x:1,y:3,z:2,yaw:1},{x:90},{x:-2,z:1,pose:'sit'}).sort((a,b)=>a.low[0]-b.low[0])
+  assert.equal(all.length,2)
+  const [sits,stands]=all,tall=({low,high}:typeof sits)=>high[1]-low[1]
+  assert.ok(stands.low[0]>3.4&&stands.high[0]<4.6&&stands.low[2]>1.4&&stands.high[2]<2.6,String([stands.low,stands.high]))
+  // The soles stand on the floor.
+  assert.ok(Math.abs(stands.low[1]-3)<.03&&Math.abs(tall(stands)-1.76)<.15,String([stands.low,stands.high]))
+  assert.ok(tall(sits)<tall(stands)-.2)
+  assert.ok(stands.count>1000)
+  // Shapes are seen from outside only, so their volume has to come out above zero.
+  let volume=0
+  for(let i=0;i<stands.count;i++){
+    const [p,u,v]=[0,4,8].map(k=>new Vector3().fromArray(stands.shapes,i*12+k))
+    volume+=p.sub(new Vector3(4,3.9,2)).dot(u.cross(v))/6
+  }
+  assert.ok(volume>.03&&volume<.2,String(volume))
+  // Who has left is gone, and so is a hall that nobody sees.
+  assert.equal(draw({x:1}).length,1)
+  group.visible=false
+  assert.equal(draw({x:1}).length,0)
   people.dispose();pool.dispose()
+})
+
+test('painted shade is no surface and no light where the light is followed',()=>{
+  assert.ok('shades' in contactShade()&&'shades' in new Undershade(1).mesh.material)
 })

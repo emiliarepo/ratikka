@@ -6,6 +6,7 @@ import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
 import type {Dry} from '../../render/gpu/lamplight.js'
 import type {Shape} from '../../render/gpu/lit.js'
+import type {Piece} from '../../render/optics/lumps.js'
 import {portraitPage} from '../../render/people-sun.js'
 import {frustumOf} from '../../render/depth.js'
 import {itsWay,movesItself,strode,type Asking} from '../../render/optics/limbs.js'
@@ -229,6 +230,32 @@ class Page {
     if(this.shade&&!shade)shades.set(form,shade=shadeOf(form,shadowGrain,this.shade))
     this.list(slot,form.index,shade??[])
   }
+  /** The body in a slot as a mesh of its own, with the place and the bones in `pose`. */
+  shape(slot:number,pose:Float32Array):Piece{
+    const {vertices,faces}=this.room,{index,attributes}=this.mesh.geometry,order=index!.array.subarray(slot*faces*3,(slot+1)*faces*3),from=slot*vertices
+    const [position,color,skin]=['position','color','skin'].map(name=>(attributes[name] as T.BufferAttribute).array),corners:number[]=[]
+    let end=0
+    for(let i=0;i<order.length;i+=3)if(order[i]!==order[i+1]&&order[i]!==order[i+2]){
+      for(let k=i;k<i+3;k++){
+        corners.push(order[k]-from)
+        end=Math.max(end,order[k]-from+1)
+      }
+    }
+    const at=new Float32Array(end*3),ink=new Float32Array(end*3),posed=[0,0,0],[x,y,z,size,cos,sin]=pose
+    for(let i=0;i<end;i++){
+      const v=(from+i)*4,a=(PLACE+skin[v]%BONE*3)*4,b=(PLACE+skin[v+1]%BONE*3)*4,t=skin[v+2]/65535
+      for(let k=0;k<3;k++){
+        const part=(bone:number)=>(pose[bone+k*4]*position[v]+pose[bone+k*4+1]*position[v+1]+pose[bone+k*4+2]*position[v+2])/UNIT+pose[bone+k*4+3]
+        posed[k]=part(a)*(1-t)+part(b)*t
+        ink[i*3+k]=(color[v+k]/255)**2
+      }
+      at[i*3]=x+size*(cos*posed[0]+sin*posed[2])
+      at[i*3+1]=y+size*posed[1]
+      at[i*3+2]=z+size*(cos*posed[2]-sin*posed[0])
+    }
+    const rows=(array:Float32Array)=>({array,stride:3,offset:0,scale:1})
+    return {at:rows(at),colour:rows(ink),index:new Uint16Array(corners),first:0,end:corners.length,both:false,fine:true,places:new Float32Array(new T.Matrix4().elements),tints:new Float32Array([1,1,1])}
+  }
   /** Draw up to the last person who is here. */
   finish(here:ReadonlySet<number>){
     let last=this.rows.length-1
@@ -367,6 +394,15 @@ export class Skins {
     ball.center.set(data[o],data[o+1]+.9*size,data[o+2])
     ball.radius=SIZE*size
     return size>0
+  }
+  /** The shapes of those who are `close`, bent here as `joints` bends them on the card. */
+  shapes(close:(x:number,y:number,z:number)=>boolean){
+    const out:Piece[]=[],{data}=this
+    for(const {pages} of this.shelves)for(const page of pages)if(page.mesh.visible)for(const [slot,row] of page.rows.entries()){
+      const o=row*this.width*4,size=row<0?0:data[o+3]
+      if(size>0&&data[o+7]>.5&&close(data[o],data[o+1],data[o+2]))out.push(page.shape(slot,data.subarray(o,o+this.width*4)))
+    }
+    return out
   }
   hide(row:number){this.data[row*this.width*4+3]=0}
   /** Upload the pose texture only when at least one float changed since the last send (or after resize). On a phone each camera
