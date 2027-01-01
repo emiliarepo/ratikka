@@ -10,7 +10,7 @@ import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import {brightOf,burntOf,comfortable,darkOf,exposure,metered,shielded} from './photographer.js'
 import {initialLevel} from '../levels.js'
-import {whiteSky} from '../daylight.js'
+import {handedOn,whiteSky} from '../daylight.js'
 import {LAMPS,WHITE,whiteIn,whiteOf} from '../film.js'
 import {selfLit} from '../gpu/marks.js'
 import {vaultAt} from '../overcast.js'
@@ -507,6 +507,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
     whiteSky(even,sky.u,skyFill.value)
+    handedOn(beam.value,skyFill.value,sunDir.value.y,sky.u.raking.value,sky.u.raking.value*(1-sky.u.clearDay.value))
     sunClip.value.copy(sun.shadow.matrix)
     distantClip.value.copy(maps.distant)
     // Another time of day or weather.
