@@ -4,6 +4,7 @@ import {Color,CustomToneMapping,FogExp2,Object3D,PerspectiveCamera,Scene,Vector3
 import {float} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {clearAir} from '../web/render/sky.js'
+import {handedOn,leftByAir} from '../web/render/daylight.js'
 import {openSky} from '../web/render/gpu/lit.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
@@ -478,6 +479,24 @@ test('only a picture with the grid of bounced light leaves shade and exposure to
   assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
 })
 
+test('a wall in a low sun hands on light of its true colour, and at noon nothing changes',()=>{
+  const [green,blue]=leftByAir(Math.sin(8*Math.PI/180)),bright=({r,g,b}:Color)=>.2126*r+.7152*g+.0722*b
+  assert.ok(green>.72&&green<.84&&blue>.36&&blue<.5,`${green} ${blue}`)
+  const gold=new Color(3,1.3,.4),hand=(from:Color,up:number,low:number,gilt=0)=>{
+    const sun=from.clone(),sky=new Color(.3,.5,.9)
+    handedOn(sun,sky,Math.sin(up*Math.PI/180),low,gilt)
+    return {sun,sky}
+  }
+  const low=hand(gold,8,1)
+  assert.ok(Math.abs(bright(low.sun)-bright(gold))<1e-6)
+  assert.ok(low.sun.g/low.sun.r>.72&&low.sun.b/low.sun.r>.36,'a grey road before a sunny front was red')
+  const gilt=hand(gold,8,1,1)
+  assert.ok(bright(gilt.sun)<bright(gold)&&bright(gilt.sky)>bright(low.sky),'the shade has sky as well as sunny walls')
+  assert.deepEqual(hand(gold,50,0).sun,gold)
+  // The moon is bluer than any sun, and stays so.
+  const moon=new Color(.32,.5,.85),kept=hand(moon,6,1).sun
+  assert.ok(Math.abs(kept.b/kept.r-moon.b/moon.r)<1e-6)
+})
 test('by day the grid alone knows the shade, and every picture has the same gold in a low sun',()=>{
   const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number,weather:Weather,eye=true)=>{
     own.update({season:'winter',weather,hour,time:0},{position:driver},forward,{...post,eye})

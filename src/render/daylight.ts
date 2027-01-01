@@ -221,6 +221,24 @@ export function veilBeam(out:Beam,milk:number,y:number){
   return out
 }
 
+/** What the air leaves of the green and of the blue of the sun against its red, with the sun at `up`, the sine of its height. */
+export function leftByAir(up:number):[green:number,blue:number]{
+  const y=Math.max(up,0),through=1/(y+.50572*(MathUtils.radToDeg(Math.asin(Math.min(y,1)))+6.07995)**-1.6364)
+  return [Math.exp(-.037*through),Math.exp(-.13*through)]
+}
+/** How much less of a gilded sun walls hand on, and how much more of the sky the shade gets in its place. The gold makes the sun stronger than it is against
+ * the sky, so the shade knew little but sunny walls. Both together leave it as bright as it was. */
+const LESS_SUN=.34,MORE_SKY=.4
+/** Take the gold of a low sun out of the light that walls and streets hand on. On what the sun touches that gold is welcome. Handed on into the shade, where a
+ * grey road has little else, it made a red road of it. `low` is how low the sun is, and `gold` how much of the gold it has, both from 0 to 1. */
+export function handedOn(sun:Color,sky:Color,up:number,low:number,gold:number){
+  const {r,g,b}=sun,[green,blue]=leftByAir(up),bright=(r:number,g:number,b:number)=>.2126*r+.7152*g+.0722*b
+  if(!(low>0&&r>0))return
+  const to:[r:number,g:number,b:number]=[1,Math.max(g/r,green),Math.max(b/r,blue)],by=bright(r,g,b)/bright(...to)
+  sun.lerp(tint.setRGB(to[0]*by,to[1]*by,to[2]*by),low).multiplyScalar(1-LESS_SUN*gold)
+  sky.multiplyScalar(1+MORE_SKY*gold)
+}
+
 /** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
  * has its real colour. Under cloud and in mist the sky is therefore nearly white by day, or a cream wall would turn grey. */
 export function whiteSky({color,intensity}:Pick<HemisphereLight,'color'|'intensity'>,{cloud,mist,night}:Pick<SkyUniforms,'cloud'|'mist'|'night'>,out:Color){

@@ -182,7 +182,8 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
       If(best.w.greaterThan(.002),()=>{
         If(cityTree().strike(p.add(n.mul(z.mul(.002).add(.06))),best.xyz,reach.mul(.93).sub(.5).max(.1),float(.5)).found.lessThan(0),()=>{
           // The picture is there already, so this is how many times as much light the place gets with the patch on it.
-          const even=mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5)),facing=max(0,dot(n,sun)).toVar()
+          // Shade before a sunny front is warm from its walls already. Counted as blue sky alone, it turned the road red.
+          const sent=mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5)),even=display.surroundings?.light(p,n,sent)??sent,facing=max(0,dot(n,sun)).toVar()
           If(facing.greaterThan(.01),()=>{facing.mulAssign(sunReaches(p.add(n.mul(.1))))})
           const under=even.add(u.beam.mul(facing))
           out.assign(u.beam.mul(best.w).div(max(under,.001)).mul(smoothstep(HALF*.7,HALF*.95,z).oneMinus()).mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())))
