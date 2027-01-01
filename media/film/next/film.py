@@ -77,6 +77,8 @@ def film(args, rows):
     folder.mkdir(parents=True, exist_ok=True)
     # The compiled scripts for the page lie beside the build that is filmed.
     shoot.ROOT = args.web.resolve().parent
+    # One compiled here is newer, since a build of the game does not know the cameras of this branch.
+    shoot.SCRIPTS = [str(ROOT/f) if (ROOT/f).exists() else f for f in shoot.SCRIPTS]
     began, bad = time.monotonic(), []
     init = f'window.filmDetail=true;window.filmBeat={kit.BEAT};window.filmRate={kit.FPS};'
     shoot.SEEDED = init+shoot.SEEDED
@@ -239,6 +241,7 @@ def main():
     parser.add_argument('--limit', type=float, default=285, help='seconds after which a shot is given up')
     parser.add_argument('--music', type=Path)
     parser.add_argument('--films', type=Path, nargs='*', default=[], help='where the films of ten.py are, the best folder first')
+    parser.add_argument('--tries', type=Path, help='other lights and cameras for shots of the film, as JSON')
     parser.add_argument('--folder', type=Path, help='where the clips are')
     parser.add_argument('--out', type=Path)
     parser.add_argument('--short', action='store_true', help='the 30-second cut')
@@ -254,6 +257,12 @@ def main():
         rows = [dict(r, frames=r['frames']+r.get('skip', 0)+r.get('tail', 0)) for r in rows]
     elif args.short:
         rows, words = interval.short(rows)
+    if args.tries:
+        # The same shot again with another light or camera: {"rise+noon": {"sky": {"hour": [[0, 12]]}}}.
+        known = {t['name']: t for t in rows}
+        for name, change in json.loads(args.tries.read_text(encoding='utf8')).items():
+            shot = known[name.split('+')[0]]
+            rows.append({**shot, **change, 'name': name, **{k: {**shot[k], **v} for k, v in change.items() if isinstance(v, dict) and isinstance(shot.get(k), dict)}})
     unknown = set(args.names)-{r['name'] for r in rows}
     if unknown:
         parser.error('Unknown shot '+' '.join(unknown))

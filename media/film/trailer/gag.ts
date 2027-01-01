@@ -6,7 +6,9 @@ type GagShot={
   key?:string; direction?:0|1; index:number; phases:GagPhase[]; fov?:number
   /** A throw of this kind and no longer than this, followed from the side. Of the open
    * views it takes the one that looks towards this place, given as x and z. */
-  throw?:{kind:string;far:number;toward:[x:number,z:number];up:number;fov:number}
+  throw?:{kind:string;far:number;toward:[x:number,z:number];up:number;fov:number;
+    /** See the whole flight from one place, without a pan from the dark street to the bright sky and back, which flashes. */
+    still?:boolean}
 }
 type GagActor={x:number;y:number;z:number}
 type GagLanding={kind:string;soft:GagActor;apex:number}
@@ -142,6 +144,12 @@ type GagApp={
           camera.position.set(close.x,close.y,close.z)
           camera.lookAt(soft.x-v*.25,soft.y+.85,soft.z+u*.25)
           frame(42)
+          return
+        }
+        if(want.still){
+          camera.position.set(eye.x,eye.y,eye.z)
+          camera.lookAt((door.x+soft.x)/2,door.y+apex/2-.3,(door.z+soft.z)/2)
+          frame(want.fov)
           return
         }
         // Stay on the clear sight line, inside the parked vans, as the passenger turns.

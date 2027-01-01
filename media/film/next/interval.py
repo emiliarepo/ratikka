@@ -122,15 +122,16 @@ def ten(name, beats, film, start=0, closer=None):
 
 
 def tiles():
-    """Station after station for the grid: first beat, corner and shot. All four change on each beat."""
+    """Station after station for the grid: first beat, corner and shot. All four change on each beat.
+    The camera walks and the trains roll in slowly: at 15 metres a second lamps, benches and doors passed as more than three flashes a second."""
     def metro(name, at=30, side=-8, up=4.2, stock=None, **kw):
         if stock:
             kw['meet'] = dict(direction=1, station=name, lead=1.2, stock=stock)
-        return station('t-'+name.lower(), 1, name, [[0, at, side, up], [1, at-7, side, up]], [[0, at-52, side, up+1.4], [1, at-59, side, up+1.4]], **{'hide': ['water'], **kw})
+        return station('t-'+name.lower(), 1, name, [[0, at, side, up], [1, at-2.5, side, up]], [[0, at-52, side, up+1.4], [1, at-54.5, side, up+1.4]], **{'hide': ['water'], **kw})
 
     def train(name, line, right, up=2.8, weather=EVEN, hour=13):
         # The train comes in beside the camera.
-        return platform('t-'+name.lower(), 1, stop(line, name, -34), 17, [[0, 52, right, up], [1, 48, right, up]], [[0, 6, 0, 2.8], [1, 12, 0, 2.8]], hour, line=line, sky=weather)
+        return platform('t-'+name.lower(), 1, stop(line, name, -34), 17, [[0, 52, right, up], [1, 48, right, up]], [[0, 6, 0, 2.8], [1, 12, 0, 2.8]], hour, line=line, sky=weather, run=[[0, 4], [1, 8]])
 
     def tram(name, line, right=4.4, hour=13, weather=CLOUDS):
         return shot('t-'+name.lower(), 1, line, stop(line, name, -16), 9, hour, 52, sky=weather,
@@ -156,12 +157,12 @@ def board():
     # Helsinki Central: down the long axis of the halls. The cut comes before the well of the stairs opens.
     # First metres east and south in the building.
     c, n = cos(.052), sin(.052)
-    halls = [[u*c+v*n-200, y, v*c-u*n-100] for u, y, v in [(-47.8, 6.4, -51.5), (-47.5, 6.6, -40), (-47.5, 6.3, -32), (-47.5, 5.6, -25)]]
-    hall = trip(halls, 8, [[0, 5], [2, 7], [8, 12]])
-    # From the upper walk down into the Compass hall and on down the long escalators, about two metres over the floor.
-    # It slows down for the escalators: lit adverts that pass faster than three a second flash for people who are sensitive to that.
-    compass = trip([[-280.5, -.3, -63.8], [-284.4, -2.1, -63.7], [-289, -2.3, -63.4], [-297, -2.3, -60.8], [-302, -2.1, -59.5], [-306, -2, -59.4],
-                    [-309, -3, -59.4], [-316.4, -7.1, -59]], 10, [[0, 4], [1, 4.4], [3.5, 5], [5.5, 3.9], [6.5, 2.5], [10, 2.5]])
+    halls = [[u*c+v*n-200, y, v*c-u*n-100] for u, y, v in [(-47.5, 6.6, -40), (-47.5, 6.3, -32)]]
+    # At a walk. Faster, the beams and doors of the halls passed as nine flashes a second.
+    hall = trip(halls, 8, [[0, 1], [8, 1]])
+    # At a walk through the Compass hall towards the long escalators. The whole way down flashed: beams, pillars and lit adverts passed too fast.
+    compass = dict(eye=[[0, -284.6, -2.11, -63.69], [2, -286.79, -2.2, -63.54], [4, -289.16, -2.29, -63.32], [6, -291.45, -2.3, -62.6], [8, -293.72, -2.3, -61.85], [10, -295.82, -2.3, -61.16]],
+                   look=[[0, -294.57, -2.54, -63.0], [2, -296.72, -2.56, -62.45], [4, -298.91, -2.45, -61.08], [6, -300.99, -2.32, -59.6], [8, -303.23, -2.3, -58.73], [10, -305.32, -2.3, -58.04]])
     street = dict(key='9-0', s=stop('9-0', 'Kaarlenkatu', 40))
     lamps = [0, 0]
     for i in range(8):
@@ -187,12 +188,12 @@ def board():
         (5, 'Everything that moves', [
             shot('sea', 4, *IDLE, 20.4, 48, sky=sky('summer', 'clear', hour=[[0, 4.6]], wind=.25), meet=dict(direction=0, s=26455, lead=1), cam={'in': 'metro', 'eye': [[0, -40, -17, 14], [4, -8, -9.5, 5]], 'look': [[0, 20, 0, 2], [4, 34, 0, 2]]}),
             # The light rail in a snowstorm, without a straight step in the deep snow below.
-            ten('snowstorm', 4, 'f-6c-4', closer=(.8, 0, .1)),
-            shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', cam={'in': 'work', 'eye': [[0, 30, 1.7, 1.1], [2, 19, 2.4, 1], [4, 6.5, 2.9, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
+            ten('snowstorm', 4, 'f-6c-4', closer=(.74, 0, .12)),
+            shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', seed=8, hide=['people'], cam={'in': 'work', 'eye': [[0, 30, 1.5, 1.1], [2, 19, 1.7, 1], [4, 6.5, 2.3, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
         ]),
         (8, 'Drive, ride, walk, cycle', [
             shot('cabtrain', 4, 'I-0', 11195, 30, 12.43222+2/3600, 62, view='cab', angle=[.04, .02], sky=FALL, warm=3),
-            shot('seat', 4, '12-0', bridge, 14, 20.6, 62, view='saloon', seat=11, angle=[1.43, -.14], sky=sky('summer', 'clear', hour=[[0, 17.4]])),
+            shot('seat', 4, '12-0', bridge, 8, 20.6, 62, view='saloon', seat=11, angle=[1.43, -.14], sky=sky('summer', 'clear', hour=[[0, 17.4]])),
             shot('walk', 4, '4-0', stop('4-0', 'Lasipalatsi', 44), 8, 13-3.7/3600, 46, scene='person', tracksBehind=True, warm=4, sky=SUN,
                  cam={'in': 'person', 'eye': [[0, -.85, -3.2, 1.26]], 'look': [[0, .15, 0, 1]]}),
             ten('cycle', 4, 'f-bike-15'),
@@ -205,25 +206,25 @@ def board():
         (14, 'From the trains to the Metro', [
             shot('take', 6, '15-0', 11600, 12, 12, 74, warm=2, hide=['water'], skip=2*kit.BEAT, cam=dict(**WORLD, **hall)),
             shot('compass', 8, '15-0', 11600, 12, 12, 74, warm=2, hide=['water'], cam=dict(**WORLD, **compass)),
-            station('deep', 6, 'Rautatientori', [[0, 21.4, -6, 3.5], [6, 5, -4.7, 2.9]], [[0, -20, -4.6, 2.6], [6, -34, -4, 2.2]], hide=['water']),
+            station('deep', 6, 'Rautatientori', [[0, 13, -5.4, 3.2], [6, 7.5, -4.9, 3]], [[0, -27, -4.3, 2.4], [6, -32, -4.1, 2.3]], hide=['water']),
         ]),
         (19, 'Ticket?', [
             # Kauppatori. The landing comes with the tenth beat of the music, and the fine with the hit on the twelfth.
             kit.gag('ticket', 'tram', 13, [['asking', 3], ['searching', 1], ['windup', 2, .8], ['stunt', 4], ['after', 2, 1.715], ['after', 2]], key='2-1', hour=13, season='winter', weather='clear',
                     throw=dict(kind='snow', far=22, toward=[325, -20], up=4.2, fov=48)),
-            station('kaitaa', 2, 'Kaitaa', [[0, 25, -8, 3.6], [2, 21, -8.1, 4.6]], [[0, -14, -5, 5.6], [2, -24, -4, 6]], hide=['water']),
+            station('kaitaa', 2, 'Kaitaa', [[0, 24, -8, 4], [2, 23, -8, 4.1]], [[0, -16, -5, 5.7], [2, -18, -4.8, 5.8]], hide=['water']),
         ]),
         (23, 'Stations and stops', [
             platform('kauniainen', 2, stop('U-0', 'Kauniainen', -30), 17, [[0, 38, 4.4, 2.2], [2, 40, 4.3, 2.3]], [[0, 2, 0, 3.4], [2, 14, .6, 4]], line='U-0', sky=SUN),
-            station('niittykumpu', 1, 'Niittykumpu', [[0, 32, -7, 4.2], [1, 23, -7, 4.2]], [[0, -18, -7, 5.8], [1, -27, -7, 5.8]], hide=['water']),
-            station('finnoo', 1, 'Finnoo', [[0, 34, -8.6, 4], [1, 25, -8.6, 4]], [[0, -14, -4, 5.6], [1, -23, -4, 5.6]], hide=['water']),
-            station('koivusaari', 2, 'Koivusaari', [[0, 36, -14, 5], [2, 17, -14, 4.8]], [[0, -8, -8, 6.6], [2, -28, -2, 6.8]], hide=['water']),
+            station('niittykumpu', 1, 'Niittykumpu', [[0, 29, -7, 4.2], [1, 26, -7, 4.2]], [[0, -21, -7, 5.8], [1, -24, -7, 5.8]], hide=['water']),
+            station('finnoo', 1, 'Finnoo', [[0, 31, -8.6, 4], [1, 28, -8.6, 4]], [[0, -17, -4, 5.6], [1, -20, -4, 5.6]], hide=['water']),
+            station('koivusaari', 2, 'Koivusaari', [[0, 29, -14, 5], [2, 24, -14, 5]], [[0, -15, -6, 6.6], [2, -20, -4, 6.8]], hide=['water']),
             # Just after a shower.
             shot('sign', 4, '12-0', 41, 0, 16.9, 44, sky=sky('autumn', 'clouds', hour=[[0, 17.7]], air=.35, wet=1), warm=3, run=[[0, -34], [3, -2], [4, 0]], open=[[0, False]],
                  cam={'in': 'track', 'eye': [[0, 20, -8.4, 1.9], [4, 22, -8, 2]], 'look': [[0, 6, -4, 3], [1.6, 4, -3, 2.8], [4, 2, 0, 2.2]]}),
             # It walks back along the platform while the train comes in.
-            platform('lentoasema', 2, 26284, 19, [[0, 63.5, 5, 2.2], [2, 71, 5.2, 2.1]], [[0, -4, 2.5, 3.3], [2, 16, 3, 3.4]], fov=60, sky=EVEN),
-            shot('kauppatori', 2, '2-0', stop('2-0', 'Kauppatori', -70), 10, 7.6, 46, sky=sky('summer', 'clear', hour=[[0, 5.55]]), warm=3, cam=dict(eye=[[0, 32, -6, 2.4], [2, 21, -5.4, 2.1]], look=[[0, 3, 0, 2.4]])),
+            platform('lentoasema', 2, 26284, 19, [[0, 66, 5, 2.2], [2, 69, 5.1, 2.1]], [[0, 2, 2.7, 3.3], [2, 10, 2.9, 3.4]], fov=60, sky=EVEN, run=[[0, 8], [2, 17]]),
+            shot('kauppatori', 2, '2-0', stop('2-0', 'Kauppatori', -70), 10, 7.6, 46, sky=sky('summer', 'clear', hour=[[0, 7.4]]), warm=3, cam=dict(eye=[[0, 32, -6, 2.4], [2, 21, -5.4, 2.1]], look=[[0, 3, 0, 2.4]])),
             # Over the tram at the zoo's stop to the water.
             shot('korkeasaari', 2, '12-0', zoo-11.6, 6, 19.6, 54, sky=sky('summer', 'clouds', hour=[[0, 21.95]]), warm=3,
                  cam={'in': 'track', 'eye': [[0, 32.9, 11.8, 5.1], [2, 28.9, 12.8, 6.2]], 'look': [[0, 7.2, -2.8, 2.2], [2, 6.2, -3.8, 2]]}),
@@ -239,14 +240,14 @@ def board():
                  cam=dict(eye=[[0, 27, 3.2, 3], [4, 20, 2.8, 2.6]], look=[[0, 2, 0, 2.4]])),
             ten('lightning', 4, 'f-3b'),
             ten('aurora', 4, 'f-7a-hush'),
-            platform('pasila', 4, 47336, 9.5, [[0, 18, 3.1, 2.7], [4, 29, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 95, 7, 3.2]], 19.4, sky=WET),
+            platform('pasila', 4, 47336, 9.5, [[0, 19, 3.1, 2.7], [4, 24, 3.1, 2.7]], [[0, 62, 6, 2.6], [4, 80, 6.6, 2.9]], 19.4, sky=WET, run=[[0, 10], [4, 25]]),
         ]),
         (40, 'A year in one drive', [cab('spring', 0, SPRING, 10), cab('summer', 1, SUN, 10), cab('autumn', 2, WET, 10), cab('winter', 3, SNOW, 10)]),
         (42, 'Flat out', [
             ten('wood', 2, 'f-y-rail-front'),
             # Later its windows pass as eleven flashes a second.
             ten('limes', 2, 'f-limes', .1),
-            shot('meeting', 2, 'I-0', stop('I-0', 'Käpylä', -20), 16, 11.2, 58, sky=CLOUDS, cam={'in': 'track', 'eye': [[0, 44, -3.6, 2.8], [2, 40, -3.4, 2.6]], 'look': [[0, 4, 0, 2.5], [2, 16, 0, 2.5]]}),
+            shot('meeting', 2, 'I-0', stop('I-0', 'Käpylä', -20), 16, 11.2, 58, sky=CLOUDS, run=[[0, 6], [2, 15]], cam={'in': 'track', 'eye': [[0, 44, -3.6, 2.8], [2, 42, -3.5, 2.7]], 'look': [[0, 4, 0, 2.5], [2, 16, 0, 2.5]]}),
             shot('sauna', 2, *IDLE, 21, 50, story='sauna-raft', sky=sky('summer', 'clear', hour=[[0, 21.55]]), warm=8, cam=dict(**WORLD, eye=[[0, 1272.4, 1.9, -874.6], [2, 1274.6, 2, -877.6]], look=[[0, 1283.6, 2.6, -887.4]])),
             shot('koff', 2, '2-0', stop('2-0', 'Kauppatori', 60), 7, 20.3, 38, sky=sky('summer', 'clear', hour=[[0, 21.95]]), stock='sparakoff', cam=dict(eye=[[0, 17, -5.2, 1.3], [2, 8, -4.4, 1.7]], look=[[0, 1, 0, 1.9]])),
             shot('pub', 2, '2-0', stop('2-0', 'Senaatintori', 30), 7, 20.5, 62, sky=sky('summer', 'clear', hour=[[0, 22.4]]), stock='sparakoff', view='saloon', seat=6, angle=[.5, -.04], pan=[-.22, 0]),

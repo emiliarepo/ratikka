@@ -10,8 +10,8 @@ SUN = dict(season='summer', weather='clear')
 def shot(name, beats, key='12-0', s=0, speed=0, hour=12, fov=50, **kw):
     """Station and speed place the filmed tram. The camera follows keys of (beat, *values)."""
     frames = round(beats*BEAT)
-    return dict(name=name, kind='stage', frames=frames, fps=FPS, seconds=frames/FPS, seed=7, key=key, s=s, speed=speed,
-                hour=hour, fov=fov, **{'sky': SUN, 'warm': 3, **kw})
+    return dict(name=name, kind='stage', frames=frames, fps=FPS, seconds=frames/FPS, key=key, s=s, speed=speed,
+                hour=hour, fov=fov, **{'seed': 7, 'sky': SUN, 'warm': 3, **kw})
 
 
 def gag(name, ride, index, phases, **kw):

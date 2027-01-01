@@ -15,6 +15,8 @@ from model import COLOURS, SCALE, bake, city, flow, glow, pictures, scene, sky, 
 args = sys.argv[sys.argv.index('--')+1:]
 folder, out, before, fov = Path(args[0]), Path(args[3]), json.loads(Path(args[1]).read_text()), float(args[2])
 first, last, width, step = map(int, (args[4:]+['1'])[:4])
+# How much higher it flies over the city than at first, where lit roofs passed close by as four flashes a second.
+HIGHER = 8
 # The beats before the camera goes its own way, and after.
 LEAD, BEATS = 2, 16
 at = lambda beat: (beat+LEAD)*model.BEAT+1
@@ -26,6 +28,7 @@ hx, hy, high = eyes[-1][1]
 home = hx, hy
 EYE = [(0, (hx, hy, high)), (1, (hx, hy-.6, high*1.1)), (2.5, (128, 6, 10.5)), (3.9, (93, 23, 7)), (5.2, (52, 32, 7.5)), (6.4, (19, 30, 8.5)), (7.6, (-1, 52, 9.5)), (8.8, (-10, 80, 16)), (10, (-20, 82, 36)),
        (11.5, (-36, 22, 63)), (13, (-55, -70, 80)), (14.5, (-69, -138, 86)), (16, (-78, -176, 84))]
+EYE = [(t, (x, y, z+HIGHER*(2 < t < 8))) for t, (x, y, z) in EYE]
 AIM = [(0, (hx, hy+high*.035, 0)), (1, (hx-1.5, hy+3, 0)), (2.5, (97, 24, 1)), (3.9, (56, 36, 2)), (5.2, (12, 38, 2.5)), (6.4, (-10, 66, 3)), (7.6, (-12, 104, 3)), (8.8, (-14, 134, 0)), (10, (-13, 142, 0)),
        (11.5, (-10, 132, 0)), (13, (-6, 118, 0)), (14.5, (-2, 110, 0)), (16, (0, 108, 0))]
 # The light runs ahead of the camera, over what it is about to see.
@@ -130,6 +133,7 @@ def heading(eye, aim):
     return degrees(atan2(-x, y)), degrees(atan2(z, hypot(x, y)))
 
 
+AIM = [(t, (x, y, z+HIGHER*.7*(2 < t < 8))) for t, (x, y, z) in AIM]
 # Turned by angles, since a view straight down spins when its aim moves a little.
 TURN = [(t, (22, -74) if t == 1 else heading(e, a)) for (t, e), (_, a) in zip(EYE, AIM)]
 

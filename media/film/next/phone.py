@@ -16,6 +16,8 @@ folder, portrait, after, out = (Path(p) for p in sys.argv[sys.argv.index('--')+1
 first, last, width, step = (int(v) for v in (sys.argv[sys.argv.index('--')+5:]+['1'])[:4])
 BEATS = 8
 W, H = 7, 7*662/306
+# How much of its first wildness the scene keeps. All of it was more than five flashes a second, and three are the limit.
+WILD = .4
 
 # The phone. It stands on its lower edge, and the glass is the plane y = 0.
 def phone():
@@ -84,7 +86,7 @@ def phone():
         x, _, z = o.data.vertices[loop.vertex_index].co
         layer.data[loop.index].uv = (x/W+.5, z/H+.5)
     tree = screen.node_tree
-    for name, keys in (('swap', ((5.5, 0.), (5.7, 1.))), ('shine', ((6, .5), (7, 0.))), ('power', ((0, 1.), *((b+d, p) for b in (1.95, 3.2, 4.1) for d, p in ((0, 1.), (.08, 2.2), (.6, 1.)))))):
+    for name, keys in (('swap', ((5.5, 0.), (5.7, 1.))), ('shine', ((6, .5), (7, 0.))), ('power', ((0, 1.), *((b+d, p) for b in (1.95, 3.2, 4.1) for d, p in ((0, 1.), (.08, 1+1.2*WILD), (.6, 1.)))))):
         s = tree.nodes[name].outputs[0]
         for beat, value in keys:
             s.default_value = value
@@ -202,7 +204,7 @@ def dance(t):
     for blow in (3.2, 4.1, 5):
         if t > blow:
             wave += np.exp(-((away-34*(t-blow))/4)**2)*1.8
-    bars = 1+calm*1.3*town.dice[:, beat % 16]**2*min(1, part*12)*exp(-2.6*part)
+    bars = 1+calm*1.3*WILD*town.dice[:, beat % 16]**2*min(1, part*12)*exp(-2.6*part)
     town.move(bars, wave*calm)
 
 
@@ -210,10 +212,10 @@ def shot(t):
     """The camera. Each blow shakes it, and it goes into the glass with full speed."""
     eye = curve([(0, (9, -31, 1.8)), (1, (7.5, -27, 1.6)), (2.4, (3, -26, 2.2)), (3.6, (-5, -26.5, 3)), (4.7, (5, -27, 2.4)), (5.4, (2, -30, 5)), (6.3, (.5, -27, mid+1.5))], t)
     aim = curve([(0, (-2, 0, 15)), (1, (0, 0, 8)), (2.4, (-1, 0, 7.6)), (3.6, (0, 0, 8.4)), (4.7, (0, 0, 7.6)), (5.5, (0, 0, mid+6)), (6.3, (0, 0, mid+3))], t)
-    roll = float(curve([(0, (9,)), (1, (-7,)), (2, (6,)), (3.2, (-8,)), (4.1, (8,)), (5, (-9,)), (5.9, (12,)), (7, (0,))], t)[0])
+    roll = float(curve([(0, (9,)), (1, (-7,)), (2, (6,)), (3.2, (-8,)), (4.1, (8,)), (5, (-9,)), (5.9, (12,)), (7, (0,))], t)[0])*WILD
     calm = max(0, min(1, (6.9-t)/.9))
     shake = sum(h*exp(-4.5*(t-b))*(t > b) for b, h in ((1, 1.1), (2, .3), (3.2, .4), (4.1, .4), (5, .5)))
-    sway = np.array([sin(31*t)+.6*sin(47*t+1), .5*sin(37*t+2), sin(41*t+.5)+.5*sin(59*t)])*shake*.55*calm
+    sway = np.array([sin(31*t)+.6*sin(47*t+1), .5*sin(37*t+2), sin(41*t+.5)+.5*sin(59*t)])*shake*.55*WILD*calm
     idle = np.array([.25*sin(2.1*t), 0, .2*sin(2.9*t+1)])*calm
     if t > 6.3:
         u = ((t-6.3)/1.7)**2.4
@@ -248,7 +250,7 @@ bake(eye, BEATS, shot)
 # A punch closer on each beat.
 for i in range(BEATS*BEAT+1):
     t = i/BEAT
-    eye.data.lens = LONG*(1+.13*exp(-5*(t % 1))*(1 <= t < 6))
+    eye.data.lens = LONG*(1+.13*WILD*exp(-5*(t % 1))*(1 <= t < 6))
     eye.data.keyframe_insert('lens', frame=1+i)
 eye.data.dof.use_dof, eye.data.dof.focus_object, eye.data.dof.aperture_fstop = True, pivot, .09
 pictures(out, first, last, width, step, dance)
