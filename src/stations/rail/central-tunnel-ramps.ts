@@ -1,5 +1,4 @@
 import type {Point} from '../../render/mesh.js'
-import type {Cut} from './ground-cuts.js'
 import {squares,Faces,type Corner} from './central-tunnel-shell.js'
 import {SIZES,laneAt} from './central-tunnel-finish.js'
 import {LOW,EAST,WEST,along,inCity,kerb,rampSteps,ramps,shafts,walls,yardPose,type Spot} from './central-tunnel-plan.js'
@@ -20,7 +19,7 @@ export const squareAt=(u:number,v:number)=>u>=square.from&&u<=square.to&&v<=squa
 
 export interface Outside {lane:Faces,stone:Faces}
 /** Both ramps under the open sky: their floors, walls and railings, and the ends of the tunnel over the mouths. */
-export function* tunnelRamps(m:StationBatch,out:Outside):Work<{cuts:Cut[],steps:Walk}>{
+export function* tunnelRamps(m:StationBatch,out:Outside):Work<Walk>{
   for(const ramp of ramps){
     for(const [i,piece] of (yield* squares(ramp.outline,4)).entries()){
       if(i%60===0)yield
@@ -76,9 +75,5 @@ export function* tunnelRamps(m:StationBatch,out:Outside):Work<{cuts:Cut[],steps:
     for(let v=foot;v<=head;v+=.125)m.axis(yardPose,side,high+.66,-v,.014,.92,.014,bar)
   }
   m.axis(yardPose,u,(low+high)/2-.05,-head-.05,width+.2,high-low-.1,.1,stone)
-  const cuts=ramps.map(({outline}):Cut=>{
-    const u=outline.map(p=>p[0]),v=outline.map(p=>p[1])
-    return {p:yardPose,s:[-Math.max(...v)-.35,-Math.min(...v)+.35],r:[Math.min(...u),Math.max(...u)]}
-  })
-  return {steps,cuts:[...cuts,{p:yardPose,s:[-head,-foot],r:[u-width/2-.1,u+width/2+.1]}]}
+  return steps
 }
