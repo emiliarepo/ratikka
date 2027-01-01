@@ -7,6 +7,7 @@ import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple,unevenness} from './nodes.js'
+import {lampSum} from './lamp-sum.js'
 import {lightOf} from './lit.js'
 import {BLOCKS,LONG,NEAR_SHOP,SHADES,away as gapTo,behind,fades,frontOf,gleam,nearby,past,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
 import {FACE,SURE,framed,shaded,type ShopAir,type ShopList} from './shop-air.js'
@@ -515,12 +516,19 @@ export class Lamplight implements ShopList {
         const finish=builder.material&&'metalness' in builder.material?
           {metal:smoothstep(.15,.72,metalness).toVar(),rough:roughness.toVar(),shine:shine.toVar()}:null
         if(finish)roughness.assign(max(roughness,finish.metal.mul(.43)))
+        // From here to the last lamp the two sums hold bare light, and the surface takes it all at once.
+        const whole=initialLevel.compact?undefined:lampSum(lightingModel),second=whole?.own?vec3(0).toVar():undefined,gold=vec3(0).toVar()
+        if(whole){
+          sum.assign(vec3(0))
+          if(finish)shine.assign(vec3(0))
+        }
+        const scatters=initialLevel.passes>1&&!seesThrough?(loose?float(LOOSE):scattered(diffuseColor.rgb)).toVar():float(0)
         const lamp=(place:V4,read:()=>V4)=>{
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=float(1).sub(d.div(reach.mul(reach))).toVar()
           If(left.greaterThan(0),()=>{
-            const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
+            const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz
             // A lamp behind a surface adds nothing to it, unless light passes through.
-            const met=dot(normalView,lightDirection).toVar(),level=initialLevel.passes>1&&!seesThrough?(loose?lumps(dot(normalWorldGeometry,l)):dot(normalWorldGeometry,l)).toVar():null,car=ofCar(reach)
+            const met=(whole?dot(normalWorld,l):dot(normalView,lightDirection)).toVar(),level=initialLevel.passes>1&&!seesThrough?(loose?lumps(dot(normalWorldGeometry,l)):dot(normalWorldGeometry,l)).toVar():null,car=ofCar(reach)
             // The small slopes of snow that lean away from a car are lit by those beside them.
             If(bool(seesThrough).or(met.greaterThan(lightingModel?.lampEdge??0)).or(level?level.greaterThan(0).and(car):bool(false)),()=>{
               const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar(),beam=float(0).toVar()
@@ -555,12 +563,36 @@ export class Lamplight implements ShopList {
                 }
               })
               const strength=left.mul(left).mul(shape).div(d.add(near)).mul(POWER).toVar(),add=()=>{
+                if(whole){
+                  const {body,own,gloss:gleam}=whole.take(l,met,()=>light.rgb.mul(strength)),given=body.mul(strength).toVar()
+                  if(level)If(car,()=>{
+                    const lit=max(level,0)
+                    given.assign(mix(given,left.mul(left).mul(beam).mul(taken(lit)).mul(lit).div(d.add(near)).mul(scatters.mul(HELD-1).add(1)).mul(POWER),scatters))
+                  })
+                  // What `underLamp` does to the light of an old yellow lamp.
+                  const yellow=smoothstep(FEW[0],FEW[1],light.b.div(max(light.r,.00001))).toVar(),all=light.r.add(light.g).add(light.b).max(.00001)
+                  If(yellow.greaterThan(0),()=>{
+                    const answer=(colour:V3,part:F)=>dot(colour,light.rgb).mul(part)
+                    const back=answer(whole.colour,given).add(whole.own&&own?answer(whole.own,own.mul(strength)):0).div(all).mul(yellow)
+                    gold.addAssign(light.rgb.mul(back))
+                  })
+                  sum.addAssign(light.rgb.mul(given.mul(yellow.oneMinus())))
+                  if(second&&own)second.addAssign(light.rgb.mul(own.mul(strength).mul(yellow.oneMinus())))
+                  if(!gleam||!finish)return
+                  const glint=gleam.mul(light.rgb).mul(gloss?strength.mul(gloss):strength).toVar()
+                  If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
+                    glint.mulAssign(select(car,GLINT,1))
+                    glint.divAssign(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))
+                  })
+                  shine.addAssign(glint)
+                  return
+                }
                 const oldShine=shine.toVar(),oldSum=initialLevel.compact?null:sum.toVar()
                 lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(strength).toVar()})
                 if(oldSum&&level)If(car,()=>{
-                  const over=(loose?float(LOOSE):scattered(diffuseColor.rgb)).toVar()
-                  const whole=diffuseColor.rgb.mul(light.rgb).mul(left.mul(left).mul(beam).mul(taken(max(level,0))).mul(max(level,0)).div(d.add(near)).mul(over.mul(HELD-1).add(1)).mul(POWER/Math.PI))
-                  sum.assign(oldSum.add(mix(sum.sub(oldSum),whole,over)))
+                  const over=scatters
+                  const snow=diffuseColor.rgb.mul(light.rgb).mul(left.mul(left).mul(beam).mul(taken(max(level,0))).mul(max(level,0)).div(d.add(near)).mul(over.mul(HELD-1).add(1)).mul(POWER/Math.PI))
+                  sum.assign(oldSum.add(mix(sum.sub(oldSum),snow,over)))
                 })
                 if(oldSum)sum.assign(oldSum.add(underLamp(sum.sub(oldSum).toVar(),light.rgb)))
                 if(gloss)shine.assign(mix(oldShine,shine,gloss))
@@ -576,7 +608,7 @@ export class Lamplight implements ShopList {
             })
           })
         }
-        const body=()=>finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
+        const body=()=>whole?vec3(Math.PI):finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
         this.each(first,MOST,(place,read,size)=>{
           if(initialLevel.passes<3)return lamp(place,read)
           const from=place.xyz.sub(p).toVar(),reach=floor(place.w).div(16).toVar()
@@ -594,11 +626,11 @@ export class Lamplight implements ShopList {
                 If(left.x.greaterThan(0).and(wanted).and(bool(seesThrough).or(facesWindow(delta,facing,way,pane.x))),()=>{
                   // The light of the glass as a whole, and that of the lamps behind it, which ends a few metres from a shop.
                   const face=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(FACE).mul(left.x).mul(own),bulbs=(n:V3)=>thrown(delta,n,way,pane.x,pane.y,parts).mul(left.y)
-                  const both=(of:(n:V3)=>F)=>seesThrough?max(of(facing),of(facing.negate())):of(facing),whole=both(face).toVar(),cast=float(0).toVar()
+                  const both=(of:(n:V3)=>F)=>seesThrough?max(of(facing),of(facing.negate())):of(facing),glass=both(face).toVar(),cast=float(0).toVar()
                   If(left.y.greaterThan(0),()=>{cast.assign(both(bulbs))})
                   const glossy=shows?pane.x.greaterThan(1).and(shows.greaterThan(0)).toVar():bool(false)
                   // What stands before the window takes longest, so first see whether enough of its light comes this far.
-                  If(glossy.or(whole.add(cast).mul(pane.z).mul(max(light.r,max(light.g,light.b))).greaterThan(FAINT)),()=>{
+                  If(glossy.or(glass.add(cast).mul(pane.z).mul(max(light.r,max(light.g,light.b))).greaterThan(FAINT)),()=>{
                     const shades=floor(pane.w.div(16)).toVar(),first=int(floor(shades.div(32))).add(UPRIGHT*WIDE).toVar(),free=float(1).toVar()
                     Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
                       const one=this.at(first.add(i)).toVar()
@@ -613,7 +645,7 @@ export class Lamplight implements ShopList {
                     const around=mix(1,free,select(shop,.35,.85)).toVar()
                     // An awning and the edge above the glass keep the light off the houses opposite.
                     // The frame around the glass shades what lies right beside it.
-                    sum.addAssign(body().mul(light.rgb).mul(pane.z.mul(open).mul(whole.mul(around).add(cast.mul(free))).mul(shaded(delta,gap)).div(Math.PI)))
+                    sum.addAssign(body().mul(light.rgb).mul(pane.z.mul(open).mul(glass.mul(around).add(cast.mul(free))).mul(shaded(delta,gap)).div(Math.PI)))
                     // A lit front is wide enough to show in dry setts and slabs, stone by stone. In rain the film has its own mirror.
                     if(shows)If(glossy,()=>{
                       const view=turned(normalize3(cameraPosition.sub(p)),front).toVar()
@@ -630,10 +662,15 @@ export class Lamplight implements ShopList {
           const far=air.at(p,normalWorld)
           sum.addAssign(body().mul(seesThrough?max(far,air.at(p,normalWorld.negate())):far).mul(share.div(Math.PI)))
         })
+        if(whole){
+          sum.assign(before.add(whole.colour.mul(sum)).add(gold))
+          if(second&&whole.own)sum.addAssign(whole.own.mul(second))
+        }
         if(finish){
           roughness.assign(finish.rough)
           // Limit the combined glint to a quarter of linear white, preserving its hue.
-          const glint=shine.sub(finish.shine).toVar()
+          const glint=(whole?shine:shine.sub(finish.shine)).toVar()
+          if(whole)shine.addAssign(finish.shine)
           const peak=max(glint.r,max(glint.g,glint.b))
           shine.assign(mix(shine,finish.shine.add(glint.div(peak.mul(4).add(1))),finish.metal))
         }
