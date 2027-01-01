@@ -11,15 +11,16 @@ import sys
 from time import monotonic
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-sys.path[:0] = [str(HERE), str(HERE.parent/'trailer'), str(ROOT)]
-import cycles  # noqa: E402
-import match_cut  # noqa: E402
-import ten  # noqa: E402
+# The checks and the recorder come from the build, where they are compiled. Only the shot list is from here.
+BUILD = Path(sys.argv[3]).resolve().parent
+sys.path[:0] = [str(HERE), str(BUILD/'media/film/trailer'), str(BUILD)]
 import shoot  # noqa: E402
 from qa.immersion import TAKE, open_game  # noqa: E402
 from qa.regional_selector import chromium, pinned_city  # noqa: E402
 from qa.ride import START, film  # noqa: E402
+import cycles  # noqa: E402
+import match_cut  # noqa: E402
+import ten  # noqa: E402
 
 HZ = 30
 # A ride of qa/ride.py knows neither the type of the tram nor another seat.
