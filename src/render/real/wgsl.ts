@@ -22,7 +22,7 @@ struct Now {
   gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it, w: how far the game opens it
   ground:vec4f,      // where the picture of the ground begins, metres of one of its squares, w: 1 if there is one
   rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are, z: how far a closed sky covers the blue, w: how pale it is around the sun
-  deep:vec4f,        // x: 1 for an eye so far below the street that no sky shows there
+  deep:vec4f,        // x: 1 for an eye so far below the street that no sky shows there, y: the height where its rays end
 }
 @group(0) @binding(0) var<uniform> now:Now;
 const PI=3.14159265;
@@ -316,7 +316,7 @@ fn follow(start:vec3f,first:vec3f,mirrored:bool,pane:f32)->vec3f{
   var p=start;var way=first;var left=vec3f(1);var sum=vec3f(0);
   for(var i=0;i<i32(now.bounces);i++){
     let hit=strike(p,way,1500.,false);
-    if(hit.at<0){sum+=left*beyond(p,way,mirrored&&i==0);break;}
+    if(hit.at<0||p.y+way.y*hit.far>now.deep.y){sum+=left*beyond(p,way,mirrored&&i==0);break;}
     let there=placeAt(hit.at,way,p+way*hit.far);p+=way*hit.far+there.n*.004;
     // Scattered light has already asked the windows themselves.
     if(mirrored&&i==0){sum+=held(paneAt(p),pane);}

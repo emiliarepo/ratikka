@@ -148,6 +148,20 @@ test('what is far, small, hidden or bent by the card stays out, and the nearest 
   assert.ok(Math.hypot(first.pieces[0].places[12]-eye.x,first.pieces[0].places[14]-eye.z)<30)
 })
 
+test('an eye far below the street follows nothing of the town above, or the sun there would shine into its station',()=>{
+  const scene=town(),eye=new Vector3(0,-13,0),hall=new Mesh(new BoxGeometry(60,5,200),stone),shaft=new Mesh(new BoxGeometry(4,16,4),stone)
+  hall.position.y=-12
+  shaft.position.y=-6
+  scene.add(hall,shaft)
+  scene.updateMatrixWorld(true)
+  const pieces=(lid?:number)=>allAround(scene,[{key:'0',x:-96,z:-96,h:new Int16Array(193*193)}],eye,lid)
+  const all=pieces(),deep=pieces(-1),count=(lumps:typeof all)=>lumps.reduce((n,l)=>n+('pieces' in l?l.pieces.length:0),0)
+  assert.ok(all.some(l=>'ground' in l)&&count(all)>30)
+  // The stairs begin in the hall and lead through the street.
+  assert.ok(deep.every(l=>'pieces' in l))
+  assert.equal(count(deep),2)
+})
+
 test('an empty place has a tree that no ray can hit',()=>{
   const {rows,count}=joinTrees([])
   assert.equal(count,0)
