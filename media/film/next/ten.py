@@ -592,8 +592,9 @@ SHORT = [
     # The shade of the houses on the south side takes the lowest quarter of that picture. Once the eye looks higher, and once it walks in the sun.
     reel('square-walk-2', 'Senate Square on foot, looking higher', dict(placed('7-1', 7395, 6, 13.5, (392, 95.5, 1.7), (399, 45, 15), 58), path=[(t, (401-1.3*t, 95.5, 1.7), (408-1.3*t, 45, 19.5), 55) for t in (0, 14)]), 1, 20, hz=15),
     reel('square-sun', 'Senate Square on foot, in the sun', dict(placed('7-1', 7385, 6, 13.5, (392, 78, 1.7), (399, 45, 15), 58), path=[(t, (400-1.3*t, 78, 1.7), (409-1.3*t, 32, 13), 58) for t in (0, 14)]), 1, 20, hz=15),
-    # One picture of the storm from the cab, before the whole film is made.
+    # One picture of each storm from the cab, before the whole films are made.
     moment('3g-look', 'Rainbow from the bridge, the cloud', RIDES['storm-bow'], 6.4),
+    moment('3b-look', 'The wall of rain from the cab, the cloud', RIDES['storm-wall'], 4),
     # Near the middle door, with the lane of the cars outside the picture.
     moment('doors-near', 'The doors open and people get off and on', dict(RIDES['stop-dusk'], path=[(t, (290.4, 4.2, 1.65), (280, .6, 1.6), 38) for t in (0, 27)]), 13.5),
     *[cycled(f'bike-{h}', f'Handlebar: Kaivopuisto at {h}', [780, 2, 1682.6, 1.079], None, h) for h in (13, 15, 17)],
