@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,clothRoll,darkHair,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,clothRoll,darkHair,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade,workwear} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -112,6 +112,23 @@ test('sunlit workwear keeps the folds, reflective stripe and yellow dye distinct
   assert.ok(receive(4,yellow)>receive(4,stripe))
   assert.ok(receive(4,yellow)>receive(2,yellow)&&receive(4,yellow)<2*yellow)
   assert.ok(Math.abs(receive(4,yellow,.7)/receive(4,yellow)-.7)<1e-6)
+})
+
+test('a yellow shoulder stays below the bloom knee after adding sky, sun and sheen',()=>{
+  const receive=(green:number,blue=.18,worn=1,exposure=1)=>valueOf(workwear(
+    vec3(.96*green,green,.14*green),vec3(.83,.85,blue),float(worn),float(exposure)))
+  for(const exposure of [.65,1,1.3]){
+    let before=0
+    for(const level of [.18,.52,1,2,4,8]){
+      const [r,g,b]=receive(level,.18,1,exposure)
+      assert.ok(g>before&&g*exposure<1.58)
+      assert.ok(Math.abs(r/g-.96)<1e-5&&Math.abs(b/g-.14)<1e-5)
+      before=g
+    }
+  }
+  assert.equal(receive(.25)[1],.25)
+  assert.equal(receive(3,.8)[1],3)
+  assert.equal(receive(3,.18,0)[1],3)
 })
 
 test('sun from the side leaves the white of an eye in the shade of its lid',()=>{
