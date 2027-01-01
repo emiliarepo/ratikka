@@ -212,7 +212,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     const cup=sitting&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
       !person.reads&&!person.drowsy&&!person.hands&&!person.aid&&!person.grip&&!person.driving&&!person.towel&&
       (seed(id+533)>>>11)%9===0
-    const key=person.windowSide===undefined?appearance:(cup?'coffee ':'carriage ')+appearance
+    const key=!sitting||person.windowSide===undefined?appearance:(cup?'coffee ':'carriage ')+appearance
     let body=bodies.get(id)
     // The lead goes to where the dog is now.
     if(person.dog)walk(person,person.dog,time,away,unseen)
@@ -316,7 +316,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
   function poseFor(person:StreetPerson,body:Body,time:number,distance:number,advance:boolean){
     const {pose,y,id}=person,{look}=body
     let {footing}=person
-    if(pose!=='sit'&&pose!=='cycle'&&footing?.phase===undefined){
+    if(!person.settle&&pose!=='sit'&&pose!=='cycle'&&footing?.phase===undefined){
       const {passage}=person
       if(passage)body.gait=passage.gait??=body.gait
       const {gait}=body

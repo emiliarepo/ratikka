@@ -2709,3 +2709,17 @@ test('thick winter coats have knitted gloves right to the fingertips',()=>{
     assert.equal(lookOf(id,'winter',{proportions:true,driving:true}).gloves,undefined)
   }
 })
+
+test('both shoes stay planted while a boarding rider lowers onto a seat and rises',()=>{
+  const id=510001,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const bones=new Float32Array(poseSize)
+  for(const windowSide of [-1,1]){
+    const feet=(settle:number)=>{
+      const offset=new Vector3(.14*windowSide,.02,.44).multiplyScalar(settle)
+      return strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',aboard:true,windowSide,seat:.48,settle},
+        look,3,0,bones,0,undefined,undefined,form.fit).foot.map(f=>new Vector3().setFromMatrixPosition(f).add(offset))
+    }
+    const start=feet(0)
+    for(let i=1;i<=120;i++)for(const [j,p] of feet(1-Math.abs(1-i/60)).entries())assert.ok(p.distanceTo(start[j])<.001)
+  }
+})

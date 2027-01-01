@@ -2,9 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {Color,Mesh,type Group} from 'three'
+import {mockCanvas} from './station-canvas.mjs'
 import {createRata} from '../web/stations/rail/index.js'
+import {createPasilansilta} from '../web/town/bridges/pasila/index.js'
 import {roofWidth} from '../web/stations/rail/pasila.js'
-import {fitEdges,plainSides} from '../web/stations/rail/platform-edge.js'
+import {fitEdges,plainSides} from '../web/town/track/platform.js'
 import {trains} from '../web/vehicles/train-type.js'
 import type {Point} from '../web/render/mesh.js'
 
@@ -14,6 +17,29 @@ test('a warning line needs a parallel track strictly inside the platform margin'
   assert.deepEqual(plainSides(deck,lines),[0,1,2,3])
   assert.deepEqual(plainSides(deck,lines,3.4),[1,2,3])
   assert.deepEqual(plainSides(deck,[...lines,[[200,0,9],[-100,0,9]]]),[0,1,3])
+})
+
+function warningLine(group:Group,mark:(x:number,z:number)=>void){
+  const ink=new Color()
+  group.traverse(o=>{
+    if(!(o instanceof Mesh))return
+    const p=o.geometry.getAttribute('position'),colour=o.geometry.getAttribute('color')
+    if(!colour)return
+    for(let i=0;i<colour.count;i++)if(ink.fromBufferAttribute(colour,i).getHex()===0xe2c069)mark(p.getX(i),p.getZ(i))
+  })
+}
+
+test('the yellow line follows both tracks and leaves the stair opening clear',()=>{
+  mockCanvas()
+  const points=[[0,1,0],[100,1,0],[100,1,4],[80,1,4],[80,1,6],[100,1,6],[100,1,10],[0,1,10],[0,1,0]]
+  const lines=[-1.8,11.8].map(z=>({points:[[-20,0,z],[120,0,z]]}))
+  const rail=createRata({rata:{lines,points:[],portals:[],spans:[],footbridge:[[1000,1,0],[1000,1,20]],
+    islands:[{ids:['deck'],points}]}},true)
+  assert(rail)
+  rail.update({},{x:45,y:1,z:5})
+  const edges=new Set<number>()
+  warningLine(rail.group,(_,z)=>edges.add(Math.round(z)))
+  assert.deepEqual(edges,new Set([0,10]))
 })
 
 test('the side of a platform moves to its track, and the end stays',()=>{
@@ -53,6 +79,21 @@ test('the eaves clear a train even where the tracks draw closer to the posts',()
 
 // City checks unpack the city in web/city.
 const file=`${process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname}/paths.rc`
+test('the warning lines run along both sides where Pasilansilta meets the railway',{skip:!existsSync(file)&&'No local city'},()=>{
+  mockCanvas()
+  const bridge=createPasilansilta(JSON.parse(gunzipSync(readFileSync(file)).toString()))
+  assert(bridge)
+  // The cut 98 m north of the bridge crosses the two outer islands through their middles.
+  const sides=new Set<number>()
+  warningLine(bridge.group,(u,v)=>{
+    if(Math.abs(v+98)>.15)return
+    const edge=[-16.91,-8.35,58.83,66.53].find(x=>Math.abs(u-x)<.15)
+    assert.ok(edge,'paint across the platform at '+u)
+    sides.add(edge)
+  })
+  assert.equal(sides.size,4)
+})
+
 test('every train at Pasila stops at the same distance from its platform',{skip:!existsSync(file)&&'No local city'},t=>{
   const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})

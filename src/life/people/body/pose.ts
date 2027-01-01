@@ -149,6 +149,7 @@ export const pramFrame=({hold,climb=0}:StreetPerson,out:Matrix4)=>transform(null
 export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number,footing=actor.footing,air=mild,fit?:Fit):Stance{
   const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,officer,checking,robe,hands,talks=0,reach=1,look:gaze,bow=0,lean:aside=0,rise:up=0,aid,seat=aid==='chair'?.49:.45}=actor
   const a=seed(id+117),b=seed(id+533),beat=a%71,own=(b>>>9)%16/15,other=(a>>>9)%16/15
+  const lowering=actor.settle??0
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit,laden=actor.routine==='shopping'
   const h=cycling?1:look.height,old=Math.max(0,look.age-66)/24
@@ -183,7 +184,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // About half the habitual readers keep their phone away while waiting.
   // Choose the hand before the close-up rig takes over at five metres.
   const atStop=look.legs!==undefined&&actor.watch&&!sitting&&!cycling&&!actor.aboard&&!officer
-  const checksPhone=!sitting&&b%3===1&&!actor.mate&&(!atStop||!!((a>>>16)&1))
+  const checksPhone=actor.settle===undefined&&!sitting&&b%3===1&&!actor.mate&&(!atStop||!!((a>>>16)&1))
   const readingSide=atStop?-bias:1,phoneLift=atStop?.15*(other-.5):0
   const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||checksPhone))
   // One in a dozen of those who are alone is on the phone.
@@ -257,6 +258,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const ankle=stands?Math.min(stands[0].y,stands[1].y):ANKLE
     hipY=lerp(hipY,ankle+leg-.003,watching)
   }
+  if(lowering)hipY=lerp(hipY,seat/h+.108,lowering)
   const hipZ=cycling?.17:.16*brace
   transform(scaleOnly,shift,hipY,hipZ,0,twist,tilt,1,1,1,pelvis)
   // One push on the rims for each metre or so, and the hands come back in the air.
@@ -270,7 +272,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     (footing?.bow??0)
   // The driver leans towards the left wing of the desk. Keep the
   // gaze on the track while the left shoulder comes forward.
-  const pitch=actor.driving?-.27:actor.sky?lerp(Math.min(0,forwardLean),.056+.012*own,watching):forwardLean
+  const pitch=lowering?lerp(forwardLean,.04,lowering)-.34*Math.sin(Math.PI*lowering):actor.driving?-.27:actor.sky?lerp(Math.min(0,forwardLean),.056+.012*own,watching):forwardLean
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.
@@ -389,6 +391,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const spread=sitting?look.form>.5||look.top==='dress'?.004:.03+.012*(a%4):0
     let footX=stands?.[i].x??s*(.092+spread+(.003+.006*(b%6))*idle)
     let footY=(stands??feet)?.[i].y??ANKLE+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
+    if(lowering){
+      footZ-=.44*lowering/h
+      footX-=side*.14*lowering/h
+      footY-=.02*lowering/h
+    }
     let pivot=atStop&&rest&&!aid?idle*(.32*(other-.5)-s*(s===bias?.23*own:.025)):0
     if(backStep){
       // The rear shoe moves first. The other carries the weight until
@@ -523,7 +530,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         palm=1.28;curl=.42
       }
       elbowOut=.16+.09*clearance;elbowBack-=.28*clearance
-    }else if(sitting&&fit){
+    }else if((sitting||lowering)&&fit){
+      if(lowering)share=ease(lowering*1.6)
       // In the seat the thigh can slope down or up with the height of the
       // passenger. Rest the centre of the palm above that particular leg.
       bar.set(0,-.265-.028*Number(s===bias)-.048*ease((broad-.5)/.98),-fit.lap-.014-.007*ease((footY-ANKLE)/.05)).applyMatrix4(thigh[i])
