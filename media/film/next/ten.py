@@ -589,6 +589,11 @@ SHORT = [
     reel('limes', 'The avenue in gold, the leaves fly after the tram', glide('4-1', 780, 8, 13, 'clear', 'autumn', 12, [(t, (829, 3, 1.5), (797, .8, 3.2), 52) for t in (0, 12)], wet=.3), 2, 12, hz=15),
     # The same while the eye walks along the kerb.
     reel('square-walk', 'Senate Square on foot, the tram comes round the corner', dict(placed('7-1', 7395, 6, 13.5, (392, 95.5, 1.7), (399, 45, 15), 58), path=[(t, (401-1.3*t, 95.5, 1.7), (408-1.3*t, 45, 15), 58) for t in (0, 14)]), 1, 20, hz=15),
+    # The shade of the houses on the south side takes the lowest quarter of that picture. Once the eye looks higher, and once it walks in the sun.
+    reel('square-walk-2', 'Senate Square on foot, looking higher', dict(placed('7-1', 7395, 6, 13.5, (392, 95.5, 1.7), (399, 45, 15), 58), path=[(t, (401-1.3*t, 95.5, 1.7), (408-1.3*t, 45, 19.5), 55) for t in (0, 14)]), 1, 20, hz=15),
+    reel('square-sun', 'Senate Square on foot, in the sun', dict(placed('7-1', 7385, 6, 13.5, (392, 78, 1.7), (399, 45, 15), 58), path=[(t, (400-1.3*t, 78, 1.7), (409-1.3*t, 32, 13), 58) for t in (0, 14)]), 1, 20, hz=15),
+    # One picture of the storm from the cab, before the whole film is made.
+    moment('3g-look', 'Rainbow from the bridge, the cloud', RIDES['storm-bow'], 6.4),
     # Near the middle door, with the lane of the cars outside the picture.
     moment('doors-near', 'The doors open and people get off and on', dict(RIDES['stop-dusk'], path=[(t, (290.4, 4.2, 1.65), (280, .6, 1.6), 38) for t in (0, 27)]), 13.5),
     *[cycled(f'bike-{h}', f'Handlebar: Kaivopuisto at {h}', [780, 2, 1682.6, 1.079], None, h) for h in (13, 15, 17)],
@@ -616,7 +621,7 @@ FINAL = [
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
     # The short cut.
-    final('2d-bike', 1, 4, air=ROWS), final('bike-15', 1, 4), final('3g', 5.5, 11), final('limes', 1.5, 4), final('square-walk', 5.9, 6), final('kruunu-14', 2.05, 4), final('kaivo-left-2', 2.7, 4), final('7a-hush', 8.5, 4), final('doors-near', 12, 9),
+    final('2d-bike', 1, 4, air=ROWS), final('bike-15', 1, 4), final('3g', 5.5, 6), final('limes', 1.5, 4), final('square-walk', 5.9, 6), final('square-walk-2', 5.9, 6), final('kruunu-14', 2.05, 4), final('kaivo-left-2', 2.7, 4), final('7a-hush', 8.5, 4), final('doors-near', 12, 9),
 ]
 SHOTS = COUNT+PARTS+FILMS+SHORT+FINAL
 CITY = None
