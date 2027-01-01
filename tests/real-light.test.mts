@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Vector3} from 'three'
 import {vec3} from 'three/tsl'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {meanWith} from '../web/render/optics/cells.js'
 import {GROUND,growLump} from '../web/render/optics/lumps.js'
 import {pieceOf} from '../web/render/optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
@@ -185,4 +186,21 @@ test('what only its shader paints does not count as white',()=>{
 test('a pane of a building tells the rays that it is a mirror',()=>{
   const pane=cityGlass(new MeshLambertMaterial()) as MeshLambertMaterial&{glazed?:unknown}
   assert.ok(pane.glazed)
+})
+
+test('light that never changes stays as bright as it is, however long one looks',()=>{
+  class Sum {
+    constructor(readonly v:number){}
+    mul(o:Sum){return new Sum(this.v*o.v)}
+    add(o:Sum){return new Sum(this.v+o.v)}
+    div(o:Sum){return new Sum(this.v/o.v)}
+  }
+  const mean=meanWith as unknown as (mean:Sum,had:Sum,sum:Sum,came:Sum)=>Sum
+  let light=new Sum(1),rays=1
+  for(let i=0;i<4000;i++){
+    const came=i%3?1:4
+    light=mean(light,new Sum(rays),new Sum(came),new Sum(came))
+    rays=Math.min(rays+came,1024)
+  }
+  assert.ok(Math.abs(light.v-1)<1e-9)
 })
