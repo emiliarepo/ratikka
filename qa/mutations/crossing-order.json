@@ -250,8 +250,8 @@
   {
     "name": "a driver holds a turn after stopping for a rider who needs it",
     "file": "life/traffic/flow/index.js",
-    "from": "if (this.held[i] === t && !this.cars.v[i] && this.cars.link[i] === this.source[t])",
-    "to": "if (false)",
+    "from": "if (this.held[i] === t)\n                                this.handBack(i);",
+    "to": "",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a stopped driver returns a turn"
   },
@@ -414,5 +414,21 @@
     "to": "t.run",
     "check": "tests/one-network.test.mjs",
     "fails": "drivers know how long a tram that is early for its next stop takes"
+  },
+  {
+    "name": "a driver past the stop line keeps the turn a rider in front waits for",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (first.waitingFor === this.id[i])",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "hands the junction back to a rider right in front"
+  },
+  {
+    "name": "a queue counts the room past the next tracks",
+    "file": "life/traffic/flow/index.js",
+    "from": "next.from < need - 3.5 + spare",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "counts only the room before the next track"
   }
 ]

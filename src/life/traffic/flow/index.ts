@@ -884,6 +884,14 @@ export class Flow{
   private release(i:number){
     if(this.held[i]>=0){this.users[this.held[i]]--;this.held[i]=-1}
   }
+  // Gives up a turn that a driver who stands has not entered yet.
+  private handBack(i:number){
+    const t=this.held[i]
+    if(t<0||this.cars.v[i]||this.cars.link[i]!==this.source[t])return
+    this.release(i)
+    if(this.plans.get(i)?.start===t)this.drop(i)
+    this.until[t]=0
+  }
   private giveBackTurns(i:number){
     const plan=this.plans.get(i)
     if(!plan)return
@@ -2023,11 +2031,7 @@ export class Flow{
             if(o.waitingFor!==undefined&&this.closesExit(i,t,o)){
               // The driver can still stop before the line. An occupied
               // turn or a track under the vehicle stays protected.
-              if(this.held[i]===t&&!this.cars.v[i]&&this.cars.link[i]===this.source[t]){
-                this.release(i)
-                if(this.plans.get(i)?.start===t)this.drop(i)
-                this.until[t]=0
-              }
+              if(this.held[i]===t)this.handBack(i)
               if(!this.owns(i,t))this.barred[i]=3
             }
           }
@@ -2064,6 +2068,9 @@ export class Flow{
     if(strict){
       const rider=this.riderInQueue(i,b,0,need)
       if(rider)return rider
+      // Those still turning in may have to stop before the next tracks on that lane, and we behind them.
+      const next=need===alone?undefined:this.under(i,b).find(z=>z.from>beyond)
+      if(next&&next.from<need-3.5+spare)return true
     }
     for(;j>=0&&(strict||need<60);j=c.ahead[j]){
       if(strict||c.v[j]<3)return c.s[j]-c.half[j]<need
@@ -2477,7 +2484,11 @@ export class Flow{
       // Trams are known no further out than this, so one can come upon a car that never saw it.
       if(first.tram&&this.room<1.5&&Math.hypot(this.spot[0]-this.focus.x,this.spot[2]-this.focus.z)>this.reach.street+15){this.remove(i);continue}
       if(first.cycle&&first.id===playerId&&c.v[i]<walkingPace&&this.room<=standing+walkingPace*reaction)this.followingPlayer=true
-      if(first.cycle&&first.id!==undefined&&c.v[i]<.05&&this.room<=standing+.1)this.waitingForCycle.set(this.id[i],first.id)
+      if(first.cycle&&first.id!==undefined&&c.v[i]<.05&&this.room<=standing+.1){
+        this.waitingForCycle.set(this.id[i],first.id)
+        // Past the stop line nobody asks about the turn again. A rider right in front who waits for it goes first.
+        if(first.waitingFor===this.id[i])this.handBack(i)
+      }
       c.brake[i]=Math.max(c.brake[i],term(c.v[i],this.room,this.pace))
     }
   }

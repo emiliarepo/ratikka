@@ -106,6 +106,9 @@ device. Ship this client together with the city containing the access rules and 
   with four cars waiting gives no more, nor does one within about 250 m of a driver who has waited for 25 s, or the cars
   lock around a block. Cars from 330 m away alone did not fill the street: most had turned off before
   the tram came, and asking for more only made queues.
+- Room beyond a track ends at the next track on that lane while somebody ahead still turns in, as they may have to stop before
+  it. Measured to the end of the lane, a second car stopped on the first track, and the tram, that car and the one before it
+  waited for each other for 781 s.
 - [`kerb.ts`](../src/life/traffic/flow/kerb.ts) brings the surveyed parking bays to life in the whole region. Nobody stands anywhere
   else, so tracks, pavements, crossings and cycle lanes stay free, and a street without bays, such as Kaisaniemenkatu, has none.
   From 7 to 18 a van within 18 m of a shop can have its hazard lights on, at most one to 90 m. A taxi can wait with its driver.

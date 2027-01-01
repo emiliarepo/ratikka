@@ -2,8 +2,8 @@
   {
     "name": "a car starts where nothing hides it",
     "file": "life/traffic/flow/index.js",
-    "from": "!!this.site.hidden?.(l.x[at], l.y[at], l.z[at], this.focus)",
-    "to": "true",
+    "from": "if (!site.hidden(x, y, z, { x: focus.x + u, z: focus.z + v }))",
+    "to": "if (false)",
     "check": "tests/cars-in-view.test.mjs",
     "fails": "a main street between small ones fills up from behind the houses"
   },
@@ -122,8 +122,8 @@
   {
     "name": "far main streets get nobody from side streets behind houses",
     "file": "life/traffic/flow/index.js",
-    "from": "this.net.rank[e] < 5 && this.beyond(l.x[at], l.z[at], this.reach.street) && ",
-    "to": "false && ",
+    "from": "this.net.rank[e] < 5 && this.covered(l.x[at], l.y[at], l.z[at])",
+    "to": "false",
     "check": "tests/kerb.test.mjs",
     "fails": "cars come into a far main street from a side street behind houses, but not in plain sight"
   },
