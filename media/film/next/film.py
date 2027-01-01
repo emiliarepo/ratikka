@@ -35,6 +35,7 @@ CALM = """()=>{
  for(const one of [s.thunder,s.hush,s.blizzard,s.flags])if(one)one.lots.fixed=false
  if(s.nights)s.nights.fixed={}
  if(s.spells)s.spells.fixed=0
+ if(s.calendar)s.calendar.fixed=false
 }"""
 # After a jump the light of the new place builds up over many pictures, or shade grows dark while one watches.
 SETTLE = """async n=>{
