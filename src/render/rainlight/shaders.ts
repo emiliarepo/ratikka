@@ -355,10 +355,10 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
   If(still.lessThan(1),()=>{
-    const tall=away.mul(away).mul(mix(.25,.025,damp)).mul(one.sub(day.mul(closed).mul(.75))).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(rough.mul(mix(.035,mix(.05,.006,closed),night.oneMinus()))).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus()).toVar()
+    const tall=away.mul(away).mul(mix(.25,.025,damp)).mul(one.sub(day.mul(mix(.4,.75,closed)))).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(rough.mul(mix(.035,mix(.05,.006,closed),night.oneMinus()))).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus()).toVar()
     // No light comes out of the road itself. Seen flat, the lower half of what a rough place gathers would, so its stones turn to what stands higher:
     // the walls and the sky. Half of a far road's own grey in its mirror hid all that differs in it.
-    env.assign(groundStreak(normalize(vec3(way.x,mix(way.y,way.y.mul(way.y).add(tall.mul(tall).mul(.25)).sqrt(),day),way.z)),tall))
+    env.assign(groundStreak(normalize(vec3(way.x,mix(way.y,way.y.mul(way.y).add(tall.mul(tall).mul(.1)).sqrt(),day),way.z)),tall))
   })
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
   // Without drops a puddle is a plain mirror: houses and sky stand in it upside down, and no lamp is drawn out.
