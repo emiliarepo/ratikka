@@ -104,6 +104,8 @@ def rides(stage, out, web, shots, began):
                         page.close()
                     page, used = open_game(browser, url, errors, wide, level=5, height=wide*9//16), 0
                     size = wide
+                    # The game on the web calls itself `ratikka`, and the bicycle and the Metro below ask for that name.
+                    page.evaluate('()=>{window.ratikka??=window.player}')
                 used += 1
                 if used > 1 and page.evaluate('()=>!!player.subway?.world') and 'below' not in shot:
                     page.evaluate('()=>player.subway.end()')
