@@ -5,8 +5,8 @@ type F=Node<'float'>
 
 /** What asphalt of one place has to do with water. */
 interface Lie {
-  /** How much tyres have polished it, and noise a few centimetres and some metres wide. */
-  polish:F;speck:F;patina:F
+  /** How much tyres have pressed on it, and noise 16 cm, 3 m and 20 m wide. */
+  polish:F;speck:F;patina:F;scatter:F
   /** Metres that it lies below the even road, and below zero where it stands out. */
   sunk:F
   /** From 0 to 1: a new patch, bitumen, iron, and the foot of the kerb. */
@@ -14,11 +14,16 @@ interface Lie {
 }
 /** How far the rain closes over the stones of a road, from 0 to 1. Wheel paths, new patches and what has sunk carry a whole film. So does bitumen, which has
  * no stones at all. The crown between the wheels and a patch that stands out shed their water. */
-export function closedFilm({polish,speck,patina,sunk,smooth,tar,iron,gutter}:Lie):F{
-  const wheels=smoothstep(.05,.6,polish.add(speck.sub(.5).mul(.1)).add(patina.sub(.5).mul(.16))).mul(.72)
-  const lies=max(max(wheels,smoothstep(.0005,.008,sunk).mul(.88)),max(smooth.mul(.5),smoothstep(.35,.95,gutter).mul(.92)))
+export function closedFilm({polish,speck,patina,scatter,sunk,smooth,tar,iron,gutter}:Lie):F{
+  const wheels=smoothstep(.04,.42,polish.add(speck.sub(.5).mul(.1)).add(patina.sub(.5).mul(.16))).mul(.72)
+  // No road is even. Its broad hollows hold a thin film between the wheels too, and that is what one sees of it from far off.
+  const broad=smoothstep(.45,.72,patina.mul(.6).add(scatter.mul(.4))).mul(.42)
+  const lies=max(max(max(wheels,broad),smoothstep(.0004,.006,sunk).mul(.88)),max(smooth.mul(.5),smoothstep(.35,.95,gutter).mul(.92)))
   return min(1,max(lies.mul(smoothstep(-.0035,-.0005,sunk).mul(.6).add(.4)),max(tar,iron.mul(.8))))
 }
+
+/** The same on the smooth concrete of a track bed. It is closed all over, and only a little thinner in patches with wide soft edges. */
+export const slabFilm=(patina:F):F=>smoothstep(.2,.7,patina).mul(.12).add(.86)
 
 /** The finest grain, in stones to a metre, and after how many doublings of its size nothing is left but an even sheen. The largest has 88 to a metre, as
  * asphalt has no stone wider than a centimetre and a half. Six metres off that is as small as a pixel is long, and from there on the points only fade. */
