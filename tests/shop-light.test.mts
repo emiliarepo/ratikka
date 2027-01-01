@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4} from 'three'
-import {float,vec3,vec4} from 'three/tsl'
+import {float,select,vec3,vec4} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
 import {valueOf} from './tsl-value.mjs'
 
 startGraphics(5)
-const {Lamplight,MOST,WINDOW}=await import('../web/render/gpu/lamplight.js'),{fades,gleam,past}=await import('../web/render/gpu/panes.js'),{window}=await import('../web/render/optics/lamps.js')
-const {createShopShade,nearest}=await import('../web/render/optics/shop-shade.js'),{frontLights}=await import('../web/town/buildings/shopfronts/model.js')
+const {Lamplight,MOST,WINDOW}=await import('../web/render/gpu/lamplight.js'),{between,fades,gleam,past}=await import('../web/render/gpu/panes.js'),{window}=await import('../web/render/optics/lamps.js')
+const {boxShade}=await import('../web/render/gpu/box-shade.js'),{createShopShade,nearest}=await import('../web/render/optics/shop-shade.js'),{frontLights}=await import('../web/town/buildings/shopfronts/model.js')
 
 type P=readonly [number,number,number]
 /** The front of a café 10 m wide that looks along +Z, with its middle 1.5 m up. */
@@ -68,6 +68,22 @@ test('a tram before a shop keeps its light from the road behind it, and somebody
   assert.ok(left([0,0,7])<.15,`${left([0,0,7])} right behind the tram`)
   assert.equal(left([0,0,2.5]),1,'none before it')
   assert.ok(left([20,0,7])>.8,'and none past its end')
+})
+
+test('only vehicles that take no light of a window are skipped, and those are most',()=>{
+  let seed=7
+  const any=(from:number,to:number)=>from+(seed=seed*48271%2147483647)/2147483647*(to-from)
+  let skipped=0,shaded=0
+  for(let i=0;i<900;i++){
+    const turn=any(0,Math.PI),[wide,long]=i%2?[.9,2.2]:[1.2,7],half=any(.8,6),high=any(.5,1.6),own=(x:number,y:number,z:number):P=>[x*Math.cos(turn)-z*Math.sin(turn),y,x*Math.sin(turn)+z*Math.cos(turn)]
+    const at=[any(-25,25),any(0,8),any(.2,26)],box=[any(-12,12),high+.2,any(1,16)],place=vec3(...own(at[0]-box[0],at[1]-box[1],at[2]-box[2])),middle=vec3(...own(-at[0],1.5-at[1],-at[2])),size=vec3(wide,high,long),along=vec3(...own(half,0,0))
+    const ways=[-.67,0,.67].map(k=>valueOf(boxShade(place,middle.add(along.mul(k)),size,float(half/3+.3),4))[0]),took=(ways[0]+ways[1]+ways[2])/3,[asked]=valueOf(select(between(place,middle,size,float(half)),1,0))
+    if(took>.01)shaded++
+    if(asked)continue
+    skipped++
+    assert.ok(took<.015,`${took} at ${at} beside ${box}`)
+  }
+  assert.ok(shaded>200&&skipped>(900-shaded)*.6,`${skipped} skipped, ${shaded} in the shade`)
 })
 
 test('a parked car stands in the light too, and shadows come and go without a jump',()=>{
