@@ -552,8 +552,8 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(!hidden&&last.has(id)&&plain(p,d,o))return d*.02
       return (hidden?4:1)*d*(framed(p,d,o)?beside?.2:.47:1)*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)
     }
-    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads,weather==='rain'&&initialLevel.deep&&!smallCrowd(),
-      initialLevel.deep&&!smallCrowd()&&density>.5)
+    const detailed=initialLevel.deep&&!smallCrowd()
+    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads,weather==='rain'&&detailed,detailed&&density>.5)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
       const cycle=car.kind==='cycle'
@@ -598,10 +598,18 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(!last.has(id)&&d<(riding?.24:.72))return
       if(walker&&dist(walker,p)<.77**2&&Math.abs(walker.y-p.y)<2&&(!last.has(id)||!hadWalker))return
       if(!inView(p,d))return
-      const running=initialLevel.deep&&speed>1.65&&id>=510000&&id<600000
-      const luggage=initialLevel.deep&&!aid&&withCase(id)&&!smallCrowd()
-      people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,...luggage?{routine:'suitcase',hands:{right:[.31,.86,.06] as const}}:{},pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
-        aboard:riding,hand,grip,sill,...running?{footing:{effort:1,run:clamp(speed-1.65,0,1)}}:{},...settle?{settle:settle.down,windowSide:settle.side,seat:.48}:{},rank:rank(id,p,d),...watch?{watch,covered}:{}})
+      const person:Visible={id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',
+        aid,hold:rolling?.hold,climb:rolling?.climb,aboard:riding,hand,grip,sill,rank:rank(id,p,d)}
+      if(watch){person.watch=watch;person.covered=covered}
+      if(detailed){
+        if(!aid&&withCase(id)){
+          person.routine='suitcase'
+          person.hands={right:[.31,.86,.06]}
+        }
+        if(speed>1.65&&id>=510000&&id<600000)person.footing={effort:1,run:clamp(speed-1.65,0,1)}
+        if(settle){person.settle=settle.down;person.windowSide=settle.side;person.seat=.48}
+      }
+      people.push(person)
     }
     exchange.platform(submit,dt)
     /** The way and the speed of the last step, so that no foot slides over the ground. A step aside turns nobody away
@@ -821,7 +829,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
           const roll=rand(id+73)
           a.errand.friends=Math.max(a.errand.friends,roll<.08?4:roll<.22?3:roll<.37?2:roll<.55?1:0)
         }
-        if(initialLevel.deep&&!smallCrowd()&&!a.errand.routine&&!group&&!person.dog&&!person.aid&&
+        if(detailed&&!a.errand.routine&&!group&&!person.dog&&!person.aid&&
           hour>=7&&hour<21&&rand(id+824)<.095&&ageOf(id)>=26&&ageOf(id)<49)a.errand={family:true,friends:1}
         if(a.errand.routine==='run')person.speed*=RUN
       }
@@ -860,7 +868,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         const own=friend*1.7,drift=errand.family?.045:sled?0:errand.stage?.32:.17
         // A pair keeping abreast match one another's pace, with separate
         // footfalls. Let them close the gap normally after passing a post.
-        const abreast=initialLevel.deep&&!smallCrowd()&&errand.friends===1&&!errand.routine&&taken.at===0
+        const abreast=detailed&&errand.friends===1&&!errand.routine&&taken.at===0
         const along=slots[taken.at][0]+(abreast?0:drift*Math.sin(clock*.31+own))
         const side=slots[taken.at][1]*(1+.6*drift*Math.sin(clock*.23+own*1.3))
         let foot:ReturnType<typeof place>
