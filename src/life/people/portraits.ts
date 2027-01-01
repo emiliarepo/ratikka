@@ -18,14 +18,14 @@ export function paintPassengers(pixels:Uint8Array){
 
 /** Pose the person once. The close carriage and the distant window
  * then agree on their clothes, proportions and direction of gaze. */
-function posedPassenger(column:number,sit:boolean,id:number,close:boolean){
-  const look=lookOf(id,'autumn'),bones=new Float32Array(streetBones*12)
+function posedPassenger(column:number,sit:boolean,id:number,close:boolean,season="autumn",front=false){
+  const look=lookOf(id,season),bones=new Float32Array(streetBones*12)
   // A profile needs one visible eye, a nose and a mouth even at the
   // window texture's resolution. Some stand turned towards the window.
   const {position,skin,color,index,vertices}=buildFigure(look,close?1:0,{},sit)
   const turn=close&&!sit&&facingCab.includes(column)?1.21:0
   const c=Math.cos(turn),s=Math.sin(turn)
-  const gaze=close?turn?-.35:-[.51,.85,.39,.69,.97,.59,.78,.34][column]:undefined
+  const gaze=front?0:close?turn?-.35:-[.51,.85,.39,.69,.97,.59,.78,.34][column]:undefined
   strike({id,x:0,y:0,z:0,speed:0,yaw:0,pose:sit?'sit':'stand',aboard:true,look:gaze===undefined?undefined:[gaze,0],seat:.46,windowSide:1},look,1,0,bones,0)
   const points=new Float32Array(vertices*3)
   for(let i=0;i<vertices;i++){
@@ -57,8 +57,18 @@ export function passenger(column:number,sit:boolean){
 
 function portrait(pixels:Uint8Array,column:number,sit:boolean,id:number){
   const {points:xyz,color,index}=initialLevel.deep?passenger(column,sit):posedPassenger(column,sit,id,false)
+  draw(pixels,xyz,color,index,false,WIDTH,column,sit?0:1)
+}
+
+/** A seated rider seen from the driver's end. The front of a person
+ * faces -z, so smaller z is closer to the mirror. */
+export function seatedFace(pixels:Uint8Array,id:number,season:string,width:number,column:number,row:number){
+  const {points,color,index}=posedPassenger(column,true,id,true,season,true)
+  draw(pixels,points,color,index,true,width,column,row)
+}
+function draw(pixels:Uint8Array,xyz:Float32Array,color:Uint8Array,index:Uint16Array,front:boolean,width:number,column:number,row:number){
   const points=Array.from({length:xyz.length/3},(_,i)=>({
-    u:FINE*(CELL/2+PPM*xyz[i*3+2]),v:FINE*PPM*(xyz[i*3+1]-BASE),depth:xyz[i*3],
+    u:FINE*(CELL/2+PPM*xyz[i*3+(front?0:2)]),v:FINE*PPM*(xyz[i*3+1]-BASE),depth:front?-xyz[i*3+2]:xyz[i*3],
   }))
   const depth=new Float32Array(WIDE*TALL).fill(-Infinity),seen=new Uint8Array(WIDE*TALL*3)
   for(let k=0;k<index.length;k+=3){
@@ -91,5 +101,5 @@ function portrait(pixels:Uint8Array,column:number,sit:boolean,id:number){
     for(let j=0;j<3;j++)sums[to+j]+=seen[at*3+j]/FINE/FINE
     sums[to+3]+=255/FINE/FINE
   }
-  for(let v=0;v<ROW;v++)pixels.set(sums.subarray(v*CELL*4,(v+1)*CELL*4),((v+(sit?0:ROW))*WIDTH+column*CELL)*4)
+  for(let v=0;v<ROW;v++)pixels.set(sums.subarray(v*CELL*4,(v+1)*CELL*4),((v+row*ROW)*width+column*CELL)*4)
 }

@@ -1,3 +1,4 @@
+import {seatedFace} from '../life/people/portraits.js'
 import {PassingRooms} from './passing.js'
 import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
 import {mains} from '../render/mains.js'
@@ -12,7 +13,7 @@ import {sandy,tremor} from '../vehicles/saloon/lived.js'
 import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
-import {lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
+import {firstPassenger,lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
 import {straight} from '../render/gpu/lit.js'
 import {LAMPS,LIT,passengersIn,sunOnPeople,underLamps} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
@@ -338,7 +339,7 @@ export class Fleet{
       body.localToWorld(tmp)
       people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit',towel,...tram.springs.aboard.sway(0,seed,0,false)})
     }
-    const first=people.length
+    const first=people.length,base=firstPassenger(tram.fleetNumber)
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
       if(i===selected||!occupied(tram.fleetNumber,i))continue
@@ -347,7 +348,7 @@ export class Fleet{
       // Grade adds a tiny world-space vertical correction through localToWorld.
       const turn=seat.yaw??(seat.facing===1?0:Math.PI)
       const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
-      const id=i+315+seed
+      const id=base+i
       // Seats are ordered across each row. A conversation needs two
       // occupied seats on the same side of the aisle.
       let beside:StreetPerson['beside']
@@ -355,7 +356,7 @@ export class Fleet{
         const j=i+(Math.abs(seat.x)>.71?-1:1)*Math.sign(seat.x),other=tram.seats[j]
         if(other&&other.section===seat.section&&other.z===seat.z&&other.facing===seat.facing&&other.yaw===seat.yaw&&
           Math.abs(other.x-seat.x)<.61&&j!==selected&&occupied(tram.fleetNumber,j)){
-          beside={id:j+315+seed,side:Math.sign((other.x-seat.x)*Math.cos(turn))}
+          beside={id:base+j,side:Math.sign((other.x-seat.x)*Math.cos(turn))}
         }
       }
       // Space readers and sleepers by occupied seats, even in a sparse
@@ -489,6 +490,7 @@ export class Fleet{
       if(!posed)this.player.pose(car.s,car,ctx,game.mode==='ride'?game.ride?.run:null)
       this.glow=Math.min(this.glow,this.player.look(INSIDE.includes(game.view)&&!freeEye?undefined:camera.position))
       this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab'||initialLevel.deep&&!!freeEye,camera.position)
+      if('reflected' in this.player)this.player.reflected?.show(this.passengers,seatedFace,ctx.season)
     }
     const here=camera.position
     const using=this.using

@@ -1,4 +1,4 @@
-import {DoubleSide,Vector3} from 'three'
+import {DoubleSide,Vector3,type Texture} from 'three'
 import {mains} from '../../render/mains.js'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,texture3D,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -27,6 +27,7 @@ export interface Opening {rake:number;bow:number;width:number;foot:number;top:nu
   /** A sheet of paper lies before the hood. */
   paper?:boolean
   /** An old windscreen has dirt that the wiper does not reach, and shows the saloon and the sleeves of the driver at night. */
+  riders?:Texture
   aged?:boolean
   /** Where a wiper turns, and what its blade covers. With a `radius` the blade stays upright and moves along a circle, and
    * `from` and `to` are the heights of its ends over the circle. Without one they are distances from the pivot. `most` is
@@ -34,6 +35,7 @@ export interface Opening {rake:number;bow:number;width:number;foot:number;top:nu
   blade?:{x:number;y:number;radius:number;from:number;to:number;most:number}}
 /** Everything in a cab that its panes light. */
 export class CabMaterial extends MeshBasicNodeMaterial {
+  readonly riders?:Texture
   readonly pane:Vector3
   readonly rim:Vector3
   readonly hood:Vector3
@@ -41,8 +43,9 @@ export class CabMaterial extends MeshBasicNodeMaterial {
   readonly sweep:Vector3
   /** What its windows let in, from openings.ts. Only Ultra has it. */
   daylight?:Daylight
-  constructor({rake,bow,width,foot,top,side,hood,aside=0,aged=false,paper=false,blade}:Opening){
+  constructor({riders,rake,bow,width,foot,top,side,hood,aside=0,aged=false,paper=false,blade}:Opening){
     super()
+    this.riders=riders
     this.pane=new Vector3(rake,bow,width)
     this.rim=new Vector3(foot,top,side)
     this.hood=new Vector3(...hood)
