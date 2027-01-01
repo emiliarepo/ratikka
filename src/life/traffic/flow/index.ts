@@ -768,8 +768,8 @@ export class Flow{
     // Add half as many local trips again on main streets, a quarter on
     // residential ones. Measured counts and the lane capacity still apply.
     const rate=Math.min(most,local?hourly*(rank===1?1.25:1.5):hourly)/3600
-    // Cars that share the rails with trams keep to their count.
-    if(!this.tramside[e]||!(this.rights[e]&pass(!!(lane&4)))||this.zones[link].some(z=>z.along))return {rate,part}
+    // Cars that share the rails with trams keep to their count, and so do streets by a long queue.
+    if(!this.tramside[e]||!(this.rights[e]&pass(!!(lane&4)))||this.zones[link].some(z=>z.along)||this.nearStuck(link,this.slow))return {rate,part}
     const least=this.least(e)*this.strength/1.25,all=Math.max(rate,least)
     return {rate:all,part:all&&Math.max(rate*part,least*awake(clock))/all}
   }
