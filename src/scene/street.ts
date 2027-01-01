@@ -24,7 +24,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
-  {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
+  {boardingSeats?:Session['boardingSeats'];seat?:number;rider?:Session['rider'];hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;mains?:(x:number,z:number)=>number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
@@ -640,6 +640,7 @@ export class Neighbours{
     this.previous=this.lastClock=clock
     this.glide.begin(elapsed,paceLife&&(tick&1)===0)
     const trams:WalkingTram[]=[]
+    if(game.boardingSeats?.size)game.boardingSeats.clear()
     const corridors:({uid:string;key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number;stock?:WalkingTram['stock']} & ReturnType<Routes[string]['pose']>)[]=[]
     for(let i=0;i<game.traffic.length;i++){
       const t=game.traffic[i]
@@ -654,7 +655,9 @@ export class Neighbours{
     if(game.mode!=='walk'){
       const {speed,doors,doorSide,flip,open}=game.train,{car}=game
       const until='until' in game.train?game.train.until:undefined
-      if(!game.work)trams.push({uid:unitId(game.controlled??'own',game.unit),key:game.key,stock:game.stock,number:game.number,s:car.s,at:car.at,speed,doors,doorSide,flip,open,until,player:true})
+      const saloon=initialLevel.deep&&game.stock==='x54'&&!this.mobile&&game.boardingSeats?
+        {selected:game.seat??-1,reserved:game.boardingSeats,season:ctx.season??'summer',walker:game.view==='aisle'?game.rider:null}:undefined
+      if(!game.work)trams.push({saloon,uid:unitId(game.controlled??'own',game.unit),key:game.key,stock:game.stock,number:game.number,s:car.s,at:car.at,speed,doors,doorSide,flip,open,until,player:true})
       const {s}=game.train
       corridors.push({...this.routes[game.key].pose(s),uid:'own',key:game.key,s,flip,speed,doors,units:unitsOf(game.train),stock:game.stock})
     }

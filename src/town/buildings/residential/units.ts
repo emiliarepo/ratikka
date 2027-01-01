@@ -147,11 +147,12 @@ export function createFitter(pavement?:(x:number,y:number,z:number)=>number){
     stands.push({boxes,round,middle,reach,above})
     return boxes
   }
-  /** What `fill` fits is made when the camera is within `reach` of a part of it, and stays then. */
-  function crowd(middle:Vector3,size:number,reach:number,fill:(own:{fit:typeof fit})=>void){
+  /** What `fill` fits is made when the camera is within `reach` of a part of it, and stays then. While `ready` says no there is nothing. */
+  function crowd(middle:Vector3,size:number,reach:number,fill:(own:{fit:typeof fit})=>void,ready=()=>true){
     let made:readonly Unit[]|undefined
     crowds.push({middle,far:size+reach,make(){
       if(made)return made
+      if(!ready())return []
       const own=createFitter(pavement)
       fill(own)
       return made=own.units

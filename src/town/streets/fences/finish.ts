@@ -5,7 +5,6 @@ import {grain,speck} from '../../../render/gpu/grain.js'
 import {lampLit} from '../../../render/lamplight.js'
 import {ink} from '../../../render/dress.js'
 import {initialLevel} from '../../../render/levels.js'
-import {viewing} from '../../../render/rainlight/around.js'
 import {rimed} from '../../../render/rime.js'
 
 type F=Node<'float'>
@@ -13,9 +12,6 @@ type F=Node<'float'>
 const weave=attribute<'vec4'>('weave','vec4')
 /** How much of the room of a bar a point of the picture takes, from which on a veil draws them. */
 const FINE=.3
-/** That for the picture that is drawn now. In the views for mirrors all of it is a veil, which has no depth. Cut out, a netting close to the eye stood there like a wall, and the wet
- * road behind it mirrored a dark fence in place of the lit shops. */
-const fine=viewing.oneMinus().mul(FINE)
 
 /** The share of a point that the bars fill, however small they are, its part in one bar, and how much of what is seen are the narrow sides of boards.
  * A round bar looks as wide from everywhere, so seen at a slant it hides more. A board shows its side in the gap. */
@@ -48,11 +44,11 @@ export function veiled():Material{
 export function cut():Material{
   const seen=cover().toVar()
   return Object.assign(lampLit({side:DoubleSide,vertexColors:true,alphaToCoverage:true,roughness:.7}),
-    {colorNode:vec4(wood(seen.z),seen.x.mul(step(seen.y,fine))),maskShadowNode:shades,vertexColors:false})
+    {colorNode:vec4(wood(seen.z),seen.x.mul(step(seen.y,FINE))),maskShadowNode:shades,vertexColors:false})
 }
 export function beyond():Material{
   const seen=cover().toVar()
-  return Object.assign(lampLit(veil()),{colorNode:vec4(wood(seen.z),seen.x.mul(step(seen.y,fine).oneMinus())),vertexColors:false})
+  return Object.assign(lampLit(veil()),{colorNode:vec4(wood(seen.z),seen.x.mul(step(seen.y,FINE).oneMinus())),vertexColors:false})
 }
 
 /** What a garden wall is made of, in the third number of `wall`. The others are metres along it and up from its foot. */

@@ -1023,6 +1023,10 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
 
 const spread=(from:number,to:number,k:number)=>Array.from({length:k},(_,i)=>lerp(from,to,i/(k-1)))
 
+/** Half width, half depth and top of the bag above the hip joint. */
+const satchel={w:.121,d:.058,y:.173},pack={w:.155,d:.087,y:.215}
+export const lapBag=(look:Look)=>look.bag==='crossbody'?satchel:pack
+
 export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surface:(a:number,y:number,lift:number)=>XYZ,sculpted=false){
   const near=detail===2,cut=cuts[look.top],furry=look.suit&&look.top==='suit',second=ink(look.second)
   const {bag}=look
@@ -1044,11 +1048,16 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
   }
   if(seated){
     // A bag lies across the thighs, independent of the rider leaning forward.
-    const lap:Skin=[bones.pelvis,bones.pelvis,0],small=bag==='crossbody'
-    const w=small?.121:.155,d=small?.058:.087,z=-.269,y=small?.173:.215
+    const lap:Skin=[bones.pelvis,bones.pelvis,0]
+    const {w,d,y}=lapBag(look),z=-.269
     box([[y,w*.83,d*.78,0,z],[y-.023,w,d,0,z],[.105,w,d,0,z],[.082,w*.86,d*.82,0,z]],colour,lap)
     if(detail){
       box([[y-.022,w*.76,.012,0,z-d],[.118,w*.81,.017,0,z-d],[.104,w*.73,.012,0,z-d]],shade(colour,.82),lap)
+      if(sculpted){
+        // A piped zip and its short pull along the front pocket.
+        box([[y-.027,w*.744,.012,0,z-d-.006],[y-.035,w*.745,.012,0,z-d-.006]],strapInk,lap)
+        box([[y-.028,.007,.004,w*.39,z-d-.018],[y-.063,.008,.004,w*.37,z-d-.019]],ink(0xa6a39d),lap)
+      }
       const grip=(a:number,v:number)=>clay.vertex([.058*Math.cos(a),TORSO+y-.008+.036*Math.sin(a),z+v],strapInk,lap)
       clay.sheet(Array.from({length:near?11:6},(_,i)=>{
         const a=Math.PI*i/(near?10:5)

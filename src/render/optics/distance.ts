@@ -42,7 +42,7 @@ export function createCasters(display:Display,city:CasterCity|undefined){
       return false
     },
     /** Draws `shapes`, without a wait for new shaders. `whole` is for rain: what is in it counts even if it casts no shadow,
-     * and so does every mesh with `userData.roof`. */
+     * and so does every mesh with `userData.roof`. A wire has `userData.line` and never counts. */
     draw(map:T.RenderTarget,eye:T.OrthographicCamera|T.PerspectiveCamera,shapes:readonly unknown[],whole?:readonly T.Object3D[]){
       if(!city)return
       const roots=shapes.filter(o=>o instanceof T.Object3D),within=(o:T.Object3D|null):boolean=>!!o&&(roots.includes(o)||within(o.parent))
@@ -50,7 +50,7 @@ export function createCasters(display:Display,city:CasterCity|undefined){
       casters.children=roots.filter(o=>!within(o.parent))
       // Tiles past the near ring normally cast nothing.
       for(const {house} of city.active.values())if(house)houses.add(house)
-      for(const room of whole??[])room.traverse(part=>houses.add(part))
+      for(const room of whole??[])room.traverse(part=>{if(!part.userData.line)houses.add(part)})
       const target=display.getRenderTarget(),paint=display.getRenderObjectFunction(),{patient,casting,missed}=display
       const keep=(object:T.Object3D)=>object.castShadow||houses.has(object)||!!(whole&&object.userData.roof)
       display.setRenderObjectFunction((...drawing)=>{

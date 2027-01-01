@@ -4,7 +4,7 @@ import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
 import {underLamps} from '../gpu/lamplight.js'
-import {leafy,paned,pictured,roomy,swapping,thin} from '../gpu/marks.js'
+import {leafy,paned,pictured,roomy,selfLit,swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,liesIn,look,looksAround,passes,pick,pictureNode,place,softShade,softSun,underPixel} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
@@ -702,7 +702,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         // No sun reaches a room by that map, and a lamp or its glow on the ceiling is bright by itself.
         const shining=smoothstep(.8,1.8,luminance(c).mul(u.exposure).mul(film))
         const mark=markAt(lies).toVar(),lamplit=roomy(mark).toVar()
-        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed.or(paned(mark)),1,select(lamplit,0,mix(sunny,shining,under)))))
+        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed.or(paned(mark).and(selfLit(mark).not())),1,select(lamplit,0,select(selfLit(mark),mix(1,shining,under),mix(sunny,shining,under))))))
         // The eye is open for lamps there, not for the shade of a street.
         c.mulAssign(under.mul(cinema.shallow).mul(-.38).add(1))
       }

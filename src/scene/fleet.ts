@@ -363,7 +363,7 @@ export class Fleet{
       // carriage. Four consecutive neighbours cannot all be looking down.
       const resting=(people.length-first+1)%8===0
       const drowsy=resting&&id%3===0
-      people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,windowGap:lining[tram.stock]-Math.abs(seat.x),towel,beside,
+      people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',seat:initialLevel.deep&&tram.stock==='x54'?.48:undefined,windowSide,windowGap:lining[tram.stock]-Math.abs(seat.x),towel,beside,
         reads:resting&&!drowsy,drowsy,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }

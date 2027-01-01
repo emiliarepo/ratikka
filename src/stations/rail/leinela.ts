@@ -96,10 +96,10 @@ export function liftTower(p:LinePose,r:number,s:number,bottom:number,top:number,
 }
 
 /** Sheet metal below and slats above along a stair, from the platform to the bridge. */
-export function slattedStair(p:LinePose,end:number,rise:number,half:number,m:Batch){
+export function slattedStair(p:LinePose,end:number,rise:number,half:number,m:StationBatch){
   for(const e of [-1,1]){
     const row=(h:number,height:number,ink:number)=>m.beam(xyz(p,e*half,h,0),xyz(p,e*half,rise+h,end),.05,height,ink)
-    row(.5,1.1,0xa4a9ac)
+    m.solid.beam(xyz(p,e*half,.5,0),xyz(p,e*half,rise+.5,end),.05,1.1,0xa4a9ac)
     for(let h=1.24;h<3.8;h+=.2)row(h,.075,0xa4a9ac)
     for(let s=0;s<=end;s+=3)m.axis(p,e*(half-.07),rise*s/end+1.94,s,.09,3.9,.12,dark)
     m.beam(xyz(p,e*half,3.9),xyz(p,e*half,rise+3.9,end),.2,.23,steel)
