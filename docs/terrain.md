@@ -135,6 +135,8 @@ Stations, tunnels and lifts say in a few lines of text where the ground gives wa
 - Rocks get their shape in the shader. Where one reaches into an opening, all rocks of the tile keep a shader of their own.
 - An opening with round sides, or one that looks at the eye or at a picture, stays in the shader. It is worth writing openings with straight sides.
 - Cutting a patch takes up to 30 ms where the texts are long. `prepare()` in `terrain.ts` does it in steps of about a millisecond, nearest patch first, from 180 m before the patch is needed. Only a jump still has to wait.
+- At Helsinki Central, the stairs, lift shafts and both ramps are known from the tunnel plan. Distant ground reads those openings while the station continues to build in the background. Where two parts of a station share a site, the survey of the whole site supplies the openings.
+- The two test crossings allow eight preparation steps per frame at 60 Hz and 45 m/s. A station survey yields after each step of the model. The same number of steps does the same work on a slow machine. The test repeats both crossings with the opening texts already known.
 - `tests/ground-holes.test.mts` starts the game in Node with whatever city `RATIKKA_STAGE` names. It compares all distant ground with openings to the text at many points, and looks for gaps and doubled triangles. It also rides through the city twice: no patch may come late, and no step may hold up a frame. It takes about a minute and a half.
 
 On 24 December 2026, 97 of 2,412 distant patches had openings. They needed 97 shaders before and 4 since. Of 190 near tiles with openings, 9 still need their own. `tests/ground-holes-near.test.mts` compares these; `GROUND_PART=0/2` and `1/2` split it between two processes.

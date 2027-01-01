@@ -13,8 +13,8 @@ import {lampImage,lightAt,stairLight,wetAt} from './central-tunnel-light.js'
 import {squareAt,tunnelRamps} from './central-tunnel-ramps.js'
 import {parkedBicycles} from './central-tunnel-garage.js'
 import {Faces,newShell,tunnelShell} from './central-tunnel-shell.js'
-import {DECK,EAST,FLOOR,WEST,flights,inCity,inYard,openingAt,shafts,tunnelFloor,underTracks,wells,wing,yardPose} from './central-tunnel-plan.js'
-import type {Cut,Work} from './ground-cuts.js'
+import {DECK,EAST,FLOOR,WEST,centralCuts,flights,inCity,inYard,openingAt,shafts,tunnelFloor,underTracks,wells,wing,yardPose} from './central-tunnel-plan.js'
+import type {Work} from './ground-cuts.js'
 import {traceIn,tracesRooms} from './hall-rooms.js'
 import {tunnelRooms} from './tunnel-rooms.js'
 import {moving,type Walker} from './moving-stair.js'
@@ -72,7 +72,7 @@ export function* centralPassage(root:Group,m:StationBatch,night?:SkyUniforms['ni
   traceIn(deep,tunnelRooms(),made)
   yield* tunnelShell(shell)
   const fittings=yield* tunnelFittings(shell,kit)
-  const out={lane:new Faces(),stone:new Faces()},open=yield* tunnelRamps(m,out)
+  const out={lane:new Faces(),stone:new Faces()},steps=yield* tunnelRamps(m,out)
   const wing=beltOf(root)
   const maps:Partial<Record<keyof typeof paintings,Texture>>={}
   for(const kind of ['tiles','pavers','slats','stone','lane'] as const)made.push(maps[kind]=yield* paintings[kind]())
@@ -121,7 +121,7 @@ export function* centralPassage(root:Group,m:StationBatch,night?:SkyUniforms['ni
     if(!Number.isFinite(y)||x< -400||x> -130||z< -390||z> -250)return null
     const step=wing.surface(x,z,y)
     if(step)return step
-    const hit=deckAt([...fittings.walks,open.steps],x,z,y)
+    const hit=deckAt([...fittings.walks,steps],x,z,y)
     if(hit)return hit
     const [u,v]=inYard(x,z),here=tunnelFloor(u,v)
     if(here&&Math.abs(y-here.y)<=.62)return {x,z,y:here.y,kind:'passage',id:here.room.id,blocked:false,object:yardPose}
@@ -129,7 +129,7 @@ export function* centralPassage(root:Group,m:StationBatch,night?:SkyUniforms['ni
     return paved!==undefined&&Math.abs(y-paved)<=.62?{x,z,y:paved,kind:'passage',id:'square',blocked:false,object:yardPose}:null
   }
   return {surface,lifts,solid:kit.solid,screens:fittings.screens,clocks:fittings.clocks,signs:fittings.boards.placed,triangles,
-    cuts:[...wells.map(({l,r,n,b}):Cut=>({p:yardPose,s:[-b,-n],r:[l,r]})),...open.cuts],
+    cuts:centralCuts,
     *hangPosters():Work<()=>void>{
       const steps=fittings.papers.finishing(deep)
       for(;;){
