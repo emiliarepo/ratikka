@@ -219,7 +219,7 @@ def board():
             station('finnoo', 1, 'Finnoo', [[0, 34, -8.6, 4], [1, 25, -8.6, 4]], [[0, -14, -4, 5.6], [1, -23, -4, 5.6]], hide=['water']),
             station('koivusaari', 2, 'Koivusaari', [[0, 36, -14, 5], [2, 17, -14, 4.8]], [[0, -8, -8, 6.6], [2, -28, -2, 6.8]], hide=['water']),
             # Just after a shower.
-            shot('sign', 4, '12-0', 41, 0, 16.9, 44, sky=sky('autumn', 'clouds', hour=[[0, 17.7]], air=.35, wet=1), warm=3, run=[[0, -34], [3, -2], [4, 0]], open=[[0, False]],
+            shot('sign', 4, '12-0', 41, 0, 16.9, 44, sky=sky('autumn', 'clouds', hour=[[0, 16.6]], air=.35, wet=1), warm=3, run=[[0, -34], [3, -2], [4, 0]], open=[[0, False]],
                  cam={'in': 'track', 'eye': [[0, 20, -8.4, 1.9], [4, 22, -8, 2]], 'look': [[0, 6, -4, 3], [1.6, 4, -3, 2.8], [4, 2, 0, 2.2]]}),
             # It walks back along the platform while the train comes in.
             platform('lentoasema', 2, 26284, 19, [[0, 63.5, 5, 2.2], [2, 71, 5.2, 2.1]], [[0, -4, 2.5, 3.3], [2, 16, 3, 3.4]], fov=60, sky=EVEN),
