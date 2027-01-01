@@ -273,10 +273,14 @@ jobs:
           [ -z "$failed" ]
 
   cab:
-    name: Traffic through the cab windows
+    name: Cab on ${{ matrix.street }}
     if: inputs.suite == 'cab'
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        street: [Kaisaniemenkatu, Mannerheimintie, Hämeentie]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -284,11 +288,11 @@ jobs:
       - uses: ./.github/actions/city
         with:
           browsers: chromium
-      - run: python -u -m qa.cab_traffic .local/ci/stage .local/cab
+      - run: python -u -m qa.cab_traffic .local/ci/stage .local/cab --street "${{ matrix.street }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cab-traffic
+          name: cab-traffic-${{ matrix.street }}
           path: .local/cab
           retention-days: 7
 

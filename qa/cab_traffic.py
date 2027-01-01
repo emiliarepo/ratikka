@@ -140,11 +140,13 @@ def main():
     parser.add_argument('stage', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--web', type=Path, default=Path('web'))
+    parser.add_argument('--street', choices=[r[0] for r in RIDES])
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
         for route in RIDES:
-            ride(browser, url, args.out, *route)
+            if args.street is None or args.street == route[0]:
+                ride(browser, url, args.out, *route)
 
 
 if __name__ == '__main__':
