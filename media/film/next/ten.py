@@ -401,6 +401,10 @@ FINDS += [
     moment('m-bridge-tram-3', 'Midnight: the tram comes over the bridge', glide('12-1', 3330, 9, SOON(50), 'clear', 'winter', 16, [(t, (3446, 11, 1.2), (3424, 0, 5), 62) for t in (0, 16)], midnight=True), 9),
     moment('m-seat', 'Midnight: from a seat on the bridge', drive('12-1', 3380, SOON(44), 'clear', 'winter', 'saloon', seconds=16, speed=9, midnight=True), 14),
 ]
+# Over the sound at Kulosaari, from higher up, because trees hid the train. The way is not known to the metre, so these look for the water.
+OVER = [(f'm-metro-{past}', past) for past in (350, 550, 750, 900)]
+DAY += [recorded(name, f'Outside: over the sound, {past} m', metro('p-'+name, 1, ('Kulosaari', past), [70, 34, 7], [14, 0, 1], 8.8), 1, METRO) for name, past in OVER]
+DAY += [recorded('m-metro-station', 'Outside: the platform at Kalasatama, morning', kit.station('p-kala', 2, 'Kalasatama', [[0, 20, -4.6, 3.7], [2, 20, -4.6, 3.7]], [[0, -25, -3.6, 3], [2, -25, -3.6, 3]], 8.8), 1, METRO)]
 PARTS += DAY+FINDS
 
 
