@@ -1,10 +1,11 @@
 import {across,along} from './station-frame.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import type {Group} from 'three'
-import {xyz,type LinePose,type Point} from '../../render/mesh.js'
+import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import {malmiHall} from './malmi.js'
 import {deckAt,platformRoutes} from './access.js'
 import {platformBoard} from './platform-boards.js'
+import {stairwell} from './stairwell.js'
 import type {StationLift} from './station-lifts.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
@@ -47,9 +48,10 @@ export function northMainRoofs(ids:Set<string>){
   return roofs
 }
 
-export function northMain(ids:Set<string>,m:StationBatch,root:Group){
+export function northMain(ids:Set<string>,m:StationBatch,root:Group,panes:Batch){
   const lifts:StationLift[]=[]
   const cuts:Cut[]=[]
+  const wells:ReturnType<typeof stairwell>[]=[]
   const {paths,route}=platformRoutes(m)
   function car(p:LinePose,id:string,r:number,s:number,side:number,top:number,bottom:number,destinations:[string,string]){
     const [x,,z]=xyz(p,r,0,s)
@@ -69,15 +71,18 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
       for(let j=a+1;j<b;j+=6)m.axis(p,r+side*(width/2-.22),y+1.72,j,.14,3.5,.14,colour)
     }
   }
-  function underpass(p:LinePose,name:string,s:number,y:number,a:number,b:number){
+  function underpass(p:LinePose,name:string,s:number,y:number,a:number,b:number,northDoor?:[left:number,right:number]){
     route(p,name,5,0,[a,y,s],[b,y,s])
     cuts.push(cutAround(p,(a+b)/2,s,b-a,5))
     // The stairs meet the side of the tunnel. Its roof continues across the landing.
     m.axis(p,(a+b)/2,y+3.47,s,b-a,.28,5.25,steel)
+    // Leave half a metre of paving outside each end wall for the turn onto the path.
+    const start=a+.5,end=b-.5
+    const [u,v]=northDoor??[-2.5,3]
     for(const side of [-1,1]){
-      for(const [left,right] of [[a,-2.5],[3,b]]){
+      for(const [left,right] of northDoor&&side<0?[[start,end]]:[[start,u],[v,end]]){
         const r=(left+right)/2
-        m.axis(p,r,y+1.65,s+side*2.52,right-left,3.5,.2,0xb5b6b0)
+        m.solid.axis(p,r,y+1.65,s+side*2.52,right-left,3.5,.2,0xb5b6b0)
         m.axis(p,r,y+3.3,s+side*1.4,right-left,.07,.15,glowing)
       }
     }
@@ -196,6 +201,12 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
   }
   if(ids.has('w25701834')){
     const p=pukin
+    // At the end of the island the ramp runs down to the side of Savelanpolku.
+    const r=-.5,width=3.2,top=15.04,street=9.54
+    wells.push(stairwell({id:'w25701832',points:[xyz(p,r,top,-182),xyz(p,r,street,-221.5)],width,steps:0,open:34},
+      m,panes,false,{wall:0xe2e1da,row:0xe2e1da,frame:green,handrails:[.64,.95]}))
+    underpass(p,'w30707616',-224,street,-26.2,8.8,[r-width/2,r+width/2])
+    platformBoard(root,m,p,r,top+2.35,-181.55,'↓','Savelanpolku','Lerstrandsstigen')
     canopy(p,'Pukinmäki','Bocksbacka',.6,-92,93,15.9,.0055,6.2,0x82a69a,['3','4'])
     well(p,.8,2.64,-91.5,-82.8,8.1,15.46)
     well(p,1.2,2.73,6.1,25.2,7.5,16.04)
@@ -286,5 +297,5 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
     }
     return null
   }
-  return {surface,cuts,lifts,hasCuts:cuts.length>0}
+  return {surface,cuts,lifts,wells,hasCuts:cuts.length>0}
 }

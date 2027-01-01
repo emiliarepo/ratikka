@@ -1,7 +1,7 @@
 # Ring Rail station diagrams
 
 Checked the [HSL station directory](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat)
-on 20 December 2026. Each link below came from the directory. Dates
+on 20 December 2026 and updated Pukinmäki on 31 December. Dates
 are the printed editions, including older maps still linked there. The
 hashes identify the downloaded PDFs. Keep the originals out of Git.
 HSL retains rights to the map artwork. Use these diagrams for layout,
@@ -15,7 +15,7 @@ a playable or accessible journey.
 | [Pasila](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/pasila_700x1000_07112026.pdf) | 07.11.2026 | `9634211b6677f786fa9a17213657e1ae7e6fe7b28a37ce7cb792ace903f99cb3` |
 | [Käpylä](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/kapyla_700x1000_15082022.pdf) | 15.08.2022 | `f871573ff3dcb10d8e62ec4bf6c77b65d5dd457bb16ba8db7397ef28054111e4` |
 | [Oulunkylä](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/oulunkyla_700x1000_11082025.pdf) | 11.8.2025 | `322581378127941e8ca93a39c69d44e5866010fe7bd408f040df6d76a1b1fedb` |
-| [Pukinmäki](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/pukinmaki_700x1000_12082024.pdf) | 12.08.2024 | `c4f6e11d7c2b44187792c6861b771e0eb65a5f0fc001bdab42145d1f6a4918c8` |
+| [Pukinmäki](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/pukinmaki_700x1000_31122026.pdf) | 31.12.2026 | `d79506afb94cc3c48a56d8eec7b5c09d85ae969415c3d00e136dca7e24e02ded` |
 | [Malmi](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/malmi_700x1000_15082022.pdf) | 15.08.2022 | `692fdc11e54dfae7322430d93ae9b0408b1a5c0644d4136a58f8448d7536168d` |
 | [Tapanila](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/tapanila_700x1000_15072024.pdf) | 15.07.2024 | `97e5137cb31f8dd63c876da7e2b701e29fe469a988853c8eff63a99e122db37c` |
 | [Puistola](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/puistola_700x1000_082020.pdf) | 10.08.2020 | `45655e47ac23e3704e4b2fbf98a5caa1e3ec551afb686c46a73c2e9a615efc38` |
@@ -173,9 +173,13 @@ remain estimates.
 
 ### Pukinmäki and Kannelmäki
 
-- The August 2024 Pukinmäki map places I and P on island 3/4 over
-  Kehä I. A lift and stairs connect at the north end, with additional
-  stairs near the road. OSM marks the two tracks crossing the road
+- The December 2026 Pukinmäki map places I and P on island 3/4 over
+  Kehä I. Eskolantie has a lift and stairs. The two flights by Kehä I
+  lead to the bus stops. The covered ramp at the southwest tip of
+  the island joins Savelanpolku (Lerstrandsstigen). The [survey,
+  pp. 11 and 13](https://doria.fi/bitstream/handle/10024/186064/Liite_26_Pukinm%C3%A4ki.pdf?isAllowed=y&sequence=27#page=13)
+  shows handrails at two heights, windows and a continuous slope.
+  OSM marks the two tracks crossing the road
   on w16156873 and w25701820. Fit rail height between the abutments,
   avoiding terrain samples on the lower roadway. The [survey photos,
   pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_26_Pukinm%C3%A4ki.pdf?sequence=27#page=5)
@@ -609,7 +613,7 @@ The [exit check](#can-passengers-get-out) finds both bridge arms, the lower pass
 ### Northern Helsinki passenger checks, 21 December 2026
 
 Fetched all four diagrams again from the [HSL directory](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat).
-Their SHA-256 values match the table above. The station frames use the two
+The table now lists the later Pukinmäki edition. The station frames use the two
 packed platform outlines, with entrances measured against the regional OSM
 extract and heights checked against the local terrain. Roof profiles, colours,
 stair widths, bridge levels and finishes are estimates. Photos informed the
@@ -623,7 +627,9 @@ geometry only. No photo textures ship.
   descent w30490642 to w19835389, whose west end slopes down to the path at 17.7 m. Compare the [roof edge](https://upload.wikimedia.org/wikipedia/commons/b/b9/Oulunkyl%C3%A4_station.JPG)
   and [underside](https://mediani.fi/media/product-images/6/Resurs_Bank_Oulunkyl_vk_13_diginytt-4.1200x800.jpg).
 - Pukinmäki has the Eskolantie lift n3273641432 and stairs w286249352,
-  the Kehä I stairs w233093256, which end at the path beside the road, and the southern flight w53016506.
+  the Kehä I stairs w233093256 and w53016506, and ramp w25701832
+  to underpass w30707616. Check the turn from both ends of Savelanpolku
+  and walk straight through past the foot of the ramp.
   Compare the [platform columns](https://mediani.fi/media/product-images/6/MTV_Suurmestari_Pukinmki_vko_11_diginytt-1.1200x800.jpg) and [bridge profile](https://upload.wikimedia.org/wikipedia/commons/6/6d/Pukinm%C3%A4ki_station.jpg).
 - Malmi has the southern crossing w34939391, stairs w25701122, a pair
   of platform lifts at the north hall and exits toward both shopping centres.

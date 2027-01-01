@@ -108,6 +108,10 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Oulunkylä, ramp to the west':[oulu,22.45,17.7,[-.2,-56],[-.2,-115],[-33,-115],[-42,-115]],
   'Oulunkylä, ramp to the east':[oulu,22.45,18.7,[-.2,-56],[-.2,-115],[27,-115]],
   'Oulunkylä, passage under the northern end':[oulu,17.85,17.3,[-46,139],[-20,139.3],[17,139.9],[21.6,139.7],[30,139.7]],
+  'Pukinmäki, ramp from track 3 to Savelanpolku west':[pukin,15.08,9.5,[-3,-174],[-.5,-181],[-.5,-224],[-27.5,-224]],
+  'Pukinmäki, ramp from track 4 to Savelanpolku east':[pukin,15.08,9.5,[2.5,-174],[-.5,-181],[-.5,-224],[12,-224]],
+  'Pukinmäki, along Savelanpolku under the ramp':[pukin,9.5,9.5,[-27.5,-224],[12,-224]],
+  'Pukinmäki, around the west end of the Kehä I underpass':[pukin,8.35,8.13,[-25,-94],[-27,-94],[-27.1,-90.8]],
   'Pukinmäki, stair to Kehä I':[pukin,16.04,7.45,[1.2,26],[1.2,4.5],[6,2],[14,1]],
   'Tapanila, north ramp and up the western ramp': [moss, 21.6, 19.84, [-.8, 78], [-.8, 86], [-4.5, 150], [-19, 149.5], [-31.2, 148.3], [-33.7, 145.4], [-30.4, 104], [-29.4, 86]],
   'Tapanila, north ramp to the east': [moss, 21.6, 17.5, [-.8, 78], [-.8, 86], [-4.5, 150], [19, 151], [22, 151], [22, 129]],
@@ -421,6 +425,9 @@ test('main line stair walls and roof posts stop walkers only where they stand',{
   assert.ok(walk(sand,25.98,[-3.46,-97.9],[-2.34,-97.9]))
   solid('Hiekkaharju underpass',sand,19.74,[1.05,-123.1],[.15,-121.86])
   assert.ok(walk(sand,19.74,[-1.3,-123.1],[-1.3,-121.86]))
+  solid('Savelanpolku opposite the ramp',pukin,9.54,[-.5,-226],[-.5,-226.45])
+  for(const r of [-4,3])solid('Savelanpolku beside the ramp',pukin,9.54,[r,-222],[r,-221.55])
+  assert.ok(walk(pukin,9.54,[-.5,-222],[-.5,-221.55]))
   solid('Hiekkaharju platform canopy',sand,25.7,[-3.475,-141.6],[-3.475,-140.4])
   solid('Tapanila east canopy',moss,17.4,[24.125,134.4],[24.125,135.6])
   assert.ok(walk(moss,17.42,[22,134.4],[22,135.6]))
