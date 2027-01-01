@@ -317,6 +317,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     const {pose,y,id}=person,{look}=body
     let {footing}=person
     if(pose!=='sit'&&pose!=='cycle'&&footing?.phase===undefined){
+      const {passage}=person
+      if(passage)body.gait=passage.gait??=body.gait
       const {gait}=body
       if(advance)gait.follow(person,{walked:distance,time,speed:Math.abs(person.speed),run:.62*(footing?.run??0),
         chance:(id>>>3)%16/16,floor:body.slot.fit?doorFloor(person):undefined})
