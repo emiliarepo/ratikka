@@ -18,7 +18,7 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {LONE,isOpen,type Hours} from '../../../render/shop-hours.js'
 import {LIGHTS} from '../shopfronts/looks.js'
 import {billow} from '../shopfronts/cloth.js'
-import {glint,masonryLight} from '../facade.js'
+import {glint,masonryLight,wetWall} from '../facade.js'
 import {mains} from '../../../render/mains.js'
 import {byHand} from '../after-dark.js'
 import {daylightAt,BOUNCED,HOME,SHOP,SKYLIT,facing,grime,lampShare,lean,roomLamp,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
@@ -157,6 +157,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }
   const solid=Object.assign(new SheenMaterial(light=>{
     masonryLight(light,u,n)
+    wetWall(light,n,one.sub(finish.y))
     // The shaft is that of the sun. By night all direct light is that of lamps in the street, and with the same gain a curtain was white fog in the beam of a car.
     if(!shop)light.directDiffuse.mulAssign(mix(1,mix(shaft(),.4,smoothstep(0,.3,u.night)),flags.x))
     addLamplight(light,positionWorld,n)
