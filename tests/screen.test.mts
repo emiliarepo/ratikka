@@ -142,6 +142,46 @@ test('hidden things come back for the shadows and as soon as they move into view
   assert.equal(listed(),true)
 })
 
+test('a second picture for the same eye leaves out what the first did, without another look',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,500),houses=new T.Group(),display={same:false}
+  scene.add(houses)
+  const screen=createScreen(scene,camera),shape=block(40,20,10,0,10,-30),house=new T.Mesh(shape),[tram,far]=[0,1].map(()=>new T.Mesh(new T.BoxGeometry(2,2,2)))
+  screen.behind(houses)
+  screen.keep(house,[soup(shape)],0,0)
+  const eye=camera.clone()
+  screen.around.add(eye)
+  houses.add(house)
+  tram.position.set(0,2,-60)
+  far.position.set(4,2,-60)
+  scene.add(tram,far)
+  camera.position.y=eye.position.y=2
+  const listed=(same=false,from:T.Camera=camera)=>{
+    for(const o of [scene,camera,eye])o.updateMatrixWorld()
+    display.same=same
+    scene.onBeforeRender(display as unknown as T.WebGLRenderer,scene,from,null as never,null as never,null as never)
+    const seen=[tram,far].map(o=>o.layers.mask!==0)
+    screen.restore()
+    assert.ok(tram.layers.mask&&far.layers.mask,'everything is back')
+    return seen
+  }
+  for(let i=0;i<4;i++)listed()
+  assert.deepEqual(listed(),[false,false])
+  assert.deepEqual(listed(true),[false,false])
+  assert.equal(screen.covers(0,1,-60),true)
+  // Somebody else took it out in between and will put it back.
+  tram.layers.mask=0
+  scene.onBeforeRender(display as unknown as T.WebGLRenderer,scene,camera,null as never,null as never,null as never)
+  screen.restore()
+  assert.equal(tram.layers.mask,0)
+  tram.layers.mask=1
+  tram.position.x=50
+  assert.deepEqual(listed(),[true,false],'the next picture looks again')
+  assert.deepEqual(listed(true),[true,false])
+  tram.position.x=0
+  listed(false,eye)
+  assert.deepEqual(listed(true),[false,false],'after a view from elsewhere it looks for itself')
+})
+
 test('the views all around leave out what houses hide from where each of them stands',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,500),houses=new T.Group(),display={} as T.WebGLRenderer
   scene.add(houses)

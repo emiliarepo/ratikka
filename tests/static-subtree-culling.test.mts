@@ -11,7 +11,9 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   PointLight,
+  RenderTarget,
   Scene,
+  Vector3,
   VSMShadowMap,
   type Object3D,
 } from 'three'
@@ -20,6 +22,7 @@ import {Display} from '../web/render/gpu/display.js'
 import {lightMap} from '../web/render/gpu/passes.js'
 import {createCasters} from '../web/render/optics/distance.js'
 import {createShadows} from '../web/render/shadows.js'
+import {spreadOut} from '../web/render/gpu/spread.js'
 import {
   freezeStaticSubtree,
   isNoShadowSubtree,
@@ -638,5 +641,144 @@ test('nested marked static layers keep spatial culling and no-shadow skipping in
     assert.equal(frontTests,0,'nested no-shadow static layer is skipped before testing children')
   }finally{
     draws.restore()
+  }
+})
+
+test('a filter with a reach finds what the plain one finds and leaves the squares beyond alone',async()=>{
+  const display=await makeDisplay(),scene=new Scene(),city=new Group(),mat=new MeshLambertMaterial(),box=new BoxGeometry(2,2,2),REACH=40
+  markStaticLayer(city)
+  scene.add(city)
+  for(let i=0;i<14;i++)for(let k=0;k<14;k++){
+    const house=new Group(),wall=new Mesh(box,mat),pane=new Mesh(box,mat)
+    house.position.set((i-7)*23,0,(k-7)*23)
+    wall.name=`wall ${i} ${k}`
+    pane.name=`pane ${i} ${k}`
+    pane.position.y=3
+    house.add(wall,pane)
+    city.add(house)
+    freezeStaticSubtree(house)
+  }
+  // Outside the layer, frozen and not.
+  for(const z of [-30,-90])for(const frozen of [true,false]){
+    const stop=new Group(),pane=new Mesh(box,mat),post=new Mesh(box,mat)
+    pane.name=`pane of a stop ${z} ${frozen}`
+    post.name=`post ${z} ${frozen}`
+    post.position.x=3
+    stop.position.set(frozen?-4:4,1,z)
+    stop.add(pane,post)
+    scene.add(stop)
+    if(frozen)freezeStaticSubtree(stop)
+  }
+  const cam=new PerspectiveCamera(70,16/9,.5,400),draws=recordDraws(display)
+  let asked=0
+  const near=(o:Object3D)=>{
+    asked++
+    return o.name.startsWith('pane')&&o.getWorldPosition(new Vector3()).distanceTo(cam.position)-Math.sqrt(3)<REACH
+  }
+  try{
+    for(let turn=0;turn<8;turn++){
+      cam.position.set(turn*9-30,2,turn*7-20)
+      cam.rotation.y=turn*.8
+      cam.updateMatrixWorld(true)
+      const listed=(reach?:number)=>{
+        draws.clear()
+        asked=0
+        display.beginFrame()
+        display.withKeep(near,()=>display.render(scene,cam),undefined,reach)
+        return {names:[...draws.main],asked}
+      }
+      const plain=listed(),short=listed(REACH)
+      assert.ok(plain.names.length>0)
+      assert.deepEqual(short.names,plain.names)
+      assert.ok(short.asked<plain.asked)
+    }
+    draws.clear()
+    display.beginFrame()
+    display.render(scene,cam)
+    assert.ok(draws.main.some(name=>name.startsWith('wall')),'the next picture has it all')
+  }finally{
+    draws.restore()
+    display.dispose()
+  }
+})
+
+test('a scene drawn again keeps its places for that picture only',async()=>{
+  const display=await makeDisplay(),{scene,leaf}=buildCityScene(true),cam=new PerspectiveCamera(55,16/9,.5,200)
+  updateVisibleOnly(scene)
+  let looks=0
+  const look=scene.updateMatrixWorld,within:boolean[]=[]
+  const counted=scene.updateMatrixWorld=(force?:boolean)=>{looks++;look.call(scene,force)}
+  scene.onBeforeRender=()=>{within.push(display.same)}
+  try{
+    display.render(scene,cam)
+    assert.equal(looks,1)
+    display.again(scene,()=>{
+      display.render(scene,cam)
+      assert.equal(looks,1)
+      // As the sun's picture does.
+      display.render(scene,cam)
+      assert.equal(looks,2)
+    })
+    assert.equal(scene.updateMatrixWorld,counted)
+    assert.throws(()=>{display.again(scene,()=>{throw new Error('lost')})},/lost/)
+    assert.equal(scene.updateMatrixWorld,counted)
+    assert.equal(display.same,false)
+    assert.ok(leaf)
+    display.render(scene,cam)
+    assert.equal(looks,3)
+    assert.deepEqual(within,[false,true,true,false])
+  }finally{
+    display.dispose()
+  }
+})
+
+test('a narrow view leaves out a repeated shape once none of its copies is within',async()=>{
+  const display=await makeDisplay(),scene=new Scene(),mat=new MeshLambertMaterial(),target=new RenderTarget(64,64),other=new RenderTarget(64,64)
+  const crowd=(name:string,places:readonly [number,number,number,number][],marked=true)=>{
+    const mesh=new InstancedMesh(new BoxGeometry(1,2,1).translate(0,1,0),mat,16)
+    mesh.name=name
+    mesh.count=places.length
+    mesh.frustumCulled=false
+    places.forEach(([x,y,z,size],i)=>{mesh.setMatrixAt(i,new Matrix4().makeRotationY(i).scale(new Vector3(size,size,size)).setPosition(x,y,z))})
+    if(marked)spreadOut(mesh,1)
+    scene.add(mesh)
+    return mesh
+  }
+  const ahead=crowd('ahead',[[0,0,30,1],[2,0,-30,1]]),behind=crowd('behind',[[0,0,30,1],[4,0,60,1]])
+  crowd('edge',[[0,0,30,1],[-7.8,0,-30,1]])
+  crowd('tall behind',[[0,0,20,1],[0,-60,-30,60]])
+  crowd('plain',[[0,0,30,1]],false)
+  const cam=new PerspectiveCamera(22.5,1,.1,400),draws=recordDraws(display)
+  cam.position.set(0,2,0)
+  cam.updateMatrixWorld(true)
+  const listed=(on:RenderTarget|null=target,least=.0001)=>{
+    draws.clear()
+    display.beginFrame()
+    display.setRenderTarget(on)
+    if(least)display.withLeast(least,()=>display.render(scene,cam))
+    else display.render(scene,cam)
+    display.setRenderTarget(null)
+    return [...draws.main].sort()
+  }
+  const all=['ahead','behind','edge','plain','tall behind'],some=all.filter(name=>name!=='behind')
+  try{
+    assert.deepEqual(listed(),all,'drawn once, so that its shader is there')
+    assert.deepEqual(listed(),some)
+    assert.deepEqual(listed(other),all,'another kind of picture has shaders of its own')
+    assert.deepEqual(listed(target,0),all,'the picture itself has them all')
+    assert.deepEqual(listed(null),all)
+    behind.setMatrixAt(1,new Matrix4().makeTranslation(1,0,-50))
+    assert.deepEqual(listed(),all,'it comes into view in the same picture')
+    behind.count=1
+    assert.deepEqual(listed(),some)
+    behind.material=new MeshLambertMaterial({color:'red'})
+    assert.deepEqual(listed(),all,'another material needs a shader too')
+    assert.deepEqual(listed(),some)
+    behind.position.z=-90
+    assert.deepEqual(listed(),all,'its owner moved it')
+    ahead.count=0
+  }finally{
+    draws.restore()
+    display.dispose()
   }
 })
