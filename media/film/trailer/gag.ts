@@ -1,6 +1,7 @@
 // The inspectors act for themselves. This plays a real ride with an empty
 // wallet, waits for them, and films the stunt so that it lands on the beat.
-type GagPhase=[on:'asking'|'windup'|'searching'|'holding'|'stunt'|'after',beats:number,rate?:number]
+// A stunt fills its beats, unless it has a length of its own: then the film cuts away before it ends.
+type GagPhase=[on:'asking'|'windup'|'searching'|'holding'|'stunt'|'after',beats:number,rate?:number|null,whole?:number]
 type GagShot={
   frames:number; season:string; weather:string; hour:number; ride:'metro'|'tram'
   key?:string; direction?:0|1; index:number; phases:GagPhase[]; fov?:number
@@ -283,12 +284,14 @@ type GagApp={
     async frame(){
       if(!shot)throw Error('No shot')
       if(left<=0){
-        const [event,beats,pace]=shot.phases[phase++]
+        const [event,beats,pace,whole]=shot.phases[phase++]
         if(event==='searching')app.action('ticket')
         await until(event)
+        // The film may have cut away in the middle of the flight. Nobody sees the rest of it.
+        if(event==='after')for(let i=0;i<600&&tickets.show?.playing&&!tickets.show.landed;i++)step(1/60)
         left=Math.round(beats*BEAT)
         // A flight or a slide always ends exactly on its last beat.
-        rate=pace??(event==='stunt'?(tickets.show?.duration??1)/(left/RATE):1)
+        rate=pace??(event==='stunt'?(tickets.show?.duration??1)/((whole??beats)*BEAT/RATE):1)
       }
       await load()
       // The game clamps long steps, so a quick clock takes several short ones.

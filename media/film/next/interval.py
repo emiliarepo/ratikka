@@ -210,8 +210,8 @@ def board():
             station('deep', 6, 'Rautatientori', [[0, 13, -5.4, 3.2], [6, 7.5, -4.9, 3]], [[0, -27, -4.3, 2.4], [6, -32, -4.1, 2.3]], hide=['water']),
         ]),
         (19, 'Ticket?', [
-            # Kauppatori. The landing comes with the tenth beat of the music, and the fine with the hit on the twelfth.
-            kit.gag('ticket', 'tram', 13, [['asking', 3], ['searching', 1], ['windup', 2, .8], ['stunt', 4], ['after', 2, 1.715], ['after', 2]], key='2-1', hour=13, season='winter', weather='clouds',
+            # Kauppatori. The cut to the snow comes on the ninth beat, as soon as the passenger has dropped out of the picture, and the fine with the hit on the twelfth.
+            kit.gag('ticket', 'tram', 13, [['asking', 3], ['searching', 1], ['windup', 2, .8], ['stunt', 3, None, 3.5], ['after', 3, 1.143], ['after', 2]], key='2-1', hour=13, season='winter', weather='clouds',
                     throw=dict(kind='snow', far=22, toward=[325, -20], up=4.2, fov=42, beside=8.5, below=3.4, leave=.78)),
             station('kaitaa', 2, 'Kaitaa', [[0, 24, -8, 4], [2, 23, -8, 4.1]], [[0, -16, -5, 5.7], [2, -18, -4.8, 5.8]], hide=['water']),
         ]),
