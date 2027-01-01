@@ -184,3 +184,13 @@ test('on Ultra a wire marks every point that it touches, and nothing else looks 
   // Plain walls, print, a house and its edge before a wall, a pane with a room behind it and a model that comes. The edge of a crown has one to four samples of leaf.
   for(const mark of [1,1-half,DRAWN,DRAWN-2**-11,...[1,2,3].map(n=>1+n/4*(DRAWN-1)),2,4.5,...[1,2,3,4].map(leaves=>1-leaves/4*(1-MARK))])assert.ok(!seen(mark),`${mark}`)
 })
+
+test('the eye gets used to new light by the time of the game, however long a picture of a film takes',()=>{
+  const {bounce,eye,step}=setup()
+  for(let i=0;i<120;i++)step()
+  bounce.update(eye,1,true,false,undefined,1000/30)
+  const one=bounce.pace()
+  assert.ok(one>.015&&one<.03,String(one))
+  // Two seconds of film bring it most of the way, and half a second does not.
+  assert.ok((1-one)**15>.7&&(1-one)**60<.35)
+})
