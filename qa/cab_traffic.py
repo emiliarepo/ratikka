@@ -6,7 +6,7 @@ from argparse import ArgumentParser
 import json
 from pathlib import Path
 
-from qa import frame_budget
+from qa import frame_budget, immersion
 from qa.regional_selector import chromium, pinned_city
 
 # Start at the preceding stop. Take pictures at the first, middle and last second.
@@ -105,7 +105,7 @@ ADVANCE = """async goal=>{
 
 def ride(browser, url, out, name, key, index, start, first):
     errors = []
-    page = frame_budget.opened(browser, url, False, 2, errors)
+    page = immersion.open_game(browser, url, errors, 1440, level=immersion.graphics_step(2))
     try:
         journey = dict(mode='ride', key=key, index=index, time=start, view='cab')
         page.evaluate(frame_budget.LOAD, [dict(start=journey, weather='clear', season='summer'), False, 2])

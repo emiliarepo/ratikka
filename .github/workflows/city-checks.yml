@@ -286,6 +286,7 @@ jobs:
           browsers: chromium
       - run: python -u -m qa.cab_traffic .local/ci/stage .local/cab
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: cab-traffic
           path: .local/cab
