@@ -485,34 +485,41 @@ jobs:
           [ -z "$failed" ]
 
   views:
-    name: Street views
-    if: inputs.suite != 'doors' && (inputs.stations != '' || inputs.views != '' || inputs.suite == 'views')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    name: Before and after from both cabs, platform and street
+    if: inputs.suite == 'views'
+    runs-on: macos-26
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/city
-        id: city
         with:
           browsers: chromium
-      - name: Render the requested views
-        env:
-          STAGE: ${{ steps.city.outputs.stage }}
-          STATIONS: ${{ inputs.stations }}
-          VIEWS: ${{ inputs.views }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ead5bd8b6cafcc3800f15d830599d9258eca81b5
+          path: .local/before
+          persist-credentials: false
+      - name: Build the earlier client
+        working-directory: .local/before
+        run: npm ci
+      - name: Check both cabs and the remaining entrances
         run: |
-          [ -n "$STATIONS$VIEWS" ] || { echo "::error::Give stations or views"; exit 1; }
-          read -ra stations <<< "$STATIONS"
-          read -ra views <<< "$VIEWS"
-          args=()
-          for view in ${views[@]+"${views[@]}"}; do args+=("--view=$view"); done
-          python -u -m qa.metro_outer_views --out .local/ci/views ${args[@]+"${args[@]}"} -- "$STAGE" "${stations[@]}"
+          set -eu
+          take() {
+            python3 qa/turn.py browser nice -n 15 python3 -u -m qa.rail_views "$@" ||
+              python3 qa/turn.py browser nice -n 15 python3 -u -m qa.rail_views "$@"
+          }
+          take real ultra
+          take real phone
+          take real cab
+          take fixed cab
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: street-views
+          name: station-views
           path: .local/ci/views
           include-hidden-files: true
+          compression-level: 1
           retention-days: 1
