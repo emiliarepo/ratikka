@@ -580,6 +580,15 @@ SHORT = [
     *[moment(f'gold-{h}', f'The avenue in gold at {h}', OCTOBER(h), 7) for h in (11, 13, 16)],
     moment('kaivo-left', 'Kaivokatu in the rain, from the other side', KAIVO(3612, -4.6, 0), 4.5),
     moment('kaivo-far', 'Kaivokatu in the rain, further on', KAIVO(3650, 4, 0), 7),
+    # Turned a little to the tram, away from the fence.
+    moment('kaivo-left-2', 'Kaivokatu in the rain, turned to the tram', KAIVO(3612, -4.6, 1.6), 4.5),
+    # From the corner of the square: down the hill and round the bend, with the Cathedral behind. South of it the houses begin at z 98.
+    reel('square-3', 'Senate Square, the tram comes round the corner', placed('7-1', 7395, 6, 14, (392, 98.5, 1.7), (399, 48, 15.5), 60), 1, 20, hz=15),
+    reel('square-4', 'Senate Square, people on the setts', placed('4-0', 1425, 8, 14, (322, 78, 1.7), (343, -20, 26), 52), 1, 8, hz=15),
+    reel('limes-near', 'The avenue in gold, beside the track', glide('4-1', 780, 8, 13, 'clear', 'autumn', 12, [(t, (826, 3.4, 1.5), (856, 1.6, 5), 54) for t in (0, 12)], wet=.3), 2, 16, hz=15),
+    reel('limes-comes', 'The avenue in gold, the tram comes', glide('4-1', 780, 8, 13, 'clear', 'autumn', 12, [(t, (850, 4.4, 1.5), (820, 1.4, 4.4), 54) for t in (0, 12)], wet=.3), 2, 16, hz=15),
+    # Near the middle door, with the lane of the cars outside the picture.
+    moment('doors-near', 'The doors open and people get off and on', dict(RIDES['stop-dusk'], path=[(t, (286.5, 4, 1.65), (276.5, 1.9, 1.75), 52) for t in (0, 27)]), 13.5),
     *[cycled(f'bike-{h}', f'Handlebar: Kaivopuisto at {h}', [780, 2, 1682.6, 1.079], None, h) for h in (13, 15, 17)],
 ]
 
@@ -605,7 +614,7 @@ FINAL = [
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
     # The short cut.
-    final('2d-bike', 1, 4, air=ROWS),
+    final('2d-bike', 1, 4, air=ROWS), final('bike-15', 1, 4), final('3g', 5.5, 11), final('kruunu-14', 2.05, 4), final('kaivo-left-2', 2.7, 4), final('7a-hush', 8.5, 4), final('doors-near', 11.5, 11),
 ]
 SHOTS = COUNT+PARTS+FILMS+SHORT+FINAL
 CITY = None

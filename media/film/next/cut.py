@@ -28,7 +28,7 @@ CUT = [
     (1792, '3r', 0), (1904, '3a', 0), (2016, '3k', 0), (2128, '3d', 0), (2240, '3n', 0), (2352, '3b', 0), (2464, 'x-cab-night-2', 0), (2576, '3h', 0),
     (2688, 'glide-hall-4|glide-hall-3|glide-hall-2|glide-hall|glide-central', 0), (3024, 'glide-rider|glide-rider-2', 0), (3136, 'hall-yliopisto-3|hall-yliopisto-4|hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),
     (3472, 'hit-airport-3|hit-airport-2', 0), (3584, 'hit-puistola-7|hit-puistola-5|hit-puistola-4|hit-puistola-2', 0),
-    (3808, 'x-kallio-dawn', 0), (3920, '5a', 0), (4032, '5b-2|5b', 0), (4144, '5h-sweep', 4.25),
+    (3808, 'x-kallio-dawn', 0), (3920, '5a', 0), (4032, '5b-2|5b', 0), (4144, '5h-sweep', 0),
     (4256, '6b-16', 0), (4368, '6c-4|6c-3|6c-2|6c', 0), (4480, 'x-january-tram-2', 0), (4592, 'x-january-square-2', 0), (4704, '6f-2|6f', 0), (4816, 'ice-metro|m-metro-ice', 0),
     (4928, '7m-hush|7k-hush|7j-hush', 0), (5096, '7c-hush', 0),
     (5264, 'n10a', 0), (5320, 'n9a', 0), (5376, 'n8b', 0), (5432, 'n7b', 0), (5488, 'n6a', 0), (5544, 'n5b', 0), (5572, 'n4a', 0), (5600, 'n3b', 0),
@@ -37,6 +37,18 @@ CUT = [
     # The gold fills the last line of the music and stays for four oom-pahs of the last chord before the title comes.
     (5712, 'film-9a', 0), (5936, 'film-9s-2|film-9s', 0), (6160, 'film-9d-2|film-9d', 0), (6272, 'film-9e-2', 0),
     (6608, 'end', 0),
+]
+
+# The short cut, on the bars that SHORT in media/film/keskiyo/form.py keeps: 64.4 s, and something happens in every shot.
+BRIEF = [
+    (0, '1d', .93), (112, 'doors-near', 1.2),
+    (224, 'kruunu-14', 0), (336, '2e-tram', 0), (448, 'y-rail-front', 0), (560, 'square-3|square-1', 0), (672, 'y-metro-seat-2', 0), (784, 'y-train-front-4', 0), (896, '2b-train', 0), (1008, 'bike-15|2d-bike', 0),
+    (1120, 'kaivo-left-2', 0), (1232, '3b', 0), (1344, '3g|3h', 0),
+    (1456, 'glide-hall-4|glide-hall-3', 0), (1568, 'hit-soukka', 0), (1680, 'hit-airport-3', 0), (1792, 'hit-puistola-7', 0),
+    (2016, 'limes-comes|limes-near|5a', 0), (2128, '5h-sweep', 0), (2240, '6b-16', 0), (2352, '6c-4', 0),
+    (2464, '7m-hush', 0), (2576, '7a-hush|7c-hush', 0),
+    (2688, 'n10a', 0), (2744, 'n9a', 0), (2800, 'n8b', 0), (2856, 'n7b', 0), (2912, 'n6a', 0), (2968, 'n5b', 0), (2996, 'n4a', 0), (3024, 'n3b', 0), (3052, 'n2a', 0), (3080, 'n1a', 0),
+    (3136, 'film-9a', 0), (3248, 'film-9d-2', 0), (3360, 'film-9s-2', 0), (3472, 'film-9e-2', 0), (3696, 'end', 0),
 ]
 
 # Shots that are shown closer than they were filmed: share of the width, and where it begins from the left and from the top.
@@ -53,6 +65,9 @@ LATER = {'f-glide-hall-4': 2.7, 'f-glide-hall-3': 1.35, 'f-6f-2': 25/60}
 WORDS = {448: 'Tram', 560: 'Tram', 672: 'Light rail', 784: 'Light rail', 896: 'Metro', 1008: 'Metro', 1120: 'Commuter train', 1232: 'Commuter train',
          1344: 'City bike', 1456: 'City bike', 1568: 'On foot', 1680: 'On foot', 2688: 'Helsinki Central', 3024: 'Helsingin yliopisto', 3136: 'Helsingin yliopisto',
          3248: 'Rastila', 3360: 'Soukka', 3472: 'Lentoasema'}
+BRIEF_WORDS = {224: 'Tram', 336: 'Tram', 448: 'Light rail', 560: 'On foot', 672: 'Metro', 784: 'Commuter train', 896: 'Commuter train', 1008: 'City bike', 1456: 'Helsinki Central', 1568: 'Soukka', 1680: 'Lentoasema'}
+# The shots, the words and the still pictures of each length.
+FORMS = dict(whole=(CUT, WORDS, HOLDS), short=(BRIEF, BRIEF_WORDS, [(1834, 1890)]))
 MODES = dict(tram='Tram')
 FONTS = Path(__file__).resolve().parents[3]/'web/identity/fonts'
 
@@ -107,28 +122,30 @@ def cut(cards):
         parser.add_argument(name, type=Path)
     parser.add_argument('folders', type=Path, nargs='+')
     parser.add_argument('--wide', type=int, default=960)
+    parser.add_argument('--form', choices=FORMS, default='whole')
     parser.add_argument('--part', type=int)
     parser.add_argument('--crf', type=int, default=21)
     parser.add_argument('--preset', default='veryfast')
     args = parser.parse_args()
+    shots, captions, holds = FORMS[args.form]
     cues = json.loads(args.cues.read_text(encoding='utf8'))
     end, high = cues['length']['picture'], args.wide*9//16
     parts = [(p['from']['picture'], p['to']['picture']) for p in cues['parts']]
     low, top = parts[args.part-1] if args.part else (0, end)
-    loose = {c['picture'] for c in cues['cuts']+cues['hits']}-{at for at, *_ in CUT}
+    loose = {c['picture'] for c in cues['cuts']+cues['hits']}-{at for at, *_ in shots}
     if loose:
         print('no picture on the cuts of the music at', sorted(loose))
     missing, graph, sources, lengths = [], [], [], []
-    for (at, name, start), (to, *_) in zip(CUT, [*CUT[1:], (end,)]):
+    for (at, name, start), (to, *_) in zip(shots, [*shots[1:], (end,)]):
         if at < low or at >= top:
             continue
-        count, held = to-at, next((h for h in HOLDS if at <= h[0] < to), None)
+        count, held = to-at, next((h for h in holds if at <= h[0] < to), None)
         found = find(name, args.folders)
         i, size = len(graph), f'scale={args.wide}:{high}:flags=lanczos,setsar=1,format=yuv420p'
         near = next((v for k, v in CLOSER.items() if found and found.stem in (k, 'f-'+k)), None)
         if near:
             size = 'crop=iw*{0}:ih*{0}:iw*{1}:ih*{2},'.format(*near)+size
-        words = caption(WORDS[at], args.wide, high) if at in WORDS else None
+        words = caption(captions[at], args.wide, high) if at in captions else None
         if not found or found.suffix == '.jpg':
             if not found and name != 'end':
                 missing.append(name)
@@ -139,8 +156,8 @@ def cut(cards):
             sources.append(['-loop', '1', '-framerate', str(RATE), '-i', Path(cards)/f'{at}.png'])
             graph.append(f'[{i}:v]setsar=1,format=yuv420p,trim=end_frame={count},setpts=N/{RATE}/TB[v]')
         else:
-            # A full film begins at the pick. Only a draft is entered later, and the few films of LATER.
-            sources.append(['-ss', str(LATER.get(found.stem, 0) if found.stem.startswith('f-') else start), '-i', found])
+            # A full film begins at the pick, if LATER or the list does not say otherwise. A draft is always entered as the list says.
+            sources.append(['-ss', str(start or LATER.get(found.stem, 0) if found.stem.startswith('f-') else start), '-i', found])
             still = f',loop=loop={held[1]-held[0]}:size=1:start={held[0]-at}' if held else ''
             # A film that is too short keeps its last picture.
             line = f'[{i}:v]{size},fps={RATE}{still},setpts=N/{RATE}/TB,tpad=stop_mode=clone:stop_duration=9,trim=end_frame={count},setpts=N/{RATE}/TB'
