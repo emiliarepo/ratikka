@@ -247,6 +247,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | The blue frames hid parts of the bridge closure notices at Kannelmäki | `tests/station-access.test.mts` looks from each platform at the centre and ends of the notice. |
 | The path on Savelanpolku passed under Pukinmäki without a way up to the trains | `tests/ring-ways.test.mts` walks the ramp from both tracks in both directions and checks that the path stays open across its foot. |
 | Walks passed through a visible wall at the foot of the Pukinmäki ramp | `tests/ring-ways.test.mts` draws the city tunnel and the station together and checks the view from Savelanpolku through the opening and into both jambs. |
+| Walks reached the platform while a low underpass roof hid the stairs at Kehä I | `tests/ring-ways.test.mts` measures headroom across the first 15 treads and checks that the roof still covers the paths beside them. |
 | Retaining walls crossed the paths beside the lifts at Kivistö and the northern bend at Malminkartano | `tests/station-ground.test.mts` checks the drawn ground across both sides of each lobby and along both paths to the underpass. |
 | Sky showed beside the low ceilings at Kivistö | `tests/station-access.test.mts` checks the ceiling on both sides of each lobby and the openings above the escalators. |
 | A warning line crossed the stairs at Martinlaakso and the join between two platform sections at Pasila | `tests/pasila-edges.test.mts` checks both sides of the stair opening and the four trackside lines where Pasilansilta meets the railway. |

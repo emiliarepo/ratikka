@@ -648,6 +648,9 @@ geometry only. No photo textures ship.
   and walk straight through past the foot of the ramp. Look up the ramp
   from the path. The city still draws the bridge above it. Only the
   station draws the side walls so that the opening stays clear.
+  At Kehä I the first steps of w53016506 lie inside the underpass.
+  Its ceiling opens over the first tread so that each step has at
+  least 2.4 m of headroom in the game.
   Compare the [platform columns](https://mediani.fi/media/product-images/6/MTV_Suurmestari_Pukinmki_vko_11_diginytt-1.1200x800.jpg) and [bridge profile](https://upload.wikimedia.org/wikipedia/commons/6/6d/Pukinm%C3%A4ki_station.jpg).
 - Malmi has the southern crossing w34939391, stairs w25701122, a pair
   of platform lifts at the north hall and exits toward both shopping centres.

@@ -188,6 +188,24 @@ test('the city and the station leave the same opening from Savelanpolku to the r
   }
 })
 
+test('the underpass roof leaves headroom over the first steps from Kehä I at Pukinmäki',{skip},()=>{
+  const {rata}=world()
+  rata.update({},at(pukin,[.8,-94]))
+  rata.group.updateMatrixWorld(true)
+  const up=new Vector3(0,1,0)
+  for(const r of [-.1,.8,1.7])for(let i=0;i<15;i++){
+    const {x,z}=at(pukin,[r,-94+(i+.5)*11.2/49])
+    const step=rata.surface(x,z,8.35+i*7.1/49)
+    assert.ok(step&&step.kind==='steps')
+    const [hit]=new Raycaster(new Vector3(x,step.y+.5,z),up,0,2.4-.5).intersectObject(rata.group)
+    if(hit)assert.fail(`headroom on step ${i+1} at ${r} m across is ${.5+hit.distance} m`)
+  }
+  for(const spot of [[-1,-92],[.8,-95],[2.5,-92]] as const){
+    const {x,z}=at(pukin,[...spot])
+    assert.ok(new Raycaster(new Vector3(x,10,z),up,0,2).intersectObject(rata.group).length,'roof beside the flight')
+  }
+})
+
 test('street lights and retaining walls stay outside the west Vantaa stairs and ramps',{skip},()=>{
   const {rata}=world()
   const south=hydrate(read('tiles/-27_-63')),north=hydrate(read('tiles/-27_-64'))
