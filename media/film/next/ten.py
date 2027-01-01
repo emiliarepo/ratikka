@@ -319,6 +319,23 @@ def through(beats=12, slow=2.6, calm=4):
     return eye, look, low
 
 
+def hall(beats=12, way=21, up=.95):
+    """The first `way` metres of through(), at one pace until it eases down in the last three beats."""
+    eye, look = [], []
+    steps = [(i/8, min(1, max(.25, (beats-i/8)/3))) for i in range(-4, beats*8+5)]
+    whole, gone = sum(p for b, p in steps if 0 <= b < beats), -sum(p for b, p in steps if b < 0)
+    for i, (beat, pace) in enumerate(steps):
+        share = gone/whole
+        u, v, y = -47.5, -42.5+way*share, 6.1+up+.45*min(1, max(0, share))
+        x, z = -200+u*.9988+v*.0499, -100-u*.0499+v*.9988
+        yaw, tilt = radians(180)-.05, radians(4)
+        if not i % 2:
+            eye.append([beat, x, y, z])
+            look.append([beat, x+10*cos(tilt)*sin(yaw), y+10*sin(tilt), z-10*cos(tilt)*cos(yaw)])
+        gone += pace
+    return eye, look
+
+
 def travel(name, label, beats, eye, look, fov, mode, hz=15, key='15-0', s=11600, **more):
     """A shot of the recorder, filmed whole in the city."""
     return dict(name=name, label=label, mode=mode, film=True, hz=hz, take=beats,
@@ -428,6 +445,8 @@ FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride,
 STEP = (5.4/14, -6.5/14, -11.2/14)
 FILMS += [
     travel('glide-central', 'Central: through the arch, the great hall, down', 12, *through()[:2], 70, FOOT, key='12-0', s=245),
+    # At that pace the window and the stairs count as 4.5 flashes a second. This one takes its time, goes over the heads and ends in front of them.
+    travel('glide-hall', 'Central: through the arch into the great hall', 12, *hall(), 70, FOOT, key='12-0', s=245),
     travel('glide-deep', 'Helsingin yliopisto, further down', 4, *[[[b, *(o+d*way for o, d in zip(at, STEP))] for b, way in ((0, 0), (4, 7.5))] for at in ((92.4, -1, -210.3), (103.7, -17.5, -233.6))], 70, METRO, hide=['water']),
 ]
 
@@ -516,7 +535,7 @@ FINAL = [
     final('7m-hush', 1, 6), final('7c-hush', 0, 6),
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4), final('5g-train', 0, 4), final('5a', 4.9, 4),
-    final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
+    final('glide-central', 0, 12), final('glide-hall', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
     final('6b-16', 2.8, 4), final('6c', 1.5, 4), final('6c-2', .5, 4), final('3k', 3.1, 4), final('5b', 5.1, 4), final('5b-2', 5.1, 4), final('6f', 3.2, 4), final('3n', 12.7, 4), final('3a', 4.1, 4), final('3f', 5.8, 4), final('3r', 5.6, 4), final('3o', 5.6, 4), final('3b', 3.1, 4), final('3d', 2.45, 4), final('3h', 4, 4),
     final('2b-bike', 1, 4, air=ROWS), final('2c-bike', 1, 4, air=ROWS), final('y-metro-seat-2', 0, 4), final('y-train-front-4', 1.15, 4), final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
     *[final(n, 0, 4) for n in ('hall-yliopisto-2', 'hit-rastila-2', 'hit-soukka', 'hit-airport-3')], *[final(n, 0, 6) for n in ('hit-puistola-5', 'hit-puistola-6')],
