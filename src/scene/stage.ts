@@ -839,7 +839,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Only on Ultra do these decks cast a shadow.
     initialLevel.passes===3?city.rata?.decked:undefined)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
-  const surroundings=createSurroundings(display,scene,sky.u)
+  const surroundings=createSurroundings(display,scene,sky.u,sky.sun)
   for(const eye of surroundings.cameras)screen.around.add(eye)
   /** What stands in for shapes of the city until their own shaders are ready. */
   let standIns=(_:readonly Drawn[]):T.Mesh[]=>[]

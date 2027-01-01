@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Color,Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Texture,Vector3,type RenderTarget,type Vector2} from 'three'
+import {DirectionalLight,Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Texture,Vector3,type RenderTarget,type Vector2} from 'three'
 import {float} from 'three/tsl'
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
@@ -255,7 +255,7 @@ test('Ultra redraws a strip or two of one side of the street a frame, most often
       drawn.push({way:eye.getWorldDirection(new Vector3()),from:eye.position.clone(),strip:eye.view!.offsetX})
       live.push(showing.value)
     }}
-  const {update}=createSurroundings(display as unknown as Parameters<typeof createSurroundings>[0],scene,{showMirror:{value:1},sunlight:{value:new Color()},sunBright:{value:0}})
+  const {update}=createSurroundings(display as unknown as Parameters<typeof createSurroundings>[0],scene,{showMirror:{value:1},sunBright:{value:0}},new DirectionalLight())
   const step=(x:number,seconds=1/30)=>{
     drawn.length=written=shrunk=late=0
     camera.position.set(x,2,0)

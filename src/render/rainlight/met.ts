@@ -11,7 +11,8 @@ import type {SkyUniforms} from '../weather.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** 1 while the triangles of the city are on the graphics card, and the light of the sun on a wall that faces it. */
+/** 1 while the triangles of the city are on the graphics card, and what a white wall that faces the sun gives back of it. That is the
+ * lamp which lights the houses themselves. The tone of the sun in the sky has a fifth of its strength, and walls in the lacquer stood in the shade. */
 export const planted=number(),sunbeam=colour(),indoors=number()
 /** The sky of the stage, whose picture has the clouds of the moment. */
 export const above:{sky?:SkyUniforms}={}
