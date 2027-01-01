@@ -452,7 +452,9 @@ threshold for spotting a car at a glance. Keep the areas so a different
 threshold can be tried without another ride.
 
 Count what the driver sees and not only how many cars are awake. On 1 January 2027 Hämeentie, Mannerheimintie and
-Bulevardi had no car at 144 pixels in 13, 13 and 21 of 21 seconds. With the rule for tram streets it was 0, 3 and 1. The
+Bulevardi had no car at 144 pixels in 13, 13 and 21 of 21 seconds. With the rule for tram streets it was 0, 1 and 1. One
+ride says little: over 13 departures from 15:30 to 17:40, vehicles in view within 95 m went from 0.8 to 2.2 on Hämeentie,
+from 2.1 to 2.5 on Mannerheimintie, from 3.2 to 6.1 on Kaisaniemenkatu and from 0.2 to 1.0 on Bulevardi. The
 first eight seconds of the Kaisaniemenkatu ride are in a street without car lanes.
 
 The earlier Kaisaniemenkatu comparison sampled once a second from 250 m before the

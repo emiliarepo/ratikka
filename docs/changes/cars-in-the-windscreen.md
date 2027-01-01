@@ -1,1 +1,1 @@
-Streets that trams drive along now keep cars in view of the driver by day. Hämeentie, Mannerheimintie and Bulevardi no longer stand empty for long stretches in the rush hour. Where cars share the rails with trams there are still few.
+Streets that trams drive along have more cars in view of the driver by day. Hämeentie, Mannerheimintie and Kaisaniemenkatu stand empty for shorter stretches in the rush hour. Where cars share the rails with trams, as on Bulevardi, there are still few.
