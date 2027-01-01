@@ -109,6 +109,7 @@ def cut(cards):
     parser.add_argument('--wide', type=int, default=960)
     parser.add_argument('--part', type=int)
     parser.add_argument('--crf', type=int, default=21)
+    parser.add_argument('--preset', default='veryfast')
     args = parser.parse_args()
     cues = json.loads(args.cues.read_text(encoding='utf8'))
     end, high = cues['length']['picture'], args.wide*9//16
@@ -153,7 +154,7 @@ def cut(cards):
     def code(i):
         part = Path(cards)/f'{i:03}.mp4'
         subprocess.run(['ffmpeg', '-v', 'error', '-y', *sources[i], '-filter_complex', graph[i].replace(f'[{i}:v]', '[0:v]', 1), '-map', '[v]', '-frames:v', str(lengths[i]), '-r', str(RATE),
-                        '-threads', '2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', str(args.crf), '-video_track_timescale', '15360', part], check=True)
+                        '-threads', '2', '-c:v', 'libx264', '-preset', args.preset, '-crf', str(args.crf), '-video_track_timescale', '15360', part], check=True)
         return part
     with ThreadPoolExecutor(3) as pool:
         parts = list(pool.map(code, range(len(graph))))
