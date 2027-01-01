@@ -34,15 +34,16 @@ CUT = [
     (5264, 'n10a', 0), (5320, 'n9a', 0), (5376, 'n8b', 0), (5432, 'n7b', 0), (5488, 'n6a', 0), (5544, 'n5b', 0), (5572, 'n4a', 0), (5600, 'n3b', 0),
     # The last number is held through the silent beat.
     (5628, 'n2a', 0), (5656, 'n1a', 0),
-    # The gold comes two oom-pahs after the change of the music: that is how long the ice under it keeps one colour.
-    (5712, 'film-9a', 0), (5936, 'film-9s-2|film-9s', 0), (6160, 'film-9d-2|film-9d', 0), (6328, 'film-9e-2', .85),
-    (6496, 'end', 0),
+    # The gold stays two bars into the last chord before the title comes.
+    (5712, 'film-9a', 0), (5936, 'film-9s-2|film-9s', 0), (6160, 'film-9d-2|film-9d', 0), (6272, 'film-9e-2', 0),
+    (6608, 'end', 0),
 ]
 
 # Shots that are shown closer than they were filmed: share of the width, and where it begins from the left and from the top.
 # In the side windows of this cab the sunlit crowns pass as 4.5 flashes a second.
 # In front of the tram in the storm the deep snow ends in a straight step, a fault of the game, and it stays below the picture.
-CLOSER = {'5b-2': (.78125, .109, .157), '6c-3': (.66, .3, 0)}
+# At the first stop the blank back of a round sign stays outside on the left, in the storm the burnt-out white houses, and at 23:59 somebody who stood too near.
+CLOSER = {'1a': (.66, .315, .24), '3a': (.74, .26, .06), '7m-hush': (.6, .12, .01), '5b-2': (.78125, .109, .157), '6c-3': (.66, .3, 0)}
 
 # Full films that are longer than their place: the second where the clean part begins. Before this one a trunk stands in front of the sun, after it comes a railing.
 LATER = {'f-6f-2': 25/60}
