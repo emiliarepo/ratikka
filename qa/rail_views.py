@@ -33,6 +33,7 @@ first = """name=>{
 
 def photograph(page, errors, view, folder, label, level, hz=60, count=2):
     folder.mkdir(parents=True, exist_ok=True)
+    print('Approaching', folder, label)
     data = page.evaluate(script, [view, 0 if level == 1 else 3, hz, count/hz])
     assert data['settled'] and data['graphics'] == level, (label, str(data)[:150])
     assert not errors, errors[:2]
@@ -54,6 +55,12 @@ def cabs(page, errors, tag):
     for name in names:
         pairs = page.evaluate(stops, name)
         assert len(pairs) == 2, (name, pairs)
+        if name == 'Kauklahti':
+            other = page.evaluate("""keys=>keys.map(k=>{
+              const r=player.game.routes[k]
+              return [k,r.stops.find(s=>s.name==='Kauklahti').s,r.stops.at(-1).s]
+            })""", [key+'x' for key, _, _ in pairs])
+            pairs.extend(other)
         for key, at, end in pairs:
             for delta in [-95, 65]:
                 if 0 <= at+delta <= end+10:

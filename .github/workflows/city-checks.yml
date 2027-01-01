@@ -511,10 +511,15 @@ jobs:
             python3 qa/turn.py browser nice -n 15 python3 -u -m qa.rail_views "$@" ||
               python3 qa/turn.py browser nice -n 15 python3 -u -m qa.rail_views "$@"
           }
-          take real ultra
-          take real phone
-          take real cab
-          take fixed cab
+          failed=0
+          take real phone || failed=1
+          take real ultra || failed=1
+          take real cab || failed=1
+          take fixed cab || failed=1
+          exit "$failed"
+      - name: Check for Metal errors on the virtual machine
+        if: failure()
+        run: qa/mac_graphics_log.sh 20
       - uses: actions/upload-artifact@v4
         if: always()
         with:
