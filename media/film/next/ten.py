@@ -526,6 +526,17 @@ FILMS += [reel('6c-2', 'A tram through the storm, past the sign', glide('12-1', 
 # The bank in front ends in a straight line over the wheels, so the eye goes up and looks over it.
 FILMS += [reel('6c-3', 'A tram through the storm, over the edge of the bank', glide('12-1', 1370, 10, 14, 'overcast', 'winter', 8, [(0, (1421, 8.4, 2.6), (1389, 0, 1.2), 46), (4.6, (1421, 8.4, 2.6), (1417, .8, 1.2), 56), (8, (1421, 8.4, 2.6), (1443, .5, 1.2), 56)], blizzard=340), .3, 7, hz=15)]
 
+# The two inspectors sweep right in front of the tram, so the eye is low behind the rings and the tram comes up to it. `rings` is where they lie, in metres of the line.
+def sweeping(key, rings, hour):
+    path = [(t, (rings+9, -2.6, 1.5), (rings-9, .2, 1.5), 46) for t in (0, 10)]
+    return dict(glide(key, rings-62, 7, hour, 'clear', 'winter', 10, path, stock='x34'), word='curling')
+
+
+FILMS += [
+    reel('5h-sweep', 'The inspectors sweep, Kauppatori', sweeping('2-0', 796, 14), 1.5, 16, hz=15),
+    reel('5i-sweep', 'The inspectors sweep, Korkeasaari', sweeping('12-0', 2921, 17.5), 1.5, 16, hz=15),
+]
+
 
 def final(name, start, beats, **more):
     """The film of a picked still at full size: from the second `start` of its ride, for so many oom-pahs."""
