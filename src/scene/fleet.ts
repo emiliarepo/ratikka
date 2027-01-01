@@ -1,3 +1,4 @@
+import {smallCrowd} from '../life/people/budget.js'
 import {seatedFace} from '../life/people/portraits.js'
 import {PassingRooms} from './passing.js'
 import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
@@ -362,9 +363,11 @@ export class Fleet{
       // Space readers and sleepers by occupied seats, even in a sparse
       // carriage. Four consecutive neighbours cannot all be looking down.
       const resting=(people.length-first+1)%8===0
-      const drowsy=resting&&id%3===0
+      const close=resting&&initialLevel.deep&&!smallCrowd()&&!towel
+      const drowsy=resting&&id%3===0&&(!close||lining[tram.stock]-Math.abs(seat.x)<.4)
+      const book=close&&!drowsy&&id%4===1
       people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',seat:initialLevel.deep&&tram.stock==='x54'?.48:undefined,windowSide,windowGap:lining[tram.stock]-Math.abs(seat.x),towel,beside,
-        reads:resting&&!drowsy,drowsy,
+        reads:resting&&!drowsy&&!book,drowsy,routine:book?'book':undefined,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }
   }

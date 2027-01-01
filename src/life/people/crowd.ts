@@ -208,8 +208,9 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling&&!person.driving
-    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
-    const cup=sitting&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
+    const reading=person.routine==='book'
+    const appearance=(reading?'book ':person.routine==='suitcase'?'case ':person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
+    const cup=sitting&&!reading&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
       !person.reads&&!person.drowsy&&!person.hands&&!person.aid&&!person.grip&&!person.driving&&!person.towel&&
       (seed(id+533)>>>11)%9===0
     const key=!sitting||person.windowSide===undefined?appearance:(cup?'coffee ':'carriage ')+appearance
@@ -269,6 +270,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     const proportions=initialLevel.deep&&!smallCrowd()&&!person.sunbath&&!person.aid
     const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{proportions,driving:person.driving,rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
+    if(person.routine==='book'||person.routine==='suitcase')look.bag='none'
     if(person.routine==='shopping'){
       const item=purchase(id)
       look.bag=item===0?'backpack':item===1?'tote':'none'
