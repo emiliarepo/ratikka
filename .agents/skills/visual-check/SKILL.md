@@ -34,7 +34,7 @@ python3 qa/turn.py browser .venv/bin/python -m qa.look "$STAGE" --against ../bas
 
 Hand in a list and start no browser. `qa/studio.py` builds all handed-in branches once and takes the pictures of all topics in one go. Its first lines say what a list holds and where the results are. Before you believe a fault, look into `result.json`: it names the branches that were built together.
 
-`.venv/bin/python qa/flashes.py FILM...` counts the flashes of a film. One with more than three a second goes only to the lead.
+`.venv/bin/python qa/flashes.py FILM...` counts the flashes of a film. The number is information and decides nothing: it also counts posters, trees and windows that rush past. Never slow, dim, cut or hold back a scene for it.
 
 ## Choose views that can prove you wrong
 

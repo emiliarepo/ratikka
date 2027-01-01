@@ -134,10 +134,10 @@ export class Clearance{
   }
   /** How many metres the line comes closer than `room` to something that shines. A sign at arm's length would fill the picture with white. */
   glare(a:Place,b:Place,room:number){
-    const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=dx*dx+dy*dy+dz*dz
+    const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz
     let most=0
     this.each(Math.min(a.x,b.x)-room,Math.min(a.z,b.z)-room,Math.max(a.x,b.x)+room,Math.max(a.z,b.z)+room,s=>{
-      const t=l?clamp(((s.x-a.x)*dx+((s.y+s.top)/2-a.y)*dy+(s.z-a.z)*dz)/l,0,1):0,y=mix(a.y,b.y,t)
+      const t=l?clamp(((s.x-a.x)*dx+(s.z-a.z)*dz)/l,0,1):0,y=mix(a.y,b.y,t)
       most=Math.max(most,room-Math.hypot(Math.max(0,Math.hypot(a.x+dx*t-s.x,a.z+dz*t-s.z)-s.r),Math.max(0,s.y-y,y-s.top)))
     },this.lit,heads)
     return most

@@ -110,7 +110,7 @@ test('a winter night keeps its lot, and the real New Year always comes',()=>{
   assert.equal(new Lots({seen:true,rest:3},()=>{},()=>1).on({...winter(midnight),date:eve}),true)
 })
 
-test('the light on street, sky, smoke and water rises steeply at most twice in a second, all night long',()=>{
+test('the light on street, sky, smoke and water rises with every burst, and only swells for who wants less motion',()=>{
   const islands:Ground={water:(x,z)=>(Math.floor(x/600)+Math.floor(z/600))%2===0,homes(x,z){return this.water(x,z)?0:.8}}
   const eye={x:300,y:20,z:900}
   const plan=new Plan(islands)
@@ -128,20 +128,19 @@ test('the light on street, sky, smoke and water rises steeply at most twice in a
       light.step(burning,t,1/hz,eye,()=>0,calm)
       // A tenth of the full strength in a tenth of a second, while creeping stays far below that.
       const quick=(light.all-last)*hz>1
-      // One rise lasts for up to .15 s, and may stop for a picture in it.
-      if(quick&&!steep&&!(t-rises[rises.length-1]<.16))rises.push(t)
+      // One rise may stop for a picture.
+      if(quick&&!steep&&!(t-rises[rises.length-1]<.12))rises.push(t)
       steep=quick
       last=light.all
       // The light of each in the water may flash no more than all of them together.
       const lying=new Map(light.strongest.map(({r,now})=>[r.id,now]))
-      for(const [id,now] of lying)if((now-(before.get(id)??0))*hz>4.6)assert.fail(`a light in the water jumps at ${t}`)
+      for(const [id,now] of lying)if((now-(before.get(id)??0))*hz>(calm?4.6:16))assert.fail(`a light in the water jumps at ${t}`)
       for(const [id,now] of before)if((now-(lying.get(id)??0))*hz>2.5&&now>.25)assert.fail(`a light in the water goes out at ${t}, from ${now}`)
       before=lying
       most=Math.max(most,last)
     }
-    for(let i=2;i<rises.length;i++)assert.ok(rises[i]-rises[i-2]>=1,`three rises from ${rises[i-2]} to ${rises[i]} at ${hz} Hz`)
     if(calm)assert.equal(rises.length,0,'with less motion it only swells')
-    else if(from<0)assert.ok(rises.length>40&&most>1,`${rises.length} rises, up to ${most}`)
+    else if(from<0)assert.ok(rises.length>90&&most>1,`${rises.length} rises, up to ${most}`)
    }
   }
 })

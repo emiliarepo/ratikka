@@ -23,8 +23,10 @@ const TURNED=42*Math.PI/180
 const BESIDE=97*Math.PI/180
 /** Metres to the flat base of the cloud. */
 export const BASE=560
-/** Seconds for which a strike shines: one smooth rise and one smooth fall. Real lightning flickers, and this never does. */
-export const RISE=.16,FALL=.62
+/** Seconds for which a strike shines. */
+export const LONG=.9
+/** A strike comes down the same channel several times: the seconds between two of these strokes at the least and at the most, and for which one burns. */
+const AGAIN=[.055,.14] as const,BURNS=.05
 /** Seconds between two strikes that light the street, and between any two at all. */
 export const APART=12,GLOWS=2.6
 /** The most of its light that one keeps which stays inside the cloud. */
@@ -40,8 +42,19 @@ const DISTRICT=420,DIP=1.1
 /** Of the great strikes this many stand where somebody looks, so many metres away and at most so far beside the middle of the view (radians). */
 const SIGHTED=.7,NEAR=430,FAR=880,BESIDES=.26
 
-/** The light of one strike `age` seconds after it began. */
-export const shine=(age:number)=>age<=0||age>=RISE+FALL?0:age<RISE?smooth(age/RISE):1-smooth((age-RISE)/FALL)
+const lot=(id:number,k:number)=>{const a=Math.sin(id*12.9898+k*78.233)*43758.5453;return a-Math.floor(a)}
+/** The light of the strike with this number, `age` seconds after it began: a glow in the channel, and in it three to five strokes. */
+export function shine(age:number,id=0){
+  if(age<=0||age>=LONG)return 0
+  let light=.16*(1-smooth(age/LONG)),at=0
+  for(let k=0,n=3+Math.floor(lot(id,0)*3);k<n&&at<=age;k++){
+    light=Math.max(light,(k?.45+.5*lot(id,k+9):1)*Math.exp((at-age)/BURNS))
+    at+=mix(AGAIN[0],AGAIN[1],lot(id,k+1))
+  }
+  return light
+}
+/** The same strike for somebody who wants nothing that flickers: one soft swell. */
+export const swell=(age:number)=>age<=0||age>=LONG?0:age<.16?smooth(age/.16):1-smooth((age-.16)/(LONG-.16))
 
 type Spot=Readonly<{x:number;z:number}>
 interface Planned {at:number;behind:number;aside:number;power:number;great:boolean;dips:boolean}

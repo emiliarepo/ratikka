@@ -238,9 +238,14 @@ export class LeafLight extends PhysicalLightingModel {
       // High knows neither the traced light nor the closed sky below, so it needs more here for the same crown.
       // Only the top of each mass sees the sky. Below it is the light that a few leaves have let through. It gets less further in, but a crown in a photograph is a dull green there and not black.
       const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),ultra=initialLevel.passes===3,inside=(ultra?mix(vec3(.75,.65,.54),vec3(.74,.62,.66),seen):mix(vec3(1.35,1.4,.85),vec3(1.25,1.2,1.05),seen)).toVar()
+      // Green leaves pass on the green. The lower the sun, the more of its light comes in from the side and goes on from leaf to leaf, so the shade of a morning is a warm green
+      // and never brown or black. A crown then also stays the same on the way from its far picture to its leaves.
+      const verdant=ultra?crown.needles.oneMinus().mul(u.autumn.oneMinus()).toVar():float(0),morning=ultra&&u.sky?smoothstep(.15,.6,u.sky.sunDir.y).oneMinus():float(0)
+      const lively=mix(vec3(1),vec3(1.42,1.54,1.31),morning)
+      if(ultra)inside.assign(mix(inside,mix(vec3(1.08,1.16,.68),vec3(1.05,1.02,.86),seen).mul(lively),verdant))
       // Whoever stands below sees the sky and the lit leaves above through each blade.
       const below=smoothstep(-.1,.7,dot(this.blade.upper,up())).mul(step(this.blade.seen,0)).mul(crown.needles.oneMinus()).toVar()
-      inside.addAssign((ultra?vec3(.3,.38,.06):vec3(.75,1,.16)).mul(below).mul(seen.add(.42)))
+      inside.addAssign((ultra?mix(vec3(.3,.38,.06),vec3(.56,.78,.12).mul(lively),verdant):vec3(.75,1,.16)).mul(below).mul(seen.add(.42)))
       // A closed sky shines from all sides into the gaps between the masses, and through each leaf from behind, more yellow than it came.
       if(ultra&&u.sky)inside.assign(mix(inside,mix(vec3(.88,.88,.5),vec3(1.5,1.4,1.1),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
       // Between leaves that are drawn one by one the light pass finds hollows. A flat picture has none for it, so it brings their shade along.

@@ -23,9 +23,9 @@ const STRIKES=.07
 const FIRST=3,BRIGHTER=.2
 /** Metres that a tram goes after an arc before it can strike another. On the longest line that leaves five at most. */
 const CLEAN=2100
-/** So many times in a second the spark itself flickers. What it lights only swells once, as a whole street that flickers can set off a seizure. */
+/** So many times in a second the spark flickers, and what it lights with it. */
 const FLICKER=75
-/** For the same reason, seconds between two arcs that light up what one sees, and the metres from which they do. */
+/** They stay rare: seconds between two arcs that light up what one sees, and the metres from which they do. */
 const APART=2,BRIGHT=300
 /** A crackle without a light sounds like a broken loudspeaker. So one hears an arc in the picture from so many metres, and one behind the back only
  * where its light falls all around. */
@@ -106,7 +106,7 @@ export function createArcs({puffs,bed,happen}:Parts,random:()=>number=Math.rando
         const beat=Math.sin(Math.floor((now-from)*FLICKER)*12.9898+seed)*43758.5453,pulse=beat-Math.floor(beat),long=until-from
         const light=strong*T.MathUtils.smoothstep(now-from,-.01,.035)*(1-T.MathUtils.smoothstep(now-from,long*.3,long))
         rows.setXYZW(n++,x,y,z,light*(.4+.8*pulse))
-        if(bright&&light>.002)lamps.push([x,y-.3,z,REACH,light*WATT,.5,.72,1.5])
+        if(bright&&light>.002)lamps.push([x,y-.3,z,REACH,light*(.55+.75*pulse)*WATT,.5,.72,1.5])
         if(random()<step*(bright?50:18))puffs.add('spark',now,x,y-.05,z,(random()-.5)*2.6,random()*1.2,(random()-.5)*2.6,.35+random()*.4,.035,.015,1)
       }
       g.instanceCount=n
