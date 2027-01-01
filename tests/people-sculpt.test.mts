@@ -2901,3 +2901,46 @@ test('the paperback spans the palms and leaves the phone put away',()=>{
     assert.ok(left[1]>.69&&left[2]<-.19)
   }
 })
+
+test('a winter tap lifts one boot twice and keeps the supporting boot on the ground across the kerb',()=>{
+  const id=144,look=lookOf(id,'winter',{proportions:true}),out=new Float32Array(poseSize)
+  const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0}}
+  for(const fit of [undefined,sculpt(model,look)!.fit]){
+    const feet=(t:number,cold:number)=>strike(actor,look,t,0,out,0,undefined,{cold,wet:0,umbrella:0},fit).foot.map(m=>m.elements[13])
+    for(const t of [1.75,2.3]){
+      const dry=feet(t,0),tap=feet(t,1)
+      assert.ok(Math.max(...tap)-Math.max(...dry)>.04)
+      assert.ok(Math.abs(Math.min(...tap)-Math.min(...dry))<.002)
+    }
+    for(const t of [1,2,3])assert.deepEqual(feet(t,0),feet(t,1))
+  }
+})
+
+test('dyed panels and worn knees reuse the same vertices at both distances',()=>{
+  const sample=lookOf(164,'winter',{proportions:true})
+  const plain={...sample,top:'puffer',bottom:'jeans',pattern:'plain',trim:undefined,wash:undefined} as const
+  const dyed={...plain,trim:'yoke',wash:.16} as const
+  for(const [a,b] of [[buildFigure(plain,1),buildFigure(dyed,1)],[sculpt(model,plain)!,sculpt(model,dyed)!]]){
+    assert.deepEqual(a.position,b.position)
+    assert.deepEqual(a.index,b.index)
+    assert.notDeepEqual(a.color,b.color)
+  }
+  for(const season of ['summer','winter','autumn'] as const)for(let id=0;id<100;id++){
+    const phone=lookOf(id,season)
+    assert.equal(phone.trim,undefined)
+    assert.equal(phone.wash,undefined)
+  }
+})
+
+test('the shoulder reaches either end of the shelter, then leaves it when the tram comes',()=>{
+  const id=144,look=lookOf(id,'winter',{proportions:true}),out=new Float32Array(poseSize)
+  const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0}}
+  for(const side of [-1,1])for(const fit of [undefined,sculpt(model,look)!.fit]){
+    const reach=(notice:number)=>{
+      const {torso}=strike({...actor,shelter:.44*side,heed:[-.8,0,notice]},look,3,0,out,0,undefined,undefined,fit)
+      return side*new Vector3(side*(shoulderOf(look)+.048),SHOULDER,0).applyMatrix4(torso).x
+    }
+    assert.ok(Math.abs(reach(0)-.44)<.025)
+    assert.ok(reach(1)<.34)
+  }
+})

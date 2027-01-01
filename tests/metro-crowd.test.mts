@@ -154,3 +154,20 @@ test('A column at the midpoint moves a scene to a clear bay and keeps both peopl
   }
   assert.ok(withColumn.some(({ people }) => people.some(p => p.role.kind === 'scene')));
 });
+
+test('On Ultra, neighbours notice a train at different times without swivelling on the spot', () => {
+  for (const { people, side } of cast(station, obstacles, true, 15)) {
+    const waiting = people.filter(p => p.role.kind === 'wait');
+    const early = waiting.map(p => pose(p, 22, side, .39, true).gesture);
+    assert.ok(Math.max(...early) - Math.min(...early) > .15);
+    const turns = waiting.map(p => {
+      const idle = pose(p, 22, side, 0, true), arrival = pose(p, 22, side, 1, true);
+      assert.equal(arrival.turn, idle.turn);
+      assert.equal(arrival.x, p.x);
+      assert.ok(arrival.gesture > .6);
+      assert.equal(pose(p, 22, side, 1).gesture, 0);
+      return arrival.turn;
+    });
+    assert.ok(Math.max(...turns) - Math.min(...turns) > .2);
+  }
+});

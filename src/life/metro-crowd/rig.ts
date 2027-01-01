@@ -179,6 +179,11 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
       pose: walking > 0.01 ? 'walk' : 'wait',
       footing: { effort: walking },
     };
+    if (role?.kind === 'wait' && g > 0) {
+      const along = Math.max(-1.28, -0.98 - 0.68 * role.turn);
+      person.heed = [along, 0.045, g];
+      person.shoulders = along * g * g * 0.42;
+    }
     // A scene has room for grown up people only. Everybody else may be of any size.
     if (action || act) person.tall = scale;
     if (left || right) Object.assign(person, { hands: { left: spot(right), right: spot(left) }, reach });

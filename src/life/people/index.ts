@@ -78,6 +78,8 @@ export interface StreetPerson extends MovingActor {
   watch?:Position
   /** Waiting under a roof or carrying the umbrella from there to the door. */
   covered?:boolean
+  /** Signed lateral distance to the end panel beside a waiting shoulder, in metres. */
+  shelter?:number
   /** How far the shoulders have followed an arriving tram, in radians to the left. */
   shoulders?:number
   /** One short step away from the platform edge, drawn inside the standing pose. */
