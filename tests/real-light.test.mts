@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Vector3} from 'three'
+import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Scene,Vector3} from 'three'
 import {vec3} from 'three/tsl'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {meanWith} from '../web/render/optics/cells.js'
 import {GROUND,growLump} from '../web/render/optics/lumps.js'
 import {pieceOf} from '../web/render/optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
+import {everybody,standsIn} from '../web/render/bodies.js'
+import {createPeople} from '../web/life/people/crowd.js'
+import {batches} from '../web/life/people/kit.js'
 import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
 import {cityGlass} from '../web/town/buildings/glass.js'
 import {opened} from '../web/render/real/meter.js'
@@ -78,7 +81,14 @@ test('what is far, small, hidden or bent by the card stays out, and the nearest 
 })
 
 test('people nearby have a closed body that looks outwards, and those who sit or are far have none',()=>{
-  const eye=new Vector3(),one=bodiesOf([{x:4,y:3,z:2,yaw:1},{x:90,y:0,z:0,yaw:0},{x:1,y:0,z:1,yaw:0,pose:'sit'}],eye)!,{shapes,count,low,high}=growLump(one)
+  const eye=new Vector3(),crowd=new Group(),hidden=new Group(),scene=new Scene().add(crowd,hidden)
+  // In a car that drove 3 m on, and in a hall that nobody sees.
+  crowd.position.x=3
+  hidden.visible=false
+  standsIn(crowd,()=>[{x:1,y:3,z:2,yaw:1},{x:90,y:0,z:0,yaw:0},{x:1,y:0,z:1,yaw:0,pose:'sit'}])
+  standsIn(hidden,()=>[{x:9,y:0,z:0,yaw:0}])
+  scene.updateMatrixWorld()
+  const one=bodiesOf(scene,eye)!,{shapes,count,low,high}=growLump(one)
   assert.ok(low[1]>=3&&high[1]<3+1.8&&low[0]>3.6&&high[0]<4.4)
   const p=new Vector3(),u=new Vector3(),v=new Vector3()
   let outwards=0
@@ -88,7 +98,7 @@ test('people nearby have a closed body that looks outwards, and those who sit or
     if(n.y>1e-6||n.dot(middle.setY(0))>0)outwards++
   }
   assert.ok(outwards>count*.8,`${outwards} of ${count}`)
-  assert.equal(bodiesOf([],eye),undefined)
+  assert.equal(bodiesOf(new Scene(),eye),undefined)
 })
 
 test('an empty place has a tree that no ray can hit',()=>{
@@ -203,4 +213,18 @@ test('light that never changes stays as bright as it is, however long one looks'
     rays=Math.min(rays+came,1024)
   }
   assert.ok(Math.abs(light.v-1)<1e-9)
+})
+
+test('whoever draws people says where they are, without being asked by a place',()=>{
+  const group=new Group(),pool=batches(group),people=createPeople(group,pool.part),eye={x:0,y:1.7,z:0}
+  const draw=(...at:number[])=>{
+    people.begin()
+    at.forEach((x,i)=>people.draw({id:i+1,x,y:0,z:1,yaw:0,pose:'stand',speed:0},100,'summer',0,eye))
+    people.finish()
+    return everybody(new Scene().add(group)).map(({place})=>place.elements[12])
+  }
+  assert.deepEqual(draw(2,5,9),[2,5,9])
+  // Who has left is gone, though their place is used again.
+  assert.deepEqual(draw(3),[3])
+  people.dispose();pool.dispose()
 })
