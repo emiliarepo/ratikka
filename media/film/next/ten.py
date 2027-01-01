@@ -94,9 +94,18 @@ def curling(key, stop, hour):
     return dict(glide(key, stop-62, 7, hour, 'clear', 'winter', 8, path, stock='x34'), word='curling')
 
 
+def towards(ride, degrees):
+    """The same place on foot, turned to the right by so many degrees."""
+    (x, z), (u, w), a = ride['eye'], ride['aim'], radians(degrees)
+    return dict(ride, aim=[x+(u-x)*cos(a)-(w-z)*sin(a), z+(u-x)*sin(a)+(w-z)*cos(a)])
+
+
 def display(key, stop, side, close=False):
     """The screen of a stop, from across the track, in the last minute of the year. Its middle is 1.1 m before the mark."""
     eye, aim, fov = ((stop-.3, -2.5*side, 2.2), (stop-1.14, 3.4*side, 2.62), 12) if close else ((stop+2.5, -2.5*side, 2), (stop+.3, 3.2*side, 2.3), 27)
+    if close == 2:
+        # So close that the small clock can be read at a glance, with the head of whoever waits below it.
+        aim, fov = (stop-1.14, 3.4*side, 2.2), 6.6
     path = [(t, eye, aim, fov) for t in (0, 6)]
     return glide(key, stop-90, 2, SOON(-40), 'snow', 'winter', 6, path)
 
@@ -227,11 +236,15 @@ PARTS = [
     moment('7d-hush', '23:59 at Korkeasaari', display('12-0', 2902, 1), 2),
     moment('7f-hush', '23:59 at Korkeasaari, close', display('12-0', 2902, 1, True), 2),
     moment('7g-hush', '23:59 at Kaisaniemenkatu, close', display('12-0', 295, 1, True), 2),
+    moment('7h-hush', '23:59 at Kaisaniemenkatu, the clock', display('12-0', 295, 1, 2), 2),
+    moment('7i-hush', '23:59 at Korkeasaari, the clock', display('12-0', 2902, 1, 2), 2),
     moment('7e-hush', '23:59 at Kaisaniemenkatu', display('12-0', 295, 1), 2),
     # 9 Midnight
     moment('9a-fire', 'Bridge, the first wall', RIDES['midnight-bridge'], 14),
     moment('9b-fire', 'Bridge, in the gold', RIDES['midnight-crown'], 16.5),
     moment('9c-fire', 'Snowy street, people from behind', RIDES['midnight-people'], 5),
+    moment('9h-fire', 'Two people from behind, the rockets over them', towards(RIDES['midnight-people'], -22), 5, up=.17),
+    moment('9i-fire', 'Two people from behind, two seconds later', towards(RIDES['midnight-people'], -16), 7, up=.22),
     moment('9g-fire', 'Snowy street, looking higher', RIDES['midnight-people'], 7, up=.36),
     still('9d-fire', 'Above the roofs', SCENES['roofs'], hour=SOON(24), season='winter', midnight=True),
     moment('9e-fire', 'The gold in the water', glide('12-1', 3300, 9, SOON(50), 'clear', 'winter', 16, [(0, (3420, 60, -12), (3600, 0, 24), 66), (16, (3420, 60, -12), (3600, 0, 24), 66)], midnight=True), 12.5),
