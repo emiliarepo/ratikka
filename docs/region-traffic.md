@@ -92,15 +92,16 @@ device. Ship this client together with the city containing the access rules and 
   street beyond a main street that is loaded farther out than its side streets. Only half of the counted cars came. Now these
   start over 345 m away at High, behind a building that hides them from the player. None joins a main street that already
   holds what its count asks for. A car that waits counts twice there, so a street with a queue gets fewer.
-  Measured over 16 rides, 3.0 cars are in view in Kaisaniemenkatu at noon and 16:30, where the count asks for 3.3.
+  On 16 rides near Kaisaniemenkatu at noon and 16:30 the [forward cone](#cars-ahead-of-the-driver)
+  held 3.0 motor vehicles on average. The model predicted 3.3.
 - [`kerb.ts`](../src/life/traffic/flow/kerb.ts) brings the surveyed parking bays to life in the whole region. Nobody stands anywhere
   else, so tracks, pavements, crossings and cycle lanes stay free, and a street without bays, such as Kaisaniemenkatu, has none.
   From 7 to 18 a van within 18 m of a shop can have its hazard lights on, at most one to 90 m. A taxi can wait with its driver.
   Each car leaves once in 25 minutes by day and once in 100 at night, if it gets out in one go past whoever is parked ahead. The driver signals for
   six seconds and then waits until nobody on the road would have to brake, with 90 m of free track behind for a tram.
   A car keeps the body, paint and place it had while parked, so nothing changes in view.
-- Where drivers turn follows the counts. Habits alone sent 2 % of them off a busy street into Kaisaniemenkatu, whose
-  count asks for a quarter. `balance` scales the turns of each junction until every street gives and gets its share.
+- Where drivers turn follows the counts. Habits alone sent 2 % of them off a busy street into Kaisaniemenkatu, where
+  the model asks for a quarter. `balance` scales the turns of each junction until every street gives and gets its share.
   Roundabouts are left out. Few drivers turn into a street that is jammed. A main street that is short of cars draws up to three times as many, one with a queue fewer.
 - A ride starts with the cars that the counts ask for on main streets, also where the blocks are short. Measure a
   street from a moving tram: one that is parked in the only lane keeps the street ahead of it empty.
@@ -418,6 +419,47 @@ the weekday profile. Hämeentie at Lintulahti became a public transport street
 after the last available daily count. That figure cannot set a target for through traffic.
 
 ## Cars ahead of the driver
+
+Run `python3 -m qa.cab_traffic STAGE OUT` or the [cab check](city-checks.md).
+Each approach lasts 21 samples, a second apart. The first, middle and last
+pictures are fixed by the game clock. The JSON lines give the tram position,
+the count of passenger cars and the visible area and bounds of each motor
+vehicle. Stopped cars in traffic count. Vehicles in parking bays do not.
+Buses, vans and lorries have separate types in the samples.
+
+The probe draws the opaque parts of the fleet with the cab camera. It keeps
+pixels whose depth matches the street frame within 15 cm to allow for rounding
+and different sample positions. Buildings, the dashboard, pillars and other
+vehicles can hide all or part of a car. Transparent surfaces and on-screen
+controls may still cover pixels. A car counts at 144 pixels of visible area
+in a 1440 × 900 picture, equivalent to a 12 × 12 square. This is a working
+threshold for spotting a car at a glance. Keep the areas so a different
+threshold can be tried without another ride.
+
+The earlier Kaisaniemenkatu comparison sampled once a second from 250 m before the
+stop to 150 m past it. It took motor vehicles within 150 m and 53° either side of
+the tram heading. It sampled roofs every four metres. It included queues, side
+streets and vehicles about to disappear around the bend. The expected number
+came from lane length, departure rate and assumed speed. The 9,000 vehicles
+a day here are a road class estimate. Helsinki has no hourly counter on this block
+in the [weekday series](sources.md). In a short line 9 replay from the central
+station, the 19 samples from 120 to 25 m before the stop averaged 2.4 vehicles
+in the cone. Of 45 vehicle observations, 31 were at least 100 m away and none
+was closer than 64 m. From the stop to 150 m beyond it the mean rose to 5.1,
+including 1.8 stationary vehicles. The average over the whole section hides
+the empty foreground on the approach.
+
+[South of Vilhonkatu](https://www.hel.fi/static/ksv/kaava/ak13011_selostus.pdf#page=14)
+motor traffic travels northeast with line 9 towards Ilmala. Cars can pull away
+while the tram brakes for the stop. The Pitkäsilta counter farther north
+includes traffic from other approaches. At 16:30 in 2024 its 15-minute counts
+were 135 towards the centre and 138 away, including 22 and 19 buses.
+On [Mannerheimintie](https://www.hel.fi/fi/kaupunkiymparisto-ja-liikenne/kaupunkisuunnittelu-ja-rakentaminen/suunnitelmat-ja-rakennushankkeet/mannerheimintien-peruskorjaus)
+both directions carry cars. A07 recorded 124 and 161 motor vehicles in the same
+quarter, including 12 and 13 buses. The totals exclude trams and motorcycles.
+There is no separate taxi column. On [Hämeentie](https://www.wsp.com/fi-fi/projects/hameentie-ennen-jalkeen-2)
+between Hakaniemi and Sörnäinen buses, taxis and local access share the street.
+Private cars cannot drive through.
 
 The 16:30 rides in `qa/wait_circles.mts` count moving passenger cars once a
 second before arrival. The CAB line gives the median and the number of seconds
