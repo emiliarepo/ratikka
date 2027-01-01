@@ -211,7 +211,7 @@ function moulded(climb=0){
       return []
     }
     const row={wall:[a.x,a.z,c.x,c.z],shops:shops.map(([l,h],i)=>({x:(l+h)/2,y,width:h-l,kind:'cafe',name:'Kahvila',id:'n'+i})),doors:[],street:null}
-    decorateWalls(b,b,tile,true,[],spec,[row],{fit,crowd:()=>{}} as unknown as Parameters<typeof decorateWalls>[7])
+    decorateWalls(b,b,tile,true,[],spec,[row],{fit,crowd:(_m:unknown,_s:unknown,_r:unknown,fill:(own:{fit:typeof fit})=>void)=>fill({fit})} as unknown as Parameters<typeof decorateWalls>[7])
     return out
   }
   return {put,storey:painted.storey}
