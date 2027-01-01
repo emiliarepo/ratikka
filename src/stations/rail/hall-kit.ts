@@ -87,8 +87,11 @@ export class Skin extends Printed {
 
 /** The rooms of shops hang in `root` from its child `first` on. By day the eye has closed for the street, and their lamps leave no white hole in the wall. */
 export function shopsByDay(root:Group,first:number){
-  const rooms=initialLevel.stations==='high'?root.children.slice(first).flatMap(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial&&!o.material.transparent?[o.material]:[]):[]
-  return (night:number)=>{for(const {color} of rooms)color.setScalar(1-.38*(1-night))}
+  const traced=initialLevel.passes===3,rooms=initialLevel.stations==='high'?root.children.slice(first).flatMap(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial&&!o.material.transparent?[o.material]:[]):[]
+  return (night:number)=>{for(const {color} of rooms)
+    // The eye is open for the lamps of the hallway and takes their warmth out, so plain paint would be blue and nearly white beside it.
+    if(traced)color.setRGB(.74,.67,.56).multiplyScalar(1-.2*(1-night))
+    else color.setScalar(1-.38*(1-night))}
 }
 /** A lamp for `lightUp`: its place, its strength, and the room that it lights. */
 export interface RoomLamp {u:number;v:number;h:number;power:number;room:Area;ink?:readonly [number,number,number];/** It stands for the light of a window, where nobody hung a lamp. */window?:true}
@@ -228,7 +231,8 @@ export function hallStone():Texture{
 
 /** Oak blocks laid herringbone, each of its own shade, with fine grain along it. One repeat is as wide as eight blocks are thick. */
 function planks():Texture{
-  const size=512,w=size/8,long=w*4
+  // Blocks of 7 by 42 cm where the picture repeats after 1.68 m. Four times as large they looked like boards of a loft. Its smaller copies are their mean colour, so far away nothing shimmers.
+  const size=initialLevel.compact?512:1024,rows=24,w=size/rows,long=w*6
   return stationPrint(drawnPicture(size,size,c=>{
     const {next}=dice(31)
     c.fillStyle='#8a8580';c.fillRect(0,0,size,size)
@@ -245,7 +249,7 @@ function planks():Texture{
         if(nick<.25){c.fillStyle='rgba(40,30,22,.22)';c.fillRect(u+a*.4,v+b*.4,a>b?9:2,a>b?2:9)}
       }
     }
-    for(let j=0;j<8;j++)for(let i=0;i<2;i++){const x=(j+i*8)*w%size,y=j*w;if(i===0){block(x,y,long,w);block(x+long,y-long+w,w,long)}}
+    for(let j=0;j<rows;j++)for(let i=0;i<rows;i+=12){const x=(j+i)*w%size,y=j*w;block(x,y,long,w);block((x+long)%size,(y-long+w+size)%size,w,long)}
   }),true)
 }
 

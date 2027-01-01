@@ -92,6 +92,10 @@ test('The airport terminal has a clear escalator and door between solid posts an
     assert.equal(new Raycaster(eye,dir.normalize(),0,4.5).intersectObject(rata.group).length,0,'post across the steps')
   }
   for(const side of [-1,1])assert.ok(!walk(xyz(q,side*4.5,0,6.2),xyz(q,side*5.7,0,6.2)),'post beside the path')
+  for(const r of [-4,4])assert.ok(!walk(end(p,r,1),end(p,r,-.7)),'wall beside the escalator')
+  assert.ok(walk(xyz(q,3.3,0,-4),xyz(q,3.3,0,3)),'way from the lift')
+  const overhead=new Raycaster(new Vector3(...xyz(q,3,1.66,-2)),new Vector3(0,1,0),0,3.7)
+  assert.ok(overhead.intersectObject(rata.group).length,'ceiling above the lift landing')
   const lobby=run(street[2],street[3]),corner=end(q,-4,-4)
   assert.ok(walk(end(q,-4,-9),corner)&&walk(corner,xyz(lobby,-4,0,9)),'inside of the turn')
   for(const r of [-5,0,5])assert.equal(walk(xyz(door,r,0,-1),xyz(door,r,0,1)),r===0,'terminal door')

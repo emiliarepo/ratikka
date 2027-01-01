@@ -35,7 +35,7 @@ export const shedBy=(kind:number,lot:number)=>TURNS[lot<.25?'first':lot<.75?'out
  * is green. `sky` is how much light it gets, `height` its share of the height of the tree, and `lot` its own number. */
 export function seasonOf(u:FloraUniforms,tree:V3,kind:F,phase:F,sky:F,height:F,lot:F,bough:F){
   // Some trees are still green when others are done.
-  const turned=sky.mul(.42).add(height.mul(.32)).add(lot.mul(.2)).add(fract(phase.mul(.73)).sub(.42).mul(.62)).add(bough.mul(.2)).add(own(AHEAD,kind)).toVar()
+  const turned=sky.mul(.42).add(height.mul(.32)).add(lot.mul(.2)).add(fract(phase.mul(.73)).sub(.42).mul(.78)).add(bough.mul(.2)).add(own(AHEAD,kind)).toVar()
   const light=fract(phase.mul(9.1)).mul(.3).add(.85).mul(lot.mul(.24).add(.88))
   const colours=mix(mix(byKind(TURNS.first,kind),byKind(TURNS.outer,kind),smoothstep(.62,.88,turned)),byKind(TURNS.last,kind),smoothstep(.86,1.12,turned.add(fract(phase.mul(5.3)).sub(.5).mul(.3)))).mul(light)
   const autumn=mix(vec3(...LATE),colours,smoothstep(.42,.64,turned))

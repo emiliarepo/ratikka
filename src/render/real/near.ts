@@ -3,6 +3,7 @@ import type {Grown,Lump,Piece} from '../optics/lumps.js'
 import {pieceOf} from '../optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../optics/tree.js'
 import {crownsOf} from '../optics/rays.js'
+import {litRoots} from '../optics/rooms.js'
 import {complete,type Work} from '../../core/works.js'
 
 /** Metres to the last house whose shape counts, and the share of its distance that anything has to be large. */
@@ -15,8 +16,10 @@ const ball=new Sphere()
 /** A square of the city's ground, 192 m along a side, from its corner at `x` and `z`. */
 export interface Patch {key:string;x:number;z:number;h:Int16Array<ArrayBuffer>}
 
-/** Only the card knows where leaves, blades and people are. */
-const hidden=(m:Material)=>'positionNode' in m&&!!m.positionNode||'translucent' in m||m.userData.unsolid===true
+/** Only the card knows where leaves, blades and people are, and the dome of the sky, which goes along with the eye there. In the buffer it stays
+ * over the middle of the city and would keep the sun from every place outside. Nobody sees what writes no colour.
+ * Paint on a road lies on what is there already. Above its own snow it left dark bars. */
+export const hidden=(m:Material)=>'positionNode' in m&&!!m.positionNode||'vertexNode' in m&&!!m.vertexNode||!m.colorWrite||m.polygonOffset||'translucent' in m||m.userData.unsolid===true
 
 /** Somebody who stands, walks or sits. The card alone knows the true shape. */
 export interface Body {x:number;y:number;z:number;yaw:number;pose?:string}
@@ -56,14 +59,15 @@ interface Heap {name:string;pieces:Piece[];near:number}
 export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):Work<Lump[]>{
   const heaps=new Map<string,Heap>(),grounds:{lump:Lump;near:number}[]=[]
   let seen=0
-  const visit=function*(o:Object3D):Generator<undefined>{
+  const visit=function*(o:Object3D,housed=false):Generator<undefined>{
     if(!o.visible||o.userData.unsolid)return
-    if(o instanceof Mesh&&o.geometry instanceof BufferGeometry&&!Array.isArray(o.material)&&!hidden(o.material as Material)){
+    // A tram keeps its other bodies without a layer: open doors beside shut ones, and the plain shape for afar, a hand before the near one.
+    if((o.layers.mask||o.userData.rays)&&o instanceof Mesh&&o.geometry instanceof BufferGeometry&&!Array.isArray(o.material)&&!hidden(o.material as Material)){
       const own:{boundingSphere:Sphere|null;computeBoundingSphere():void}=o instanceof InstancedMesh?o:o.geometry
       if(!own.boundingSphere)own.computeBoundingSphere()
       const {center,radius}=ball.copy(own.boundingSphere!).applyMatrix4(o.matrixWorld),far=Math.max(0,center.distanceTo(eye)-radius)
       if(far<REACH&&radius>far*LEAST&&radius<5000){
-        const piece=pieceOf(o)
+        const piece=pieceOf(o,housed)
         if(piece){
           const name=radius>SQUARE?o.uuid:`${Math.floor(center.x/SQUARE)} ${Math.floor(center.z/SQUARE)}`,heap=heaps.get(name)??{name,pieces:[],near:Infinity}
           heap.pieces.push(piece)
@@ -73,7 +77,7 @@ export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):W
         }
       }
     }
-    for(const child of o.children)yield* visit(child)
+    for(const child of o.children)yield* visit(child,housed||litRoots().has(child))
   }
   yield* visit(scene)
   for(const tile of tiles){

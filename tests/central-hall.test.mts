@@ -10,8 +10,9 @@ import {surfaceWater} from '../web/render/materials.js'
 import {SHAPE} from '../web/town/adverts/wide-show.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
 import {doorBays,porch,railFrontage} from '../web/town/landmarks/asema/hall-frontage.js'
-import {doors,dryHalls,floorHeight,hallFloorAt,hallLocal,hallWorld,lobbies,lobby,onStall,outdoors,rooms,roomToWalk,screens,sheltered,stalls,well,westWays} from '../web/town/landmarks/asema/hall-plan.js'
+import {dining,diningTop,hallFloor as F,doors,dryHalls,floorHeight,hallFloorAt,hallLocal,hallWorld,lobbies,lobby,onStall,outdoors,rooms,roomToWalk,screens,sheltered,stalls,well,westWays} from '../web/town/landmarks/asema/hall-plan.js'
 import {inGate,overUnderpass,underpassWay,wing,wingDoors,wingFloor,wingGaps} from '../web/town/landmarks/asema/wing-plan.js'
+import {eastTables,westTables} from '../web/town/landmarks/asema/dining-plan.js'
 import {asemaJRailSocket} from '../web/stations/metro/central/asematunneli-east.js'
 import {railwayHallFrame,railwayWell} from '../web/stations/metro/central/railway-hall-j.js'
 
@@ -55,7 +56,7 @@ for(const hz of [15,60])test(`every main door leads through the halls to every l
 test('the doors to Asema-aukio and Rautatientori lead to the trains as well',()=>withHall(hall=>{
   for(const door of doors.filter(d=>/^(west|east)-/.test(d.id))){
     const west=door.from<-50,far=west?-96:-1,v=west?westWays[1]:-45
-    const way:Spot[]=[[door.outside+(west?-.6:.6),door.at],[far,door.at],[west?-84:-10,v],[west?-79:-14.5,v],[west?-77:-16.5,-48.2],[west?-66.2:-29.2,-48.2],[west?-66.2:-29.2,-59.2]]
+    const way:Spot[]=[[door.outside+(west?-.6:.6),door.at],[far,door.at],...(west?[[-92.5,-45]]:[]) as Spot[],[west?-84:-10,v],[west?-79:-14.5,v],...(west?[[-66.2,-46.1]]:[[-16.5,-48.2],[-29.2,-48.2]]) as Spot[],[west?-66.2:-29.2,-59.2]]
     assert.equal(walk(hall,way,door.floor,15),4.15)
     assert.equal(walk(hall,[...way].reverse(),4.15,60),door.floor)
   }
@@ -182,7 +183,7 @@ test('the mirror follows the level hall floor and never draws that floor into it
   const mirrored=new Set<string>()
   for(const one of room.objects)one.traverse(({name})=>mirrored.add(name))
   assert.ok(mirrored.has('Ravintoloiden kalusteet'))
-  for(const name of ['Asemahallien lattia','Asemahallien märkä lattia','Ravintoloiden lattia'])assert.ok(root.getObjectByName(name)&&!mirrored.has(name),name)
+  for(const name of ['Asemahallien lattia','Asemahallien märkä lattia','Asemahallien pesty lattia','Ravintoloiden lattia'])assert.ok(root.getObjectByName(name)&&!mirrored.has(name),name)
   for(const outside of [at(-47,3),at(-47,-46,2),at(-47,-46,25),at(0,-46)])
     assert.equal(hall.polishedHall(outside),null)
   // The west end lies lower, and its floor mirrors at its own height.
@@ -261,6 +262,29 @@ test('the drawn halls leave every way open to the eye and close the rest',()=>wi
   }finally{asema.dispose()}
 }))
 
+test('guests get through both restaurants to every table, and travellers along the middle of the long hall',()=>withHall(hall=>{
+  const GRID=.2,free=(u:number,v:number)=>{
+    if(!roomToWalk(u,v))return false
+    const {x,z}=hallWorld(u,v)
+    return hall.surface(x,z,floorHeight(u,v))?.blocked===false
+  }
+  for(const [room,plan,door] of [[rooms.westDining,westTables,-60.5],[rooms.eastDining,eastTables,-34.5]] as const){
+    const seen=new Map<string,Spot>(),next:Spot[]=[[door,-20]]
+    assert.ok(free(door,-20),'the door is open')
+    for(let spot=next.pop();spot;spot=next.pop())for(const [du,dv] of [[GRID,0],[-GRID,0],[0,GRID],[0,-GRID]]){
+      const u=spot[0]+du,v=spot[1]+dv,key=u.toFixed(1)+' '+v.toFixed(1)
+      if(u<room.u0||u>room.u1||v<room.v0||v>room.v1||seen.has(key)||!free(u,v))continue
+      seen.set(key,[u,v]);next.push([u,v])
+    }
+    const reached=[...seen.values()]
+    for(const t of plan.tables)assert.ok(reached.some(([u,v])=>Math.hypot(u-t.u,v-t.v)<1.05),`no way to the table at ${t.u.toFixed(1)} ${t.v.toFixed(1)}`)
+    for(const [i,t] of plan.tables.entries())for(const o of plan.tables.slice(i+1))assert.ok(Math.hypot(t.u-o.u,t.v-o.v)>1.3,`two tables at ${t.u.toFixed(1)} ${t.v.toFixed(1)}`)
+    assert.deepEqual([...new Set(plan.tables.map(t=>t.setting))].sort(),['coffee','eaten','laid','left','reserved'])
+    assert.ok(reached.length*GRID*GRID>90,'room to walk')
+  }
+  for(let u=-79;u< -14;u+=.25)for(const v of u< -67?[-46,-45.2,-44.4]:u< -28?[-46.8,-46,-45.2]:[-48.2,-47.2,-46.1])assert.ok(free(u,v),`something stands at ${u} ${v}`)
+}))
+
 test('nothing hides the adverts over the doors to the platforms',()=>withHall((hall,root)=>{
   const {x,z}=hallWorld(-47,-45)
   hall.update({x,z},43200,0)
@@ -295,3 +319,14 @@ test('the stage remembers from frame to frame that the eye is in a hall',()=>{
   assert.match(stage,/ctx\.inHall=hallward\b/)
   assert.doesNotMatch(stage,/ctx\.(\w+)=\(?ctx\.\1\b[^\n]*Math\.exp/)
 })
+
+test('nobody looks through the arches over the ceiling of the restaurants',()=>withHall((hall,root)=>{
+  const {entrance,westDining,eastDining}=rooms,middle=(entrance.u0+entrance.u1)/2,from=hallWorld(middle,dining.at)
+  hall.contact([from.x,F,from.z],from.x,from.z-.1)
+  root.updateMatrixWorld(true)
+  for(const [side,room] of [[-1,westDining.u1],[1,eastDining.u0]] as const)for(const v of [-.9,.2,1.1]){
+    const to=hallWorld(room+side*3,dining.at+v),eye=new Vector3(from.x,diningTop+.3,from.z),way=new Vector3(to.x-from.x,0,to.z-from.z)
+    const hit=new Raycaster(eye,way.clone().normalize(),0,way.length()).intersectObject(root,true)
+    assert.ok(hit.length,`open at ${side} ${v}`)
+  }
+}))

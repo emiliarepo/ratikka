@@ -3,15 +3,21 @@ import assert from 'node:assert/strict'
 import {Ground,type Platform} from '../web/town/ground/spatial.js'
 import {createExchange,x54} from '../web/life/walkers/exchange.js'
 import {bodySections} from '../web/travel/duties.js'
+import {startGraphics} from '../web/render/levels.js'
+import {occupied,seats} from '../web/vehicles/saloon/layout.js'
 import {Route} from '../web/core/route.js'
 
-function stop(width:number,code:string,random:(n:number)=>number){
+function stop(width:number,code:string,random:(n:number)=>number,two=false){
   const platform:Platform={track:'4-0',code,side:1,width,start:45,end:95,s:70,
     points:Array.from({length:17},(_,i)=>[45+i*50/16,10,0,1,0])}
-  const ground=new Ground({cells:[]},{bridges:[],platforms:[platform]})
-  const route=new Route('4-0',{length:240,first:0,last:240,line:'4',stops:[{s:70,side:1,code}],
+  const platforms=[platform]
+  if(two)platforms.push({...platform,code:'next',start:150,end:200,s:175,points:platform.points.map(([,y,z,u,v],i)=>[150+i*50/16,y,z,u,v])})
+  const ground=new Ground({cells:[]},{bridges:[],platforms})
+  const stops=[{s:70,side:1 as const,code}]
+  if(two)stops.push({s:175,side:1,code:'next'})
+  const route=new Route('4-0',{length:240,first:0,last:240,line:'4',stops,
     points:Array.from({length:241},(_,x)=>[x,10,0]),speed:Array(241).fill(25)})
-  const exchange=createExchange({'4-0':route},[platform],ground,random)
+  const exchange=createExchange({'4-0':route},platforms,ground,random)
   return {exchange,route}
 }
 
@@ -78,5 +84,62 @@ test('people who wait walk to the doors of a tram that has stopped, and nobody j
   for(const [id,p] of last){
     const before=home.get(id)!
     assert.ok(Math.hypot(p.x-before.x,p.z-before.z)<.05)
+  }
+})
+
+test('one continuous trip from the platform to a free aisle seat and back out at the next stop',()=>{
+  startGraphics(5)
+  for(const hz of [15,60]){
+    const {exchange,route}=stop(3.6,'first',()=>.5,true)
+    const reserved=new Set<number>(),dt=1/hz
+    const room={reserved,selected:1,season:'summer'}
+    const last=new Map<number,{x:number;z:number;down:number}>()
+    const sat=new Set<number>(),out=new Set<number>(),rose=new Set<number>()
+    for(let i=0;i<38*hz;i++){
+      const time=i*dt,s=70+Math.min(105,Math.max(0,time-12)*7)
+      const moving=s>70&&s<175,doors=moving?0:1,until=(s===70?12:38)-time
+      const t={key:'4-0',s,doors,speed:moving?7:0,doorSide:1,number:638,saloon:room,until}
+      const parts=bodySections(route,s,x54.lengths)
+      exchange.begin(route.pose(s),1,x54)
+      reserved.clear()
+      exchange.vehicle('a',t,parts,x54,dt,(id,p,yaw,speed,aboard,_hand,_grip,_sill,_wheels,_watch,_covered,settle)=>{
+        const down=settle?.down??0
+        if(id>=600000)return
+        const x=p.x-s,z=p.z,was=last.get(id)
+        if(aboard&&was){
+          assert.ok(Math.hypot(was.x-x,was.z-z)<2.1*dt)
+          assert.ok(Math.abs(was.down-down)<1.8*dt)
+        }
+        last.set(id,{x,z,down})
+        if(down===1){
+          const index=seats.findIndex(seat=>Math.hypot(seat.z+x,seat.x-z)<.08)
+          assert.ok(index>=0&&!occupied(638,index)&&index!==room.selected)
+          assert.ok(Math.cos(yaw-parts[seats[index].section].yaw)*seats[index].facing>.999)
+          sat.add(id)
+        }
+        if(sat.has(id)&&down===0&&moving)rose.add(id)
+        if(!aboard&&rose.has(id)&&s===175)out.add(id)
+      })
+      for(const index of reserved)assert.ok(index!==room.selected&&!occupied(638,index))
+      exchange.platform(()=>{},dt)
+    }
+    assert.ok(sat.size>0)
+    assert.deepEqual(rose,sat)
+    assert.deepEqual(out,sat)
+  }
+})
+
+test('a short stop, the player in the aisle or the player in the seat leaves the rider standing',()=>{
+  startGraphics(5)
+  for(const [until,selected,walker] of [[4,1,null],[12,13,null],[12,1,{x:0,z:-10}]] as const){
+    const {exchange,route}=stop(3.6,'first',()=>.5,true)
+    const reserved=new Set<number>(),saloon={selected,walker,season:'summer',reserved}
+    const parts=bodySections(route,70,x54.lengths)
+    for(let i=0;i<15*until;i++){
+      exchange.begin(route.pose(70),1,x54)
+      exchange.vehicle('a',{key:'4-0',s:70,doors:1,speed:0,doorSide:1,number:638,saloon,until:until-i/15},parts,x54,1/15,()=>{})
+      exchange.platform(()=>{},1/15)
+      assert.ok(!reserved.has(13))
+    }
   }
 })

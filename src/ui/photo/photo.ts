@@ -12,10 +12,10 @@ import type {Season,Weather} from '../../render/weather.js'
 interface PhotoPlayer extends BirdPlayer {
   game:BirdPlayer['game']&Pick<Session,'view'|'clock'|'walking'>
   settings:BirdPlayer['settings']&{season:Season;weather:Weather}
-  stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>;frame(dt:number,input:object):void
+  stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>&{night:number};frame(dt:number,input:object):void
     /** Follows the light of the street before the camera, until something moves. */
     realLight(on:boolean,failed:()=>void):Promise<void>;readonly halted?:object
-    skyAbove():boolean;readonly display:{readonly api:string}}
+    skyAbove():boolean;amongLamps():boolean;readonly display:{readonly api:string}}
   /** A night in 15 seconds, from this camera and back to it. */
   watchNight():void
   /** A year in 30 seconds beside the tracks nearby, where the graphics can show one. */
@@ -37,16 +37,17 @@ const remarks=['Kuva tallennettu. Lokki ei antanut lupaa. · Saved. The gull did
 const isWeather=(value:string):value is Weather=>Object.hasOwn(skyNames,value)
 const canShare=()=>!!navigator.canShare?.({files:[new File([''],'a.png',{type:'image/png'})]})
 
-/** Rays need WebGPU. They find no drops in the air and too little light in a hall, so there is no button in rain, in snow or under a roof. */
+/** Rays need WebGPU. Falling snow, wet stone under lamps and a roof whose lamps nobody knows still look better as the game draws them, so there the button is gone. */
+const DUSK=.15
 const followed=({stage}:PhotoPlayer)=>initialLevel.passes>1&&!initialLevel.compact&&stage.display.api==='WebGPU'
-const dry=({stage}:PhotoPlayer)=>stage.ctx.weather!=='rain'&&stage.ctx.weather!=='snow'&&stage.skyAbove()
+const dry=({stage}:PhotoPlayer)=>stage.amongLamps()||stage.skyAbove()&&stage.ctx.weather!=='snow'&&(stage.ctx.weather!=='rain'||stage.ctx.night<DUSK)
 
 const controls=(app:PhotoPlayer)=>{
   const {season}=app.settings,{weather}=app.stage.ctx,minutes=Math.round(mod(app.game.clock/60,1440))
   return `<nav aria-label="Photo mode">
       ${button('photo','Return to journey','back','text')}
       ${button('guide','Light and lens','sun')}
-      ${followed(app)?button('real','Real light','lens'):''}
+      ${followed(app)?button('real','Real light','rays'):''}
       ${button('night','A night in 15 seconds','clock')}
       ${initialLevel.passes>1&&!initialLevel.compact?button('year','A year in 30 seconds','sun'):''}
       ${ages()?button('ages','Through the years','clock'):''}

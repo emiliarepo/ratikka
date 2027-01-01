@@ -16,7 +16,7 @@ export type Numbers=Float32Array|Int8Array|Uint8Array|Uint8ClampedArray|Int16Arr
 /** Some numbers for each corner, as they lie in a buffer. */
 export interface Rows {array:Numbers;stride:number;offset:number;scale:number}
 /** One mesh, once or many times. */
-export interface Piece {at:Rows;index?:Numbers;colour?:Rows;first:number;end:number;both:boolean;places:Float32Array;tints:Float32Array}
+export interface Piece {at:Rows;index?:Numbers;colour?:Rows;first:number;end:number;both:boolean;places:Float32Array;tints:Float32Array;/** It takes the colour of the ground or of the wall there, as seen from above. */bare?:boolean}
 export interface Heights {x:number;z:number;h:Int16Array}
 /** Trees of a tile, five numbers for each: the middle of the crown, half its width and its colour. */
 export type Crowns=Float32Array
@@ -58,7 +58,7 @@ export function growLump(lump:Lump,most=MOST):Grown{
         put(ink,false)
       }
     }
-  }else for(const {at,index,colour,first,end,both,places:m,tints} of lump.pieces){
+  }else for(const {at,index,colour,first,end,both,places:m,tints,bare} of lump.pieces){
     for(let n=0;n*16<m.length;n++){
       const o=n*16
       for(let i=first;i+2<end;i+=3){
@@ -69,7 +69,7 @@ export function growLump(lump:Lump,most=MOST):Grown{
         const ax=p[3]-p[0],ay=p[4]-p[1],az=p[5]-p[2],bx=p[6]-p[0],by=p[7]-p[1],bz=p[8]-p[2]
         if(Math.hypot(ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx)<2*SMALL)continue
         const v=colour?(index?index[i]:i)*colour.stride+colour.offset:0,part=(k:number)=>tints[n*3+k]*(colour?colour.array[v+k]*colour.scale:1)
-        put(inkOf(part(0),part(1),part(2)),both)
+        put(bare?GROUND:inkOf(part(0),part(1),part(2)),both)
       }
     }
   }

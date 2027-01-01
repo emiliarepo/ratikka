@@ -45,6 +45,21 @@ export const swapping=(mark:F)=>mark.greaterThan(3)
 export const ROOMY=2.6
 export const roomy=(mark:F)=>mark.greaterThan(2.3).and(mark.lessThan(3))
 
+/** The mark of a window: the room behind it and the street in its glass. No mix of four samples of a wall, a drawn wall or a leaf with it is a wire or a room. */
+const PANED=1.58
+export const paned=(mark:F)=>mark.greaterThan(1.5).and(mark.lessThan(1.66))
+/** Marks the points where `inside` holds as a window. A room paints its own light, and the glass before it mirrors a street in the sun. The light pass
+ * found neither in the dark of the house behind, and left a seventh of both. */
+export const withPane=(inside:Node<'bool'>,rest:Node<'vec4'>=output):Node<'vec4'>=>
+  initialLevel.passes===3?vec4(rest.rgb,select(outputMode.lessThan(-.5).and(outputMode.greaterThan(-2.5)).and(inside),PANED,rest.a)):rest
+
+/** The mark of a hall of a station that has its light in its paint. It counts as a window for everything but the shade of an eye in there. A ticket hall at the
+ * level of the street got the light of a street without a sky on top, and its floor was black by day. */
+const PAINTED=1.53
+export const selfLit=(mark:F)=>mark.greaterThan(1.5).and(mark.lessThan(1.555))
+export const withOwnLight=(rest:Node<'vec4'>=output):Node<'vec4'>=>
+  initialLevel.passes===3?vec4(rest.rgb,select(outputMode.lessThan(-.5).and(outputMode.greaterThan(-2.5)),PAINTED,rest.a)):rest
+
 const standIns=new WeakSet<Texture>()
 /** This picture only stands in for one that the page draws. */
 export const standsForDrawing=<P extends Texture>(map:P)=>{standIns.add(map);return map}
@@ -117,7 +132,9 @@ const clear=(m:Finish)=>m.transparent&&(m.isMeshStandardNodeMaterial?!m.roughnes
 const surfaces=()=>initialLevel.passes>=2
 type Finish=NodeMaterial&{emissiveNode?:Node|null;roughness?:number;shininess?:number;isMeshStandardNodeMaterial?:boolean;isMeshPhongNodeMaterial?:boolean;isMeshLambertNodeMaterial?:boolean;
   /** How much of a point is a leaf, and how much is clear glass. */
-  translucent?:Node<'float'>;glazed?:Node<'float'>;roughnessNode?:Node|null}
+  translucent?:Node<'float'>;glazed?:Node<'float'>;
+  /** How rough a polished floor is that draws its mirror by itself. */
+  polish?:Node<'float'>;roughnessNode?:Node|null}
 /** The shape is the first two parts of the way that a surface faces in the world. The third holds its roughness, METAL times seven steps of metal and LEAFY,
  * below zero where it faces down along Z. It is zero where nothing is known but the light, as for the sky. */
 function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
@@ -136,7 +153,7 @@ function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
         return
       }
       const metal=material.isMeshStandardNodeMaterial?metalness:float(0)
-      const rough=material.isMeshStandardNodeMaterial?roughness:material.isMeshPhongNodeMaterial?sqrt(float(2).div(shininess.add(2))):float(1)
+      const rough=material.isMeshStandardNodeMaterial?roughness:material.isMeshPhongNodeMaterial?sqrt(float(2).div(shininess.add(2))):material.polish??float(1)
       const finish=(material.glazed?mix(rough,GLASS,step(.5,material.glazed)):rough).clamp(GLASS,1).add(metal.clamp(0,1).mul(7).round().mul(METAL)).add(material.translucent?material.translucent.round().mul(LEAFY):0)
       const shape=vec3(normalWorld.xy,finish.mul(mix(-1,1,step(0,normalWorld.z))))
       out.assign(vec4(select(outputMode.lessThan(-12.5),material.emissiveNode||'emissive' in material?emissive:vec3(0),select(outputMode.lessThan(-11.5),shape,diffuseColor.rgb)),alpha))

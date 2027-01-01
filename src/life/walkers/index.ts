@@ -8,7 +8,7 @@ import {readBarriers} from '../../town/streets/roads/record.js'
 import {readEnclosures} from '../../town/streets/fences/record.js'
 import type {Upright} from '../../town/ground/solids.js'
 import {ageOf} from '../people/body/look.js'
-import type {Layout} from './exchange.js'
+import type {Layout,Sitting} from './exchange.js'
 import type {Sill} from './pose.js'
 import type {StreetPerson} from '../people/index.js'
 
@@ -589,7 +589,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(isTrain(t.stock))continue
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point,covered?:boolean){
+    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point,covered?:boolean,settle?:Sitting){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
       // Nobody turns up inside the eye or the player. Whoever is there already stays.
@@ -597,7 +597,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(walker&&dist(walker,p)<.77**2&&Math.abs(walker.y-p.y)<2&&(!last.has(id)||!hadWalker))return
       if(!inView(p,d))return
       people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
-        aboard:riding,hand,grip,sill,rank:rank(id,p,d),...watch?{watch,covered}:{}})
+        aboard:riding,hand,grip,sill,...settle?{settle:settle.down,windowSide:settle.side,seat:.48}:{},rank:rank(id,p,d),...watch?{watch,covered}:{}})
     }
     exchange.platform(submit,dt)
     /** The way and the speed of the last step, so that no foot slides over the ground. A step aside turns nobody away
@@ -944,6 +944,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(p.leader!==undefined&&!next.has(p.leader))continue
       // Newcomers take no place that is taken. Whoever is here already steps aside instead.
       if(!last.has(p.id)&&visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2))continue
+      if(p.sill)p.passage=last.get(p.id)?.passage??{}
       visible.push(p);next.set(p.id,p)
     }
     // A child needs a place in the same frame as the adult pulling the sled.

@@ -17,6 +17,7 @@ import {glowing,StationBatch} from './station-batch.js'
 
 type Walker={x:number,y:number,z:number}
 const steel=0x9babb0,light=glowing,ink=0x1c2023
+const PASSAGE={half:5.8,height:5,glass:0x73949e}
 const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<1330&&z< -15950&&z> -16450
 
 /** Distance to the inside corner where two sides meet, r times the tangent of half the turn. */
@@ -131,7 +132,7 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
       }
       if(i===flights.length){
         cuts.push({...w,axis:run(xyz(p,0,p.rise-14*p.rise/p.length,p.length-14),end(p)),right:avi?7:width})
-        cuts.push(landing(p,0,9,-7,7,true))
+        if(name!=='Lentoasema')cuts.push(landing(p,0,9,-7,7,true))
         if(avi){
           // The floor of the street hall around the well, and all that stops people there.
           const {back,front,left,right}=HALL,round=back-2.7
@@ -155,6 +156,13 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
         }
         if(name==='Lentoasema'){
           const entry=run(street[0],street[1]),q=run(street[1],street[2]),lobby=run(street[2],street[3])
+          const {half,height,glass}=PASSAGE,jamb=width+.13
+          // The lift stands in the outer corner. Take the landing all the way to the glass.
+          cuts.push(landing(p,0,entry.length+half+.3,-7,7,true))
+          for(const side of [-1,1]){
+            m.solid.beam(xyz(p,side*jamb,p.rise+height/2,p.length),xyz(entry,side*half,height/2),.15,height,glass)
+          }
+          m.axis(p,0,p.rise+(height+ROOFED)/2,p.length,2*jamb,height-ROOFED,.16,glass)
           for(let s=1;s<q.length;s+=2.6){
             const h=s*q.rise/q.length
             m.axis(q,0,h+4.83,s,11.76,.14,.26,0xa97e59)
@@ -198,7 +206,7 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
     }
     yield
     for(const [j,points] of [hall,street].entries()){
-      const outside=j===1,half=outside?5.8:3.3
+      const outside=j===1,half=outside?PASSAGE.half:3.3
       for(let i=1;i<points.length;i++){
         yield
         const p=run(points[i-1],points[i]),len=p.length
@@ -245,18 +253,19 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
           if(len>12)toStreet(p,len*.52,2.98)
           continue
         }
-        const h=5
-        m.beam(xyz(p,0,h),xyz(p,0,p.rise+h,len),half*2+.44,.22,0xdbd6c6)
+        const h=PASSAGE.height
+        if(i===1)m.axis(p,0,h+.04,(len+half)/2,half*2+.44,.22,len+half+.7,0xdbd6c6)
+        else m.beam(xyz(p,0,h),xyz(p,0,p.rise+h,len),half*2+.44,.22,0xdbd6c6)
         for(const side of [-1,1]){
           const r=side*half
           m.beam(xyz(p,r*.63,h-.15),xyz(p,r*.63,p.rise+h-.15,len),.14,.08,light)
-          if(len<7)continue
-          const a=i===1?3:Math.max(2.5,inset(run(points[i-2],points[i-1]),p,r))
-          const b=len-Math.max(2.5,inset(p,run(points[i],points[i+1]),r))
-          if(b<=a)continue
-          m.solid.beam(xyz(p,r,h/2,a),xyz(p,r,p.rise+h/2,b),.15,h,0x73949e)
-          m.beam(xyz(p,r-side*.1,1,a),xyz(p,r-side*.1,p.rise+1,b),.1,.18,0x287a8a)
-          for(let s=a;s<=b;s+=1.75){
+          // Join the panels at each corner. On the outside of a turn they extend past the centre line.
+          const a=i===1?0:inset(run(points[i-2],points[i-1]),p,r)
+          const b=i===points.length-2?len:len-inset(p,run(points[i],points[i+1]),r)
+          const at=(s:number,r:number,y:number)=>xyz(p,r,y+p.rise*s/len,s)
+          m.solid.beam(at(a,r,h/2),at(b,r,h/2),.15,h,PASSAGE.glass)
+          m.beam(at(a,r-side*.1,1),at(b,r-side*.1,1),.1,.18,0x287a8a)
+          for(let s=Math.min(a,b);s<=Math.max(a,b);s+=1.75){
             m.axis(p,r,h/2+p.rise*s/len,s,.24,h,.095,ink)
           }
         }

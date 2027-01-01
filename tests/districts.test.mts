@@ -211,20 +211,24 @@ function moulded(climb=0){
       return []
     }
     const row={wall:[a.x,a.z,c.x,c.z],shops:shops.map(([l,h],i)=>({x:(l+h)/2,y,width:h-l,kind:'cafe',name:'Kahvila',id:'n'+i})),doors:[],street:null}
-    decorateWalls(b,b,tile,true,[],spec,[row],{fit} as unknown as Parameters<typeof decorateWalls>[7])
+    decorateWalls(b,b,tile,true,[],spec,[row],{fit,crowd:(_m:unknown,_s:unknown,_r:unknown,fill:(own:{fit:typeof fit})=>void)=>fill({fit})} as unknown as Parameters<typeof decorateWalls>[7])
     return out
   }
   return {put,storey:painted.storey}
 }
 
-test('the moulded ledge of Ultra keeps off the glass of shops too, and no short piece hangs beside one',()=>{
+test('the moulded ledge of Ultra runs level behind the boards of shops from corner to corner, and only glass stops it',()=>{
   const {put,storey}=moulded()
-  /** The metres of ledge with a shop from 2 to 9 m and one from `from` to 23 m, `y` above the foot of the house. */
-  const ledge=(y:number,from:number)=>put(y,[[2,9],[from,23]]).filter(o=>o.part==='course').reduce((sum,o)=>sum+o.to-o.from,0)
-  const level=storey-3.2
-  assert.ok(Math.abs(ledge(level,16)-6.3)<.4,'a long piece between two shops stays')
-  assert.equal(ledge(level,11),0,'a short one goes')
-  assert.equal(ledge(storey-2,16),0,'none runs across the glass')
+  /** The pieces of ledge with a shop from 2 to 9 m and one from `from` to 23 m, `y` above the foot of the house. */
+  const ledge=(y:number,from:number)=>put(y,[[2,9],[from,23]]).filter(o=>o.part==='course'),long=(on:ReturnType<typeof ledge>)=>on.reduce((sum,o)=>sum+o.to-o.from,0)
+  // The boards reach up to the ledge here, and stand in front of it.
+  const whole=ledge(storey-3.2,16)
+  assert.ok(Math.abs(long(whole)-26)<.1,`${long(whole)} m of 26`)
+  assert.equal(new Set(whole.map(o=>`${o.y} ${o.top}`)).size,1)
+  const glass=ledge(storey-2,16)
+  assert.ok(glass.every(o=>[[2,9],[16,23]].every(([l,r])=>o.to<=l+.1||o.from>=r-.1)),'none runs across the glass')
+  assert.ok(Math.abs(long(glass)-6.3)<.4,`a long piece between two shops stays, not ${long(glass)} m`)
+  assert.equal(long(ledge(storey-2,11)),0,'a short one goes')
 })
 
 test('between two shops the stone foot of a house is one piece at one height from frame to frame',()=>{
@@ -249,7 +253,7 @@ test('the thin bands of an office cast nothing into the shadow map, and its wall
   const spec=resolveFacadeSpec({x,z,kind:b.kind,facade:b.facade,year:b.year,floors:b.floors,seed:b.seed})
   type Batch=Parameters<typeof decorateWalls>[4]
   const solids:Batch=[],thin:Batch=[],tall=({0:m}:Batch[number])=>Math.abs(m.elements[5]-.34)<.001&&Math.abs(Math.hypot(m.elements[8],m.elements[10])-.07)<.001
-  decorateWalls(b,b,tile,true,solids,spec,undefined,{fit:()=>[]} as unknown as Parameters<typeof decorateWalls>[7],thin)
+  decorateWalls(b,b,tile,true,solids,spec,undefined,{fit:()=>[],crowd:()=>{}} as unknown as Parameters<typeof decorateWalls>[7],thin)
   assert.ok(thin.length>4&&thin.every(tall))
   assert.equal(solids.filter(tall).length,0)
   // High keeps them in the one batch that it draws.

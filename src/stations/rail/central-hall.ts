@@ -4,7 +4,7 @@ import {Batch,group,paint,type Ink,type Point} from '../../render/mesh.js'
 import {doorRow} from '../../town/landmarks/asema/door-leaf.js'
 import {doorBays,openBays,railFrontage} from '../../town/landmarks/asema/hall-frontage.js'
 import type {Deck} from '../../town/ground/spatial.js'
-import {departureBoard as board,dining,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,hallShops,hallWorld,lobbies,lobby,outdoors,rooms,screens,sheltered,stalls,well,westWay,westWays,
+import {diningTop,furnished,departureBoard as board,dining,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,hallShops,hallWorld,lobbies,lobby,outdoors,rooms,screens,sheltered,stalls,well,westWay,westWays,
   type Area,type Stall} from '../../town/landmarks/asema/hall-plan.js'
 import {inWing,overUnderpass} from '../../town/landmarks/asema/wing-plan.js'
 import {shopRooms,type Trade} from '../parts/passage/shops.js'
@@ -15,15 +15,16 @@ import {HALL_HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departures} 
 import {initialLevel} from '../../render/levels.js'
 import {surfaceWater} from '../../render/materials.js'
 import {roomLight} from '../../render/room-light.js'
-import {shopGlass,stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
+import {polished,shopGlass,stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
 import {wideShow} from '../../town/adverts/wide-show.js'
 import {stationPrint} from './slabs.js'
 import * as has from './hall-furniture.js'
+import {clock as clockOnPost,furnishFloor,washed} from './hall-floor.js'
 import {diningRooms} from './hall-dining.js'
 import {mural,poster,timetable} from './hall-art.js'
 import {Printed,at,fit,hallStone,sheetOf,shopsByDay,yard,type Box,type Facing} from './hall-kit.js'
 import {centralRooms,traceIn} from './hall-rooms.js'
-import {wetWays} from './hall-wet.js'
+import {washedStrip,wetWays} from './hall-wet.js'
 import {westWing} from './west-wing.js'
 import {StationBatch,glowing} from './station-batch.js'
 
@@ -93,12 +94,14 @@ const STEP=1.2
 /** The rooms are lit evenly already, so the lamps only add a little warmth below them. */
 const SOFT=.15
 
+/** How bright the sky in the tall windows is drawn by day where the light is traced. */
+const WINDOW=.45
 /** The entrance hall and the long hall of Helsinki Central with their kiosks, signs and lobbies. */
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),tables=new StationBatch(),slippery=new StationBatch(),wet=wetWays(),disposables:{dispose():void}[]=[]
   let job:Steps|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   let shopLight:ReturnType<typeof shopsByDay>|undefined
-  const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
+  const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),outside=new Color(),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
   let reflected:Group['children']=[],dined:Group['children']=[],restaurants:Group|undefined,boards:Mesh|undefined
   /** What stops people in these halls now. */
   const standing=()=>boards?.visible?[m,tables,slippery]:[m,tables]
@@ -141,12 +144,12 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
         else target.quad(...corners,colour)
       }
     }
-    interface Hole {from:number;to:number;low:number;high:number|((x:number)=>number);lit?:Batch;colour?:Ink}
+    interface Hole {from:number;to:number;low:number;high:number|((x:number)=>number);lit?:Batch;/** Places where its curve bends. */cuts?:readonly number[];colour?:Ink}
     /** A wall between two places with openings and windows in it. `x` runs from the first place to the second. */
     function wall(u0:number,v0:number,u1:number,v1:number,low:number,high:number|((x:number)=>number),colour:Ink,holes:readonly Hole[]=[],step=Infinity,batch:Batch=m){
       const length=Math.hypot(u1-u0,v1-v0),p=(x:number,h:number)=>at(u0+(u1-u0)*x/length,v0+(v1-v0)*x/length,h)
       const top=(h:number|((x:number)=>number),x:number)=>typeof h==='number'?h:h(x)
-      const edges=[...new Set([0,length,...holes.flatMap(h=>[h.from,h.to]),
+      const edges=[...new Set([0,length,...holes.flatMap(h=>[h.from,h.to,...h.cuts??[]]),
         ...Number.isFinite(step)?Array.from({length:Math.floor(length/step)},(_,i)=>i*step):[]])].filter(x=>x>=0&&x<=length).sort((a,b)=>a-b)
       for(let i=1;i<edges.length;i++){
         const a=edges[i-1],b=edges[i],mid=(a+b)/2
@@ -254,20 +257,27 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       const u=side<0?hall.u0:hall.u1,inner=(d:number)=>u-side*d,facing:Facing=side<0?'east':'west'
       const {at:way,arch:round,half:door}=dining,room=side<0?rooms.westDining.u1:rooms.eastDining.u0,crown=(x:number)=>F+2.7+4.4*Math.sqrt(Math.max(0,1-(x/round)**2))
       const from=side<0?hall.v0:hall.v1,to=side<0?hall.v1:hall.v0
-      wall(u,hall.v1,u,hall.v0,F,SPRING+.02,plaster,[{from:hall.v1-way-round,to:hall.v1-way+round,low:F,high:x=>crown(x-hall.v1+way)}],.5)
+      // Equal angles, so that the steep feet of the arch are as round as its crown. The walls break at the same places as the lining.
+      const pieces=initialLevel.compact?16:48,bends=Array.from({length:pieces+1},(_,i)=>-round*Math.cos(Math.PI*i/pieces))
+      wall(u,hall.v1,u,hall.v0,F,SPRING+.02,plaster,[{from:hall.v1-way-round,to:hall.v1-way+round,low:F,high:x=>crown(x-hall.v1+way),cuts:bends.map(x=>hall.v1-way+x)}],.5)
       // The other side faces the restaurant, and has its paint and its light.
-      wall(room,from,room,to,F,SPRING+.02,side<0?0xcdc2a4:0xd2bf9c,[{from:Math.abs(from-way)-round,to:Math.abs(from-way)+round,low:F,high:x=>crown(x-Math.abs(from-way))}],.5,tables)
+      wall(room,from,room,to,F,SPRING+.02,side<0?0xcdc2a4:0xd2bf9c,[{from:Math.abs(from-way)-round,to:Math.abs(from-way)+round,low:F,high:x=>crown(x-Math.abs(from-way)),cuts:bends.map(x=>Math.abs(from-way)+x)}],.5,tables)
       for(const [a,b] of [[hall.v1,way+round],[way-round,hall.v0]]){
         box(inner(.04),(a+b)/2,F+.95,.08,a-b,1.9,tile)
         box(inner(.06),(a+b)/2,F+1.94,.13,a-b,.1,moulding)
       }
       // The lining of the niche, and a screen of oak and glass in it with an open doorway.
       const screen=(u+room)/2
-      for(let i=0;i<16;i++){
-        const a=-round+i*round/8,b=a+round/8
+      for(let i=0;i<pieces;i++){
+        const a=bends[i],b=bends[i+1]
         m.quad(at(u,way+a,crown(a)),at(u,way+b,crown(b)),at(room,way+b,crown(b)),at(room,way+a,crown(a)),moulding)
-        m.beam(at(inner(.05),way+a,crown(a)+.1),at(inner(.05),way+b,crown(b)+.1),.12,.26,oak)
-        m.beam(at(screen,way+a,crown(a)-.08),at(screen,way+b,crown(b)-.08),.16,.16,wood)
+        // The arch is higher than the ceiling behind it. Without a board one looked over the restaurant at the bricks and roofs of the yard.
+        if(Math.max(crown(a),crown(b))>diningTop)for(const [s,t] of [[a,b],[b,a]] as const)
+          m.quad(at(room,way+s,Math.min(diningTop,crown(s))-.02),at(room,way+t,Math.min(diningTop,crown(t))-.02),at(room,way+t,crown(t)),at(room,way+s,crown(s)),moulding)
+        // Each piece runs a little into the next, or the outer edge would show a notch at every bend.
+        const on=(from:number,to:number,rise:number,x:number)=>at(x,way+from+(from-to)*.06,crown(from)+(crown(from)-crown(to))*.06+rise)
+        m.beam(on(a,b,.1,inner(.05)),on(b,a,.1,inner(.05)),.12,.26,oak)
+        m.beam(on(a,b,-.08,screen),on(b,a,-.08,screen),.16,.16,wood)
       }
       for(const s of [-1,1]){
         m.quad(at(u,way+s*round,F),at(room,way+s*round,F),at(room,way+s*round,F+2.7),at(u,way+s*round,F+2.7),moulding)
@@ -522,6 +532,14 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
     art(0,-100.1,west.v0,7.55,4.4,2.3,'south');art(1,-89.4,west.v1,7.55,4.4,2.3,'north');art(2,-87.6,west.v0,5.85,2.6,1.5,'south');art(3,-102,west.v1,6.9,1.5,1.05,'north')
     has.hallBench(fit(m,-100.1,west.v0+.6,floorHeight(-100.1),'south'),3.6,41);has.hallBench(fit(m,-89.4,west.v1-.6,F,'north'),3.6,42)
+    if(furnished){
+      furnishFloor(m)
+      const meet=stalls.find(({kind})=>kind==='clock')
+      if(meet){
+        const u=(meet.u0+meet.u1)/2,v=(meet.v0+meet.v1)/2,{half,high,wide:face}=clockOnPost
+        for(const [facing,du,dv] of [['south',0,1],['north',0,-1],['east',1,0],['west',-1,0]] as const)picture(u+du*half,v+dv*half,floorHeight(u)+high,face,face,facing,[0,HALL_HIGH,ROW,ROW])
+      }
+    }
     has.radiator(fit(m,-96.7,west.v0+.16,floorHeight(-96.7),'south'),1.4);has.radiator(fit(m,-86.1,west.v1-.16,F,'north'),1.4)
     has.plant(fit(m,-102.8,west.v0+.7,floorHeight(-102.8)),2.2,43);has.plant(fit(m,-83.3,west.v1-.7,F),2.3,44);has.bin(fit(m,-85.2,west.v0+.36,F,'south'),'sorted')
     // Somebody has been waiting here for a while, and somebody else has washed the floor.
@@ -647,9 +665,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
     const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,passage:ARCH,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
-      clerestory:initialLevel.stations==='high'?low:[],window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
+      clerestory:initialLevel.stations==='high'?low:[],window:{half:bow,low:8.1,arch:12.7,light:outside},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
     const lighting=initialLevel.stations==='high'?vaultedLight(plan,[ox,oz]):undefined,gloss=stoneGloss(plan)
-    const paved=roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)},'traced')
+    const paved=polished(roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)},'traced'),stone)
     const plain=roomLight(paint(),40,.56,3,.2,lighting,'traced'),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting,'traced')
     const ink=new MeshBasicMaterial({map:text.map}),hung=new MeshBasicMaterial({map:pictures.map,color:0xd9d2c6}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
     const clear=paint({transparent:true,opacity:.16,depthWrite:false})
@@ -660,6 +678,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     boards=slippery.add(root,plain,'Märän lattian kyltit')??undefined
     const pavement=floor.hang(root,paved,'Asemahallien lattia')
     const trodden=wet.hang(root,'Asemahallien märkä lattia',disposables)
+    const mopped=!furnished?undefined:washedStrip(root,'Asemahallien pesty lattia',washed,disposables)
     const ceiling=vault.hang(root,dressed,'Asemahallin holvi')
     // The paint runs along an ellipse. Neighbouring strips share the
     // normal of the curve even though each has its own texture corners.
@@ -679,7 +698,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     glass.add(root,clear,'Tuulikaappien lasit')
     m.glow.add(root,lit,'Asemahallien valaisimet')
     // A floor that shows the mirror must never be in it, or the card refuses the whole pass.
-    reflected=root.children.filter(child=>child!==pavement&&child!==trodden&&child!==restaurants)
+    reflected=root.children.filter(child=>child!==pavement&&child!==trodden&&child!==mopped&&child!==restaurants)
     dined=[...reflected,...restaurants?.children.filter(child=>child.name!=='Ravintoloiden lattia')??[]]
     traceIn(root,centralRooms({rings,spring:SPRING}),disposables)
     lamps.push(...m.lamps)
@@ -745,7 +764,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       root.visible=d<SEEN
       if(restaurants)restaurants.visible=u> -92&&u< -5&&v> -56&&v<14
       if(!ready||!root.visible)return
-      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?1.3:1.4)*(1-night))
+      outside.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?1.3:1.4)*(1-night))
+      // With traced light the eye is open for the hall, and the panes would be blank paper. The floor keeps their full light.
+      pane.color.copy(outside).multiplyScalar(initialLevel.passes===3?1-(1-WINDOW)*(1-night):1)
       shopLight?.(night)
       show?.update(clock??43200,night)
       wet.update()

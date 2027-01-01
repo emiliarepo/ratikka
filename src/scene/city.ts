@@ -927,7 +927,7 @@ export class CityView {
     if(level<2){
       // On Ultra a lawn grows blade by blade. The tufts of the map are four stiff leaves each and look like folded paper in it.
       const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile)).filter(([x,,z,,kind])=>!(this.level.passes===3&&kind==='grass'&&surfaceId(tile,x,z)===LAWN)).concat(hedgerow(tile))
-      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z,,,,id])=>id===HEDGE||surfaceId(tile,x,z)===3))
+      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z,,,,id])=>id===HEDGE||surfaceId(tile,x,z)===3,tall))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return groups

@@ -99,13 +99,15 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Fi
   const glass=steep.mul(.69).add(.07).mul(film.mul(-.5).add(1))
   const plastic=steep.mul(.09).add(.008).mul(clean).add(wet.mul(.03))
   const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(mirroredSky).mul(open?open.mul(open):float(1)).toVar()
+  // Pressed panels are crowned, so all that looks up gathers one clean sheet of sky. It ends where the panel turns down,
+  // and the side below it shows the darker street. On a wet night the lit houses are the brightest thing up there.
+  const up=open?smoothstep(.4,.62,face.y).mul(enamel).toVar():undefined,street=initialLevel.passes===3
+  // Between houses that sheet ends at their eaves. A roof seen from the pavement was as white as snow, with a street of dark stone behind the car.
+  if(up&&street)ray.assign(normalize(vec3(ray.x,mix(ray.y,max(ray.y,0).add(.14),up),ray.z)))
   const image=mirrored(ray,share,.03,.85,max(pane,lamp).lessThan(.5)).toVar()
-  if(open){
-    // Pressed panels are crowned, so all that looks up gathers one clean sheet of sky. It ends where the panel turns down,
-    // and the side below it shows the darker street. On a wet night the lit houses are the brightest thing up there.
-    const up=smoothstep(.4,.62,face.y).mul(enamel).toVar()
+  if(open&&up){
     image.mulAssign(mix(float(1),mix(wetNight.mul(.15).add(.85),1,smoothstep(-.1,.4,face.y)),enamel))
-    image.assign(mix(image,skyAt(tones,normalize(vec3(ray.x,max(ray.y,0).add(.3),ray.z))),up.mul(wetNight.mul(-.7).add(.88))))
+    image.assign(mix(image,skyAt(tones,normalize(vec3(ray.x,max(ray.y,0).add(.3),ray.z))),up.mul(wetNight.mul(-.7).add(.88)).mul(street?select(showing.greaterThan(0),beyond(TRUE),1):1)))
     // The lit street shines back up on the sills and the lower half of the doors.
     sum.addAssign(tones.horizon.mul(vec3(.02,.0195,.0185)).mul(smoothstep(.25,-.35,ray.y)).mul(enamel).mul(open.mul(open)).mul(mirroredSky))
     share.assign(max(share,up.mul(away.mul(away).mul(.5).add(.16).add(wetNight.mul(.14))).mul(clean).mul(occupant.oneMinus()).mul(mirroredSky).mul(open.mul(open))))

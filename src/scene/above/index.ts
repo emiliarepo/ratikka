@@ -1,4 +1,4 @@
-import {Quaternion,Vector2,Vector3,type PerspectiveCamera} from 'three'
+import {Vector2,Vector3,type PerspectiveCamera} from 'three'
 import {clamp,mix,mod,smooth} from '../../core/route.js'
 import type {Work} from '../../core/works.js'
 import {INSIDE} from '../fleet.js'
@@ -11,29 +11,31 @@ import type {LensSettings} from '../lens.js'
 import type {Stage} from '../stage.js'
 import {lanes} from '../hours/roads.js'
 import {lightMap,compose,Way,type Frame,type View} from '../hours/way.js'
-import {around} from '../hours/window.js'
 import {farSight} from '../../town/far/ground.js'
 import {FarCity} from './world.js'
 import {LowClouds} from './clouds.js'
 import {Lights,type Vehicle} from './lights.js'
 import {interior} from '../../vehicles/stock.js'
-import {BOARD,Landing,places,smoother,STEP,wallAt,type Hull} from './landing.js'
+import {places} from './landing.js'
 
 export interface AbovePlayer extends BirdPlayer {game:Session;stage:Stage;settings:LensSettings}
 type Lens=Parameters<Bird['update']>[0]
 
 /** The way up goes to this height above the street. It is the one of the night film, which ends at `ROOF`, drawn out from the moment when the roofs are below. */
 const HIGH=1500,ROOF=330,GROWS=1.9
-/** Moments of the way: its end, the one until which the eye still moves with its vehicle, and the one above the roofs where it can wait. */
-const TOP=8.4,LOOSE=[1.1,3.2] as const,WAITS=3.3
-/** Seconds of the fall to a place beside a vehicle, or into the shoes of somebody who walks. */
-const FALL=6.2
+/** Moments of the way: its end, and the one above the roofs where it can wait. */
+const TOP=8.4,WAITS=3.3
+/** House fronts and lit snow beside the eye rush through the picture as light and dark. So it never passes them: the seat and the sky above
+ * the roofs melt into each other in so many seconds, at this moment of the way. */
+const MELTS=.9,OVER_ROOFS=2.1
+/** There the gaze is so far above the horizon. Between these moments it sinks to the city, slowly, since the roofs flicker as well. `qa.above` counts the flashes of the whole way. */
+const SKYWARD=.25,LOOKS_DOWN=[2.2,8.4] as const
+/** The pace of a fall, where the way up has 1. */
+const FALLS=.85
 /** Seconds that the pointer rests on a light before its streets are built, and the longest that a fall waits for them. */
 const RESTS=.3,PATIENCE=25
 /** Metres that a vehicle may be from the place that was built for it. */
 const ASTRAY=130
-/** The moment of the way below which it hardly comes down any more. */
-const CREEPS=.7
 /** Seconds in which the houses of one place give way to those of another. */
 const TURN=.7
 /** How fast the eye drifts around the place below while it waits for the city, as an angle in a second. */
@@ -52,12 +54,16 @@ const MIDDLE=130
 const ROADS=9000
 /** Lower than this the lights on a street hide behind the houses, and higher up they glow over the roofs. */
 const HIDDEN=[520,1150] as const
-const NOTHING=new Float32Array()
+const smoother=(x:number)=>{const t=clamp(x,0,1);return t*t*t*(t*(6*t-15)+10)}
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+/** It rises at this share of its pace while the roofs are still near. */
+const low=(seen:number)=>mix(.65,1,smooth((seen-3.1)/1.1))
+/** How much of the way it falls in a second. It sets off gently, and is slow above the roofs. */
+const falls=(seen:number,since:number)=>FALLS*mix(.25,1,Math.min(smooth(since/1.2),smooth((seen-OVER_ROOFS)/.8)))
 /** Milliseconds of a picture for what still has to be built: as much of a second on a slow computer as on a fast one. */
 const part=(dt:number)=>clamp(dt*330,5,30)
 
-/** The view from above. The camera leaves the seat through the window, rises until the whole city lies below, and falls into any vehicle that somebody points at. The journey goes on all the time. */
+/** The view from above. The seat melts into the sky above the roofs, and the camera rises until the whole city lies below. It falls into any vehicle that somebody points at, and the sky melts into its seat. The journey goes on all the time. */
 export class Above extends Bird {
   private readonly eye:PerspectiveCamera
   private readonly far:FarCity
@@ -66,24 +72,18 @@ export class Above extends Bird {
   private readonly clouds:LowClouds
   private readonly making:Work<void>
   private made=false
-  private phase:'rise'|'aloft'|'fall'|'board'='rise'
+  private phase:'leave'|'rise'|'aloft'|'fall'|'board'='leave'
   /** The moment of the way at which the eye is, counted from the seat. */
-  private seen=0
+  private seen=OVER_ROOFS
   private pace=0
   private way:Way
   private seat:View
   private inside:boolean
-  /** How far the vehicle has carried the eye on since it left, and how far it has turned it. */
-  private readonly drag={x:0,y:0,z:0,turn:0}
+  /** How far the view has turned while it waited. */
+  private turn=0
   private live:View
-  private readonly lean=new Quaternion()
-  private crop:readonly [number,number]=[0,0]
   /** The picture from which the eye falls. */
   private from?:{v:View;seen:number;since:number}
-  /** The way from beside the vehicle into the seat, and the seconds since the eye has been on it. */
-  private landing?:Landing
-  private boarded=0
-  private hull?:Hull
   /** The vehicle that is built below while the pointer rests on it, how long that has been, and whether somebody wants to go there. */
   private rest?:{id:string;own:boolean;since:number;wanted:boolean}
   /** Where the streets stand in detail, and how far their hole in the far city is open. */
@@ -106,7 +106,11 @@ export class Above extends Bird {
   readonly overlook:Overlook={x:0,z:0,sight:1,shutter:1,iris:1,above:0,pools:1,dim:1,arcs:0}
   /** The journey needs no hands meanwhile. A tram without its driver stops. */
   readonly journey:{brake?:number}
-  override hours:{shown:Session;aboard:boolean;inside:boolean;street:number;air:number}
+  override hours:{shown:Session;aboard:boolean;inside:boolean;street:number;air:number;drawn():void}
+  /** The last picture from the seat, or the last one above the roofs. It fades over the ones after it. */
+  private veil?:HTMLCanvasElement
+  /** Seconds since it was drawn. */
+  private since=0
 
   constructor(private readonly player:AbovePlayer){
     const {stage,game}=player,{camera:eye}=stage,inside=!game.walking&&INSIDE.includes(game.view)
@@ -120,7 +124,7 @@ export class Above extends Bird {
     // Nothing stands still up there: the timetable goes on, and so does the sound of the street.
     game.paused=false
     stage.sound.resume()?.catch(()=>{})
-    this.hours={shown:game,aboard:inside,inside,street:1,air:0}
+    this.hours={shown:game,aboard:inside,inside,street:1,air:0,drawn:()=>this.keep()}
     this.live=this.seat=this.seated(0)
     this.way=this.wayFrom(this.seat)
     const {x,z}=eye.position
@@ -143,23 +147,16 @@ export class Above extends Bird {
     Object.assign(this.pointer,{x:clientX,y:clientY,touch:pointerType!=='mouse',at:performance.now()})
     this.steered=false
   }
-  /** The picture that the player's own seat has now. The tilt of the head and the crop of the picture are kept beside it. */
+  /** The picture that the player's own seat has now. */
   private seated(dt:number):View{
     const {stage,game}=this.player,{lens}=stage,{eye}=lens
-    if(dt||this.phase==='fall'||this.phase==='board'){
+    if(dt||this.phase!=='leave'){
       lens.bird=undefined
       try{lens.update(game,stage.fleet,dt,{...this.player.settings,reduced:false},{})}
       finally{lens.bird=this}
     }
-    const gaze=eye.getWorldDirection(this.gaze),yaw=Math.atan2(gaze.x,-gaze.z),pitch=Math.asin(clamp(gaze.y,-1,1)),{x,y,z}=eye.position,view=eye.view?.enabled?eye.view:undefined
-    this.lean.copy(eye.quaternion).multiply(new Quaternion().setFromEuler(eye.rotation.clone().set(pitch,-yaw,0,'YXZ')).invert())
-    this.crop=view?[view.offsetX/view.fullWidth,view.offsetY/view.fullHeight]:[0,0]
+    const gaze=eye.getWorldDirection(this.gaze),yaw=Math.atan2(gaze.x,-gaze.z),pitch=Math.asin(clamp(gaze.y,-1,1)),{x,y,z}=eye.position
     return {x,y,z,yaw,pitch,fov:eye.fov}
-  }
-  /** How the vehicle stands around an eye in it. */
-  private hullAt({x,z}:Pick<View,'x'|'z'>):Hull&{along:number}{
-    const {game,stage}=this.player,{route,car}=game,middle=route.pose(car.s),along=(x-middle.x)*middle.tx+(z-middle.z)*middle.tz,{tx,tz,...p}=route.pose(car.s+along)
-    return {tx,tz,aside:(z-p.z)*tx-(x-p.x)*tz,half:stage.fleet.player.halfWidth,along}
   }
   /** Where the vehicle of the player will be on its route in so many seconds. */
   private soon(seconds:number){
@@ -170,7 +167,7 @@ export class Above extends Bird {
   }
   /** The way from a seat to the top. `yaw` is the direction of the view from there, or the best one is found. */
   private wayFrom(eye:View,yaw?:number){
-    const {stage,game}=this.player,frame=frameOf(this.eye.aspect),{fleet,table,relief,lens}=stage
+    const {stage,game}=this.player,frame=frameOf(this.eye.aspect),{table,relief,lens}=stage
     let view={yaw:yaw??eye.yaw,back:ROOF*1.3/Math.tan(frame.fov*Math.PI/360-frame.pitch)}
     if(yaw===undefined){
       const lines:number[]=[],day=mod(Math.floor(game.clock/86400),7)
@@ -181,8 +178,7 @@ export class Above extends Bird {
       const {x,z}=stage.sky.u.sunDir.value,flat=Math.hypot(x,z)||1
       view=compose(eye,{light:lightMap(new Float32Array(lines)),own:()=>0,sea:(x,z)=>(relief(x,z)??1)<=.05,glow:{x:x/flat,z:z/flat}},ROOF,frame)
     }
-    const hull=this.hullAt(eye)
-    return new Way({eye,clearance:lens.clearance,...this.inside&&!this.landing&&fleet.player?{walls:around(fleet.player.group,eye),people:fleet.passengers,side:(dx:number,dz:number)=>wallAt(hull,dx,dz)}:{},...this.landing?{lamps:lens.clearance}:{}},view,ROOF,frame,eye.y-(relief(eye.x,eye.z)??eye.y))
+    return new Way({eye,clearance:lens.clearance,...yaw===undefined?{}:{lamps:lens.clearance}},view,ROOF,frame,eye.y-(relief(eye.x,eye.z)??eye.y))
   }
   /** Where the way is at a moment, as if its vehicle stood still. */
   private along(t:number):View{
@@ -212,46 +208,65 @@ export class Above extends Bird {
   override scroll(delta:number){if(!this.inMotion)this.aside.near=clamp(this.aside.near-delta*.0015,0,1)}
   override update(lens:Lens,dt:number,input:Parameters<Bird['update']>[2]){
     const {phase}=this
-    // The seat goes on through the streets, and the eye is still held by it at first.
-    const before=this.live,live=this.live=phase==='fall'||phase==='board'?this.seated(dt):this.carried()
-    if(this.landing)this.hull=this.hullAt(live)
-    if(phase==='rise')this.rise(dt,before,live)
+    if(phase==='leave'||phase==='board')return this.sit(dt)
+    if(phase==='rise')this.rise(dt)
     else if(phase==='fall')this.fall(dt)
-    else if(phase==='board')this.board(dt)
     else this.roam(dt,input)
-    if(this.player.stage.lens.bird!==this)return
-    const v=this.picture(),boards=this.phase==='board',held=boards?this.landing!.seated(this.boarded):this.landing?0:1-smooth(this.seen/1.2),{eye}=lens
+    const v=this.picture(),{eye}=lens
     eye.position.set(v.x,v.y,v.z)
     eye.rotation.set(v.pitch,-v.yaw,0,'YXZ')
-    if(held)eye.quaternion.premultiply(new Quaternion().slerp(this.lean,held))
-    this.hours.aboard=boards||this.inside&&!this.landing&&!this.way.outside(this.seen)
-    // At the pane, where the glass itself goes out of the picture, the tram changes into the one that a passenger sees.
-    this.hours.inside=boards?this.landing!.left(this.boarded)<this.landing!.pane:this.hours.aboard
-    lens.frame(v.fov,this.crop[0]*held,this.crop[1]*held,this.hours.aboard?.065:this.seen<2?.3:1)
+    lens.frame(v.fov,0,0,1)
     const far=v.y>60?40000:8000
     if(eye.far!==far){eye.far=far;eye.updateProjectionMatrix()}
     eye.updateMatrixWorld()
     this.show(v,dt)
   }
-  /** The seat of a vehicle that the eye has left, as far as it has gone since. */
-  private carried():View{
-    const {game}=this.player,{x,y,z,tx,tz}=game.pose
-    return {x,y,z,yaw:Math.atan2(tx,-tz),pitch:0,fov:0}
+  /** One more picture from the seat before the eye leaves it, or the ones in which it appears. */
+  private sit(dt:number){
+    const {inside,hours}=this
+    this.live=this.seated(dt)
+    this.player.stage.camera.updateMatrixWorld()
+    hours.aboard=hours.inside=inside
+    this.show(this.live,dt)
+    if(this.phase==='leave')return
+    this.moveStreets(dt)
+    this.melt(dt)
+    if(!this.veil)this.land()
   }
-  private rise(dt:number,before:View,live:View){
+  /** Keeps the last picture of one place as soon as it is drawn, since a canvas forgets it with the next one, and goes on at the other. */
+  private keep(){
+    const {phase}=this,leaves=phase==='leave'
+    if(!leaves&&(phase!=='fall'||this.seen>OVER_ROOFS))return
+    const picture=this.player.stage.display.domElement,veil=this.veil=document.createElement('canvas')
+    veil.width=picture.width
+    veil.height=picture.height
+    veil.getContext('2d')?.drawImage(picture,0,0)
+    veil.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none'
+    this.node.prepend(veil)
+    this.since=0
+    this.phase=leaves?'rise':'board'
+    this.hours.aboard=this.hours.inside=!leaves&&this.inside
+  }
+  /** The kept picture melts away. */
+  private melt(dt:number){
+    this.since+=dt
+    const {veil}=this
+    if(!veil)return
+    veil.style.opacity=String(1-smooth(this.since/MELTS))
+    if(this.since<MELTS)return
+    veil.remove()
+    this.veil=undefined
+  }
+  private rise(dt:number){
     // It waits above the roofs for the rest of the city, if that is not there yet.
     const free=this.far.ready||this.seen<WAITS?1:.05
     this.pace+=(free-this.pace)*(1-Math.exp(-dt*3))
-    this.seen=Math.min(TOP,this.seen+dt*(this.seen<1?1:this.pace))
-    if(before!==this.seat){
-      const held=1-smooth((this.seen-LOOSE[0])/(LOOSE[1]-LOOSE[0])),{drag}=this
-      for(const k of ['x','y','z'] as const)drag[k]+=(live[k]-before[k])*held
-      drag.turn+=wrap(live.yaw-before.yaw)*held
-    }
+    this.seen=Math.min(TOP,this.seen+dt*this.pace*low(this.seen))
+    this.melt(dt)
     // Nothing ever stands still: a wait is a slow look around.
     if(this.seen>=WAITS&&!this.far.ready)this.wait+=(1-this.wait)*(1-Math.exp(-dt*2))
     else this.wait*=Math.exp(-dt*2)
-    this.drag.turn+=DRIFTS*this.wait*dt
+    this.turn+=DRIFTS*this.wait*dt
     if(this.seen>=TOP)this.phase='aloft'
   }
   /** Builds the streets and the car that the pointer rests on, so that nobody waits after the click. */
@@ -270,7 +285,7 @@ export class Above extends Bird {
     // It has reached its terminus and is gone.
     if(!rest.own&&!entry){this.rest=undefined;stage.fleet.forgo();return}
     if(rest.since<RESTS&&!rest.wanted)return
-    const route=entry?stage.routes[entry.key]:game.route,place=entry?route.pose(clamp(entry.s+entry.speed*FALL,0,route.length)):game.walking?game.pose:route.pose(this.soon(FALL)),middle=this.next??this.heart
+    const route=entry?stage.routes[entry.key]:game.route,place=entry?route.pose(clamp(entry.s+entry.speed*this.lasts(this.seen),0,route.length)):game.walking?game.pose:route.pose(this.soon(this.lasts(this.seen))),middle=this.next??this.heart
     if(Math.hypot(place.x-middle.x,place.z-middle.z)>ASTRAY){
       this.next={x:place.x,z:place.z}
       this.arrived=false
@@ -285,7 +300,7 @@ export class Above extends Bird {
   private roam(dt:number,{forward=0,right=0,lift=0,turn=0,run}:Parameters<Bird['update']>[2]){
     if(!this.rest?.wanted)this.wait*=Math.exp(-dt*2)
     // Nothing ever stands still: whoever waits for a place looks around slowly.
-    this.drag.turn+=DRIFTS*this.wait*dt
+    this.turn+=DRIFTS*this.wait*dt
     this.moveStreets(dt)
     this.ready(dt)
     if(this.inMotion)return
@@ -296,25 +311,21 @@ export class Above extends Bird {
     aside.yaw+=turn*dt*.5
     aside.near=clamp(aside.near-lift*dt*.3,0,1)
   }
-  /** It sets off gently and comes to rest beside the vehicle, or in the place of whoever walks. */
-  private sink(dt:number){
-    const from=this.from!,left=this.seen/from.seen
+  /** Seconds that a fall still takes. */
+  private lasts(seen:number,since=0){
+    let t=0
+    for(const step=1/30;seen>OVER_ROOFS;t+=step)seen-=step*falls(seen,since+t)
+    return t
+  }
+  /** It sets off gently and comes down to the roofs. */
+  private fall(dt:number){
+    const from=this.from!
     from.since+=dt
     this.moveStreets(dt)
-    // Whoever sits there, and all that only a passenger sees, has its shaders before the eye comes to the pane.
-    if(this.landing){const {fleet,hold}=this.player.stage;hold.ready([fleet.player.group,fleet.carriages.group])}
-    this.seen=Math.max(0,this.seen-dt*from.seen/FALL*mix(.3,1.6,smooth(from.since/1.2)*Math.min(1,left*3.2+.12)))
-  }
-  private fall(dt:number){
-    this.sink(dt)
-    // From here on it hardly comes down any more, and drifts to the pane meanwhile.
-    if(this.landing){if(this.seen<CREEPS)this.phase='board'}
-    else if(this.seen<=.004)this.land()
-  }
-  private board(dt:number){
-    this.sink(dt)
-    this.boarded+=dt
-    if(this.boarded>=BOARD)this.land()
+    // Whoever sits there, and all that only a passenger sees, has its shaders before it appears.
+    if(this.inside){const {fleet,hold}=this.player.stage;hold.ready([fleet.player.group,fleet.carriages.group])}
+    this.live=this.seated(dt)
+    this.seen=Math.max(OVER_ROOFS,this.seen-dt*falls(this.seen,from.since))
   }
   /** The hole in the far city closes at the old place and opens at the new one, house by house, while the eye is high. */
   private moveStreets(dt:number){
@@ -336,32 +347,29 @@ export class Above extends Bird {
   }
   /** Where the eye would be on its way down if it had always been on it. The place that it falls to moves on meanwhile. */
   private falling():View{
-    const {seen,seat,landing,hull,live}=this,v=this.along(seen),goal=landing&&hull?landing.at(this.boarded,live,hull,frameOf(this.eye.aspect).fov):live
-    const x=v.x-seat.x,z=v.z-seat.z,off=wrap(goal.yaw-seat.yaw),turn=off*(1-smooth(seen/3)),c=Math.cos(turn),s=Math.sin(turn)
-    // Down there the eye looks where a passenger does.
-    const own=1-smooth(seen/1.6)
-    v.x=goal.x+x*c-z*s
-    v.y+=goal.y-seat.y
-    v.z=goal.z+x*s+z*c
-    v.yaw+=turn+wrap(off-turn)*own
-    v.pitch+=(goal.pitch-seat.pitch)*own
-    v.fov+=(goal.fov-seat.fov)*own
+    const {seat,live}=this,v=this.along(this.seen)
+    for(const k of ['x','y','z'] as const)v[k]+=live[k]-seat[k]
+    return this.skyward(v)
+  }
+  /** Above the roofs the gaze is at the sky. */
+  private skyward(v:View){
+    v.pitch=mix(SKYWARD,v.pitch,smooth((this.seen-LOOKS_DOWN[0])/(LOOKS_DOWN[1]-LOOKS_DOWN[0])))
     return v
   }
   /** Where the eye is and what it looks at. */
   private picture():View{
-    const {seen,seat,drag,aside,from,begun}=this
+    const {seen,seat,turn,aside,from,begun}=this
     if(from&&begun){
-      const v=this.falling(),{v:was,seen:top}=from,kept=1-smoother((1-seen/top)*1.5)
+      const v=this.falling(),{v:was,seen:top}=from,kept=1-smoother((top-seen)/Math.max(.01,top-OVER_ROOFS)*1.5)
       for(const k of ['x','y','z','pitch','fov'] as const)v[k]+=(was[k]-begun[k])*kept
       v.yaw+=wrap(was.yaw-begun.yaw)*kept
       return v
     }
-    const v=this.along(seen),x=v.x-seat.x,z=v.z-seat.z,c=Math.cos(drag.turn),s=Math.sin(drag.turn)
-    v.x=seat.x+x*c-z*s+drag.x
-    v.y+=drag.y
-    v.z=seat.z+x*s+z*c+drag.z
-    v.yaw+=drag.turn+aside.yaw
+    const v=this.along(seen),x=v.x-seat.x,z=v.z-seat.z,c=Math.cos(turn),s=Math.sin(turn)
+    v.x=seat.x+x*c-z*s
+    v.z=seat.z+x*s+z*c
+    this.skyward(v)
+    v.yaw+=turn+aside.yaw
     v.pitch+=aside.pitch
     v.x+=aside.x
     v.z+=aside.z
@@ -422,24 +430,10 @@ export class Above extends Bird {
     this.rest.wanted=true
     this.aimed=undefined
   }
-  /** How far the seat goes in so many seconds, and how far it turns. */
-  private after({along}:{along:number},seconds:number){
-    const {route,car}=this.player.game,start=route.pose(car.s+along),{x,y,z,tx,tz}=route.pose(this.soon(seconds)+along)
-    return {x:x-start.x,y:y-start.y,z:z-start.z,turn:wrap(Math.atan2(tx,-tz)-Math.atan2(start.tx,-start.tz)),tx,tz}
-  }
-  private later(hull:{along:number}){return Array.from({length:Math.round((BOARD+1)/STEP)+1},(_,i)=>this.after(hull,FALL-1+i*STEP))}
-  /** Takes the best seat whose way in stays clear of the signs and lamps of a stop. A stop is shorter than a tram. */
-  private sit(){
-    const {game,stage}=this.player,{seats,freeSeat}=interior(game.stock)
-    let best=game.seat,least=Infinity
-    for(const i of places(game.stock,seats,i=>freeSeat(game.number,i)===i).slice(0,8)){
-      game.seat=i
-      stage.lens.reset()
-      const seat=this.seated(0),hull=this.hullAt(seat),{glare}=new Landing(seat,hull,{walls:NOTHING,people:[],clearance:stage.lens.clearance,later:this.later(hull)})
-      if(glare<least-.05){least=glare;best=i}
-      if(!least)break
-    }
-    game.seat=best
+  /** Takes the best of the free seats. */
+  private choose(){
+    const {game}=this.player,{seats,freeSeat}=interior(game.stock)
+    game.seat=places(game.stock,seats,i=>freeSeat(game.number,i)===i&&!game.boardingSeats.has(i))[0]??game.seat
   }
   private enter(entry?:SessionTraffic){
     if(this.from)return
@@ -452,22 +446,16 @@ export class Above extends Bird {
       fleet.setRoute(game.key,game.number,game.stock)
       const {car}=game
       fleet.player.pose(car.s,car,stage.ctx)
-      this.sit()
+      this.choose()
       lens.reset()
     }
     this.inside=!game.walking&&INSIDE.includes(game.view)
-    this.boarded=0
-    let seat=this.live=this.seated(0)
-    if(this.inside){
-      const hull=this.hull=this.hullAt(seat),fov=frameOf(this.eye.aspect).fov
-      fleet.passengers.length=0
-      fleet.addPassengers(fleet.player,game.view==='saloon'?game.seat:null)
-      this.landing=new Landing(seat,hull,{walls:around(fleet.player.group,seat),people:fleet.passengers,clearance:lens.clearance,later:this.later(hull)})
-      // The way down leads to where it will be.
-      const there=this.after(hull,FALL)
-      seat=this.landing.at(0,{...seat,x:seat.x+there.x,y:seat.y+there.y,z:seat.z+there.z},there,fov)
-    }
-    this.seat=seat
+    this.veil?.remove()
+    this.veil=undefined
+    const now=this.live=this.seated(0)
+    // The way down keeps clear of what stands where the vehicle will be by then.
+    const {route,car}=game,on=this.soon(this.lasts(this.seen))-car.s,a=route.pose(car.s),b=route.pose(car.s+on)
+    const seat=this.seat=game.walking?now:{...now,x:now.x+b.x-a.x,y:now.y+b.y-a.y,z:now.z+b.z-a.z}
     this.way=this.wayFrom(seat,v.yaw)
     this.begun=this.falling()
     this.from={v,seen:this.seen,since:0}

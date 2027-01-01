@@ -309,11 +309,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       if(rebuilt)later?.before(scene,camera)
       u.turn.value=(u.turn.value+.618034)%1
       try{
-        if(rebuilt&&walk){
-          walk.draw(camera,hdr.width,hdr.height)
+        const draw=()=>{display.render(scene,camera)}
+        if(rebuilt&&walk?.draw(camera,hdr.width,hdr.height)){
           display.setRenderTarget(hdr)
-        }
-        display.render(scene,camera)
+          display.again(scene,draw)
+        }else draw()
         walk?.done()
         if(rebuilt)limbs?.draw(display,scene,camera)
       }finally{
@@ -452,7 +452,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.image.value=picture
     space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
     space.pixel.value.set(1/made.x,1/made.y)
-    u.over.value=0
+    // Rain and snow of the last picture hang still in the air, as `u.over` says.
     try{
       lens.highlight.draw(display,bright)
       blur.wide.draw(display,wide)

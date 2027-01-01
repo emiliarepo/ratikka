@@ -1,6 +1,8 @@
 /* The way of the light, in the words of the graphics card. A ray leaves from what the game itself has drawn, and goes on among the triangles
  * of the city, from wall to street to sky. */
 import {LAMP,MOST,NEXT,ROOM} from '../optics/rooms.js'
+import {MOST as CROWD,PACK} from '../gpu/lamplight.js'
+import {SHOWN} from '../overcast.js'
 import {ACROSS,ALONG,LEVEL,NEAR,POWER,THROWN,TURNS,WIDEST} from '../gpu/street-pool.js'
 
 /** What all steps know. The numbers stand in this order in `Uniforms` of index.ts. */
@@ -16,9 +18,10 @@ struct Now {
   shade:mat4x4f,     // from the world to the map of the sun
   haze:vec4f,        // colour of the haze, w: how thick it is
   snow:f32, rain:f32, count:f32, reversed:f32,
-  gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it
+  gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it, w: how far the game opens it
   ground:vec4f,      // where the picture of the ground begins, metres of one of its squares, w: 1 if there is one
-  rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are
+  rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are, z: how far a closed sky covers the blue, w: how pale it is around the sun
+  deep:vec4f,        // x: 1 for an eye so far below the street that no sky shows there
 }
 @group(0) @binding(0) var<uniform> now:Now;
 const PI=3.14159265;
@@ -91,8 +94,11 @@ fn strike(start:vec3f,way:vec3f,reach:f32,any:bool)->Hit{
 `
 const LAMPS=`
 @group(0) @binding(3) var<storage,read> lamps:array<vec4f>;
-/** One lamp of all that reach a place, the way to it, and what it sends there on average. */
+/** One lamp of all that reach a place, the way to it, and what it sends there on average. A window has the size SHEET. */
 struct Lamp {way:vec3f, far:f32, light:vec3f, size:f32}
+const SHEET=.3;
+/** How bright a window is for the street, as a share of its number in the list. Whoever asks it for light and whoever sees it in a mirror needs the same. */
+const PANE=.11;
 fn dimmed(place:vec4f,light:vec4f,p:vec3f)->vec3f{
   let to=place.xyz-p;let d=dot(to,to);let reach=floor(place.w)/16.;let left=1.-d/(reach*reach);
   if(left<=0.){return vec3f(0);}
@@ -112,7 +118,9 @@ fn dimmed(place:vec4f,light:vec4f,p:vec3f)->vec3f{
     let side=(exp(off/-.035)*.95+.05/(off*off*120.+1.))*smoothstep(.72,.93,aside);
     shape=side*dipped*90.;near=8.;power=2.8;
   }
-  return light.rgb*(left*left*shape*power/(d+near));
+  // A tail lamp shines away from its own car, which else is red all over.
+  let own=select(1.,smoothstep(.2,1.5,d),light.r>4.*light.g);
+  return light.rgb*(left*left*shape*power*own/(d+near));
 }
 /** The room that a place lies in, or -1. See optics/rooms.ts for its rows. */
 fn roomOf(p:vec3f)->i32{
@@ -137,7 +145,7 @@ fn roomLampAt(p:vec3f,n:vec3f,room:i32)->Lamp{
     let worth=lum(e)*max(dot(l,n),0.)*select(1.,${NEXT},ink.w>3.5);
     if(worth<=0.){continue;}
     sum+=worth;let share=worth/sum;
-    if(pick<share){best=Lamp(l,far,e/worth,.2);pick=pick/share;}else{pick=(pick-share)/(1.-share);}
+    if(pick<share){best=Lamp(l,far,e/worth,select(.2,SHEET,kind>1.5));pick=pick/share;}else{pick=(pick-share)/(1.-share);}
   }
   best.light*=sum;
   return best;
@@ -151,9 +159,9 @@ fn streetLampAt(p:vec3f,n:vec3f)->Lamp{
   var best=Lamp(vec3f(0,1,0),0.,vec3f(0),0.);
   let cell=floor(p.xz/8.)-now.square;
   if(now.lamps<.5||any(cell<vec2f(0))||any(cell>=vec2f(48))){return best;}
-  let first=i32(cell.y*48.+cell.x)*2;let u=chance();let v=chance();let w=chance();
+  let first=i32(cell.y*48.+cell.x)*${CROWD/PACK};let u=chance();let v=chance();let w=chance();
   var sum=0.;var pick=w;
-  for(var i=0;i<16;i++){
+  for(var i=0;i<${CROWD};i++){
     let four=lamps[first+i/8];let both=four[(i/2)%4];let id=select(floor(both/1024.),both%1024.,i%2==0);
     if(id>=1023.){break;}
     let o=i32(id)*2+i32(now.ways);let place=lamps[o];let light=lamps[o+1];
@@ -165,7 +173,7 @@ fn streetLampAt(p:vec3f,n:vec3f)->Lamp{
       if(dot(to,front)<-.02){
         at+=vec3f(front.z,0,-front.x)*pane.x*(u*2.-1.)+vec3f(0,pane.y*(v*2.-1.),0);
         let q=at-p;let d=max(dot(q,q),.02);
-        e=light.rgb*pane.z*max(-dot(q,front),0.)/sqrt(d)/d*pane.x*pane.y*4.*.11;size=.3;
+        e=light.rgb*pane.z*max(-dot(q,front),0.)/sqrt(d)/d*pane.x*pane.y*4.*PANE;size=SHEET;
       }
     }else{e=dimmed(place,light,p);at+=(vec3f(u,v,fract(u*7.+v*5.))-.5)*.24;}
     let q=at-p;let far=length(q);let l=q/max(far,1e-3);
@@ -184,15 +192,15 @@ const PANES=`
 fn paneAt(p:vec3f)->vec3f{
   let cell=floor(p.xz/8.)-now.square;var sum=vec3f(0);
   if(now.lamps<.5||any(cell<vec2f(0))||any(cell>=vec2f(48))){return sum;}
-  let first=i32(cell.y*48.+cell.x)*2;
-  for(var i=0;i<16;i++){
+  let first=i32(cell.y*48.+cell.x)*${CROWD/PACK};
+  for(var i=0;i<${CROWD};i++){
     let four=lamps[first+i/8];let both=four[(i/2)%4];let id=select(floor(both/1024.),both%1024.,i%2==0);
     if(id>=1023.){break;}
     let light=lamps[i32(id)*2+i32(now.ways)+1];
     if(light.w<=8.){continue;}
     let place=lamps[i32(id)*2+i32(now.ways)].xyz;let pane=lamps[i32(now.dark)+i32(id)];let turn=light.w-12.;
     let to=p-place;let out=to.x*sin(turn)+to.z*cos(turn);let side=to.x*cos(turn)-to.z*sin(turn);
-    if(abs(out)<.35&&abs(side)<pane.x&&abs(to.y)<pane.y){sum+=light.rgb*pane.z;}
+    if(abs(out)<.35&&abs(side)<pane.x&&abs(to.y)<pane.y){sum+=light.rgb*pane.z*PANE;}
   }
   return sum;
 }
@@ -216,6 +224,10 @@ const PLACES=array<vec2f,4>(vec2f(.375,.125),vec2f(.875,.375),vec2f(.125,.625),v
 fn skyAt(d:vec3f)->vec3f{
   let u=atan2(d.z,d.x)/(2.*PI)+.5;let v=asin(clamp(d.y,-1.,1.))/PI+.5;
   return textureSampleLevel(sky,soft,vec2f(u,1.-v),0.).rgb;
+}
+/** The share of a closed sky that a mirror shows, as shownAt in overcast.ts has it for the dome. The light in the street is that of the whole sky. */
+fn lidAt(d:vec3f)->f32{
+  return mix(1.,mix(${SHOWN[0]},${SHOWN[1]},smoothstep(.03,.85,d.y))*(1.-now.rooms.w*.8*exp(max(0.,1.-dot(d,now.sun.xyz))*-4.)),now.rooms.z);
 }
 fn sides(n:vec3f)->mat3x3f{
   let s=select(-1.,1.,n.z>=0.);let a=-1./(s+n.z);let b=n.x*n.y*a;
@@ -286,15 +298,25 @@ fn lit(p:vec3f,n:vec3f)->vec3f{
   }
   return e/PI;
 }
+/** The light for a ray from p that meets nothing. Far below the street that is a hole among the triangles, as the bed of a track, and no sky: a floor of stone
+ * mirrored a blue one there. It gets the mean of its hall. */
+fn beyond(p:vec3f,way:vec3f,mirrored:bool)->vec3f{
+  if(now.deep.x>.5){
+    let room=roomOf(p);
+    if(room<0){return vec3f(0);}
+    return lamps[i32(now.rooms.x)+room*${ROOM}+3].rgb/PI;
+  }
+  return skyAt(way)*select(1.,lidAt(way),mirrored);
+}
 /** All the light that comes to a place against the way of a ray. */
-fn follow(start:vec3f,first:vec3f,mirrored:bool)->vec3f{
+fn follow(start:vec3f,first:vec3f,mirrored:bool,pane:f32)->vec3f{
   var p=start;var way=first;var left=vec3f(1);var sum=vec3f(0);
   for(var i=0;i<i32(now.bounces);i++){
     let hit=strike(p,way,1500.,false);
-    if(hit.at<0){sum+=left*skyAt(way);break;}
+    if(hit.at<0){sum+=left*beyond(p,way,mirrored&&i==0);break;}
     let there=placeAt(hit.at,way,p+way*hit.far);p+=way*hit.far+there.n*.004;
     // Scattered light has already asked the windows themselves.
-    if(mirrored&&i==0){sum+=paneAt(p);}
+    if(mirrored&&i==0){sum+=held(paneAt(p),pane);}
     left*=there.albedo;
     sum+=left*lit(p,there.n);
     let q=clamp(max(left.r,max(left.g,left.b))*1.6,.02,1.);
@@ -324,10 +346,15 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
   let steps=floor(finish/2.);let metal=clamp(steps/7.,0.,1.);let rough=clamp(finish-steps*2.,.02,1.);
   let to=p-now.eye.xyz;let far=length(to);let v=-to/far;
   var n=normalize(vec3f(way.xy,sign(way.z)*sqrt(max(1.-dot(way.xy,way.xy),0.))));
+  // A sheet that was drawn the wrong way round still shows this side.
+  if(dot(n,v)<-.3){n=-n;}
   if(dot(n,v)<.02){n=normalize(n+v*(.02-dot(n,v)));}
   let q=p+v*far*.0004+n*(.004+far*.0006);
   let front=select(q,now.eye.xyz-v*min(ahead,far)+n*.05,sheet);
   let glass=rough<.0205;
+  // Lamps in paint and glass are held as in lamplight.ts, and a shop window in them is no brighter than the window itself. On the front and the
+  // doors of a tram they burnt as brightly as on the wet road.
+  let upright=glass||n.y<.5;
   let base=albedo*(1.-metal);let f0=mix(vec3f(select(.04,.1,glass)),albedo,metal);let alpha=max(rough*rough,.0009);
   paint[i]+=vec4f(base,far);faces[i]+=vec4f(n,rough);
   // Sun and lamps straight from here.
@@ -338,27 +365,34 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
   let lamp=lampAt(q,n);
   if(lamp.far>0.){
     let c=max(dot(n,lamp.way),0.);
-    if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){e+=lamp.light*c/PI;s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),12.);}
+    if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){
+      e+=lamp.light*c/PI;
+      // The mirrored ray below meets the windows by itself. Asked here as well, they turned wet stone white.
+      if(lamp.size<SHEET){let shine=lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0);s+=select(held(shine,12.),shine/(1.+3.*max(shine.r,max(shine.g,shine.b))),upright);}
+    }
   }
   // Then one ray for all that comes from around, either scattered or mirrored.
   let f=fresnel(f0,dot(n,v));let shine=lum(f)*(1.-rough*.5);let part=clamp(shine/(shine+lum(base)+1e-4),.08,.92);
   // What is smooth shows every grain of its mirror, so there both rays go each time.
+  // A shop window is as bright as all its lamps together. In glass it would burn a white patch.
   let glossy=rough<.3;let mirrors=chance()<part;let share=select(part,1.,glossy);let rest=select(1.-part,1.,glossy);
   if(mirrors||glossy){
     let m=sides(n);let face=m*facet(normalize(transpose(m)*v),alpha);let r=reflect(-v,face);let c=dot(n,r);
     if(c>0.){
       let a=alpha*alpha;let g=2.*c/(c+sqrt(a+(1.-a)*c*c));
-      s+=held(follow(front,r,true),16.)*fresnel(f0,max(dot(v,face),0.))*g/share;
+      s+=held(follow(front,r,true,select(16.,1.,upright)),select(16.,4.,upright))*fresnel(f0,max(dot(v,face),0.))*g/share;
     }
   }
   if(!mirrors||glossy){
     var side=n;
     if(leaf&&chance()<.4){side=-n;}
-    e+=held(follow(select(q,p-n*(.004+far*.0006),dot(side,n)<0.),around(side),false),24.)/rest;
+    e+=held(follow(select(q,p-n*(.004+far*.0006),dot(side,n)<0.),around(side),false,0.),24.)/rest;
   }
   // The air between lies over all of it.
   let air=exp(-far*far*now.haze.w*now.haze.w);glow[i]=vec4f(glow[i].rgb-min(own,vec3f(64))*(1.-air)+now.haze.rgb*(1.-air),glow[i].w);
-  e=clean(e*(1.-lum(f)*(1.-metal)))*air;s=clean(s)*air;
+  // Only what is smooth turns into a mirror at a flat angle. Taken from rough plaster too, a long ceiling lost half of its light.
+  let lost=f0+(max(vec3f(1.-rough),f0)-f0)*pow(1.-clamp(dot(n,v),0.,1.),5.);
+  e=clean(e*(1.-lum(lost)*(1.-metal)))*air;s=clean(s)*air;
   dull[i]+=vec4f(e*base,lum(e)*lum(e));shiny[i]+=vec4f(s,0);glow[i].w+=lum(s)*lum(s);
 }
 `
@@ -418,10 +452,14 @@ fn spread(map:texture_2d<f32>,p:vec2i)->f32{
 @compute @workgroup_size(8,8) fn finish(@builtin(global_invocation_id) id:vec3u){
   if(any(vec2f(id.xy)>=now.size)){return;}
   let p=vec2i(id.xy);let i=index(p);let n=now.count;let far=select(paint[i].w/n,6e4,paint[i].w<=0.);
-  let c=textureLoad(lightIn,p,0).rgb*paint[i].rgb/n+textureLoad(shineIn,p,0).rgb+glow[i].rgb/n;
+  let c=textureLoad(lightIn,p,0).rgb*paint[i].rgb/n+textureLoad(shineIn,p,0).rgb;
   // A camera develops the shade of a sunny street lighter than it is. Only the light is evened, so walls and stones keep their contrast.
+  // What shines by itself or shows a picture of its own, as water does, lies in no shade. Lifted too, a lake was twice as bright as its shore.
   let falls=lum(textureLoad(lightIn,p,0).rgb);let lift=select(1.,pow(clamp(falls/now.gain.y,.05,20.),-now.gain.z),paint[i].w>0.&&now.gain.y>0.);
-  textureStore(lightOut,p,vec4f(min(c*lift*now.gain.x,vec3f(6e4)),min(far,6e4)));
+  // What the game has drawn itself, water above all, holds the light of its own street, so it is developed as there. Opened as far as the traced shore,
+  // a lake mirrored its trees brighter than they are.
+  let drawn=select(clamp(1.-length(faces[i].xyz)/n,0.,1.),0.,paint[i].w<=0.);
+  textureStore(lightOut,p,vec4f(min(c*lift*now.gain.x+glow[i].rgb/n*mix(now.gain.x,min(now.gain.x,now.gain.w),drawn),vec3f(6e4)),min(far,6e4)));
 }
 /** What a light meter reads at points spread over the picture: its light, the light that falls there, the colour of the paint and the metres. */
 @group(1) @binding(5) var<storage,read_write> points:array<vec4f>;

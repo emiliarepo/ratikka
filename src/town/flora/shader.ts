@@ -85,6 +85,8 @@ export interface Blade {
   /** In a crown that knows its own shade: what `shadeIn` found at this place, as the eye sees it. `alone` is the share of the sun's shade that comes from
    * there and not from the shadow map, and `needles` is 1 on a conifer. */
   crown?:{from:V3;mean:F;alone:number;needles:F;/** How much light the leaves of the kind let through beside those of others (`sheerOf`). */sheer:F}
+  /** What the wood around a tree far away leaves of the sun and of the sky at this place (`crowdOf`). Nearby the map of the sun and the traced light know it. */
+  wood?:{sun:F;sky:F}
   /** On a weed, which stands down in the lawn and has no more of the sky than the grass around it. */
   weed?:boolean
   /** 1 on a petal, which has none of the green of a leaf in it: light that comes through keeps its colour. */
@@ -144,6 +146,7 @@ export class LeafLight extends PhysicalLightingModel {
       const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
       ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))
     }
+    if(this.blade?.wood&&this.sun===toLight)lit.mulAssign(this.blade.wood.sun)
     // Right by a street lamp the light goes on through the outer leaves of a crown in autumn.
     const glows=initialLevel.passes===3&&this.sun!==toLight&&!this.blade?.low?leaf.mul(shrub(cell).oneMinus()).mul(needles.oneMinus()).mul(u.autumn).toVar():undefined
     // That ends some ten metres from the lamp and on the way through the crown, whose far side stays dark. Each leaf keeps its own yellow.
@@ -232,16 +235,20 @@ export class LeafLight extends PhysicalLightingModel {
     if(this.projected&&!initialLevel.compact)
       sky.mulAssign(mix(vec3(1),mix(vec3(1.5,1.55,1.6),vec3(2.8,2.6,2.8),evergreen),open.oneMinus().mul(max(evergreen.mul(u.broadleaf),leafy.mul(u.autumn.oneMinus())))))
     if(crown&&before&&this.blade){
+      // High knows neither the traced light nor the closed sky below, so it needs more here for the same crown.
       // Only the top of each mass sees the sky. Below it is the light that a few leaves have let through. It gets less further in, but a crown in a photograph is a dull green there and not black.
-      const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(1.6,1.88,.9),vec3(1.45,1.5,1.12),seen).toVar()
+      const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),ultra=initialLevel.passes===3,inside=(ultra?mix(vec3(.75,.65,.54),vec3(.74,.62,.66),seen):mix(vec3(1.35,1.4,.85),vec3(1.25,1.2,1.05),seen)).toVar()
       // Whoever stands below sees the sky and the lit leaves above through each blade.
       const below=smoothstep(-.1,.7,dot(this.blade.upper,up())).mul(step(this.blade.seen,0)).mul(crown.needles.oneMinus()).toVar()
-      inside.addAssign(vec3(1.05,1.6,.24).mul(below).mul(seen.add(.42)))
+      inside.addAssign((ultra?vec3(.3,.38,.06):vec3(.75,1,.16)).mul(below).mul(seen.add(.42)))
       // A closed sky shines from all sides into the gaps between the masses, and through each leaf from behind, more yellow than it came.
-      if(initialLevel.passes===3&&u.sky)inside.assign(mix(inside,mix(vec3(.86,.93,.48),vec3(1.95,1.86,1.42),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
-      const autumn=mix(vec3(1),vec3(1.7,1.15,.6),u.autumn.mul(seen.oneMinus()).mul(crown.needles.oneMinus())),fill=u.sky?streetFill(u.sky,positionWorld):float(1)
+      if(ultra&&u.sky)inside.assign(mix(inside,mix(vec3(.88,.88,.5),vec3(1.5,1.4,1.1),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
+      // Between leaves that are drawn one by one the light pass finds hollows. A flat picture has none for it, so it brings their shade along.
+      if(this.blade.wood)inside.mulAssign(mix(.5,.85,seen))
+      const autumn=mix(vec3(1),mix(vec3(1.2,1.15,.7),vec3(.88,1.06,1),seen),u.autumn.mul(crown.needles.oneMinus())),fill=u.sky?streetFill(u.sky,positionWorld):float(1)
       sky.assign(mix(sky.mul(mix(.22,1,seen)),before.mul(fill).mul(inside).mul(autumn).mul(mix(1,1.25,u.sky?u.sky.traced:float(0))),this.blade.is))
     }
+    if(this.blade?.wood)sky.mulAssign(this.blade.wood.sky)
     // An autumn crown before a bright sky is lit from behind. Light that has gone through a leaf has its colour twice. It gets through where the crown is thin,
     // most of it on the way to the sun. With the sun behind the eye nothing is added, and under a closed sky only a little.
     if(initialLevel.passes===3&&u.sky&&!this.blade?.low){

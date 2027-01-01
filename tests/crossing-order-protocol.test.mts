@@ -122,6 +122,24 @@ test('a change of turn returns the old exit and reserves only the new one',()=>{
   }
 })
 
+// The second driver reserved the turn at an earlier crossing and then came up behind the first.
+test('a driver who got in front of the one with the reservation goes first',()=>{
+  for(const rail of [-14,-15,-16])for(const gap of [1,3])for(const type of ['car','bus'] as const){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{'1-0':track('1-0',rail)})
+    streets.advance(0,[],focus,at)
+    const front=flow['zones'][flow['lanes'].get(0)!][0].from-5
+    assert.ok(flow.accept(0,3,'car',front,0)&&flow.accept(0,2,type,front-(type==='bus'?8.5:4.5)-gap,0))
+    const i=flow['id'].indexOf(2),car=flow['id'].indexOf(3),lane=flow.cars.link[i]
+    flow['pick'][car]=flow['pick'][i]
+    const turn=flow['goalOf'](i),zones=new Set([99999])
+    flow['plans'].set(i,{start:-1,zones,turns:[turn],behind:new Set(),holds:[],round:0,firm:new Set(zones)})
+    flow['claims'].set(turn,i);flow['users'][turn]++
+    for(let tick=1;tick<=600;tick++)streets.advance(.1,[],focus,at+tick/10)
+    assert.ok(flow.cars.link[car]!==lane&&flow.cars.link[i]!==lane,JSON.stringify({rail,gap,type}))
+    assert.equal(flow['users'][turn],0,'nobody keeps the turn')
+  }
+})
+
 function fork(length:number,side:number){
   const platform={track:'1-0',side:1,width:3,start:0,end:20,points:[[0,10,2,1,0] as [number,number,number,number,number]]}
   const roads=[main([-900,0,0,0]),main([0,0,length,0],2),main([length,0,900,0]),main([length,0,length,side*900])]

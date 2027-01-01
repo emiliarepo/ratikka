@@ -1,18 +1,20 @@
 import {MeshBasicMaterial,type MeshBasicMaterial as Lit} from 'three'
 import type {Steps} from '../../core/works.js'
 import {Batch,group,paint} from '../../render/mesh.js'
+import {tracedRooms} from '../../render/optics/rooms.js'
 import {initialLevel} from '../../render/levels.js'
 import {roomLight} from '../../render/room-light.js'
 import {eastTables,westTables,type Dining} from '../../town/landmarks/asema/dining-plan.js'
-import {hallFloor as F,rooms,type Area} from '../../town/landmarks/asema/hall-plan.js'
-import {diningDaylight,polishedStone} from './hall-light.js'
+import {diningTop,furnished,hallFloor as F,rooms,type Area} from '../../town/landmarks/asema/hall-plan.js'
+import {BOARDS,diningDaylight,lampShine,polished,polishedStone} from './hall-light.js'
 import {lakeland,lettering,painting} from './hall-art.js'
 import * as has from './hall-furniture.js'
+import {busCart,highChairs,laidTable,longTable,menuStand,trayStation} from './hall-things.js'
 import {Printed,Skin,at,dice,fit,grain,lampsOn,lightUp,sheetOf,yard,type RoomLamp} from './hall-kit.js'
 import {diningLit,traceIn} from './hall-rooms.js'
 import {StationBatch,glowing} from './station-batch.js'
 
-const TOP=10.4,oak=0x8a5a30,oakDark=0x5a381f,brass=0xb9904e,iron=0x232527
+const TOP=diningTop,oak=0x8a5a30,oakDark=0x5a381f,brass=0xb9904e,iron=0x232527
 const west=rooms.westDining,east=rooms.eastDining
 
 /**
@@ -20,7 +22,7 @@ const west=rooms.westDining,east=rooms.eastDining
  * They are drawn on `own`, which leaves the light of their lamps in its colours. Their windows go into `sky`, which is as bright as the day outside. The entrance hall draws the wall with the arch.
  */
 export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dispose():void}[]):Steps<ReturnType<typeof group>>{
-  const root=group('Aseman ravintolat'),floor=new Skin(2.3),walls=new Skin(3.1),print=new Printed(),view=new Printed(),light:RoomLamp[]=[]
+  const root=group('Aseman ravintolat'),floor=new Skin(1.68),walls=new Skin(3.1),print=new Printed(),view=new Printed(),light:RoomLamp[]=[]
   const box=(u:number,v:number,h:number,w:number,d:number,t:number,ink:number)=>own.axis(yard,u,h,-v,w,t,d,ink)
   const lamp=(room:Area,u:number,v:number,h:number,power:number)=>{light.push({u,v,h,power,room})}
   const art=sheetOf([lakeland,painting(12),painting(16),painting(20)],2,initialLevel.compact?1024:2048,initialLevel.compact?320:640)
@@ -63,13 +65,17 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
 
   /** Tables, sofas and guests' things by the plan, with a low lamp over every other table. */
   function lay(room:Area,plan:Dining,kind:'marble'|'oak',inks:readonly number[],cloth:number,shade:number,seed:number){
-    const d=dice(seed),rich=!initialLevel.compact
-    plan.tables.forEach(({u,v,yaw,chairs},i)=>{
-      const f=fit(own,u,v,F,yaw),turn=(at:number)=>Math.sin(at),ink=d.pick(inks)
-      has.tableTop(f,kind,i%3===0&&!plan.lamps.some(([a,b])=>Math.hypot(a-u,b-v)<.9),seed+i)
+    const d=dice(seed),rich=furnished
+    plan.tables.forEach(({u,v,yaw,chairs,places,setting,long},i)=>{
+      const f=fit(own,u,v,F,yaw),turn=(at:number)=>Math.sin(at),ink=d.pick(inks),low=!long&&i%3===0&&!plan.lamps.some(([a,b])=>Math.hypot(a-u,b-v)<.9)
+      if(long)longTable(f,kind)
+      else has.tableTop(f,kind,low,seed+i,rich)
+      if(rich)laidTable(fit(own,u,v,F),[...places,...chairs].map(s=>[s.u-u,s.v-v] as const),setting,!!long,low,seed+i)
       for(const c of chairs){
         // Chairs stand as the last guests left them, a hand's breadth out of line.
-        const g=fit(own,c.u+d.between(-.04,.04),c.v+d.between(-.04,.04),F,Math.atan2(u-c.u,v-c.v)+.16*turn(i*7+c.u))
+        // Whoever has just gone has pushed the chair back.
+        const off=rich&&setting==='left'?.16:0
+        const g=fit(own,c.u+(long?0:(c.u-u)*off)+d.between(-.04,.04),c.v+(c.v-v)*off+d.between(-.04,.04),F,(long?c.yaw+Math.PI:Math.atan2(u-c.u,v-c.v))+(off?.5:.16)*turn(i*7+c.u))
         has.chair(g,0,0,0,kind==='marble'?'velvet':'cane',has.near(ink,d,.05))
       }
     })
@@ -80,6 +86,14 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
       lamp(room,u,v,F+1.62,1.5)
     }
     has.hostDesk(fit(own,...plan.desk,F,plan.desk[0]>-47.5?'west':'east'),oakDark)
+    for(const {kind:what,u,v,faces} of plan.things){
+      const f=fit(own,u,v,F,faces)
+      if(what==='menu')menuStand(f)
+      else if(what==='trays')trayStation(f,cloth,seed+71)
+      else if(what==='buscart')busCart(f,seed+72)
+      else highChairs(f,4)
+    }
+    plan.cases.forEach(([u,v,yaw],i)=>has.wheeledCase(fit(own,u,v,F,yaw),0,0,[0x7c2f35,0x2f4a63,0x3f4a3a,0x1f2a33][i%4],i%2?.5:.62))
     plan.coats.forEach(([u,v],i)=>has.coatStand(fit(own,u,v,F),seed+i))
   }
   /** Panels of wood up to the height of a door along a wall, with a rail on top. */
@@ -156,7 +170,7 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
   yield
   const stone=grain('planks'),trowel=grain('plaster'),polish=initialLevel.stations==='high',day=polish?diningDaylight:undefined
   yield* lightUp(floor,light,.16);yield* lightUp(walls,light,.2);yield* lightUp(own,light,.24,true)
-  const ground=roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{diningDaylight(light);light.directSpecular.addAssign(polishedStone(stone,F).mul(.4))}:undefined,'baked'),plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day,'baked'),plain=roomLight(paint(),40,.6,3,.16,day,'baked')
+  const ground=polished(roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{diningDaylight(light);light.directSpecular.addAssign(polishedStone(stone,F).mul(tracedRooms.oneMinus()).mul(.4).add(lampShine(stone,.6,BOARDS)))}:undefined,'baked'),stone,BOARDS),plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day,'baked'),plain=roomLight(paint(),40,.6,3,.16,day,'baked')
   const inks=[new MeshBasicMaterial({map:art.map}),new MeshBasicMaterial({map:names.map})]
   disposables.push(stone,trowel,ground,plaster,plain,...inks,art.map,names.map)
   const laid=floor.hang(root,ground,'Ravintoloiden lattia'),stands=walls.hang(root,plaster,'Ravintoloiden seinät')

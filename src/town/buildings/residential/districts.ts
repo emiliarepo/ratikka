@@ -368,6 +368,8 @@ export function quarter(b:{x:number;z:number;kind:string;year:number;floors:numb
 }
 
 interface Coursed {rings?:unknown;kind?:unknown;facade?:unknown;year?:unknown;floors?:unknown;seed?:unknown;top:number;base:number;sompa?:unknown;landmark?:unknown;type?:unknown}
+/** Whether a house shows its bricks. The register calls a frame of masonry brick as well, and most old houses of the inner city have plaster on it. */
+export const bareBrick=(b:{kind?:unknown;facade?:unknown;seed:number})=>b.facade==='brick'&&(!['classic','jugend','functional','civic'].includes(String(b.kind))||b.seed%6===0)
 /** Which ledges `trim.ts` puts on a house as models: `course` above the street floor, and `bands` over the edges of the floors. Whoever would draw
  * the first there leaves it out. The bands are too thin for the shadow map, so the wall paints their shade and their dirt. */
 export function coursed(b:Coursed){
@@ -378,5 +380,6 @@ export function coursed(b:Coursed){
   const spec=resolveFacadeSpec({x,z,kind,facade:typeof b.facade==='string'?b.facade:null,year,floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa})
   // Whole blocks, halls and the new quarters by the sea have a trim of their own.
   const own=['block','shop','hall','pavilion','outbuilding'].includes(String(b.type))||!!quarter({x,z,kind,year,floors,top:b.top,base:b.base,sompa:b.sompa,landmark:b.landmark})
-  return {course:spec.stringCourse,bands:spec.ribbonBands&&!own}
+  // A house of the twenties and thirties has cut stone up to the first floor, and a course on top of it.
+  return {course:spec.stringCourse||kind==='functional'&&!bareBrick({kind,facade:b.facade,seed:b.seed}),bands:spec.ribbonBands&&!own}
 }

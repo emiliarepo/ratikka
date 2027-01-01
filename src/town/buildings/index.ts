@@ -5,7 +5,7 @@ import {SIZE,type Tile} from '../ground/spatial.js'
 import {ages,plotNumber,slotOf} from '../../render/standing.js'
 import {sashFlag} from './stone/survey.js'
 import {AGES,ageOf} from './residential/sashes.js'
-import {coursed} from './residential/districts.js'
+import {bareBrick,coursed} from './residential/districts.js'
 import {modelled} from '../../render/models.js'
 import * as T from 'three'
 import {shareShaders} from '../../render/gpu/forget.js'
@@ -23,6 +23,7 @@ import {stationShells} from './residential/stations.js'
 import type {Ring} from './solid/outline.js'
 import type {PitchedRoof} from './solid/pitched.js'
 import {createFacade,FacadeMaterial} from './facade.js'
+import {COPING} from './masonry.js'
 import type {Sky,SkyUniforms} from '../../render/weather.js'
 import {window,type ShopLight} from '../../render/optics/lamps.js'
 import {WINDOW as FACES} from '../../render/gpu/lamplight.js'
@@ -56,6 +57,8 @@ interface Plane extends WallExtent,BayPlane {
   /** 1 for a house that stands on its own ground line, 2 for one whose ground line is only drawn. */
   grounded:0|1|2
   drain?:number
+  /** At which floor the course above the street floor runs, counted from the base. The walls of one front share it. */
+  coping?:number
   triangles:Triangle[]
   nx:number;ny:number;nz:number;distance:number
   /** A short end without windows, in the second tone of the house. */
@@ -136,13 +139,6 @@ const hash=(v:number)=>{
   return (v^v>>>16)>>>0
 }
 const color=new T.Color()
-// A masonry frame does not imply a bare red facade. Plaster and pale
-// brick are common in the inner city and the contemporary harbour blocks.
-function bareBrick(b:BuildingFinish){
-  if(b.facade!=='brick')return false
-  if(['classic','jugend','functional','civic'].includes(b.kind))return b.seed%6===0
-  return true
-}
 // Glazed walkways, lift towers and greenhouses are mapped as sheds. They get the wide panes of an office between dark frames.
 const glazed=(b:BuildingFinish)=>b.facade==='glass'&&(b.kind==='small'||b.kind==='timber')
 const frames=[0x5a6874,0x6c7985,0x4d5964,0x7d8892]
@@ -632,7 +628,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const soil=b.type&&grade?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<1e-6?groundLine(grade,p):undefined])):undefined
   // Surveyed frames can begin several storeys below the street. Their
   // blank bays need the real ground line on every graphics level.
-  const foot=soil??(h&&(deep||fitted)?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
+  const lines=()=>h&&new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])),foot=soil??(deep||fitted?lines():undefined)
   const doors=soil?doorways(b,planes,soil,longest,storey):undefined
   let front=-Infinity
   if(b.type==='shop')for(const p of planes)if(p.hi-p.lo>longest*.55)front=Math.max(front,frontScore(b.seed,p.dx,p.dz))
@@ -658,6 +654,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     for(let i=0;i<p.spans;i++)for(let k=0;k<4;k++)
       atlas.push(Math.round(clamp((line(p.lo+(i+k/3)*(p.hi-p.lo)/p.spans)-base)/storey/2.5+.5,0,1)*255))
   }
+  const under=foot??(modelled()?lines():undefined)
+  if(under)copings(planes,under,base,storey)
   const spare=doors||fitted||b.landmark||b.sompa||b.type==='row'?undefined:spareDoors(planes,base,storey)
   for(const p of planes){
     if(!p.spans||!typ||unglazed(use))continue
@@ -886,6 +884,36 @@ function balconied(b:Building,typ:number,p:Plane,longest:number,levels:number,i:
   if(p.spans<9||form===0)return i===middle
   return form<4?i===side||i===last-side:i===(form===4?side:last-side)
 }
+/** How far apart two walls of one front may lie, how much they may turn, and how far the street floor reaches into the ground. */
+const MEET=.6,BENT=.85,SUNK=.64
+/** How high the glass of a shop reaches above the pavement, with the frame. */
+const GLASS=2.95
+type Spot=readonly [number,number]
+/** From a point to a wall between two ends. The walls of a survey overlap as often as they meet. */
+function apart([x,z]:Spot,[[a,c],[u,v]]:readonly [Spot,Spot]){
+  const dx=u-a,dz=v-c,t=clamp(((x-a)*dx+(z-c)*dz)/(dx*dx+dz*dz||1),0,1)
+  return Math.hypot(x-a-dx*t,z-c-dz*t)
+}
+/** A course is level from corner to corner. The survey cuts one front into many walls, and each of them would find a floor of its own where the street
+ * slopes. So walls that follow each other with little of a bend share one: that of the
+ * lowest wall, or the next where the shops at the upper end would reach into it. */
+function copings(planes:readonly Plane[],foot:ReadonlyMap<Plane,Ground>,base:number,storey:number){
+  const list=planes.flatMap(p=>{
+    const line=p.finish===0&&p.spans?foot.get(p):undefined
+    if(!line)return []
+    const end=(u:number)=>{const {x,z}=spot(p,0,0,u,base);return [x,z] as const},low=Math.min(line(p.lo),line(p.hi)),high=Math.max(line(p.lo),line(p.hi))
+    return [{p,ends:[end(p.lo),end(p.hi)] as const,floor:Math.max(1,Math.floor((low-base)/storey+SUNK)+1),clear:Math.ceil((high-base+Math.min(GLASS,storey-.4))/storey)}]
+  })
+  const left=new Set(list)
+  for(const first of list){
+    if(!left.delete(first))continue
+    const front=[first]
+    for(const a of front)for(const c of left)
+      if(a.p.nx*c.p.nx+a.p.nz*c.p.nz>BENT&&(a.ends.some(e=>apart(e,c.ends)<MEET)||c.ends.some(e=>apart(e,a.ends)<MEET))){left.delete(c);front.push(c)}
+    const low=Math.min(...front.map(f=>f.floor)),floor=clamp(Math.max(...front.map(f=>f.clear)),low,low+1)
+    for(const {p} of front)p.coping=floor
+  }
+}
 /** The survey cuts a curved or stepped front into many short walls. Of those under 8 m only one within 14 m keeps its door, and the others get a window. */
 function spareDoors(planes:readonly Plane[],base:number,storey:number){
   const kept:{x:number;z:number;p:Plane}[]=[],spare=new Set<Plane>()
@@ -943,6 +971,8 @@ export interface PaintedWall {
   room:number
   upright:boolean
   openings:readonly Opening[]
+  /** At which floor its course runs, if the ground is known. */
+  coping?:number
   covers:(left:number,right:number,bottom:number,top:number)=>boolean
   at:(u:number,y:number)=>{x:number;z:number}
 }
@@ -994,7 +1024,7 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
     }
     const run=Math.hypot(p.nx,p.nz)
     walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,room:p.spans===1?wallKey(p,cx,cz):0,
-      upright:Math.abs(p.ny)<.005,openings,covers:wallCoverage(p.triangles),
+      upright:Math.abs(p.ny)<.005,openings,coping:p.coping,covers:wallCoverage(p.triangles),
       at:(u,y)=>spot(p,cx,cz,u,y)})
   }
   return {walls,storey,levels,office:typ===11,paint:known?.facade??swatch(b)}
@@ -1114,7 +1144,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=ribbed?1:0
       }
       dst.type[it]=p?look:finish
-      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)+(rectangular?8192:0)+(p?.drain??0)*16384
+      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)+(rectangular?8192:0)+(p?.drain??0)*16384+(deep&&modelled()?Math.min(7,p?.coping??0)*COPING:0)
       dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)+room
       slot++
     }
