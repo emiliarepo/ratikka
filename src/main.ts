@@ -1,7 +1,8 @@
 import './core/arrived.js'
 import {askAhead} from './core/ahead.js'
 import {part,recovering,restart} from './core/part.js'
-import {avoidsWebGPU,offersWebGPU} from './render/gpu/device.js'
+import {askForDevice,avoidsWebGPU,offersWebGPU} from './render/gpu/device.js'
+import {buildOnTitle} from './render/ready-made.js'
 import {levels,limitGraphics,liveTitle,recommended,startGraphics,startingReduction,validLevel} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
 import {opening} from './core/browser.js'
@@ -397,6 +398,10 @@ const settled=levels[step].deep?(async()=>{
 if(shouldBypass())void Promise.resolve(settled).then(()=>boot())
 else{
   const shell=mountShell()
+  // A page that starts again by itself may have run out of room before.
+  if(shell.launch&&step===recommended&&type!=='reload'&&!avoidsWebGPU())
+    void buildOnTitle(()=>askForDevice((navigator as {gpu?:GPU}).gpu,{powerPreference:'high-performance',featureLevel:'compatibility'}),shell.light.season)
+      .catch((error:unknown)=>{console.warn('No shaders were built on the title',error)})
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
     await settled
     shell.preload()

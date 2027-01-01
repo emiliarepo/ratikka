@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        starts: [winter.12 winter.6 winter.4, summer.12 summer.6 summer.4, rain.12 rain.6 train.P train.I]
+        starts: [winter.12 winter.6 winter.4, summer.12 summer.6 summer.4, train.P train.I]
     steps:
       - uses: actions/checkout@v4
         with:

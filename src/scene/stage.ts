@@ -19,7 +19,7 @@ import {nearbyStations} from './nearby.js'
 import {BESIDE,stationsAt,stationsBeside,stationsWithin} from './beside.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {mains} from '../render/mains.js'
-import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
+import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory,recommended} from '../render/levels.js'
 import {stationOnMains} from '../render/dress.js'
 import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
@@ -573,11 +573,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** The journey now builds what is left by itself, or there is none. */
   let ownShaders=false
   const {device}=(display as unknown as {backend:{device?:GPUDevice}}).backend
-  const readyMade=limitedMemory&&!cautious&&launch&&begins&&device&&display.api==='WebGPU'?
-    buildForChoice(device,()=>begins()?.key.split('-')[0],opening??settings,async()=>{
-      await new Promise(resolve=>setTimeout(resolve,50))
-      return !ownShaders
-    }).then(built=>{if(built!==undefined)note(built+' shaders built from the list')},error=>console.warn('No shaders were built from the list',error)):undefined
+  const readyMade=limitedMemory&&!cautious&&launch&&begins&&device&&display.api==='WebGPU'&&settings.graphics===recommended?
+    buildForChoice(device,()=>begins()?.key.split('-')[0],(opening??settings).season,()=>!ownShaders).then(built=>{if(built!==undefined)note(built+' shaders built from the list')},error=>console.warn('No shaders were built from the list',error)):undefined
   if(idle)await idle()
   if(compact||display.api==='WebGPU')installFilm(display)
   const seaCuts=()=>[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea),tunnelSea()]

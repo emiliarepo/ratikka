@@ -15,9 +15,8 @@ from qa.regional_selector import pinned_city
 from qa.trip import go, press
 
 WINTER, SUMMER = dict(season='winter', time=77400, weather='clear'), dict(season='summer', time=43200, weather='clear')
-RAIN = dict(season='autumn', time=61200, weather='rain')
 # One file for each start, named after the list that it belongs to (listFor in src/render/ready-made.ts) and its line.
-DAYS = {'winter': (WINTER, '12 6 4'), 'summer': (SUMMER, '12 6 4'), 'rain': (RAIN, '12 6'), 'train': (WINTER, 'P I')}
+DAYS = {'winter': (WINTER, '12 6 4'), 'summer': (SUMMER, '12 6 4'), 'train': (WINTER, 'P I')}
 STARTS = {f'{name}.{line}': (line, day) for name, (day, lines) in DAYS.items() for line in lines.split()}
 PHONE = dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
 
