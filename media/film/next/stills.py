@@ -36,8 +36,8 @@ OFF = "  if(v.speed)g.train.speed=v.speed\n  if(v.stands)"
 assert REST in RIDE and OFF in RIDE
 DAY = "  if(v.mode==='walk'){"
 assert DAY in RIDE
-# The air of one day, and a front so many metres away.
-RIDE = RIDE.replace(DAY, "  if(s.days&&v.air){s.days.fixed=s.photoDays.fixed=true;s.days.held=s.photoDays.held=v.air;s.passing.chance=0}\n"+DAY, 1)
+# The sky of a day comes by lot, and a page keeps the last one. Here every shot starts a new day, which is always the same one for its season and weather, or has the air it asks for.
+RIDE = RIDE.replace(DAY, "  if(s.days){for(const d of [s.days,s.photoDays]){d.reset();d.fixed=true;d.held=v.air};s.passing.chance=0}\n"+DAY, 1)
 RIDE = RIDE.replace(REST, 'if(v.night||v.stays)return {}').replace(OFF, '''  if(v.open){
     const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-g.train.s)<3)
     Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})

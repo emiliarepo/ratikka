@@ -116,6 +116,10 @@ def display(key, stop, side, close=False):
         # From behind whoever waits, along the street.
         eye, aim, fov = (stop+2.2, .1*side, 2), (stop-1.1, 3.4*side, 2.2), 28
     path = [(t, eye, aim, fov) for t in (0, 6)]
+    if close == 6:
+        # Higher and further round, so that the name of the shop lies behind the screen.
+        eye, aim, fov = (stop-3.1, -.45*side, 2.3), (stop-1.02, 3.4*side, 2.2), 28
+        path = [(t, eye, aim, fov) for t in (0, 6)]
     return glide(key, stop-90, 2, SOON(-40), 'snow', 'winter', 6, path)
 
 
@@ -251,6 +255,7 @@ PARTS = [
     moment('7j-hush', '23:59 at Kaisaniemenkatu, the clock, one step back', display('12-0', 295, 1, 3), 2),
     moment('7k-hush', '23:59, the clock from the other side, no shop', display('12-0', 295, 1, 4), 2),
     moment('7l-hush', '23:59, the clock from behind the one who waits', display('12-0', 295, 1, 5), 2),
+    moment('7m-hush', '23:59, the clock, the shop behind it', display('12-0', 295, 1, 6), 2),
     moment('7i-hush', '23:59 at Korkeasaari, the clock', display('12-0', 2902, 1, 2), 2),
     moment('7e-hush', '23:59 at Kaisaniemenkatu', display('12-0', 295, 1), 2),
     # 9 Midnight
@@ -314,9 +319,9 @@ def travel(name, label, beats, eye, look, fov, mode, hz=15, key='15-0', s=11600,
 ROWS = dict(pressure=1013, damp=[.4, .84, .35], wind=[4, 9, 22], front=30)
 DAY = [
     moment('y-tram-seat', 'Seat: the lime avenue at sunrise', RIDES['row-cab'], 5.2, hour=5.6),
-    moment('y-tram-front', 'Outside: Kruununhaka, early', front('7-1', 7330, 8, 6.2, side=-1), 3.6),
+    moment('y-tram-front', 'Outside: Kruununhaka, early', front('7-1', 7330, 8, 6.2, side=-1, air=ROWS), 3.6),
     moment('y-rail-seat', 'Seat: line 15 in the wood, morning', drive('15-0', 6180, 7.4, speed=14), 4, LIGHT),
-    moment('y-rail-front', 'Outside: line 15 in the wood, morning', front('15-0', 6270, 14, 7.4, side=-1, half=17), 2.7, LIGHT),
+    moment('y-rail-front', 'Outside: line 15 in the wood, morning', front('15-0', 6270, 14, 7.4, side=-1, half=17, air=ROWS), 2.7, LIGHT),
     below('y-metro-seat', 'Seat: over the bridge at noon', 'Kulosaari', 1, 967, 'cab', 13),
     moment('y-train-front', 'Outside: the K train, late afternoon', front('K-0', 11392, 30, 18.8, half=38, reach=14, off=4), 3.4, TRAIN),
     moment('y-train-front-2', 'Outside: the K train, evening', front('K-0', 11392, 30, 20.6, half=38, reach=14, off=4, side=-1), 3.4, TRAIN),
@@ -326,6 +331,7 @@ DAY = [
     still('y-foot-out-2', 'Outside: Senate Square, June night', fly([315, 1.65, 50], [345, 32, -56], 58, 21.9, 'clouds', air=ROWS), FOOT),
 ]
 # Places that others found while they worked on light, trees and sky, with a tram of our own in them.
+FROST = dict(pressure=1028, damp=[.5, .3, .42], wind=[5, 9, 24], front=36)
 STOP = dict(key='8-0', at=1886, open=True, stock='x34')
 FINDS = [
     still('x-kallio-dawn', 'Kallio before sunrise, October', fly([448, 1.7, -1908], [395, 13, -1962], 62, 6.5, 'clear', 'autumn', **STOP)),
@@ -335,7 +341,7 @@ FINDS = [
     still('x-front-sea', 'A front over the sea', fly([445, 1.7, 1728], [400, 22, 1800], 62, 16, 'clouds', front=11000, air=dict(pressure=1008, damp=[.5, .5, .7], wind=[7, 14, 28], front=-6)), FOOT),
     still('x-sea-evening', 'Evening sky over the sea', fly([445, 1.7, 1728], [400, 22, 1800], 62, 21.3, 'clouds'), FOOT),
     still('x-january-rails', 'Helsinginkatu, January, low sun', fly([700, 1.7, -1962], [790, 6, -1975], 50, 11, 'clear', 'winter', key='8-1', at=3082, stock='x34')),
-    still('x-january-square', 'Railway Square, January', fly([-55, 1.7, -156], [-151, 34, -175], 60, 13, 'clear', 'winter', air=dict(pressure=1028, damp=[.5, .3, .42], wind=[5, 9, 24], front=36)), FOOT),
+    still('x-january-square', 'Railway Square, January', fly([-55, 1.7, -156], [-151, 34, -175], 60, 13, 'clear', 'winter', air=FROST), FOOT),
     moment('x-cab-night', 'Cab in night rain', RIDES['drive-rain-night'], 7),
 ]
 
@@ -355,8 +361,8 @@ FINDS += [
     still('x-sea-evening-2', 'Evening sky over the sea, without the pole', turned(SEEN['x-sea-evening'], 11), FOOT),
     still('x-january-square-2', 'Railway Square, January, a step aside', turned(SEEN['x-january-square'], 2, (0, 3)), FOOT),
     still('x-january-square-3', 'Railway Square, January, a step back to the other side', turned(SEEN['x-january-square'], 0, (0, -4)), FOOT),
-    moment('x-january-tram', 'Helsinginkatu, January, the tram comes', glide('8-1', 3062, 9, 11, 'clear', 'winter', 8, JANUARY, stock='x34', world=True), 4),
-    moment('x-january-tram-2', 'Helsinginkatu, January, the tram is close', glide('8-1', 3062, 9, 11, 'clear', 'winter', 8, JANUARY, stock='x34', world=True), 5.2),
+    moment('x-january-tram', 'Helsinginkatu, January, the tram comes', glide('8-1', 3062, 9, 11, 'clear', 'winter', 8, JANUARY, stock='x34', world=True, air=FROST), 4),
+    moment('x-january-tram-2', 'Helsinginkatu, January, the tram is close', glide('8-1', 3062, 9, 11, 'clear', 'winter', 8, JANUARY, stock='x34', world=True, air=FROST), 5.2),
     moment('x-cab-night-2', 'Cab in night rain, past the shops', RIDES['drive-rain-night'], 9.5),
     moment('x-cab-night-3', 'Cab in night rain, the next street', RIDES['drive-rain-night'], 34),
 ]
@@ -366,8 +372,8 @@ DAY += [
 ]
 K = lambda hour, side=-1: front('K-0', 11392, 30, hour, half=38, reach=14, off=4, side=side)
 DAY += [
-    moment('y-tram-seat-2', 'Seat: the lime avenue, early morning', RIDES['row-cab'], 5.2, hour=6.7),
-    moment('y-rail-seat-2', 'Seat: line 15 in the wood, morning, no pole', drive('15-0', 6180, 7.4, speed=14), 5.1, LIGHT),
+    moment('y-tram-seat-2', 'Seat: the lime avenue, early morning', RIDES['row-cab'], 5.2, hour=6.7, air=ROWS),
+    moment('y-rail-seat-2', 'Seat: line 15 in the wood, morning, no pole', drive('15-0', 6180, 7.4, speed=14, air=ROWS), 5.1, LIGHT),
     below('y-metro-seat-2', 'Seat: out of the tunnel into the morning', 'Sörnäinen', 0, 471, 'cab', 8.6),
     below('y-metro-seat-3', 'Seat: over the bridge in the morning', 'Kulosaari', 1, 967, 'cab', 8.6),
     # This train is longer than the green one, so its nose comes half a second earlier.
