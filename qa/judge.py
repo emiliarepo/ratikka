@@ -21,12 +21,17 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from qa.immersion import SCENES, TAKE, fly, graphics_step, open_game  # noqa: E402
+from qa.immersion import SCENES, STREET as STREET_VIEW, TAKE, fly, graphics_step, open_game  # noqa: E402
 
-VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast')} | {
+# In shop-dusk a café lights the setts before it, and `across` measures that by the metres from its front.
+VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast', 'shop-dusk', 'street-rain-night', 'hero-still')} | {
+    'street-snowfall': fly(*STREET_VIEW, 15.5, 'snow', 'winter'),
     'kaivopuisto-overcast': fly([445, 1.7, 1728], [400, 4, 1800], 62, 15, 'overcast'),
     'kannelmaki-lowsun': fly([-3330, 1.7, -7892], [-3400, 26, -7925], 62, 10, 'clear', 'autumn'),
     'parked-car': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 11),
+    'parked-rain': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 13, 'rain', 'autumn'),
+    'helsinginkatu-rain': fly([700, 1.7, -1962], [790, 3, -1975], 62, 13, 'rain'),
+    'kannelmaki-rain': fly([-3330, 1.7, -7892], [-3400, 1.7, -7925], 62, 13, 'rain', 'autumn'),
     'doorway': fly([7689.127, 1.7, -6463.358], [7705.775, 27.775, -6465.515], 62, 13),
     'park-shore': fly([2627.6, 3, -982], [2604.2, 7, -1037.3], 62, 14), 'park-overcast': fly([2627.6, 3, -982], [2604.2, 7, -1037.3], 62, 14, 'overcast'),
 } | {f'limes-{name}': fly([-3560, 1.7, -3046], [-3680, 9, -3089], 58, 13, weather, season, '4-0', 7060)
@@ -164,12 +169,43 @@ def leaves(films):
     return rows
 
 
+def across(films, fov=62, steps=(2, 3, 4, 6, 8, 10, 12)):
+    """The light on level ground by the metres from the front in the middle of the picture, live and traced. The camera looks level to the sides."""
+    whole, alone, counts = lights(films)
+    high, wide = counts.shape
+    tall = np.tan(np.radians(fov/2))
+    x, y = np.meshgrid(((np.arange(wide)+.5)/wide*2-1)*tall*wide/high, (1-(np.arange(high)+.5)/high*2)*tall)
+    ray = np.stack([x, y, -np.ones_like(x)], -1)
+    at = ray/np.linalg.norm(ray, axis=-1, keepdims=True)*films['paint'][..., 3:].astype(float)
+    normal, near = films['faces'][..., :3].astype(float), counts & (films['paint'][..., 3] < 25)
+    # The ground as a plane tells which way is up for the camera.
+    ground = near & (normal[..., 1] > .85)
+    up = np.linalg.svd(at[ground]-at[ground].mean(0), full_matrices=False)[2][2]
+    up *= np.sign(up[1])
+    middle = np.zeros_like(counts)
+    middle[int(high*.15):int(high*.5), int(wide*.35):int(wide*.65)] = True
+    front = at[near & middle & (np.abs(normal[..., 1]) < .15)]
+    flat = front-np.outer(front@up, up)
+    out = np.cross(up, np.linalg.svd(flat-np.median(flat, 0), full_matrices=False)[2][0])
+    out *= -np.sign(np.median(flat@out)) or 1
+    metres, rows = (at-np.median(flat, 0))@out, {}
+    side = np.abs(x/tall*high/wide) < .35
+    for step in steps:
+        cut = ground & side & (np.abs(metres-step) < .4)
+        if cut.sum() > 50:
+            rows[step] = [round(float((one[cut]@LUM).mean()), 4) for one in (*alone, *whole)]
+    return rows
+
+
 def read(folder, against=None, only='*'):
     for path in sorted(folder.glob(only+'.npz')):
         name, films, spots = path.stem, dict(np.load(path)), SPOTS.get(path.stem, {})
         shown = [Image.open(folder/f'{name}-{one}.jpg') for one in ('live', 'traced')]
         picture(films, shown, spots).save(folder/f'{name}-judge.jpg', quality=88)
         rows, older = table(films, spots), {}
+        if name == 'shop-dusk':
+            for far, (live, traced, seen, real) in across(films).items():
+                print(f'  {far:3} m from the front: light {live/traced:.2f} of the traced one, seen {seen/real:.2f}', live, traced)
         if against and (against/path.name).exists():
             older = table(dict(np.load(against/path.name)), spots)
         (folder/f'{name}.json').write_text(json.dumps(rows, indent=1))

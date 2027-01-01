@@ -16,13 +16,14 @@ import {GONE} from '../gpu/far-lamps.js'
 import {POSTS,ROW,ULTRA,softPool,streetOf,streetPool,wayOf} from '../gpu/street-pool.js'
 import {DIPS,FULL} from '../gpu/beam.js'
 import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {createShopShade} from './shop-shade.js'
 import {freeze,frost} from '../frost.js'
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
 import {createDust} from './dust.js'
 import {initialLevel} from '../levels.js'
-import type {Pane} from '../gpu/panes.js'
+import {SHOP_REACH,type Pane} from '../gpu/panes.js'
 import type {Water} from './sea-lamps.js'
 import type {Post} from './lamp-shade.js'
 import type {LampPlaces} from './lamp-places.js'
@@ -65,7 +66,8 @@ const SHOP=1.8
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export function window(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp{
   const [watt,r,g,b]=cool>.9?[14,.9,.95,1]:[16,1,.63+cool*.19,.32+cool*.3],turn=Math.atan2(tx,tz)+WINDOW
-  return initialLevel.passes===3?[x,y,z,8,wide*watt,r,g,b,turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
+  // On Ultra its light has the colour of the glass that one sees.
+  return initialLevel.passes===3?[x,y,z,SHOP_REACH,wide*watt,r,Math.max(g,cool>.9?0:.7+cool*.12),Math.max(b,cool>.9?0:.41+cool*.21),turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
 }
 /** The window of a shop, and its plan in `shop-hours.ts`, or the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,plan:number]
@@ -535,6 +537,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       count++
     }
   }
+  const shade=city&&initialLevel.passes===3?createShopShade(city):undefined
   /** The street lamps around the eye that may throw shadows. */
   const near:Post[]=[]
   /** Hand the lamps to the materials, before the city is drawn. */
@@ -592,8 +595,9 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       mirror(u,y,w,ahead===undefined?watt*far:watt,r,g*(ahead===undefined?WARM[1]:1),b*(ahead===undefined?WARM[2]:1))
     }
     eachLamp(city,ctx,camera.position,shared.high.value>0,(...lamp)=>give(0,...lamp),ultra?give:undefined)
+    shade?.gather(ctx)
     eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead,pane)=>{
-      lamps.add(u,y,w,reach,watt*1.65*sooner,r,g,b,mirrored(u,y,w,ahead),ahead,pane)
+      lamps.add(u,y,w,reach,watt*1.65*sooner,r,g,b,mirrored(u,y,w,ahead),ahead,shade?shade.before(u,y,w,reach,watt,r,g,b,ahead,pane):pane)
       mirror(u,y,w,watt,r,g,b)
     })
     for(const [u,y,w,,watt,r,g,b] of icy?ctx.glows??[]:[])mirror(u,y,w,watt,r,g,b)

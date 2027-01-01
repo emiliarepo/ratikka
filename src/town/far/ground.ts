@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {float,floor,fwidth,hash,log2,max,mix,positionGeometry,positionWorld,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
+import {mainsAt} from '../../render/mains.js'
 import type {RegionalRelief} from '../../render/land.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {LIT} from './houses.js'
@@ -83,7 +84,7 @@ export class FarLand {
     m.colorNode=mix(plain,vec3(.66,.72,.77),u.snow.mul(mix(float(.86),grain.mul(.62).add(.12),wood)).mul(street.mul(.45).oneMinus()))
     // The sea has a plane of its own. A lake is only here, and mirrors the sky.
     const pool=what.a.mul(255/LIT).pow2().mul(street.mul(.55).add(.42)).mul(kept)
-    m.emissiveNode=vec3(1,.66,.32).mul(pool).mul(u.night).mul(this.lamps).mul(u.shutter).mul(mix(plain.add(.05),vec3(.6),u.snow.mul(.7)))
+    m.emissiveNode=vec3(1,.66,.32).mul(pool).mul(u.night).mul(this.lamps).mul(mainsAt(xz)).mul(u.shutter).mul(mix(plain.add(.05),vec3(.6),u.snow.mul(.7)))
     const away=xz.sub(this.middle).length() as unknown as F
     m.maskNode=away.greaterThan(this.inner).and(water.lessThan(.5)) as unknown as Node<'bool'>
     return m

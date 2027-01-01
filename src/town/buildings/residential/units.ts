@@ -1,10 +1,10 @@
 import {lightsUp,type Day} from '../../../core/calendar.js'
 import {ROLL,furled} from '../shopfronts/cloth.js'
 import {GREY,RED,SAWN} from '../../ground/stones.js'
-import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
+import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,MeshBasicMaterial,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,attribute,length,positionGeometry,select,varying} from 'three/tsl'
-import {model,readied,type Model,type Shape} from '../../../render/models.js'
+import {model,readied,shaped,type Model,type Shape} from '../../../render/models.js'
 import {number,triple} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
 import {createHours} from '../../../render/shop-hours.js'
@@ -14,6 +14,7 @@ import type {Opening,PaintedWall} from '../index.js'
 import type {Instance} from './place.js'
 import {AGES,BLINDS,CURTAINS,OFFICE_BLINDS,type Age} from './sashes.js'
 import {LANES,REACH,SEEDS,given,joinery,lanes,packed,taken} from './joinery.js'
+import {BLOCK,carved} from './carving.js'
 
 /** A part of a house that has a model as long as the camera is close. */
 export interface Unit {
@@ -41,6 +42,9 @@ export interface Unit {
 /** The simple shapes that stand for a part as long as the camera is not close. */
 export interface Stand {boxes:Instance[];round:boolean;middle:Vector3;reach:number;above:number}
 
+/** Many small parts of one wall, which are made when the camera comes within `reach` of the ball around them. */
+export interface Crowd {middle:Vector3;far:number;make:()=>readonly Unit[]}
+
 /** The size at which the scripts draw a part, how much of its rim keeps its shape in another size, and where along it a post and
  * a rail stand that do so too. */
 interface Drawn {wide:number;high:number;edge?:number;post?:number;rail?:number}
@@ -57,7 +61,8 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   'surround-jugend':{...door,edge:0},'surround-classic':{...door,edge:0},
   'balcony-jugend':{wide:2.2,high:.98},'balcony-classic':{wide:2.2,high:.98},'balcony-functional':{wide:2.2,high:.95},
   jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
-  pipe:{wide:1,high:3.1,edge:.5},
+  pipe:{wide:1,high:3.1,edge:.5},bars:{wide:.6,high:.4,edge:.05},
+  ...Object.fromEntries(['block','hewn','ashlar'].flatMap(name=>[0,1,2,3].map(i=>[`${name}-${i}`,BLOCK]))),...Object.fromEntries([0,1,2,3].map(i=>['soil-'+i,{wide:1,high:1}])),
   'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},porch:{...pane,wide:1.15,edge:.1},slim:{wide:2.4,high:.41},lintel:{wide:2.4,high:.62},sheet:{wide:2.4,high:.58,edge:.1},
   grille:{...pane,edge:.1},'bay-low':{...pane},'ground-boards':{...pane,edge:0},'ground-tiles':{...pane,edge:0},bistro:{wide:1.2,high:1.3,edge:0},ledge:{wide:1.2,high:1.2,edge:.09},'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
   'room-boards':{...pane,edge:0},'room-tiles':{...pane,edge:0},station:{wide:.96,high:2.05},counter:{wide:1.26,high:1.34,edge:.1},case:{wide:1.24,high:1.27,edge:.05},setting:{wide:1.45,high:.95,edge:.4},
@@ -68,6 +73,8 @@ const DRAWN:Readonly<Record<string,Drawn>>={
 }
 /** Within so many metres a part has all its profiles. */
 const FINE=11
+/** Mouldings are all profile and cost next to nothing. With another shape for the far half, a ledge seems to change its colour on the way. */
+const MOULDED=/^(course|classic|jugend|plinth)(-left|-right)?$/
 /** Cloth in full folds and what stands on the board show from closer by than the window itself. */
 const CLOTH=16,THINGS=26
 /** Pictures in which models come in that arrive during a ride. */
@@ -79,6 +86,8 @@ export const comesIn=(now:number,{tried,lacking,unseen}:{tried:boolean;lacking:b
 /** How many of one part there is room for. A street corner has 1,100 windows within reach, but few of them so close that they
  * have all their profiles or show what stands on the board. */
 const ROOM:Readonly<Record<Family,number>>={windows:1800,fronts:300,shops:300},NEAR=300
+/** A street has more stones than anything else. */
+const STONES=500
 const ROOMS=-3,PANE=-1.6,PLUG=-1.2
 /** The share of a window that the model of a blind covers. */
 const BLIND=.45
@@ -123,19 +132,31 @@ export interface Fit {
   about?:number
   /** For what stands in a room behind the wall, how far along its own Z it is from there, and which way the wall of the shop looks. */
   away?:number;wall?:readonly [x:number,z:number];season?:Season
+  /** How much it climbs for each metre along the wall. */
+  rise?:number
 }
 /** Collects the parts of a tile. `pavement` tells how high the ground is. Without it all of them are near it. */
 export function createFitter(pavement?:(x:number,y:number,z:number)=>number){
-  const units:Unit[]=[],stands:Stand[]=[]
+  const units:Unit[]=[],stands:Stand[]=[],crowds:Crowd[]=[]
   /** Puts a part on the wall, with its foot at `y`. What the caller draws into the list that it gets stands there while the part does not. */
-  function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false,about=0,away=0,wall,season}:Fit={}){
+  function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false,about=0,away=0,wall,season,rise=0}:Fit={}){
     const middle=new Vector3(x-dx*about+dz*away,y+size[1]/2,z-dz*about-dx*away),boxes:Instance[]=[],tint=(c:number|Color)=>c instanceof Color?c:new Color(c)
     const above=pavement?Math.max(0,y-pavement(x-dz*.25,y,z+dx*.25)):0
-    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay:about||away?[bay[0],bay[1],away||bay[2],about]:bay,wall,season,coat:tint(coat),trim:tint(trim),above,opening})
+    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,rise*wide,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay:about||away?[bay[0],bay[1],away||bay[2],about]:bay,wall,season,coat:tint(coat),trim:tint(trim),above,opening})
     stands.push({boxes,round,middle,reach,above})
     return boxes
   }
-  return {units,stands,fit}
+  /** What `fill` fits is made when the camera is within `reach` of a part of it, and stays then. */
+  function crowd(middle:Vector3,size:number,reach:number,fill:(own:{fit:typeof fit})=>void){
+    let made:readonly Unit[]|undefined
+    crowds.push({middle,far:size+reach,make(){
+      if(made)return made
+      const own=createFitter(pavement)
+      fill(own)
+      return made=own.units
+    }})
+  }
+  return {units,stands,crowds,fit,crowd}
 }
 export type Fitter=ReturnType<typeof createFitter>
 
@@ -183,11 +204,25 @@ export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,a
   }
 }
 
+const sheet=new PlaneGeometry().translate(0,.5,0),dim=new MeshBasicMaterial()
+/** The panes of a tile for the rays of light alone, never drawn. Only the graphics card knows the shape of a window, and without these every one was a
+ * hole through which the sky and the yard behind a house lit the street. */
+export function panesOf(units:readonly Unit[]){
+  const own=units.filter(({part})=>part.startsWith('window-'))
+  if(!own.length)return
+  const mesh=new InstancedMesh(sheet,dim,own.length),size=new Matrix4()
+  own.forEach(({matrix,size:[w,h]},i)=>{mesh.setMatrixAt(i,size.makeScale(w,h,1).setPosition(0,0,-.05).premultiply(matrix))})
+  mesh.name='Panes'
+  mesh.layers.mask=0
+  mesh.userData.rays=true
+  return mesh
+}
+
 const FAMILIES=['windows','fronts','shops'] as const
 type Family=typeof FAMILIES[number]
 interface Pile {mesh:InstancedMesh;count:number;drawn:Drawn;room:number}
 /** Beside each part: how many levels of detail it has, and whether it has panes. */
-interface Made {levels:number;glass:boolean;plug:string}
+interface Made {levels:number;fine:number;glass:boolean;plug:string}
 
 /** Whether the wall of a part turns its back to the camera, also a step further on. */
 function behind({matrix:{elements:m},middle,wall}:Unit,at:Vector3){
@@ -197,7 +232,7 @@ function behind({matrix:{elements:m},middle,wall}:Unit,at:Vector3){
 
 /** Parts of houses with a shape of their own, for the walls around the camera. One set serves the whole city. */
 export function createUnits(u:SkyUniforms){
-  const group=new Group(),tiles=new Map<string,readonly Unit[]>(),piles=new Map<string,Pile>(),made=new Map<string,Made>()
+  const group=new Group(),tiles=new Map<string,readonly Unit[]>(),crowded=new Map<readonly Unit[],readonly Crowd[]>(),piles=new Map<string,Pile>(),made=new Map<string,Made>()
   /** How much of the models of a family shows: nothing until the graphics card can draw them, and then a little more in every picture. What
    * stands for them goes by the same number, so a house never lacks both. */
   const ready={windows:number(),fronts:number(),shops:number()},shows=(family:Family)=>family==='shops'?ready.shops.min(ready.fronts):ready[family]
@@ -215,6 +250,8 @@ export function createUnits(u:SkyUniforms){
     mesh.frustumCulled=false
     mesh.renderOrder=order
     mesh.receiveShadow=order<=ROOMS
+    // Windows and mouldings have simple shapes that cast their shadow. These few have none.
+    mesh.castShadow=/^(cabinet|duct|bars|anchor|scraper|hatch) /.test(name)
     into.add(mesh)
     piles.set(name,{mesh,count:0,drawn,room})
   }
@@ -224,9 +261,9 @@ export function createUnits(u:SkyUniforms){
     group.add(own)
     for(const [name,levels] of found.parts){
       const glass=name.endsWith('-glass'),part=glass?name.slice(0,-6):name,arch=part==='plug-arched'
-      if(!glass)made.set(part,{levels:levels.length,glass:found.parts.has(part+'-glass'),plug:'plug '+family})
+      if(!glass)made.set(part,{levels:levels.length,fine:MOULDED.test(part)?Infinity:FINE,glass:found.parts.has(part+'-glass'),plug:'plug '+family})
       levels.forEach((shape,level)=>{
-        pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,levels.length>1&&!level||/^(plant|inside)/.test(part)?Math.min(NEAR,ROOM[family]):ROOM[family])
+        pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,levels.length>1&&!level||/^(plant|inside)/.test(part)?Math.min(NEAR,ROOM[family]):/^(block|hewn|ashlar)/.test(part)?STONES:ROOM[family])
       })
     }
     if(family==='windows')pile(own,'room',new PlaneGeometry().translate(0,0,-.6),room,ROOMS,window,ROOM[family])
@@ -239,7 +276,7 @@ export function createUnits(u:SkyUniforms){
     stale=true
   }
   /** When all of them stand, or cannot be had. */
-  const built=Promise.all(FAMILIES.map(family=>model(family,'ultra',true).then(found=>found&&!left?build(family,found):undefined).catch((error:unknown)=>console.warn('The fronts keep their simple shapes: '+family,error))))
+  const built=Promise.all(FAMILIES.map(family=>model(family,'ultra',true).then(async found=>{if(found&&!left)await build(family,family==='fronts'?await shaped(()=>carved(found),true):found)}).catch((error:unknown)=>console.warn('The fronts keep their simple shapes: '+family,error))))
 
   function put(name:string,{matrix,size:[w,h],bay:[column,row,seed,room],kind,coat,trim,above,reach}:Unit){
     const own=piles.get(name)
@@ -269,6 +306,12 @@ export function createUnits(u:SkyUniforms){
     if(thing<(office?3:6))put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
   }
 
+  function* nearby(at:Vector3){
+    for(const units of tiles.values()){
+      yield units
+      for(const {middle,far,make} of crowded.get(units)??[])if(middle.distanceTo(at)<far)yield make()
+    }
+  }
   let lit=true,rolls=false
   /** Choose the parts around the camera. Nothing happens while it stands still. `lacking` says that the last picture left out what waits for
    * its shader, and `unseen` that nobody sees the next. */
@@ -282,10 +325,10 @@ export function createUnits(u:SkyUniforms){
     stale=false
     for(const family of FAMILIES)if(paints[family])tried.add(family)
     for(const own of piles.values())own.count=0
-    for(const units of tiles.values())for(const unit of units){
+    for(const units of nearby(at))for(const unit of units){
       const far=unit.middle.distanceTo(at),of=made.get(unit.part)
       if(!of||far>=unit.reach||unit.season&&unit.season!==when||!lit&&festive.has(unit.part)||behind(unit,at))continue
-      const level=Math.min(of.levels-1,far<FINE?0:1)
+      const level=Math.min(of.levels-1,far<of.fine?0:1)
       put(`${unit.part} ${level}`,rolls&&unit.part==='awning'?rolledUp(unit):unit)
       if(of.glass)put(`${unit.part}-glass ${level}`,unit)
       if(!unit.opening)continue
@@ -315,8 +358,12 @@ export function createUnits(u:SkyUniforms){
     /** What burns in the shops at this hour. */
     hours,
     /** The parts of a tile, until `drop`. */
-    offer(key:string,units:readonly Unit[]){tiles.set(key,units);stale=true},
-    drop(key:string,units:readonly Unit[]){if(tiles.get(key)===units){tiles.delete(key);stale=true}},
+    offer(key:string,units:readonly Unit[],crowds:readonly Crowd[]=[]){
+      tiles.set(key,units)
+      if(crowds.length)crowded.set(units,crowds)
+      stale=true
+    },
+    drop(key:string,units:readonly Unit[]){crowded.delete(units);if(tiles.get(key)===units){tiles.delete(key);stale=true}},
     dispose(){
       left=true
       for(const {mesh} of piles.values()){mesh.geometry.dispose();mesh.dispose()}

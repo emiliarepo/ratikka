@@ -226,7 +226,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
     const corner=ease(a/.025)
     const seam=y-.0475-.00024*corner
-    const width=ease((.028-(.0017+.00042*softFace)*grown-a)/.009)
+    const width=ease((.028-(.0004+.00025*softFace)*grown-a)/.009)
     const fullnessAtLip=lipHeight*(seam>0?face.upper:1)
     const lips=width*bump(seam,0,.0068*fullnessAtLip)
     let whiskers=0
@@ -267,21 +267,29 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
           z+=.0028*child*bump(a,0,.013)*bump(y,.084,.012)
         }
       }
-      const tip=bump(x,0,.015)*bump(y,.08,.019)
-      y+=(.006*(face.wings-face.nose)*grown-.0016*mature)*tip
-      z-=.004*mature*tip
-      const bridge=bump(x,0,.019)*bump(y,.083,.019)
-      x*=1+(1.23*(face.wings-1)*grown-.1*child)*bridge
-      z-=.009*grown*(face.bridge-.5)*bump(x,0,.012)*bump(y,.1,.017)
+      if(z<-.055&&a<.027&&y>.058&&y<.122){
+        // Keep the bridge broad as it runs into the tip. Roll the tip
+        // over a short septum with a separate wing outside each nostril.
+        const ridge=bump(a,0,.011)*bump(y,.099,.016)
+        const tip=bump(a,0,.012)*bump(y,.081,.013)
+        const bulb=bump(a,.008,.0037)*bump(y,.081,.0065)
+        const wing=bump(a,.014,.006)*bump(y,.076,.007)
+        const nares=bump(a,.0086,.0039)*bump(y,.073,.0026)
+        const projection=.008*(face.nose-1)-.001*softFace+.0035*mature
+        z+=grown*((.0032-projection)*tip-.00175*bulb-.0041*wing+.0019*nares
+          -(.003+.005*(face.bridge-.5))*ridge)
+        const base=bump(a,0,.021)*bump(y,.08,.019)
+        x*=1+(.13+.84*(face.wings-1))*grown*base-.1*child*base
+        y+=(.003*(face.wings-face.nose)*grown-.0008*mature+.002*grown)*base
+      }
       z-=.0038*(face.cheek-.5)*cheek
       z-=.002*grown*face.brow*bump(y,.132,.011)*bump(a,.031,.023)
       z-=.007*grown*(face.chin-.5)*jaw*bump(x,0,.03)
-      z-=.019*grown*(face.nose-1-.117*softFace)*bump(x,0,.013)*bump(y,.082,.015)
       if(z<-.04&&mouth>.001){
         // The middle of the upper lip sits between two shallow arcs.
         // Bend the loops together so the lower lip meets both of them.
         const bow=.00072*bump(a,.008,.0055)-.00028*bump(a,.016,.005)
-        x*=1+(lipWidth-1-(.05+.035*softFace)*grown)*mouth
+        x*=1+(lipWidth-1-(.013+.019*softFace)*grown)*mouth
         const part=.00067*face.parted*Math.tanh(seam/.0018)
         y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+(.00125*child+(.00065+.00115*relaxed)*grown)*corner*ease((.036-a)/.012))
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
@@ -289,6 +297,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
     if(group==='skin'&&grown){
       if(cropped||gathered)z=napeDepth(y,z,grown)
+      if(cropped&&y>.055&&z>-.043){
+        // The clipped sides share the taper of the skull. Leave room
+        // for the turn of the hair over the ear and into the nape.
+        const under=grown*ease((y-.055)/.037)*ease((.22-y)/.059)
+        x*=1-.063*under*ease((z+.043)/.035)
+        z-=.007*under*ease((z-.019)/.052)
+      }
       // Fill the corners of the chin, carry the mandible back towards the ear.
       const jaw=ease((.076-y)/.058),side=ease((a-.012)/.035),cheek=bump(y,.088,.029)
       x*=1+grown*(side*((.053-.078*softFace)*jaw+.012*cheek-.018*ease((y-.109)/.061))+.073*bump(y,.009,.014))
@@ -296,15 +311,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       y+=.0018*grown*bump(y,.004,.016)*bump(a,0,.026)
       z+=.0023*grown*bump(y,.016,.018)*bump(a,0,.022)
       if(z<-.037){
-        // The wing stands proud of the tear-shaped hollow. A shallow groove
-        // turns down and around the cushion outside the corner of the mouth.
         z+=.0024*softFace*grown*bump(a,.022,.023)*bump(y,.13,.011)
-        const wing=bump(a,.014,.0076)*bump(y,.077,.0078)
-        const nares=bump(a,.0094,.0039)*bump(y,.0723,.0026)
-        z+=grown*(.0022*nares-.0025*wing-.00375*bump(y,.08,.0088)*bump(a,0,.01)-.0018*bump(a,0,.008)*bump(y,.103,.015))
-        z-=.0015*grown*width*(bump(seam,.004,.0033)+1.08*bump(seam,-.0039,.0034))
-        z+=.00067*width*bump(seam,0,.00115)+.0012*bump(a,.024,.004)*mouth
-        y+=.3*grown*(1-mature)*seam*bump(seam,0,.009)*width
+        // A pair of lobes above one fuller lower lip. Fill the crease
+        // between them and fade out towards the corners of the mouth.
+        const upperLip=bump(seam,.004,.0046)*(.82+.32*bump(a,.007,.005))
+        const lowerLip=bump(seam,-.0039,.0042)*(1.23-.43*corner)
+        z-=grown*width*(.0024*(upperLip+lowerLip)+.00085*bump(seam,0,.0021))
+        z+=.00032*bump(a,.025,.005)*mouth
+        y+=grown*(.45-.33*mature)*seam*bump(seam,0,.009)*width
         y-=.0006*(1-relaxed)*grown*mouth*corner
       }
     }
@@ -361,10 +375,10 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
-    const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.48*cheeks))
+    const flush=blend(warm,rose,Math.max(nose*(1-.34*pale),(.64+.25*face.cheek)*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
     const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
-    const nostril=bump(a,.0094,.0035)*bump(y,.0722+.18*(a-.0089),.00265)
+    const nostril=bump(a,.0094,.0035)*bump(y,.0722+.002*grown+.18*(a-.0089),.00265)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
     const fold=bump(a,.019+.38*(.072-y),.004)*bump(y,.06,.021)
     const hollow=bump(a,.032,.018)*bump(y,.095+12*(a-.035)**2,.0038)
@@ -384,8 +398,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.95-.22*jaw-cap,value,front)),bone=onHead
     if(z<.009&&!ear){
-      const flush=(.22*cheeks+.47*nose*(1-.5*pale))*ease((-.01-z)/.044)
-      const trough=.5*grown*(.35+.65*old)*bump(y,.097,.007)*bump(a,.031,.019)
+      const flush=((.49+.22*face.cheek)*cheeks+.76*nose*(1-.34*pale))*ease((-.01-z)/.044)
+      const trough=grown*(.32+.23*old)*bump(y,.097,.008)*bump(a,.031,.019)
       const shadeOfBeard=look.beard==='none'||look.beard==='moustache'?0:ease((.044+.05*ease((a-.014)/.05)-y)/.033)*ease((.073-a)/.026)*(1-lips)*front
       paint=[paint[0]*(1+.114*flush-.18*trough-.061*shadeOfBeard),
              paint[1]*(1-.108*flush-.1*trough-.056*shadeOfBeard),
@@ -396,7 +410,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const plane=bump(a,.0105,.005)*bump(y,.096,.018)
       const underside=bump(y,.072+13*a*a,.0047)*bump(a,0,.013)
       const tip=bump(y,.081,.0065)*bump(a,0,.009)
-      paint=shade(paint,1+grown*(.108*bridge-.129*plane-.14*underside*(1-.5*transmission)+.12*tip))
+      paint=shade(paint,1+grown*(.08*bridge-.063*plane-.14*underside*(1-.5*transmission)+.12*tip))
       const part=face.parted*bump(seam,.0027,.0038)*ease((.018-a)/.009)
       const arc=.26+.74*Math.min(1,(a/.0255)**2.4)
       const lift=Math.max(mouth*arc*ease((.046-a)/.021),.38*part,.38*cheeks*ease((.069-a)/.023)*ease((.107-y)/.019))
@@ -407,7 +421,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // from the window. A second, smaller ridge crosses the bowl.
       const light=[.65,.96,1.16,.82,.61,1.02,.86,.54,.48][ring]
       const lobe=ease((.088-y)/.016)
-      paint=shade(blend(skin,rose,.27),lerp(light,1.05,lobe))
+      paint=shade(blend(skin,rose,ring===2||ring===3?.92:.52+.37*lobe),lerp(light,1.05,lobe))
     }
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -433,7 +447,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // A broken edge thins through stubble to skin, with the darkest
       // growth under the jaw. Keep the centre of the lips clear.
       const grain=Math.sin(x*413+y*773)*Math.cos(y*287-x*641)
-      stubble=coverage*(shaved?.023:.103)
+      stubble=coverage*(shaved?.068:.103)
       bearded=!shaved&&coverage>.13
       const density=shaved?.023:(full?.906:.72)+.084*grain
       paint=blend(paint,shade(beardInk,.84+.4*grain),coverage*density)
@@ -689,8 +703,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         x*=1+flute;z*=1+flute
         y-=hem*extra*(seated?.12+.25*ease(-z/.12):1)
         if(seated){
-          z*=1-.28*hem
-          z-=.025*ease((Math.abs(x)-.02)/.08)*hem
+          // Only the front folds across the lap. The back follows the
+          // cushion below, outside the trouser waistband.
+          const lap=hem*ease((.06-z)/.1)
+          z*=1-.28*lap
+          z-=.025*ease((Math.abs(x)-.02)/.08)*lap
         }
       }
       z=sitBack(y,z,Math.max(0,Math.min(1,(.91-y)/.082)))
@@ -735,6 +752,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(y>1.19){
       // Shape both sides of the stitched seam together.
       const slope=ease((Math.abs(x)-.055)/.119)*ease((y-1.19)/.17)
+      x+=side*.016*grown*slope
+      y+=.019*grown*slope
       if(shell){
         // The shoulder rises over the joint before rounding into the sleeve.
         const cap=bump(Math.abs(x),jointAt+.016,.052)*ease((y-1.265)/.112)
@@ -763,18 +782,18 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const tuck=ease((.22-y)/.062)
     x-=tuck*.49*(x-side*.092)
     z*=1-.48*tuck
-    if(!seated){
-      // A coat hem follows the stride. Taper the covered waist inside it
-      // before the two legs start pulling in opposite directions.
-      const tucked=ease((y-(coat?.729:.83))/(coat?.119:.085))
-      x*=1-(.16+.045*form)*tucked
-      z*=1-(.21+.08*form)*tucked
-    }
+    const tucked=seated?ease((y-.786)/.097):ease((y-(coat?.729:.83))/(coat?.119:.085))
     if(seated&&y>.75){
       // The seam slackens underneath the pelvis and the seat flattens the back.
       z=sitBack(y,z,Math.max(0,Math.min(1,(down-.05)/.1)))
       y+=.028*ease((.04-Math.abs(x))/.04)*bump(y,.81,.051)
     }
+    // Tuck the waistband after flattening the seat, or both layers
+    // end up on the same plane. The bent hip needs more clearance
+    // and even a long coat now ends just above the thigh.
+    const clearance=seated?.075:0
+    x*=1-(.16+.045*form+clearance)*tucked
+    z*=1-(.21+.08*form+clearance)*tucked
     const bone:Skin=down>.3?joint(down-.44,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin')):
       Math.abs(x)<.023&&down<.11?[limb(-1,'hip'),limb(1,'hip'),ease((x+.023)/.046)]:
       joint(down-.05,.10,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
@@ -1050,6 +1069,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       point[2]+=.022*chest
     }
     point[1]-=(lightClothes?.022:.006)*ease((y-.403)/.069)
+    point[1]+=.021*grown*ease((y-.33)/.103)*ease((Math.abs(point[0])-.051)/.105)
     if((look.bag==='backpack'||look.bag==='school')&&a>0&&Math.abs(y-.32)<.001)strap=[point[0],y,point[2]]
     return point
   },true))
@@ -1058,9 +1078,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // A brow and the roots of a beard lie on skin triangles. Keep
   // their own response to light, including the silver in a grey beard.
   for(const i of fibres)result.position[i*4+3]*=-1
+  // The cut trousers have a higher crown than the fitted summer
+  // clothes. Leave room for the pads of the fingers as the wrist
+  // tilts down. A child's shorter hand needs less of that clearance.
+  const padHeight=coat?1:lightClothes?0:grown
+  let lap=.086*(1+.11*mass-.06*form)+.011*padHeight
   // A skirt spans both legs above the trousers. Measure the front
   // panel where the wrist will rest, before the seated pose turns it up.
-  let lap=.086*(1+.11*mass-.06*form)+(coat?.011:0)
   if(seated&&(look.top==='dress'||look.bottom==='skirt'||look.bottom==='midi')){
     const {position,skin}=result
     for(let i=0;i<position.length;i+=4){

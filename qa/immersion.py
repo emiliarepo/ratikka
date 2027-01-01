@@ -212,7 +212,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     for(let i=0;i<240&&(i<12||s.display.missed);i++){s.frame(1e-3,{});await new Promise(requestAnimationFrame)}
   }
   const gl=s.gl
-  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  if(gl.getError()||s.city.failed.size)throw Error('Failed scene '+[...s.city.failed,...s.display.faults??[]].join(' ').slice(0,1500))
   const {x,y,z}=s.camera.position,r=s.display.info.render
   return {x,y,z,settled:waited<3000,calls:r.drawCalls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
 }"""
@@ -264,7 +264,7 @@ MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
     }
     old.push(y)
   }
-  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  if(gl.getError()||s.city.failed.size)throw Error('Failed scene '+[...s.city.failed,...s.display.faults??[]].join(' ').slice(0,1500))
   return {shimmer:+(total/n).toFixed(3),jumps:+(100*worst/n).toFixed(3)}
 }"""
 DRIVES = [('12-0', 700, 'cab', 13, 'clear', 'summer'), ('12-1', 7000, 'cab', 13, 'clear', 'summer'),

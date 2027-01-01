@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Vector3} from 'three'
-import {growLump} from '../web/render/optics/lumps.js'
+import {vec3} from 'three/tsl'
+import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {GROUND,growLump} from '../web/render/optics/lumps.js'
+import {pieceOf} from '../web/render/optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
-import {allAround,bodiesOf,joinTrees} from '../web/render/real/near.js'
+import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
+import {cityGlass} from '../web/town/buildings/glass.js'
 import {opened} from '../web/render/real/meter.js'
 import {Still} from '../web/scene/still.js'
 import {parcels,type RealLight} from '../web/render/real/index.js'
@@ -138,4 +142,47 @@ test('the card gets the work in small parcels that leave no row out',()=>{
     for(let i=1;i<all.length;i++)assert.equal(all[i][0],all[i-1][0]+all[i-1][1])
     assert.equal(all.at(-1)![0]+all.at(-1)![1],Math.min(high,row+rows))
   }
+})
+
+test('the dome of the sky and what writes no colour keep no sun from the city',()=>{
+  const dome=Object.assign(new MeshBasicMaterial(),{vertexNode:{}}),scene=town(),before=allAround(scene,[],new Vector3(0,2,0)).length
+  assert.ok(hidden(dome)&&hidden(new MeshBasicMaterial({colorWrite:false}))&&hidden(new MeshLambertMaterial({polygonOffset:true})))
+  assert.ok(!hidden(stone)&&!hidden(Object.assign(new MeshBasicMaterial(),{vertexNode:null})))
+  scene.add(new Mesh(new BoxGeometry(900,900,900),dome))
+  scene.updateMatrixWorld(true)
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,before)
+})
+
+test('in a lit room the photograph opens as the game does',()=>{
+  const dim=Float32Array.from({length:4000},(_,i)=>[.06,.2,.4,5][i%4])
+  assert.ok(opened(dim).gain>1.35)
+  assert.equal(Math.round(opened(dim,1).gain*100),110)
+})
+
+test('a shape that no camera sees darkens nothing',()=>{
+  const scene=town(),{length}=allAround(scene,[],new Vector3(0,2,0)),off=new Mesh(new BoxGeometry(200,2,200),stone)
+  scene.add(off)
+  scene.updateMatrixWorld(true)
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,length+1)
+  off.layers.mask=0
+  assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,length)
+})
+
+test('what only its shader paints does not count as white',()=>{
+  const inks=(material:Mesh['material'],housed=false)=>{
+    const piece=pieceOf(new Mesh(new BoxGeometry(9,.1,9),material),housed)
+    assert.ok(piece)
+    const {shapes,count}=growLump({name:'paving',pieces:[piece]})
+    return Array.from({length:count},(_,i)=>shapes[i*SHAPE*4+3])
+  }
+  const paving=new MeshStandardNodeMaterial()
+  paving.colorNode=vec3(.1)
+  assert.ok(inks(paving).every(ink=>ink===GROUND))
+  assert.ok(inks(paving,true).every(ink=>ink>=0),'a room is not in the picture from above')
+  assert.ok(inks(stone).every(ink=>ink>=0))
+})
+
+test('a pane of a building tells the rays that it is a mirror',()=>{
+  const pane=cityGlass(new MeshLambertMaterial()) as MeshLambertMaterial&{glazed?:unknown}
+  assert.ok(pane.glazed)
 })

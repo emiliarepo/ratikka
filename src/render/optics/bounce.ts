@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {mains,mainsAt} from '../mains.js'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,bool,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {MOVING,WINDOW} from '../gpu/lamplight.js'
+import {Lamplight,MOVING,WINDOW} from '../gpu/lamplight.js'
 import {lanternLight} from '../gpu/street-pool.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
@@ -11,7 +11,7 @@ import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import {brightOf,comfortable,darkOf,exposure,metered} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
-import {WHITE,whiteIn} from '../film.js'
+import {LAMPS,WHITE,whiteIn,whiteOf} from '../film.js'
 import {vaultAt} from '../overcast.js'
 import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
@@ -66,6 +66,8 @@ export const measured=(drawn:F,lit:F,hidden:F)=>select(lit.greaterThan(0).and(li
 
 /** What is left of the light in a place that gets the share `sunlit` of the sun when a cloud takes that. Most walls and paving face the sun by half. */
 export const shadeOf=(sunlit:F,beam:F,sky:F)=>float(1).sub(sunlit.mul(beam.mul(.5).div(beam.mul(.5).add(sky).max(.001))))
+/** What a pane sends back by day, as a share of the light of the sky: a little mirror and a dim room. */
+const PANE=.12
 /** Beyond so many metres lies the sky, or what no map of the sun knows. */
 const FAR_AWAY=900
 
@@ -105,19 +107,18 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   const lamplit=(p:V3,n:V3)=>{
     const sum=vec3(0).toVar()
-    lamps?.around(p,(place,light)=>{
+    lamps?.around(p,(place,light,size)=>{
       const pane=light.w.greaterThan(WINDOW)
       // Trams and cars pass faster than the points can follow, and would leave a trail.
       If(select(pane,light.w.lessThan(WINDOW+MOVING),light.w.lessThanEqual(0)),()=>{
         const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=max(0,float(1).sub(d.div(reach.mul(reach)))).toVar()
         const l=delta.mul(inverseSqrt(max(d,.0001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).toVar()
-        If(pane,()=>{
-          const way=light.w.sub(4+WINDOW)
-          shape.assign(smoothstep(.02,.7,l.x.mul(sin(way)).add(l.z.mul(cos(way))).negate()))
-        })
         const sent=left.mul(left).mul(shape).div(d.add(30)).mul(4.1).toVar()
         If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,left,light.w))})
-        sum.addAssign(light.rgb.mul(sent).mul(max(0,dot(n,l))))
+        sent.mulAssign(max(0,dot(n,l)))
+        // The paving before a shop throws its light back at the wall around the window.
+        if(initialLevel.passes===3)If(pane,()=>{sent.assign(Lamplight.fromPane(place,light.w.sub(4+WINDOW),size(),p,n))})
+        sum.addAssign(light.rgb.mul(sent))
       })
     })
     // A spot right by a lamp must not outshine the whole street. On Ultra the lit foot of a wall lights the road before it, as it is all that a shadow there gets.
@@ -143,12 +144,27 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     })
     return seen
   }
+  /** Does a ray go through a house on its `far` metres? The front of a shop is a hole in the walls that rays know. The sky shone through it onto the
+   * pavement, and so did a sunny wall in the yard behind. The first metres do not count and the ray starts a step in front of its wall, as the edge of
+   * a house lies between two points of the heights from above. Whoever stands below a roof sees out from there. */
+  const through=(p:V3,n:V3,d:V3,far:F)=>{
+    const from=p.add(n).toVar(),met=bool(false).toVar(),t=float(3).toVar()
+    If(groundAt(from.xz).lessThan(from.y.add(1.5)),()=>{
+      Loop(9,()=>{
+        If(t.greaterThan(far),()=>{Break()})
+        const q=from.add(d.mul(t)).toVar()
+        If(groundAt(q.xz).greaterThan(q.y.add(1.5)),()=>{met.assign(true);Break()})
+        t.mulAssign(1.5)
+      })
+    })
+    return met
+  }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
-  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F)=>{
-    const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar()
-    If(found.greaterThanEqual(0),()=>{
+  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3},street?:{n:V3;beside:(q:V3,n:V3)=>V3})=>{
+    const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar(),holes=street?through(p,street.n,d,select(found.lessThan(0),1e4,metres.sub(3))):bool(false)
+    If(holes,()=>{seen.assign(skyFill.mul(PANE))}).ElseIf(found.greaterThanEqual(0),()=>{
       const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
-      If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,n.y.lessThan(-2),q.y))})
+      If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,abs(n.y).lessThan(.5),q.y))})
       const dry=indoors?albedo.toVar():albedo
       albedo.mulAssign(float(1).sub(rain.mul(max(n.y,0)).mul(.45)))
       albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
@@ -161,11 +177,15 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
       // Without the lamps on the wall across, the shadow of a tram was black.
       If(night.greaterThan(.01),()=>{light.addAssign(lamplit(off,n))})
-      const around=surroundings.at(q.add(n.mul(.6)),n)
-      light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      if(street)light.addAssign(street.beside(q,n))
+      else{
+        const around=surroundings.at(q.add(n.mul(.6)),n)
+        light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      }
       })
       seen.assign(light.mul(albedo))
-    }).ElseIf(d.y.lessThan(.35),()=>{
+    // No way out of a room leads to the roofs of the city. Its windows are among its lamps.
+    }).ElseIf(lost?lost.inside:bool(false),()=>{if(lost)seen.assign(lost.light)}).ElseIf(d.y.lessThan(.35),()=>{
       // Beyond the triangles only the heights from above are known.
       const t=float(reach).toVar()
       Loop(10,()=>{
@@ -358,12 +378,12 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         sum.addAssign(vec2(log2(light.mul(shown).clamp(.004,1.5)),1).mul(counts))
       })
       const mean=exp2(sum.x.div(max(sum.y,1))),lid=sky.u.lid
-      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid)),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
+      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid),eyeInRoom),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
     })
     // In a room the eye gets used to the colour of its lamps as well, though not all the way: white plaster stays a little warm.
     if(initialLevel.passes===3)If(eyeInRoom.greaterThan(0),()=>{
       const rooms=roomLights(),room=rooms.of(eyeAt).toVar()
-      If(room.greaterThanEqual(int(0)),()=>{white.assign(mix(white,whiteIn(rooms.mean(room,dome(vec3(0,1,0))),WHITE[0]),eyeInRoom))})
+      If(room.greaterThanEqual(int(0)),()=>{white.assign(mix(white,whiteOf(rooms.mean(room,dome(vec3(0,1,0))),LAMPS),eyeInRoom))})
     })
     const held=eye.element(int(0))
     held.assign(mix(held,vec4(wanted,white),pace))

@@ -4,7 +4,7 @@ import type {Display} from '../gpu/display.js'
 import {COLOUR,GLOW,SHAPE} from '../gpu/marks.js'
 import {scenePicture} from '../gpu/passes.js'
 import type {Grown,Lump} from '../optics/lumps.js'
-import {roomRows} from '../optics/rooms.js'
+import {eyeInRoom,roomRows} from '../optics/rooms.js'
 import {exposure as opens} from '../optics/photographer.js'
 import type {Sky} from '../weather.js'
 import {bodiesOf,joinTrees,lumpsAround,type Body,type Patch} from './near.js'
@@ -259,7 +259,7 @@ export class RealLight {
     const {r,g,b}=u.hazeTint.value
     n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT,opens.value||1],56)
     n.set(this.street,68)
-    n.set(this.indoors,72)
+    n.set([...this.indoors,u.lid.value,u.pale.value],72)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
   }
   /** One frame: some rows of the next sample, and the picture as it is now. Tells whether there was one. */
@@ -335,7 +335,7 @@ export class RealLight {
       await work.told.mapAsync(1)
       this.read=new Float32Array(work.told.getMappedRange().slice(0))
       work.told.unmap()
-      Object.assign(this.known,opened(this.read))
+      Object.assign(this.known,opened(this.read,eyeInRoom.value))
     }catch(error){
       // Whoever leaves while it reads takes the buffer away.
       if(this.work)throw error
