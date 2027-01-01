@@ -1,1 +1,1 @@
-On Ultra a wet road by day takes its colour from the houses beside it, also far down the street.
+On Ultra the brown and yellow of the houses stand in the wet road by day, on both sides of the pale strip of sky.

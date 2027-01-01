@@ -25,6 +25,15 @@ export function closedFilm({polish,speck,patina,scatter,sunk,smooth,tar,iron,gut
   return min(1,max(lies.mul(smoothstep(-.0035,-.0005,sunk).mul(.6).add(.4)),max(tar,iron.mul(.8))))
 }
 
+/** What the stones of an open road give back by day, where `edge` is 0 from straight above and 1 along the ground. It was half of what the traced road has from
+ * 6 m on, and the houses hardly showed in it. */
+export const openMirror=(edge:F):F=>pow(edge,3.5).mul(.575).add(.008)
+/** The same where the film is closed. It always is the clearer of the two, or wheel paths would not show. */
+export const closedMirror=(edge:F):F=>pow(edge,4.6).mul(.95).add(.022)
+/** How far wet asphalt is a neutral grey: near the feet, where one looks down on its stones, at a cosine of `down`. Further off that grey lay over the houses in
+ * the road as a veil, and there the road has its own dull colour. */
+export const plainGrey=(down:F):F=>smoothstep(.1,.35,down)
+
 /** The same on the smooth concrete of a track bed. It is closed all over, and only a little thinner in patches with wide soft edges. */
 export const slabFilm=(patina:F):F=>smoothstep(.2,.7,patina).mul(.12).add(.86)
 
