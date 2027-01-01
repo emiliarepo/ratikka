@@ -30,6 +30,9 @@ nothing.needsUpdate=true
 export const around=pictureNode(nothing),aroundEye=triple(),eyes=Array.from({length:6},()=>triple()),showing=number()
 /** 1 while one of the six views is drawn. Glass in there shows plain sky, as nobody can tell a mirror in a mirror. */
 export const viewing=number()
+/** The metres to a place by which a shader chooses its detail. A texel of a view is more than twice as wide as a pixel of the screen, and what mirrors it blurs it again. So
+ * there everything is drawn as if it stood three times as far away. */
+export const finelySeen=(metres:Node<'float'>):Node<'float'>=>initialLevel.passes===3?metres.mul(viewing.mul(2).add(1)):metres
 around.mergeable=false
 /** All that mirrors look into lies in one picture, as a shader has room for so few: the six views, the streaks, and the last picture of the eye. */
 export const sheet=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter}),texel=pair()
