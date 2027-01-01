@@ -97,6 +97,8 @@ export interface StreetPerson extends MovingActor {
   windowGap?:number
   /** Height of the seat in metres. */
   seat?:number
+  /** Lowering onto a seat, from upright (0) to resting on the cushion (1). */
+  settle?:number
   /** Somebody grown up of this height, as a share of 1.76 m, for scenes with things at a fixed height. */
   tall?:number
   /** Colours that a scene asks for. */
