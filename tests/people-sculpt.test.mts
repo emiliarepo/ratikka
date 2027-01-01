@@ -1789,6 +1789,24 @@ test('a phone call keeps the handset by the ear as another tram passes the stop'
   }
 })
 
+test('a caller keeps the screen against the ear and the elbow in front of the chest',()=>{
+  const out=new Float32Array(poseSize)
+  for(const [id,side] of [[96,-1],[510101,-1],[60,1]]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0}}
+    for(const fit of [form.fit,undefined])for(const time of [0,4,8,13,18.16,22,25,30,37,48,60]){
+      const {head,phone,fore}=strike(actor,look,time,0,out,0,undefined,undefined,fit)
+      assert.ok(phone)
+      const elbow=new Vector3().setFromMatrixPosition(fore[side<0?0:1])
+      assert.ok(side*elbow.x<.32&&elbow.z<head.elements[14]-.10&&elbow.y<head.elements[13]-.12)
+      const local=phone.clone().premultiply(head.clone().invert())
+      const screen=new Vector3(0,.033,.005).applyMatrix4(local)
+      assert.ok(-side*new Vector3(0,0,1).transformDirection(local).x>.95)
+      assert.ok(side*screen.x>.075&&side*screen.x<.105&&Math.abs(screen.z)<.04&&Math.abs(screen.y-.10)<.035)
+    }
+  }
+})
+
 test('a waiting passenger turns only the lifted shoe towards the tram, unless busy talking',()=>{
   const id=144,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
   const out=new Float32Array(poseSize)

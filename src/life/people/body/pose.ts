@@ -287,6 +287,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     turn=lerp(turn,-chat.side*(.96+.06*glance),share)
     nod+=share*lerp(.043*Math.sin(7*t),.086*Math.sin(5.5*t),id<chat.id?reply:1-reply)
   }
+  if(atStop&&calls)turn*=.4
   if(doze){nod-=.48*doze;turn*=1-doze}
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
   // A quiet breath and small changes of focus continue between looks,
@@ -419,6 +420,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     // The arm beside a window must stay tucked against the wall.
     const clearance=byWall&&s===side?0:broad
+    const atEar=atStop&&calls&&s===-bias
     const cup=fit&&sitting&&look.cup&&s===1
     let pocket=0,fold=0
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
@@ -480,6 +482,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}
       else{goal=[s*(.1+spread*.7)*h,knee+.004*(a%3),-(.285+.02*((a>>3)%4)+(s===bias?.05:0))*h];palm=1.35;curl=.22}
+    }else if(atEar){
+      // The receiver sits against the ear. Bend the elbow forward, away
+      // from the next passenger, with the wrist just below the jaw.
+      bar.set(s*(.092*look.head+.0227*palmed),-.033*look.head,-.076).applyMatrix4(head)
+      goal=[bar.x-inset,bar.y,bar.z];curl=.62;elbowOut=.16;elbowBack=-1.7
     }else if(calls&&s===-bias){
       // The hand goes where the ear goes, with the elbow in front.
       bar.set(s*.118*look.head,.035*look.head,-.02).applyMatrix4(head)
@@ -568,7 +575,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         const fx=-e[4]*.318+e[12]-inset,fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
         goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
-      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle)
+      reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack,.414-settle,atEar?FORE:undefined)
       if(curl>1){
         // The palm goes beside what it holds, so that the fingers can close around it.
         // Near full extension the wrist turns as the elbow opens.
@@ -582,13 +589,18 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       upper[i].copy(relaxed[0]);fore[i].copy(relaxed[1])
     }
     const phoning=goal&&share>.6&&(texting&&s===readingSide||calls&&s===-bias)
-    if(phoning){
+    if(phoning&&!atEar){
       // The palm turns to the eyes, or to the ear.
       const e=head.elements,f=fore[i].elements,ahead=texting?.1:.01,to=(k:0|1|2)=>e[12+k]+e[4+k]*(texting?.1:.09)-e[8+k]*ahead-f[12+k]+f[4+k]*FORE
       const over=(o:0|8)=>f[o]*to(0)+f[o+1]*to(1)+f[o+2]*to(2)
       palm=s*Math.atan2(s*over(8),-s*over(0))
     }
     transform(fore[i],0,-FORE,0,-.95*pocket,s*palm,0,1,1,1,hand[i])
+    if(atEar){
+      // Keep the glass towards the cheek as the head moves.
+      transform(head,0,0,0,Math.PI+.27,0,0,1,1,1,relaxed[0]).copyPosition(hand[i])
+      hand[i].copy(relaxed[0])
+    }
     if(fold){
       // Keep the wrist at the end of the forearm. Turn the fingers
       // back across the waistband, thumb up, as the hands meet.
@@ -611,7 +623,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     // The knuckles bend a little less than the next joints, and the thumb closes over them.
     const close=phoning?.55:ease((curl-.45)/.8),down=THUMB[1]*palmed,ox=s*THUMB[0]*palmed,oz=THUMB[2]*palmed-.006
     const grasp=fit?ease((curl-.7)/.5):0
-    const flat=fit&&phoning
+    const flat=(fit||atEar)&&phoning
     const knuckle=cup?.35:flat?.052:phoning?.16:(fit?lerp(.46,.79,grasp):.74)*curl
     const end=cup?.79:flat?-.04:phoning?.75:(fit?lerp(.83,1.06,grasp):1.05)*curl
     transform(hand[i],0,-KNUCKLE*palmed,0,0,0,-s*knuckle,1,1,1,fingers[i])
