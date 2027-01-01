@@ -298,6 +298,28 @@ FILMS += [
     travel('glide-central', 'Central: long hall, great hall, down', 12, *through()[:2], 70, FOOT, key='12-0', s=245),
     travel('glide-deep', 'Helsingin yliopisto, further down', 4, *[[[b, *(o+d*way for o, d in zip(at, STEP))] for b, way in ((0, 0), (4, 7.5))] for at in ((92.4, -1, -210.3), (103.7, -17.5, -233.6))], 70, METRO, hide=['water']),
 ]
+
+
+def calls(name, station, eyes, look, fov=66, doors=1, **more):
+    """A Metro train stands with open doors on beat `doors`. The eye goes from the first to the second place in four beats."""
+    return dict(name=name, label=station, mode=METRO, film=True, hz=15, take=4, shot=kit.station(
+        'p-'+name, 4, station, [[t, *eye] for t, eye in zip((0, 4), eyes)], [[0, *look], [4, *look]], fov=fov, meet=dict(direction=0, station=station, lead=doors*28/60), **more))
+
+
+def comes(name, label, key, stop, eyes, look, beats=4, back=60, sky=kit.SUN):
+    """A commuter train comes in while the eye moves. Places are metres from `stop`."""
+    move = lambda places: [[t, p[0]+back, *p[1:]] for t, p in zip((0, beats), places)]
+    return dict(name=name, label=label, mode=TRAIN, film=True, hz=15, take=beats, shot=kit.platform('p-'+name, beats, stop-back, 14, move(eyes), move((look, look)), line=key, sky=sky))
+
+
+FILMS += [
+    calls('hall-yliopisto', 'Helsingin yliopisto', ((35, -6, 2.8), (33, -6, 2.8)), (-20, -4.4, 2.8), 45, 2, hide=['water']),
+    calls('hit-rastila', 'Rastila', ((17, -4.6, 2.8), (10, -4.6, 2.8)), (-25, -3.4, 3)),
+    calls('hit-soukka', 'Soukka', ((22, -8, 4.2), (14, -8, 4.2)), (-28, -6, 5.4), hide=['water']),
+    comes('hit-airport', 'Lentoasema', 'I-0', 24003, ((27, 5, 2.4), (23, 5, 2.4)), (-10, 1, 3.6)),
+    # The music stands still from picture 42 to 98 of this shot. The cut holds one picture there, and the train goes on after it.
+    comes('hit-puistola', 'Puistola, with the dead stop', 'I-0', 13673, ((38, 4.6, 2.2), (36, 4.6, 2.2)), (0, 0, 3), 6, 55, RAIN),
+]
 SHOTS = COUNT+PARTS+FILMS
 CITY = None
 
