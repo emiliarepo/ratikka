@@ -47,6 +47,11 @@ export function openRailing(rim:readonly Vertex[],strips:readonly Strip[]):numbe
 /** Where a passage of a station joins a tunnel of the city: the middle of the opening and half its width. */
 const joins:readonly {tunnel:string,x:number,z:number,half:number}[]=[{tunnel:'w21056011',x:-2839.4,z:-5358.6,half:4.35}]
 
+/** These passages have two walls of their own, with openings for the stairs and ramps.
+ * The city still draws the deck over them. */
+export const stationUnderpasses={oulunkyla:'w19835389',savelanpolku:'w30707616',eskolantie:'w286249362'}
+const lined=new Set(Object.values(stationUnderpasses))
+
 /** The walls of a tunnel without the part that one of the openings takes. */
 export function openWalls(walls:readonly Wall[],x:number,z:number,half:number):Wall[]{
   return walls.flatMap(([a,b,foot]):Wall[]=>{
@@ -108,7 +113,8 @@ export function coastCrossings<T extends Crossing>(crossings:readonly T[],statio
   const trims=stations.flatMap(s=>s.trims??[])
   return crossings.filter(({way})=>!own.has(way.split('/')[0])).map(found=>{
     const tunnel=found.way.split('-mouth-')[0]
-    const whole=joins.reduce((d,j)=>j.tunnel===tunnel&&d.walls?{...d,walls:openWalls(d.walls,j.x,j.z,j.half)}:d,found)
+    const whole=found.walls&&lined.has(found.way)?{...found,walls:[]}:
+      joins.reduce((d,j)=>j.tunnel===tunnel&&d.walls?{...d,walls:openWalls(d.walls,j.x,j.z,j.half)}:d,found)
     const deck=trimmed(whole,trims)
     const {rim,flanks}=deck,xs=rim.map(p=>p[0]),zs=rim.map(p=>p[2])
     const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)

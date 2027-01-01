@@ -3,7 +3,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {Raycaster,Vector3} from 'three'
+import {float} from 'three/tsl'
 import {section} from '../web/town/bridges/profile.js'
+import {addVallila} from '../web/town/places/vallila/index.js'
 import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
@@ -108,6 +111,10 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Oulunkylä, ramp to the west':[oulu,22.45,17.7,[-.2,-56],[-.2,-115],[-33,-115],[-42,-115]],
   'Oulunkylä, ramp to the east':[oulu,22.45,18.7,[-.2,-56],[-.2,-115],[27,-115]],
   'Oulunkylä, passage under the northern end':[oulu,17.85,17.3,[-46,139],[-20,139.3],[17,139.9],[21.6,139.7],[30,139.7]],
+  'Pukinmäki, ramp from track 3 to Savelanpolku west':[pukin,15.08,9.5,[-3,-174],[-.5,-181],[-.5,-224],[-27.5,-224]],
+  'Pukinmäki, ramp from track 4 to Savelanpolku east':[pukin,15.08,9.5,[2.5,-174],[-.5,-181],[-.5,-224],[12,-224]],
+  'Pukinmäki, along Savelanpolku under the ramp':[pukin,9.5,9.5,[-27.5,-224],[12,-224]],
+  'Pukinmäki, around the west end of the Kehä I underpass':[pukin,8.35,8.13,[-25,-94],[-27,-94],[-27.1,-90.8]],
   'Pukinmäki, stair to Kehä I':[pukin,16.04,7.45,[1.2,26],[1.2,4.5],[6,2],[14,1]],
   'Tapanila, north ramp and up the western ramp': [moss, 21.6, 19.84, [-.8, 78], [-.8, 86], [-4.5, 150], [-19, 149.5], [-31.2, 148.3], [-33.7, 145.4], [-30.4, 104], [-29.4, 86]],
   'Tapanila, north ramp to the east': [moss, 21.6, 17.5, [-.8, 78], [-.8, 86], [-4.5, 150], [19, 151], [22, 151], [22, 129]],
@@ -144,7 +151,8 @@ function world(){
   mockCanvas()
   const paths=read('paths'),rata=createRata(paths,true)
   assert.ok(rata&&levelPaths(paths)&&paths.crossings)
-  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings:coastCrossings(paths.crossings)},section)
+  const crossings=coastCrossings(paths.crossings)
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings},section)
   ground.rata=rata
   function open(x:number,z:number){
     const key=Math.floor(x/192)+'_'+Math.floor(z/192)
@@ -156,8 +164,29 @@ function world(){
     ground.tiles.set(key,tile)
   }
   const west=paths.crossings.some(c=>c.way.startsWith('w462166790-mouth'))
-  return {rata,ground,open,west}
+  return {rata,ground,open,west,crossings}
 }
+
+test('the city and the station leave the same opening from Savelanpolku to the ramp',{skip},()=>{
+  const {rata,crossings}=world(),root=group('Savelanpolku')
+  addVallila(root,{crossings:crossings.filter(d=>d.way==='w30707616')},float(0))
+  const eye=at(pukin,[-.5,-224])
+  rata.update({},eye)
+  root.add(rata.group)
+  root.updateMatrixWorld(true)
+  const toward=new Vector3(pukin.tx,0,pukin.tz)
+  for(const r of [-3,-1.7,-.5,.7,2]){
+    const {x,z}=at(pukin,[r,-224])
+    const hits=new Raycaster(new Vector3(x,11.2,z),toward,0,4).intersectObject(root)
+    assert.equal(hits.length>0,Math.abs(r+.5)>1.6,`across ${r} m, ${hits[0]?.object.name}`)
+  }
+  const {x,z}=at(pukin,[-.5,-219])
+  toward.negate()
+  for(const height of [11.2,13.4,14.2]){
+    const hits=new Raycaster(new Vector3(x,height,z),toward,0,4).intersectObject(root)
+    assert.equal(hits.length>0,height>13,`from the ramp at height ${height} m`)
+  }
+})
 
 test('street lights and retaining walls stay outside the west Vantaa stairs and ramps',{skip},()=>{
   const {rata}=world()
@@ -421,6 +450,9 @@ test('main line stair walls and roof posts stop walkers only where they stand',{
   assert.ok(walk(sand,25.98,[-3.46,-97.9],[-2.34,-97.9]))
   solid('Hiekkaharju underpass',sand,19.74,[1.05,-123.1],[.15,-121.86])
   assert.ok(walk(sand,19.74,[-1.3,-123.1],[-1.3,-121.86]))
+  solid('Savelanpolku opposite the ramp',pukin,9.54,[-.5,-226],[-.5,-226.45])
+  for(const r of [-4,3])solid('Savelanpolku beside the ramp',pukin,9.54,[r,-222],[r,-221.55])
+  assert.ok(walk(pukin,9.54,[-.5,-222],[-.5,-221.55]))
   solid('Hiekkaharju platform canopy',sand,25.7,[-3.475,-141.6],[-3.475,-140.4])
   solid('Tapanila east canopy',moss,17.4,[24.125,134.4],[24.125,135.6])
   assert.ok(walk(moss,17.42,[22,134.4],[22,135.6]))

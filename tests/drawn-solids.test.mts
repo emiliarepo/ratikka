@@ -103,7 +103,7 @@ test('nobody walks through a fence, a frame, a bench or a stair house that is dr
   assert.equal(roof.seats.length,2)
   for(const [x,y,z] of roof.seats)across(roof,[[x-1.5,y,z],[x+1.5,y,z]],'bench')
   const house=new StationBatch()
-  stairwell({id:'w',house:'h',points:[[0,10,0],[20,4,0]],width:3,steps:33,open:14},house,new Batch(),true)
+  stairwell({id:'w',points:[[0,10,0],[20,4,0]],width:3,steps:33,open:14},house,new Batch(),true)
   for(const z of [-1.6,1.6])across(house,[[0,10,z],[14,10,z]],'stair house')
   assert(!house.solid.meets(.5,0,9.9)&&house.solid.meets(14.1,0,10))
 })

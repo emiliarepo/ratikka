@@ -533,7 +533,8 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
     if(data.kivisto)trackBands({...island,plain:northIsland(island,data.islands).seams},station,kivistoBands)
   }
   yield
-  const north=northMain(platformIds,station,root)
+  const north=northMain(platformIds,station,root,panes)
+  wells.push(...north.wells)
   yield
   const concourse=data.dixi&&data.dixiFlights&&(yield* dixi(data.dixi,data.dixiFlights,station,root,data.berths))
   if(concourse)barriers.push(concourse.blocked)

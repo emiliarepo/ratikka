@@ -22,6 +22,12 @@ export function cutAround(p:LinePose,r:number,s:number,w:number,l:number):Cut{
   return {p,s:[s-l/2,s+l/2],r:[r-w/2,r+w/2]}
 }
 
+/** Follow a section of track or paving, overlapping its neighbours at bends. */
+export function cutAlong([x,y,z]:Point,b:Point,width:number,overlap:number):Cut{
+  const dx=b[0]-x,dz=b[2]-z,length=Math.hypot(dx,dz)
+  return {p:{x,y,z,tx:dx/length,tz:dz/length},s:[-overlap,length+overlap],r:[-width/2,width/2]}
+}
+
 const SIZE=192
 // Coverage samples along each side of a cell.
 const FINE=3
@@ -312,12 +318,12 @@ function cellAt({cut:{p,s,r},rows,cols,ds,dr}:Grid,x:number,z:number){
   return i<0||j<0||i>=rows||j>=cols?-1:(i+1)*(cols+2)+j+1
 }
 
-function lining({p,s,r,above,below}:Cut):Boundary[]{
+function lining({p,s,r,above,below,floor}:Cut):Boundary[]{
   const along=p.x*p.tx+p.z*p.tz,across=p.z*p.tx-p.x*p.tz
   return [
     {normal:[p.tx,0,p.tz],offset:along+s[0]},{normal:[-p.tx,0,-p.tz],offset:-along-s[1]},
     {normal:[-p.tz,0,p.tx],offset:across+r[0]},{normal:[p.tz,0,-p.tx],offset:-across-r[1]},
-    {normal:[0,1,0],offset:above??-Infinity},{normal:[0,-1,0],offset:-(below??Infinity)}
+    {normal:[0,1,0],offset:above??floor??-Infinity},{normal:[0,-1,0],offset:-(below??Infinity)}
   ]
 }
 
