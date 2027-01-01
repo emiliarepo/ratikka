@@ -94,9 +94,10 @@ def curling(key, stop, hour):
     return dict(glide(key, stop-62, 7, hour, 'clear', 'winter', 8, path, stock='x34'), word='curling')
 
 
-def display(key, stop, side):
-    """The screen of a stop, from across the track, in the last minute of the year."""
-    path = [(t, (stop+2.5, -2.5*side, 2), (stop+.3, 3.2*side, 2.3), 27) for t in (0, 6)]
+def display(key, stop, side, close=False):
+    """The screen of a stop, from across the track, in the last minute of the year. Its middle is 1.1 m before the mark."""
+    eye, aim, fov = ((stop-.3, -2.5*side, 2.2), (stop-1.14, 3.4*side, 2.62), 12) if close else ((stop+2.5, -2.5*side, 2), (stop+.3, 3.2*side, 2.3), 27)
+    path = [(t, eye, aim, fov) for t in (0, 6)]
     return glide(key, stop-90, 2, SOON(-40), 'snow', 'winter', 6, path)
 
 
@@ -219,11 +220,14 @@ PARTS = [
     moment('7b-hush', 'Northern lights from the cab', drive('12-0', 3600, 23.7, 'clear', 'winter', speed=10, **GREAT), 4),
     still('7c-hush', 'The town under snow, 23:59', SCENES['roofs'], hour=23.985, season='winter'),
     moment('7d-hush', '23:59 at Korkeasaari', display('12-0', 2902, 1), 2),
+    moment('7f-hush', '23:59 at Korkeasaari, close', display('12-0', 2902, 1, True), 2),
+    moment('7g-hush', '23:59 at Kaisaniemenkatu, close', display('12-0', 295, 1, True), 2),
     moment('7e-hush', '23:59 at Kaisaniemenkatu', display('12-0', 295, 1), 2),
     # 9 Midnight
     moment('9a-fire', 'Bridge, the first wall', RIDES['midnight-bridge'], 14),
     moment('9b-fire', 'Bridge, in the gold', RIDES['midnight-crown'], 16.5),
     moment('9c-fire', 'Snowy street, people from behind', RIDES['midnight-people'], 5),
+    moment('9g-fire', 'Snowy street, looking higher', RIDES['midnight-people'], 7, up=.36),
     still('9d-fire', 'Above the roofs', SCENES['roofs'], hour=SOON(24), season='winter', midnight=True),
     moment('9e-fire', 'The gold in the water', glide('12-1', 3300, 9, SOON(50), 'clear', 'winter', 16, [(0, (3420, 60, -12), (3600, 0, 24), 66), (16, (3420, 60, -12), (3600, 0, 24), 66)], midnight=True), 12.5),
     moment('9f-train', 'Rockets from a commuter train, Töölönlahti', drive('K-1', 20700, SOON(44), 'clear', 'winter', speed=10, midnight=True), 14, TRAIN),
@@ -232,6 +236,7 @@ PARTS = [
 FILMS = [dict(name=name, label=label, mode='tram', film=True, take=0, ride=ride) for name, label, ride in [
     ('gold-near', 'Cab, end of the bridge towards the town', drive('12-1', 4000, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
     ('gold-middle', 'Cab, middle of the bridge', drive('12-1', 3380, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
+    ('gold-water', 'Under the bridge, the gold in the water', glide('12-1', 3440, 9, SOON(56), 'clear', 'winter', 8, [(t, (3420, 60, -12), (3600, 0, 24), 66) for t in (0, 8)], midnight=True)),
     ('gold-far', 'Cab, before the bridge', drive('12-1', 2900, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
 ]]
 SHOTS = COUNT+PARTS+FILMS
