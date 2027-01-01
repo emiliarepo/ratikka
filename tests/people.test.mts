@@ -588,6 +588,33 @@ test('a commuter lowers the umbrella beside the leg under a roof and keeps the t
   }finally{life.dispose();startGraphics(previous)}
 })
 
+test('a passenger who arrived in the rain lowers the hood and keeps the coat',()=>{
+  const level=levels.indexOf(initialLevel)
+  startGraphics(5)
+  const life=createLife(),people=[person(3,{watch:{x:10,y:2,z:0}})]
+  function shell(time:number,rain:boolean){
+    life.update({time,rain,season:'summer',people,eye:{x:0,y:1.55,z:2}})
+    let hood=0,coat=0
+    for(const mesh of bodies(life.group)){
+      const {position,color}=mesh.geometry.attributes
+      for(const v of used(mesh))if(color.array[v*4+3]===stuffs.shell){
+        if(position.getY(v)>1.58*UNIT)hood++
+        else if(position.getY(v)<1.2*UNIT)coat++
+      }
+    }
+    return {hood,coat}
+  }
+  try{
+    const wet=shell(390,true)
+    assert.ok(wet.hood&&wet.coat)
+    assert.deepEqual(shell(400,false),wet)
+    assert.deepEqual(shell(460,false),{hood:0,coat:wet.coat})
+    assert.deepEqual(shell(461,false),{hood:0,coat:wet.coat})
+    shell(500,true)
+    assert.deepEqual(shell(510,true),wet)
+  }finally{life.dispose();startGraphics(level)}
+})
+
 test('people open an umbrella when it starts to rain, in the hand that holds it, and keep their clothes',()=>{
   const id=Array.from({length:200},(_,i)=>i+1).find(id=>umbrellaOf(id,lookOf(id,'autumn')))!
   const life=createLife(),here=(rain:boolean,from:number,seconds:number)=>{
