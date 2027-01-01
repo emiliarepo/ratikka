@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test,type TestContext} from 'node:test'
 import {BoxGeometry,BufferAttribute,Color,DoubleSide,Group,InstancedMesh,Matrix4,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
 import {createRays,createRoom,type Rays} from '../web/render/optics/rays.js'
+import {lightRooms} from '../web/render/optics/rooms.js'
 import {growLump,type Grown,type Lump} from '../web/render/optics/lumps.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
 
@@ -169,4 +170,63 @@ test('the crowd at a station does not hide the sky',async t=>{
   await bring(rays,eye)
   assert.ok(strike(rays.rows,rays.shapes,eye,new Vector3(1,0,0)).best<25)
   assert.equal(strike(rays.rows,rays.shapes,eye,new Vector3(0,1,0)).best,1e6)
+})
+
+test('the hall around the eye gets its walls on a full card, and no light goes in before',async t=>{
+  // A hall is a third of what the card holds, so the trees here only say how large they are.
+  const sizes=new Map<string,number>()
+  class Large extends Helper{
+    override postMessage(lump:Lump){
+      const grown=growLump(structuredClone(lump)),count=sizes.get(lump.name)??grown.count,shapes=new Float32Array(count*SHAPE*4)
+      shapes.set(grown.shapes)
+      queueMicrotask(()=>this.onmessage?.({data:{...grown,count,shapes}}))
+    }
+  }
+  const plain=globalThis.Worker
+  Object.assign(globalThis,{Worker:Large})
+  t.after(()=>Object.assign(globalThis,{Worker:plain}))
+  const buildings=new Group(),landmarks=new Group(),stone=new MeshLambertMaterial()
+  const add=(to:Group,x:number,size:number)=>{
+    const group=new Group(),mesh=new Mesh(new BoxGeometry(20,10,20),stone)
+    group.add(mesh)
+    group.position.set(x,4,0)
+    to.add(group)
+    sizes.set(group.uuid,size)
+    return group
+  }
+  const hall=add(landmarks,0,500_000),tunnel=add(landmarks,-60,350_000)
+  // The far one comes too late for a place and waits. It is still within reach from the tunnel.
+  add(buildings,-90,400_000);add(buildings,115,400_000)
+  for(const room of [hall,tunnel])t.after(lightRooms([],room))
+  buildings.updateMatrixWorld(true);landmarks.updateMatrixWorld(true)
+  tunnel.visible=false
+  const rays=createRays({layers:{buildings,landmarks},active:new Map(),palette:[]})
+  t.after(()=>rays.dispose())
+  const go=async(x:number)=>{for(let i=0;i<120;i++){rays.follow(new Vector3(x,2,0));await Promise.resolve()}}
+  await go(0)
+  assert.ok(rays.state.walled)
+  tunnel.visible=true
+  rays.follow(new Vector3(-60,2,0))
+  assert.ok(!rays.state.walled,'light went into a hall without walls')
+  await go(-60)
+  assert.ok(rays.state.walled,'the hall around the eye still waits')
+})
+
+test('a hall without walls is known in the very picture that first shows it',async t=>{
+  helped(t)
+  const landmarks=new Group(),rays=createRays({layers:{landmarks},active:new Map(),palette:[]}),eye=new Vector3(0,2,0)
+  t.after(()=>rays.dispose())
+  for(let i=0;i<10;i++){
+    const hall=new Group()
+    hall.add(new Mesh(new BoxGeometry(20,10,20),new MeshLambertMaterial()))
+    landmarks.add(hall)
+    landmarks.updateMatrixWorld(true)
+    t.after(lightRooms([],hall))
+    rays.follow(eye)
+    assert.ok(!rays.state.walled,`hall ${i} was taken for whole`)
+    // At rest the houses are looked through only now and then, so each hall comes at another time.
+    await bring(rays,eye)
+    for(let n=0;n<=i;n++)rays.follow(eye)
+    assert.ok(rays.state.walled)
+  }
 })
