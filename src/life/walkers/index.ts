@@ -8,7 +8,7 @@ import {readBarriers} from '../../town/streets/roads/record.js'
 import {readEnclosures} from '../../town/streets/fences/record.js'
 import type {Upright} from '../../town/ground/solids.js'
 import {ageOf} from '../people/body/look.js'
-import type {Layout,Sitting} from './exchange.js'
+import type {Layout,Sitting,WaitingPlace} from './exchange.js'
 import type {Sill} from './pose.js'
 import type {StreetPerson} from '../people/index.js'
 
@@ -591,7 +591,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(isTrain(t.stock))continue
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point,covered?:boolean,settle?:Sitting){
+    function submit(id:number,p:WaitingPlace,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point,covered?:boolean,settle?:Sitting){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
       // Nobody turns up inside the eye or the player. Whoever is there already stays.
@@ -602,6 +602,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         aid,hold:rolling?.hold,climb:rolling?.climb,aboard:riding,hand,grip,sill,rank:rank(id,p,d)}
       if(watch){person.watch=watch;person.covered=covered}
       if(detailed){
+        if(p.shelter&&!aid&&watch){person.shelter=p.shelter.gap;person.yaw=p.shelter.yaw}
         if(!aid&&withCase(id)){
           person.routine='suitcase'
           person.hands={right:[.31,.86,.06]}

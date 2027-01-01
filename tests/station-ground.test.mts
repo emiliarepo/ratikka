@@ -9,6 +9,7 @@ import {footprint} from '../web/stations/parts/access/footprint.js'
 import {walked} from '../web/stations/rail/coast-clearance.js'
 import {end,entrances} from '../web/stations/rail/airport-plan.js'
 import {stationPlans} from '../web/stations/rail/coast-plan.js'
+import {FLOOR,inCity,flights} from '../web/stations/rail/central-tunnel-plan.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/stations/rail/ground-cuts.js'
 import {openPlatform,platformTops,sinkGround} from '../web/stations/rail/platform-ground.js'
@@ -311,6 +312,24 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   assert.deepEqual(columns,[])
   // A bank covers more than a point or two, half a metre apart. Today's city has one such point at Tuomarila.
   assert.deepEqual([...buried].filter(([,n])=>n>2),[])
+})
+
+test('distant ground has the openings at Central before the tunnels are built',t=>{
+  if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
+  const paths=read('paths')
+  if(!record(paths)||!paths.yard||!record(paths.routes)||!paths.routes['I-0']||!paths.routes['P-0'])return t.skip('No Central')
+  mockCanvas()
+  const railway=createRata(paths,true)
+  assert.ok(railway?.terrainCut)
+  t.after(()=>railway.dispose())
+  const [x,y,z]=inCity(...flights[0].foot,FLOOR)
+  const patch=[x-288,z-288,576] as const
+  railway.surveyGround(...patch)
+  assert.ok(railway.finishSurvey(...patch).next().done,'the plan already has every opening')
+  const distant=railway.terrainCut(...patch)
+  assert.match(distant,/discard/)
+  assert.ok(railway.surface(x,z,y),'the stairs reach the passage')
+  assert.equal(railway.terrainCut(...patch),distant)
 })
 
 test('distant ground learns of the airport in steps and is cut the same',t=>{

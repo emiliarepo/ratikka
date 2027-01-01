@@ -306,7 +306,8 @@ function facade(q:Batch,d:typeof c|typeof g,arch:boolean){
   }
 }
 export function appendFennia(root:Group,quality:'light'|'high'){
-  const group=new Group(),q=new Batch(p=>p)
+  // What stands before the doors and around them is outside. In paint that is the same by day and night it was a blank white wall in a dark street.
+  const group=new Group(),inside=new Batch(p=>p),street=Batch.streetWall(p=>p)
   group.name='Helsingin yliopisto / Fennia-pasaasi';root.add(group)
   const tiles=typeof document==='undefined'?undefined:paint(768,512,c=>{
     c.fillStyle='#194077';c.fillRect(0,0,768,512)
@@ -324,17 +325,18 @@ export function appendFennia(root:Group,quality:'light'|'high'){
     for(let i=0;i<768;i+=32){c.fillRect(i,0,1.5,512);c.fillRect(0,i,768,1.5)}
   })
   const colour=new Batch(p=>p,tiles,undefined,([x,y,z])=>[(x-z)/4.2,y/2.7])
-  const signsAt=concourseSigns(q,'Helsingin yliopisto','Helsingfors universitet')
+  const signsAt=concourseSigns(inside,'Helsingin yliopisto','Helsingfors universitet')
   signsAt.hanging([50.4,-183.27],west[8].dir,courtY,2.38,'platform',['G','Mikonkatu','Mikaelsgatan','↑'],3.8)
   signsAt.hanging([21.19,-181.88],west[6].dir,1.765,2.32,'platform',['G','Mikonkatu','Mikaelsgatan','↑'],3.55)
   signsAt.hanging([67.94,-197.57],east[2].dir,6.166,2.35,'platform',['C','Vuorikatu','Berggatan','↑'],3.5)
-  facade(q,c,false);facade(q,g,true)
+  facade(street,c,false);facade(street,g,true)
   for(const k of [-1,1]){
     const w=k*pHall.b.half
     const [x,y,z]=pHall.at(gDock(w),w)
-    q.box(x-.034,y,z+k*.135,.163,3.36,.31,iron)
+    inside.box(x-.034,y,z+k*.135,.163,3.36,.31,iron)
   }
   for(const [side,strip] of [['west',west],['east',east]] as const)for(const [i,p] of strip.entries()){
+    const q=i?inside:street
     const escalator=side==='east'&&i===3,dock=p===pHall?gDock:p===pJoin?cDock:undefined,end=dock?.(0)??p.run
     const floor=(s:number)=>escalator?footLevel(s):p.at(s)[1]
     const base=(s:number)=>escalator?stairs(p,s,false):p.at(s)[1]
@@ -454,15 +456,15 @@ export function appendFennia(root:Group,quality:'light'|'high'){
         const light=(s:number,w:number)=>at(s,w,roof(s)-.067)
         for(const w of court?[-.72,.72]:[0]){
           const k=quality==='high'?.07:.11,t0=t-(t-s)*.22
-          q.quad(light(s,w-k),light(t0,w-k),light(t0,w+k),light(s,w+k),warm,[1.25,1.25,1.25,1.25])
+          inside.quad(light(s,w-k),light(t0,w-k),light(t0,w+k),light(s,w+k),warm,[1.25,1.25,1.25,1.25])
         }
       }
     }
   }
-  const free=q.finish(group),walls=colour.finish(group)
+  const free=inside.finish(group),fronts=street.finish(group),walls=colour.finish(group)
   let label=()=>{},drops=()=>{}
   return {addSigns(){label=signs(group);drops=signsAt.finish(group)},dispose(){
-    free();walls();tiles?.dispose();drops();label();root.remove(group)
+    free();fronts();walls();tiles?.dispose();drops();label();root.remove(group)
   }}
 }
 function signs(group:Group){
@@ -483,7 +485,7 @@ function signs(group:Group){
   const upright=(p:Point,right:Plan)=>(w:number,y:number):Point=>[p[0]+right[0]*w,p[1]+y,p[2]+right[1]*w]
   const street=(d:typeof c,y:number)=>(w:number,h:number)=>d.at(-.102+d.skew*w,w,d.door[1]+y+h)
   const drops=[
-    sign(street(c,2.705),1.245,.475,'FENNIA','C  Vuorikatu 14'),
+    sign(street(c,2.672),1.02,.42,'FENNIA','C  Vuorikatu 14'),
     sign(street(g,2.405),1.018,.475,'FENNIA','Mikonkatu 17 B & C'),
     sign(upright([58.02,courtY+2.34,-183.64],west[9].normal),1.16,.39,'M · Helsingin yliopisto','↑  Laiturit / Plattformar'),
     sign(upright([57.96,courtY+2.34,-183.64],[.046,-.999]),1.16,.39,'F E N N I A','← C Vuorikatu   ·   G Mikonkatu ↑'),

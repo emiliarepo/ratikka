@@ -59,6 +59,20 @@ export function ceilingLight(level:Node<'float'>,up:Node<'float'>,skin:Node<'flo
   return mix(float(1),above.mul(1.08).add(.3).sub(shade),smoothstep(.2,.7,level))
 }
 
+// The ceiling lights the face already. At night, keep the light from
+// outside as fill. Pale skin reaches the shoulder of the film first,
+// while dark skin still needs the return from the street.
+export function riderLight(level:Node<'float'>,up:Node<'float'>,skin:Node<'float'>,height:Node<'float'>,strip:Node<'float'>,red:Node<'float'>){
+  const face=skin.mul(smoothstep(1.43,1.52,height)).mul(smoothstep(.01,.04,red)).toVar()
+  const night=face.mul(smoothstep(.2,.7,level)).toVar()
+  const pale=smoothstep(.1,.74,red).toVar()
+  const ceiling=ceilingLight(level,up.add(strip.mul(face)),skin,height)
+  return {
+    ceiling:ceiling.mul(mix(float(1),mix(1.38,.9,pale),night)),
+    window:mix(float(1),mix(.96,.24,pale),night).toVar(),
+  }
+}
+
 // Light passing through a cheek travels further in red than blue.
 // The upper lip receives some of that light from both sides.
 export function warmShade(plane:Node<'float'>,warmth:Node<'float'>,mouth:Node<'float'>){
@@ -141,7 +155,7 @@ export const aboveFloor=(contact:Node<'float'>,up:Node<'float'>)=>smoothstep(-.3
 export class FleshLight extends ShapedSheen {
   readonly glows=true
   get lampEdge(){return initialLevel.crowd===2&&!smallCrowd()?this.of.skin.mul(-.6):undefined}
-  constructor(private readonly of:Flesh,shape?:Shape){
+  constructor(private readonly of:Flesh,shape?:Shape,window?:Node<'float'>){
     super(initialLevel.crowd===2&&!smallCrowd()?light=>{
       // Skin stays skin in a room whose light is traced.
       const traced=initialLevel.passes===3?tracedHere():undefined
@@ -169,6 +183,12 @@ export class FleshLight extends ShapedSheen {
       if(!shape)return
       const {directDiffuse,indirectDiffuse}=light,found=traced&&[directDiffuse.toVar(),indirectDiffuse.toVar()] as const
       shape(light)
+      if(window){
+        light.indirectDiffuse.mulAssign(window)
+        light.directDiffuse.mulAssign(window)
+        light.indirectSpecular.mulAssign(window)
+        light.directSpecular.mulAssign(window)
+      }
       // The guess of the hall gives way there.
       if(traced&&found)[directDiffuse,indirectDiffuse].forEach((part,i)=>{part.assign(mix(part,found[i],traced))})
     }:roaming(shape))

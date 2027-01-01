@@ -2,14 +2,8 @@ import {initialLevel} from '../../render/levels.js'
 import {BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,type Group} from 'three'
 import {hanging} from '../adverts/choice.js'
 import {cell,posterSheet} from '../adverts/sheet.js'
-import {shelterBack,shelterFront} from './footprint.js'
+import {advertCase} from './footprint.js'
 import {onMains} from '../../render/dress.js'
-
-/** The lit case in the end wall of a shelter: its middle, measured in from the platform edge, and its width. A narrow end keeps its glass. */
-export function advertCase(width:number){
-  const back=shelterBack(width)-.31,front=shelterFront(width,false)+.14
-  return back-front<1.1?undefined:{x:(front+back)/2,w:Math.min(1.31,back-front)}
-}
 
 interface Board {sheet:ReturnType<typeof posterSheet>;material:MeshBasicMaterial;count:number;users:number;ready:boolean;waiting:Set<()=>void>}
 /** Every shelter hangs from this sheet. It goes with the last of them. */

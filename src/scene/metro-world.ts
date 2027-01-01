@@ -266,7 +266,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   const atlas=eastAccess(data)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)&&!branch?.walks.has(s.id)):data.stations,
-    quality,!!data.helmakuja,data.stations,openings,platformFittings(street?.portals,stage.scene,data,stage.city.ground),true)
+    quality,!!data.helmakuja,data.stations,openings,platformFittings(street?.portals,stage.scene,data,stage.city.ground,stage.stationWaits),true)
   // This ownership grant has no detached copy to render or walk against.
   const sourceEast=stage.sourceEast?.live()?stage.sourceEast:undefined
   const {east,scenery}=stage.city
@@ -279,7 +279,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const crowd=createCrowd(data.stations,fixtures,quality,seed,people,places,stations.deferred)
   const passages=createPassages([asematunneli,centralUnderpass],quality==='high'?1:.5)
   const journey=new MetroJourney(service,stations.obstacles,
-    atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>stations.deferred.get(id)?.ensure())
+    atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>{
+    const deferred=stations.deferred.get(id)
+    return deferred?deferred.ensure():[]
+  })
   const exchange=createExchange(service,quality,seed,people)
   const wheels=createWheels(service,seed,people,freeFloor(data.stations,fixtures,stations.deferred,places))
   let mix:ReturnType<typeof audioMix>|undefined
@@ -309,6 +312,15 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   let fresh=true,previousSpeed=0,shade=0,boarded:ReturnType<typeof updateCars>['own']
   const skylit=skylitStations(data.stations,street?.portals,westRooms)
+  stage.stationsAdded.add((ids,added,rooms)=>{
+    const later=stationRooms(data.stations.filter(s=>ids.has(s.id)),street?.portals,halls,stage.sourceEast?.room)
+    for(const [id,walk] of later.mappedWalks)mappedWalks.set(id,walk)
+    for(const [id,cuts] of later.openings)if(ids.has(id))openings.set(id,cuts)
+    const roots=[...added.map(d=>d.group),...rooms.flatMap(({walk,group})=>walk&&group||[])]
+    displays.add(added,roots)
+    approach.add(roots)
+    for(const id of skylitStations(data.stations.filter(s=>ids.has(s.id)),street?.portals))skylit.add(id)
+  })
   const eyes=metroSight(journey,camera,stage.city.ground,settings)
   // Keep the program until the train reaches the next platform. The real
   // ground then owns it, even after the stand-in has gone.

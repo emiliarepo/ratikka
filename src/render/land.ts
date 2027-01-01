@@ -208,6 +208,7 @@ export function createLand(level:number){
   const solid=(uniforms.land.load(ivec2(wrap(cell.x),wrap(cell.y))) as unknown as Node<'vec4'>).r.greaterThan(.5)
   const above:Keep=uniforms.underground.and(known).and(solid).not()
   let ci=NaN,ck=NaN,seen=NaN
+  let outside:ReturnType<typeof keepOutside>|undefined
   return {
     uniforms,
     /** How far the water is and where, and how much of a city there is. */
@@ -281,9 +282,12 @@ export function createLand(level:number){
       const area=(uniforms.land.sample(uv) as unknown as TextureNode).level(float(Math.log2(radius/CELL))) as unknown as Node<'vec4'>
       return known.select(area,vec4(0))
     },
+    /** Cuts other hollows from now on, for stations that open later. */
+    reopen(hollows:readonly Hollow[]){outside?.redraw(hollows)},
     /** True where the sea stays, with the openings that stations ask for in `cuts`, and outside `hollows`. */
-    sea(cuts:string,hollows:readonly Hollow[]=[]):Keep{
-      const masks=[openings()(cuts),hollows.length?keepOutside(hollows,level):null].filter(m=>m!==null)
+    sea(cuts:string,hollows?:readonly Hollow[]):Keep{
+      outside=hollows&&keepOutside(hollows,level)
+      const masks=[openings()(cuts),outside?.keep??null].filter(m=>m!==null)
       return masks.reduceRight((rest,mask)=>mask.and(rest),above)
     },
     /** Call each frame. The map only changes when the eye or the city has moved on by a tile. */

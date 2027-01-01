@@ -1,4 +1,5 @@
 import type {Scene} from 'three'
+import type {StationPart} from '../../../town/landmarks/station-parts.js'
 import type {Ground} from '../../../town/ground/spatial.js'
 import type {MetroData} from '../../../travel/metro/data.js'
 import type {MetroReleaseFiles,RegionalTerrain} from './release.js'
@@ -69,11 +70,19 @@ export interface NativeStreetBuildContext {
   readonly scene:Scene
   readonly footing:Ground
   readonly surfaceKeys:ReadonlySet<string>
+  /** The stations to build at once. The others wait for `later`. */
+  readonly wanted?:(station:string)=>boolean
 }
 export interface PreparedNativeStreetStage {
   readonly build:NativeStreetActivation['build']
   /** Keep the same factories and ownership, but yield between station groups on touch devices. */
   readonly buildCooperatively?:(breathe:()=>Promise<unknown>,...args:Parameters<NativeStreetActivation['build']>)=>Promise<readonly StreetPortal[]>
+  /** The stations that nobody has built yet. */
+  readonly waiting?:ReadonlySet<string>
+  /** What the city must know of those from the start. */
+  readonly ahead?:{readonly parts:readonly StationPart[];readonly sea:string}
+  /** Builds some of them. What could not be built is `unavailable` then. */
+  readonly later?:(breathe:()=>Promise<unknown>,stations:ReadonlySet<string>)=>Promise<readonly StreetPortal[]>
   readonly tileBytes:(key:string)=>ArrayBuffer|undefined
   /** Prepared owner failures stay unselectable. The exact candidate's
    * acceptance still fails until every requested owner mounts. */

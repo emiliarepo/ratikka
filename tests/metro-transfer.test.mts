@@ -40,7 +40,7 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
     hills:{update(){}},
     *making(tile:Tile,level:number){active.set(tile.key,{tile,level})},
   })
-  const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view),async prepareStreets(){readied++},display:{async together(draw:()=>void){draw();return false}}}
+  const stage={routes:game.routes,sound:{context(){}},async openAllStations(){},prepareEmergence:view.prepare.bind(view),async prepareStreets(){readied++},display:{async together(draw:()=>void){draw();return false}}}
   const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{
     app:{stage,game,play(){plays++}},network:{journey,reset(){},render(){return true}},
   })

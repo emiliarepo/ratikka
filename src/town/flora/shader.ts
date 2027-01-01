@@ -8,7 +8,6 @@ import type {SkyUniforms} from '../../render/weather.js'
 import {bareReach,grows,initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
-import {inWorld,type LampSum} from '../../render/gpu/lamp-sum.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
@@ -105,8 +104,6 @@ const CLOSE=12
  * glow to its middle and a dense linden only at its edge. */
 const LAMPLIT=vec3(4.6,4,1.8)
 
-/** How many times as much of it that is as the light that comes through a golden leaf, which has nearly the same colour. */
-const LAMPLIT_TO_GLOW=3.2
 /** The share of the sky behind a thin edge of a crown that comes through its leaves in autumn, and how much more of it right around a low sun. */
 const SKYLIT=.55,HALO=.9
 
@@ -167,34 +164,6 @@ export class LeafLight extends PhysicalLightingModel {
     }
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
-  }
-  /** What `direct` makes of a lamp, for a leaf or twig that is drawn as one. All that the lamps have in common stands before the first of them: a crown by night has
-   * many layers of leaves, each with twenty lamps around it. */
-  lamps():LampSum|undefined{
-    const {blade,u,cell}=this
-    if(!blade||this.projected)return
-    const {crown,is,seen}=blade,v=inWorld(positionViewDirection).toVar(),upper=inWorld(blade.upper).toVar(),upright=dot(upper,v).toVar(),away=blade.far.toVar()
-    const needles=crown?.needles??float(0),glow=crown?mix(mix(GLOW,GOLDEN,u.autumn).mul(crown.sheer),vec3(.3,.34,.12),needles):blade.bloom?mix(THROUGH,vec3(1.45),blade.bloom):THROUGH
-    const from=crown&&inWorld(crown.from).toVar(),clear=blade.vein.mul(-.55).add(1).toVar(),held=crown?needled.oneMinus().mul(is).mul(.7).toVar():float(0),glossy=step(0,seen).mul(away.oneMinus()).mul(is).mul(.075).toVar()
-    const glows=crown?step(cell,1.5).mul(u.broadleaf).mul(wood.oneMinus()).mul(u.autumn).toVar():undefined
-    return {colour:diffuseColor.rgb.div(Math.PI),own:diffuseColor.rgb.mul(glow).div(Math.PI).toVar(),take(l,met,light){
-      const facing=saturate(met).toVar(),along=dot(l,v).toVar(),through=saturate(along.negate()).toVar(),slant=dot(upper,l).toVar(),edge=slant.abs().toVar(),front=step(0,slant.mul(seen)).toVar()
-      const open=crown?float(.5):(blade.weed?saturate(l.y):facing).mul(.36).add(.3)
-      const body=mix(front.mul(edge),open,away).toVar(),own=mix(front.oneMinus().mul(edge).mul(clear),through.mul(through).mul(.42),away).toVar()
-      if(crown&&from){
-        const shade=mix(1,reaches(from,crown.mean,l),.6).mul(held.mul(through).oneMinus()).toVar()
-        body.mulAssign(shade)
-        own.mulAssign(shade)
-        if(glows)If(glows.greaterThan(0),()=>{
-          const strong=dot(light(),vec3(.2126,.7152,.0722)).toVar(),close=strong.mul(strong).div(strong.mul(strong).add(CLOSE)).toVar(),way=reaches(from,crown.mean,l).toVar()
-          const more=mix(1,close.mul(1.7).add(.55).mul(way),glows).toVar()
-          body.mulAssign(more)
-          own.assign(own.mul(more).add(close.mul(way).mul(way).mul(glows).mul(LAMPLIT_TO_GLOW).div(crown.sheer.max(.1))))
-        })
-      }
-      const shines=saturate(slant.add(upright).mul(inverseSqrt(max(along.add(1).mul(2),1e-6)))).pow(26).mul(front).mul(edge).mul(glossy)
-      return {body:mix(facing,body,is),own:own.mul(is),gloss:vec3(shines)}
-    }}
   }
   override start(builder:NodeBuilder){
     super.start(builder)
@@ -269,9 +238,14 @@ export class LeafLight extends PhysicalLightingModel {
       // High knows neither the traced light nor the closed sky below, so it needs more here for the same crown.
       // Only the top of each mass sees the sky. Below it is the light that a few leaves have let through. It gets less further in, but a crown in a photograph is a dull green there and not black.
       const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),ultra=initialLevel.passes===3,inside=(ultra?mix(vec3(.75,.65,.54),vec3(.74,.62,.66),seen):mix(vec3(1.35,1.4,.85),vec3(1.25,1.2,1.05),seen)).toVar()
+      // Green leaves pass on the green. The lower the sun, the more of its light comes in from the side and goes on from leaf to leaf, so the shade of a morning is a warm green
+      // and never brown or black. A crown then also stays the same on the way from its far picture to its leaves.
+      const verdant=ultra?crown.needles.oneMinus().mul(u.autumn.oneMinus()).toVar():float(0),morning=ultra&&u.sky?smoothstep(.15,.6,u.sky.sunDir.y).oneMinus():float(0)
+      const lively=mix(vec3(1),vec3(1.42,1.54,1.31),morning)
+      if(ultra)inside.assign(mix(inside,mix(vec3(1.08,1.16,.68),vec3(1.05,1.02,.86),seen).mul(lively),verdant))
       // Whoever stands below sees the sky and the lit leaves above through each blade.
       const below=smoothstep(-.1,.7,dot(this.blade.upper,up())).mul(step(this.blade.seen,0)).mul(crown.needles.oneMinus()).toVar()
-      inside.addAssign((ultra?vec3(.3,.38,.06):vec3(.75,1,.16)).mul(below).mul(seen.add(.42)))
+      inside.addAssign((ultra?mix(vec3(.3,.38,.06),vec3(.56,.78,.12).mul(lively),verdant):vec3(.75,1,.16)).mul(below).mul(seen.add(.42)))
       // A closed sky shines from all sides into the gaps between the masses, and through each leaf from behind, more yellow than it came.
       if(ultra&&u.sky)inside.assign(mix(inside,mix(vec3(.88,.88,.5),vec3(1.5,1.4,1.1),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
       // Between leaves that are drawn one by one the light pass finds hollows. A flat picture has none for it, so it brings their shade along.

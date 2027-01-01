@@ -9,7 +9,7 @@ import {REPEATS,storm} from '../../render/storm.js'
 import {sunPosition,type Sky,type SkyTime} from '../../render/weather.js'
 import {createBolts} from './bolt.js'
 import {createLitter} from './litter.js'
-import {EASES,GUST,FALL,LENGTH,RISE,StormLots,StormPlan,shine} from './plan.js'
+import {EASES,GUST,LENGTH,LONG,StormLots,StormPlan,shine,swell} from './plan.js'
 
 /** The sky of a storm for all that knows only of weathers. */
 const UNDER:Readonly<Look>={cloud:1,mist:.34,fall:1,fair:0,open:0,wind:.86,air:.0009}
@@ -125,14 +125,14 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
       sight.x=forward.x
       sight.z=forward.z
       if(!on||!plan||!drawn)return
-      const {x,z}=eye,shining=plan.strikesSoFar.filter(({at})=>t-at<RISE+FALL)
+      const {x,z}=eye,shining=plan.strikesSoFar.filter(({at})=>t-at<LONG)
       storm.places.forEach((place,i)=>{
         const one=shining[shining.length-1-i]
-        if(one)place.set(one.x-x,one.top-eye.y,one.z-z,shine(t-one.at)*one.power*(reduced?SOFT:1))
+        if(one)place.set(one.x-x,one.top-eye.y,one.z-z,(reduced?swell(t-one.at)*SOFT:shine(t-one.at,one.id))*one.power)
         else place.w=0
       })
       const great=reduced?undefined:shining.find(one=>one.great)
-      bolts?.light(great&&{strike:great,now:shine(t-great.at)*great.power,pieces:plan.channel(great,ground.height(great.x,great.z)??0)},eye,open,1-plan.sunny(t,x,z))
+      bolts?.light(great&&{strike:great,now:shine(t-great.at,great.id)*great.power,pieces:plan.channel(great,ground.height(great.x,great.z)??0)},eye,open,1-plan.sunny(t,x,z))
       litter?.update(clock,dt,ctx.night,eye,forward,plan.wind(t,x,z),clamp(1-plan.rain(t,x,z)*9,0,1)*open)
     },
     dispose(){bolts?.dispose();litter?.dispose()},

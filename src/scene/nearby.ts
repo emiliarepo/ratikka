@@ -49,7 +49,8 @@ function top(mesh:Mesh){
  * ones that can be seen from this eye, and give every flag back afterwards. Stations that stand in the `open` are seen
  * from far away, but a phone leaves out their printed parts then. */
 export function nearbyStations(sites:readonly StationSite[],phone=false,open:readonly Object3D[]=[]){
-  const rows=sites.map(({root,doors,station,middle},i)=>({root,doors,station,middle,level:Math.min(...doors.map(d=>d[1])),buried:[] as Buried[],age:REFRESH+i}))
+  const rowOf=({root,doors,station,middle}:StationSite,i:number)=>({root,doors,station,middle,level:Math.min(...doors.map(d=>d[1])),buried:[] as Buried[],age:REFRESH+i})
+  const rows=sites.map(rowOf)
   const printed:Omit<Buried,'high'>[]=[]
   if(phone)for(const root of open){
     root.updateMatrixWorld(false)
@@ -125,5 +126,5 @@ export function nearbyStations(sites:readonly StationSite[],phone=false,open:rea
       hidden.length=0
     }
   }
-  return Object.assign(draw,{near})
+  return Object.assign(draw,{near,/** A station that was built later. */ add(site:StationSite){rows.push(rowOf(site,rows.length))}})
 }

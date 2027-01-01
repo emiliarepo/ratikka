@@ -1,4 +1,4 @@
-import {AnalyticLightNode,MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type LightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
+import {AnalyticLightNode,MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
 import {acos,clamp,diffuseColor,dot,float,length,max,mix,normalView,normalWorldGeometry,sin,smoothstep,vec3} from 'three/tsl'
 import {number as uniformNumber} from './nodes.js'
 import {initialLevel} from '../levels.js'
@@ -63,10 +63,6 @@ export class ShapedSheen extends PhysicalLightingModel {
     this.shape?.(lightOf(builder))
   }
 }
-
-/** Whether a surface only scatters light, the same way for every lamp. */
-export const plainLambert=(model:LightingModel|undefined)=>
-  model instanceof PhongLightingModel&&!model.specular&&(model.direct===PhongLightingModel.prototype.direct||model.direct===ShapedLight.prototype.direct)
 
 // Three knows two materials apart by their nodes. It cannot see a shape.
 const numbers=new WeakMap<Shape,number>()

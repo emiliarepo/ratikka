@@ -1,22 +1,25 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {APART,FAINTEST,RISE,FALL,SPEED,LENGTH,StormLots,StormPlan,shine} from '../web/scene/storm/plan.js'
+import {APART,FAINTEST,LONG,SPEED,LENGTH,StormLots,StormPlan,shine,swell} from '../web/scene/storm/plan.js'
 
 const flat=(degrees:number,up:number)=>{const a=degrees*Math.PI/180,e=up*Math.PI/180;return {x:Math.sin(a)*Math.cos(e),y:Math.sin(e),z:-Math.cos(a)*Math.cos(e)}}
 const evening=flat(272,21),plans=Array.from({length:60},(_,i)=>new StormPlan({x:0,z:0},evening,i+1))
 const run=(plan:StormPlan,each:(t:number)=>void,step=1)=>{for(let t=0;t<LENGTH;t+=step)each(t)}
 
-test('A strike is one smooth swell, and only one in ten seconds lights the street',()=>{
-  let before=0,turns=0,way=1
-  for(let t=0;t<1;t+=1/240){const now=shine(t),to=Math.sign(now-before);if(to&&to!==way){turns++;way=to}assert.ok(Math.abs(now-before)<.05);before=now}
-  assert.equal(turns,1)
-  assert.ok(RISE+FALL>=.4)
+/** How often a light turns brighter in a second. */
+const strokes=(light:(age:number)=>number)=>{let n=0,up=false,before=0;for(let t=0;t<1;t+=1/240){const now=light(t);if(now>before+.02){if(!up)n++;up=true}else if(now<before)up=false;before=now}return n}
+test('A strike flickers as its strokes follow each other, and only one in ten seconds lights the street',()=>{
+  const many=Array.from({length:40},(_,id)=>strokes(age=>shine(age,id)))
+  assert.ok(Math.min(...many)>=2&&Math.max(...many)<=5&&new Set(many).size>1,many.join(' '))
+  assert.ok(shine(.004,7)>.9,'it is there at once')
+  assert.equal(shine(LONG,7),0)
+  assert.equal(strokes(age=>swell(age)),1,'with less motion it is one swell')
   assert.ok(APART>10)
   for(const plan of plans){
     const {times}=plan,great=times.filter(one=>one.great)
     assert.ok(great.length>4)
     great.forEach((one,i)=>{if(i)assert.ok(one.at-great[i-1].at>=APART)})
-    times.forEach((one,i)=>{if(i)assert.ok(one.at-times[i-1].at>RISE+FALL,'never two at once')})
+    times.forEach((one,i)=>{if(i)assert.ok(one.at-times[i-1].at>LONG,'never two at once')})
     for(const one of times)if(!one.great)assert.ok(one.power<=FAINTEST)
   }
 })

@@ -174,12 +174,21 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   /** The size of the screen for which the pictures were made. */
   const made=new T.Vector2()
 
+  let finer:number=ultraShare
+  /** Ultra draws this share of the points along each side from the next picture on. What was seen before stays. */
+  function points(share:number){
+    if(share===finer)return
+    finer=share
+    if(tier!==3||!history)return
+    resize()
+    display.rebind()
+  }
   function resize(){
     if(!tier)return
     display.getDrawingBufferSize(size)
     made.copy(size)
     // The city and the light on it are drawn at `w` by `h`, the lens and its glow at the size of the screen.
-    const {scale,near:q,drawn}=GRADES[tier-1],share=history?drawn:1,far=tier>=2?24:Infinity
+    const {scale,near:q,drawn}=GRADES[tier-1],share=!history?1:tier===3?finer:drawn,far=tier>=2?24:Infinity
     const w=Math.max(1,Math.round(size.x*share)),h=Math.max(1,Math.round(size.y*share))
     const fit=(target:T.RenderTarget,by:number)=>target.setSize(Math.max(1,Math.ceil(w/by)),Math.max(1,Math.ceil(h/by)))
     space.size.value.set(w,h)
@@ -305,7 +314,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       display.setRenderTarget(hdr)
       space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
-      rebuilt?.shake(camera,hdr.width,hdr.height)
+      space.beside.value.set(...rebuilt?.shake(camera,hdr.width,hdr.height)??[0,0])
       if(rebuilt)later?.before(scene,camera)
       u.turn.value=(u.turn.value+.618034)%1
       try{
@@ -485,5 +494,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
-  return {supported,/** What the city is drawn into. */city:hdr,get wiper(){return cinema.wiper},dots:lights.dots,/** The colours of the streets around the eye. */ground:()=>bounce?.ground(),casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
+  return {supported,/** What the city is drawn into. */city:hdr,get wiper(){return cinema.wiper},dots:lights.dots,/** The colours of the streets around the eye. */ground:()=>bounce?.ground(),casters,cover,over,thrown,render,develop,warmStreet,resize,points,again,whole,release,dispose}
 }

@@ -1,3 +1,5 @@
+import { initialLevel } from '../../render/levels.js';
+import { smallCrowd } from '../people/budget.js';
 import { Group } from 'three';
 import { complete, NEED, works, type Steps } from '../../core/works.js';
 import type { Station, Obstacle } from '../../stations/parts/platforms/index.js';
@@ -77,6 +79,7 @@ export function createCrowd(
       const solo = scene.update(frame);
       if (solo && solo.volume > (performance?.volume ?? 0)) performance = solo;
     }
+    const detailed = high && initialLevel.deep && !smallCrowd();
     for (const { batch, people, centre, station, direction, side, heading, at } of platforms) {
       const [x, y, z] = centre;
       batch.group.visible = Math.abs(eye.y - y) < 14 && Math.hypot(eye.x - x, eye.z - z) < 245;
@@ -84,7 +87,7 @@ export function createCrowd(
       const attention = approach(stops, station, direction);
       batch.begin();
       for (const p of people) {
-        const m = pose(p, clock, side, attention);
+        const m = pose(p, clock, side, attention, detailed);
         const position = at(m.x, p.inset);
         batch.draw(p, m, clock, heading + m.turn, position, eye, undefined, frame.season);
         const role = p.role;

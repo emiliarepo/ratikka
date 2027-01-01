@@ -1,5 +1,6 @@
 import {footprint} from '../parts/access/footprint.js'
 import type {LinePose,Point} from '../../render/mesh.js'
+import type {Cut} from './ground-cuts.js'
 
 /** The ways beneath the tracks of Helsinki Central, in the metres of the yard: u runs east and v south.
  * Drawing, walking, the light and the tests all read this plan. What is measured and what is estimated stands in docs/commuter-rail.md. */
@@ -145,6 +146,16 @@ export const ramps:readonly (Room&{coping:(u:number)=>number})[]=[
     outline:[[EAST,-257],[18.1,-257],[21.8,-257.4],[30.9,-255.6],[49,-254.2,'way'],[49,-243.7],[21.8,-243.4],[17.6,-244.9],[EAST,mouthSouth,'mouth']]},
   {id:'eliel',finish:'stone',floor:kaisaFloor,ceiling:()=>99,coping:u=>along([[-177,3.75],[-160,3.85],[WEST,4.2]],u),
     outline:[[WEST,-248.3],[-149.19,-248.05],[-149.19,-247.74,'lift'],[-151.31,-247.74],[-152.7,-247.3],[-162.1,-245.3],[-163.8,-245.14,'stairs'],[-165.8,-244.95],[-177,-243.9,'way'],[-177,-252.8],[-164.6,-253.8],[-150.6,-256.2],[WEST,-256.8,'mouth']]}
+]
+
+/** The ground above both tunnels opens here, even before the station is built. */
+export const centralCuts:readonly Cut[]=[
+  ...wells.map(({l,r,n,b}):Cut=>({p:yardPose,s:[-b,-n],r:[l,r]})),
+  ...ramps.map(({outline}):Cut=>{
+    const u=outline.map(p=>p[0]),v=outline.map(p=>p[1])
+    return {p:yardPose,s:[-Math.max(...v)-.35,-Math.min(...v)+.35],r:[Math.min(...u),Math.max(...u)]}
+  }),
+  {p:yardPose,s:[-rampSteps.head,-rampSteps.foot],r:[rampSteps.u-rampSteps.width/2-.1,rampSteps.u+rampSteps.width/2+.1]}
 ]
 
 /** The walls of a room: where each runs, which way it faces, and how far along the room it starts. */
