@@ -5,6 +5,8 @@ import {linePicture,packLines} from '../web/town/ground/edges/lines.js'
 import {dot,float,fract,sin,vec2} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {begins,createOnset,damped,filled,firstDrops,shines} from '../web/render/water/onset.js'
+import {Vector4} from 'three'
+import {createSeats} from '../web/render/water/field.js'
 import {valueOf} from './tsl-value.mjs'
 import type {Tile} from '../web/town/ground/spatial.js'
 
@@ -155,4 +157,25 @@ test('the stone gets dark before it mirrors, and is at no step of the way bright
       }}
     }
   }finally{begins.value=before}
+})
+
+test('a wheel that takes the seat of another starts anew, until a step has run',()=>{
+  const places=[new Vector4(),new Vector4()],shapes=[new Vector4(),new Vector4()],{seat,ran}=createSeats(places,shapes)
+  const wheel=(id:string,x:number)=>({id,x,z:0,tx:1,tz:0,half:.1,speed:10,out:1}),fresh=()=>shapes.map(s=>s.w)
+  seat([wheel('a',0)])
+  seat([wheel('a',.2)])
+  assert.deepEqual(fresh(),[1,0],'no step has run yet')
+  ran()
+  seat([wheel('a',.4)])
+  assert.deepEqual(fresh(),[0,0])
+  seat([wheel('b',40),wheel('a',.6)])
+  assert.deepEqual(fresh(),[0,1])
+  ran()
+  seat([wheel('b',40.2)])
+  ran()
+  seat([wheel('b',40.4),wheel('c',80)])
+  assert.deepEqual([places[0].x,...fresh()],[80,1,0],'the seat of a wheel that left')
+  ran()
+  seat([wheel('b',90),wheel('c',80.2)])
+  assert.deepEqual(fresh(),[0,1],'one that jumped')
 })

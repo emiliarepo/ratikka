@@ -298,14 +298,14 @@ fn lit(p:vec3f,n:vec3f)->vec3f{
   return e/PI;
 }
 /** All the light that comes to a place against the way of a ray. */
-fn follow(start:vec3f,first:vec3f,mirrored:bool)->vec3f{
+fn follow(start:vec3f,first:vec3f,mirrored:bool,pane:f32)->vec3f{
   var p=start;var way=first;var left=vec3f(1);var sum=vec3f(0);
   for(var i=0;i<i32(now.bounces);i++){
     let hit=strike(p,way,1500.,false);
     if(hit.at<0){sum+=left*skyAt(way)*select(1.,lidAt(way),mirrored&&i==0);break;}
     let there=placeAt(hit.at,way,p+way*hit.far);p+=way*hit.far+there.n*.004;
     // Scattered light has already asked the windows themselves.
-    if(mirrored&&i==0){sum+=paneAt(p);}
+    if(mirrored&&i==0){sum+=held(paneAt(p),pane);}
     left*=there.albedo;
     sum+=left*lit(p,there.n);
     let q=clamp(max(left.r,max(left.g,left.b))*1.6,.02,1.);
@@ -341,8 +341,9 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
   let q=p+v*far*.0004+n*(.004+far*.0006);
   let front=select(q,now.eye.xyz-v*min(ahead,far)+n*.05,sheet);
   let glass=rough<.0205;
-  // The curved windscreen of a tram is no sheet, and burnt as brightly as the wet road.
-  let upright=glass||(rough<.3&&n.y<.5);
+  // Lamps in paint and glass are held as in lamplight.ts, and a shop window in them is no brighter than the window itself. On the front and the
+  // doors of a tram they burnt as brightly as on the wet road.
+  let upright=glass||n.y<.5;
   let base=albedo*(1.-metal);let f0=mix(vec3f(select(.04,.1,glass)),albedo,metal);let alpha=max(rough*rough,.0009);
   paint[i]+=vec4f(base,far);faces[i]+=vec4f(n,rough);
   // Sun and lamps straight from here.
@@ -356,7 +357,7 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
     if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){
       e+=lamp.light*c/PI;
       // The mirrored ray below meets the windows by itself. Asked here as well, they turned wet stone white.
-      if(lamp.size<SHEET){s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),select(12.,1.2,upright));}
+      if(lamp.size<SHEET){let shine=lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0);s+=select(held(shine,12.),shine/(1.+3.*max(shine.r,max(shine.g,shine.b))),upright);}
     }
   }
   // Then one ray for all that comes from around, either scattered or mirrored.
@@ -368,17 +369,19 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
     let m=sides(n);let face=m*facet(normalize(transpose(m)*v),alpha);let r=reflect(-v,face);let c=dot(n,r);
     if(c>0.){
       let a=alpha*alpha;let g=2.*c/(c+sqrt(a+(1.-a)*c*c));
-      s+=held(follow(front,r,true),select(16.,4.,upright))*fresnel(f0,max(dot(v,face),0.))*g/share;
+      s+=held(follow(front,r,true,select(16.,1.,upright)),select(16.,4.,upright))*fresnel(f0,max(dot(v,face),0.))*g/share;
     }
   }
   if(!mirrors||glossy){
     var side=n;
     if(leaf&&chance()<.4){side=-n;}
-    e+=held(follow(select(q,p-n*(.004+far*.0006),dot(side,n)<0.),around(side),false),24.)/rest;
+    e+=held(follow(select(q,p-n*(.004+far*.0006),dot(side,n)<0.),around(side),false,0.),24.)/rest;
   }
   // The air between lies over all of it.
   let air=exp(-far*far*now.haze.w*now.haze.w);glow[i]=vec4f(glow[i].rgb-min(own,vec3f(64))*(1.-air)+now.haze.rgb*(1.-air),glow[i].w);
-  e=clean(e*(1.-lum(f)*(1.-metal)))*air;s=clean(s)*air;
+  // Only what is smooth turns into a mirror at a flat angle. Taken from rough plaster too, a long ceiling lost half of its light.
+  let lost=f0+(max(vec3f(1.-rough),f0)-f0)*pow(1.-clamp(dot(n,v),0.,1.),5.);
+  e=clean(e*(1.-lum(lost)*(1.-metal)))*air;s=clean(s)*air;
   dull[i]+=vec4f(e*base,lum(e)*lum(e));shiny[i]+=vec4f(s,0);glow[i].w+=lum(s)*lum(s);
 }
 `

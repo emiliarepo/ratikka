@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
+import {buildFigure,FORE,handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -66,6 +66,19 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   // An outfit for which the new surface has no geometry keeps the ordinary shape.
   assert.equal(sculpt(model,lookOf(124,'winter',{wears:'hardhat'})),undefined)
   assert.throws(()=>unpack(new ArrayBuffer(4)))
+})
+
+test('dry jacket sleeves stay matte across the stop, while a raincoat keeps its sheen',()=>{
+  const base=lookOf(184,'summer',{proportions:true})
+  for(const top of ['jacket','puffer','parka','raincoat'] as const){
+    const look={...base,top}
+    for(const {color,skin} of [sculpt(model,look)!,buildFigure(look,1,{},false,'portrait')]){
+      const sleeve=new Set<number>()
+      for(let i=0;i<skin.length;i+=4)if(skin[i]===limb(1,'upper'))sleeve.add(color[i+3])
+      assert.ok(sleeve.has(top==='raincoat'?stuffs.shell:stuffs.cloth),top)
+      assert.equal(sleeve.has(stuffs.shell),top==='raincoat',top)
+    }
+  }
 })
 
 test('a raised collar turns back inside the jacket and the zip stays together below the chest',()=>{
@@ -194,6 +207,36 @@ test('the headscarf clears a dress neckline and a broad shirt collar at the nape
     const blue=firstSurface(form,'blue')
     const ray=new Ray(new Vector3(0,headPivot[1]-.024*look.head,.4),new Vector3(0,0,-1))
     assert.ok((blue(ray,true)??0)>100)
+  }
+})
+
+test('children have a longer forehead, larger eyes and a shorter nose than the same face grown up',()=>{
+  for(const id of [67,5,17]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const heights=(age:number)=>{
+      const {position,skin}=sculpt(model,{...look,age})!
+      const y=(i:number)=>(position[i+1]/UNIT-headPivot[1])/look.head
+      let low=Infinity,high=-Infinity
+      for(let i=0;i<skin.length;i+=4)if(skin[i]===gazing.eyes){
+        low=Math.min(low,y(i));high=Math.max(high,y(i))
+      }
+      const eye=(low+high)*.5
+      return {eye,iris:high-low,nose:eye-y(landmark(0,81))}
+    }
+    const young=heights(look.age),adult=heights(32)
+    assert.ok(young.eye<adult.eye-.009)
+    assert.ok(young.iris>adult.iris*1.14)
+    assert.ok(young.nose<adult.nose*.8)
+  }
+})
+
+test('relaxed lips turn slightly upwards even on a short jaw and a lined face',()=>{
+  for(const id of [5,17,67,144,184,96,105,128,390]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const {position}=sculpt(model,look)!
+    const lip=(x:number)=>position[landmark(x,48)+1]/UNIT/look.head
+    const lift=(lip(-22)+lip(22))*.5-lip(0)
+    assert.ok(lift>.0007&&lift<.004,`resting lip of ${id} rises ${lift} m`)
   }
 })
 
@@ -393,6 +436,58 @@ test('a fringe and the parting of loose hair follow the forehead in profile',()=
     }
     const depth=(hair-skin)/look.head
     assert.ok(skin>0&&depth>.0005&&depth<.011,`${id} hair stands ${depth} m off the brow`)
+  }
+})
+
+test('winter hats leave a band of short hair over the nape and earflaps cover both ears',()=>{
+  for(const id of [17,56,67]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const first=firstMaterial(sculpt(model,look)!)
+    for(const x of [-.055,-.044,.044,.055])for(const y of [.099,.113,.138]){
+      const ray=new Ray(new Vector3(x*look.head,headPivot[1]+y*look.head,.4),new Vector3(0,0,-1))
+      assert.equal(first(ray,true),y<.12?stuffs.hair:stuffs.knit,`nape of ${id} at ${x},${y}`)
+    }
+  }
+  const look=lookOf(47,'winter',{proportions:true})
+  const first=firstMaterial(sculpt(model,look)!)
+  for(const side of [-1,1])for(const h of [.07,.1,.132]){
+    const at=new Vector3(side*.3,headPivot[1]+h*look.head,headPivot[2])
+    assert.equal(first(new Ray(at,new Vector3(-side,0,0)),true),stuffs.knit)
+  }
+})
+
+test('winter boots cover both trouser cuffs when the detail changes',()=>{
+  for(const id of [5,17,47,105]){
+    const look=lookOf(id,'winter',{proportions:true})
+    for(const [form,material] of [[sculpt(model,look)!,stuffs.hard],[buildFigure(look,1,{},false,'portrait'),stuffs.shell]] as const){
+      const first=firstMaterial(form)
+      for(const side of [-1,1]){
+        const ray=new Ray(new Vector3(side*.092,.207,-.4),new Vector3(0,0,1))
+        assert.equal(first(ray,true),material,`boot of ${id}`)
+        ray.origin.y=.27
+        assert.equal(first(ray,true),look.bottom==='jeans'?stuffs.denim:stuffs.cloth)
+      }
+    }
+  }
+})
+
+test('winter layers keep the loose end of a scarf just above each coat front',()=>{
+  for(const id of [5,17,105,110]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const {index,position,skin,color,vertices}=sculpt(model,{...look,bag:'none'})!
+    const points=Array.from({length:vertices},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    for(const y of [1.115,1.17,1.206,1.248,1.285]){
+      const ray=new Ray(new Vector3(.052,y,-.4),new Vector3(0,0,1))
+      let scarf=Infinity,coat=Infinity
+      for(let j=0;j<index.length;j+=3){
+        const a=index[j],b=index[j+1],c=index[j+2]
+        if(!ray.intersectTriangle(points[a],points[b],points[c],false,hit))continue
+        if(color[4*a+3]===stuffs.knit&&skin[4*a]===bones.torso&&skin[4*a+1]===bones.neck)scarf=Math.min(scarf,hit.z)
+        else coat=Math.min(coat,hit.z)
+      }
+      assert.ok(coat-scarf>.005&&coat-scarf<.032,`${look.top} at ${y} has ${Math.round((coat-scarf)*1000)} mm to scarf front`)
+    }
   }
 })
 
@@ -1385,6 +1480,51 @@ test('a long lock follows the chest below the collar',()=>{
   assert.ok(front>-.16&&front<-.09)
 })
 
+test('age and stature agree at the crown after shortening the legs',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [67,106,30,5,78,17,63,7,9,83]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const body=sculpt(model,{...look,hat:'none',hair:'bald',bag:'none'})!
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[0,0]},look,18.16,0,b,0,undefined,undefined,body.fit)
+    let top=-Infinity,chin=Infinity
+    for(let i=0;i<body.vertices;i++)if(body.skin[4*i]===bones.head&&body.color[4*i+3]===stuffs.skin){
+      const y=posedPoint(body,b,i).y
+      top=Math.max(top,y);chin=Math.min(chin,y)
+    }
+    const nominal=lookOf(id,'winter').height*1.76
+    assert.ok(Math.abs(top-nominal)<.05,`${id} measured ${top} m, expected ${nominal} m`)
+    assert.ok(top/(top-chin)>5.65&&top/(top-chin)<7.3)
+  }
+})
+
+for(const hz of [15,60])test(`schoolchildren and older walkers take shorter steps without racing at ${hz} Hz`,()=>{
+  const cadence=(id:number)=>{
+    const look=lookOf(id,'winter',{proportions:true}),speed=1.35
+    const actor={id,x:0,y:0,z:0,yaw:0,speed,pose:'walk' as const},gait=gaitOf(id,look,actor)
+    const b=new Float32Array(poseSize)
+    let start=0,flat=0
+    for(let i=0;i<=hz*4;i++){
+      const time=i/hz,walked=time*speed
+      actor.z=-walked
+      gait.follow(actor,{walked,time,speed,run:0,chance:.6})
+      if(!i)start=gait.cycle
+      const {foot}=strike(actor,look,time,walked,b,0,stepping(gait,0))
+      for(const [j,shoe] of gait.feet.entries())if(!shoe.swinging&&Math.abs(shoe.pitch)<.01){
+        const sole=new Vector3(0,-.09,0).applyMatrix4(foot[j])
+        assert.ok(Math.abs(sole.y)<.005&&Math.abs(sole.z-shoe.z)<.005,`${id} sole at ${sole.y} m`)
+        flat++
+      }
+    }
+    assert.ok(flat>hz)
+    return (gait.cycle-start)*30
+  }
+  const adult=cadence(144)
+  for(const id of [67,106,5,47,105,390]){
+    const steps=cadence(id)
+    assert.ok(steps>adult+10&&steps<180,`${id} took ${steps} steps per minute`)
+  }
+})
+
 test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{
   const winter=(id:number)=>lookOf(id,'winter',{proportions:true})
   const broad=winter(189),short=winter(356),adult=winter(8449)
@@ -1776,6 +1916,69 @@ test('a phone call keeps the handset by the ear as another tram passes the stop'
   }
 })
 
+test('a caller keeps the screen against the ear and the elbow in front of the chest',()=>{
+  const out=new Float32Array(poseSize)
+  for(const [id,side] of [[96,-1],[510101,-1],[60,1]]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0}}
+    for(const fit of [form.fit,undefined])for(const time of [0,4,8,13,18.16,22,25,30,37,48,60]){
+      const {head,phone,fore}=strike(actor,look,time,0,out,0,undefined,undefined,fit)
+      assert.ok(phone)
+      const elbow=new Vector3().setFromMatrixPosition(fore[side<0?0:1])
+      assert.ok(side*elbow.x<.32&&elbow.z<head.elements[14]-.10&&elbow.y<head.elements[13]-.12)
+      const local=phone.clone().premultiply(head.clone().invert())
+      const screen=new Vector3(0,.033,.005).applyMatrix4(local)
+      assert.ok(-side*new Vector3(0,0,1).transformDirection(local).x>.95)
+      assert.ok(side*screen.x>.075&&side*screen.x<.105&&Math.abs(screen.z)<.04&&Math.abs(screen.y-.10)<.035)
+    }
+  }
+})
+
+test('waiting neighbours share a conversation only within earshot at the same stop',()=>{
+  const level=levels.indexOf(initialLevel),compact=smallCrowd()
+  startGraphics(5)
+  setSmallCrowd(false)
+  const life=createLife()
+  try{
+    const watch={x:-25,y:2,z:0},eye={x:0,y:1.55,z:-7}
+    const turns=(distance:number,same:boolean,reverse=false)=>{
+      const face=[0,0]
+      const people:StreetPerson[]=[390,164].map((id,i)=>({
+        id,x:i*distance,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:same||!i?watch:{x:25,y:2,z:0},
+        worn:head=>{face[i]=new Vector3(0,0,-1).transformDirection(head).x}
+      }))
+      life.update({time:18.16,people:reverse?people.reverse():people,eye})
+      return face[0]-face[1]
+    }
+    assert.ok(turns(1.2,true)>1.5)
+    assert.ok(turns(1.2,true,true)>1.5)
+    assert.ok(turns(1.2,false)<1)
+    assert.ok(turns(3,true)<1)
+  }finally{
+    life.dispose()
+    startGraphics(level)
+    setSmallCrowd(compact)
+  }
+})
+
+test('waiting neighbours turn towards one another without shuffling their feet',()=>{
+  const b=new Float32Array(poseSize)
+  for(const [id,side] of [[390,1],[164,-1]]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    for(const fit of [form.fit,undefined]){
+      const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:-25,y:2,z:0},mate:{x:side*1.1,y:0,z:0}}
+      const facing=(time:number)=>{
+        const {head,torso,pelvis,foot}=strike(actor,look,time,0,b,0,undefined,undefined,fit)
+        const [face,chest,hips]=[head,torso,pelvis].map(m=>side*new Vector3(0,0,-1).transformDirection(m).x)
+        return {face,chest,hips,feet:foot.map(m=>m.elements.slice())}
+      }
+      const a=facing(18.16)
+      assert.ok(a.face>.75&&a.chest>.3&&a.hips>.08)
+      assert.deepEqual(facing(26).feet,a.feet)
+    }
+  }
+})
+
 test('a waiting passenger turns only the lifted shoe towards the tram, unless busy talking',()=>{
   const id=144,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
   const out=new Float32Array(poseSize)
@@ -1926,6 +2129,30 @@ test('the fingers support the case and only the thumb reaches the display throug
       assert.ok(high-low>.004)
     }
   }
+})
+
+test('waiting readers use either hand and keep it across the close-up boundary',()=>{
+  const b=new Float32Array(poseSize),sides=new Set<number>(),drops:number[]=[]
+  for(const id of [108,308,291,184,144,4801,390,164,43,33,96,113]){
+    const look=lookOf(id,'summer',{proportions:true}),body=sculpt(model,look)!
+    const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand' as const,watch:{x:-25,y:2,z:0},reads:true}
+    const hands=[body.fit,undefined].map(fit=>{
+      const {phone,head,fore}=strike(actor,look,18.16,0,b,0,undefined,undefined,fit)
+      assert.ok(phone)
+      const screen=new Vector3(0,.033,.005).applyMatrix4(phone)
+      const eye=new Vector3(0,.1,-.076).applyMatrix4(head)
+      const [left,right]=fore.map(m=>new Vector3(0,-FORE,0).applyMatrix4(m).distanceTo(screen))
+      assert.ok(Math.min(left,right)<.16&&Math.max(left,right)>.25)
+      assert.ok(screen.distanceTo(eye)>.27&&screen.distanceTo(eye)<.43)
+      assert.ok(new Vector3(0,0,1).transformDirection(phone).dot(eye.clone().sub(screen).normalize())>.88)
+      if(fit)drops.push(eye.y-screen.y)
+      return Math.sign(left-right)
+    })
+    assert.equal(hands[0],hands[1])
+    sides.add(hands[0])
+  }
+  assert.equal(sides.size,2)
+  assert.ok(Math.max(...drops)-Math.min(...drops)>.10)
 })
 
 test('an approaching tram draws the gaze and the reader lowers the phone without dropping it',()=>{

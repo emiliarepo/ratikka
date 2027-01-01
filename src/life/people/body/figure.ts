@@ -127,6 +127,14 @@ export function gathers(look:Look,seated:boolean){
 }
 const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',robe:'knit',towel:'knit',jacket:'shell',puffer:'shell',parka:'shell',raincoat:'shell',uniform:'shell',coat:'wool',blazer:'wool'}
 
+// Keep the same weave when a passenger crosses the five metre boundary.
+// Coated rainwear still catches the sky along its folds.
+export function topFabric(look:Look):Stuff{
+  const {top}=look
+  if(look.legs&&(top==='jacket'||top==='parka'||top==='puffer'))return 'cloth'
+  return stuffOf[top]??'cloth'
+}
+
 /** The whole person as one mesh, standing straight with the arms a little out. A `spare` one leaves out what nobody sees on the screen of a phone. */
 export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,quality:'spare'|'normal'|'portrait'='normal'):Form{
   const clay=new Clay()
@@ -151,8 +159,10 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'&&look.top!=='towel'
   // A long coat opens over the thighs of somebody who sits, so its front ends at the hips.
   const cut=seated&&!skirt&&look.top==='tee'?{...plain,ease:.016}:tucked?{...plain,hem:.03}:seated&&plain.hem<-.12&&open?{...plain,hem:-.1}:plain
-  // Boots go over tights and slim trousers, and under wide ones.
-  const tall=!furry&&look.shoes==='boots'&&look.bottom!=='jeans'&&look.bottom!=='wide'&&look.bottom!=='work'
+  // Match the tucked trousers of the close winter mesh. Other figures
+  // wear boots over tights and slim trousers, and under wide ones.
+  const winterBoots=look.legs!==undefined&&look.shoes==='boots'&&!furry&&!skirt
+  const tall=winterBoots||!furry&&look.shoes==='boots'&&look.bottom!=='jeans'&&look.bottom!=='wide'&&look.bottom!=='work'
   const cols=full(angles[detail]),n=cols.length
   // Down stands off the body, and what is tight has nothing to fold.
   const limp=furry||look.top==='towel'?0:look.top==='puffer'?.035:look.top==='shirt'||look.top==='raincoat'?.12:look.top==='blazer'?.06:look.top==='sweater'?.08:.1
@@ -732,6 +742,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const wide=(t:number)=>(under||t<.1-cut.hem?loose*(.3+.7*clear(t))-under*(1-clear(t)):furry?loose*(1-ease((t-.8)/.07)):loose*(.2+.8*ease((t-.1)/.22)))+(bottom==='wide'?.022*ease((t-.35)/.4):bottom==='jeans'||bottom==='work'?.012*ease((t-.5)/.3):bottom==='slim'?.004*ease((t-.7)/.1):0)
     const at=(side:number,a:number,t:number,extra:number):XYZ=>{
       const s=legWidth(-t)
+      if(winterBoots)extra=lerp(extra,-.012,ease((t-.69)/.06))
       const g=lerp(1,girth,.75)*lean,c=Math.cos(a)
       return [side*hip[0]*lerp(1,.94,t)+Math.sin(a)*(s[0]*g+extra),hip[1]-t,-c*((c>0?s[1]:s[2])*g+extra)]
     }
@@ -991,7 +1002,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   }
   // Cotton twill that was dyed blue is denim, also when it is black by now.
   clay.of(furry?'cloth':look.bottom==='jeans'||look.bottom==='shorts'&&look.bottomInk%2?'denim':skirt&&look.scarf!==undefined?'wool':'cloth',legs)
-  clay.of(!furry&&stuffOf[look.top]||'cloth',top)
+  clay.of(furry?'cloth':topFabric(look),top)
   if(suit)buildRuff(clay,suit,detail,surface,TORSO,!furry)
   else if(!adultTee)clay.of('skin',neck)
   if(look.scarf!==undefined&&!suit)clay.of('knit',()=>scarf(ink(look.scarf??0)))

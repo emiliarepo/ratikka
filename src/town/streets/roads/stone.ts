@@ -62,15 +62,17 @@ function granite(){
   const ahead=dFdx(at.x).abs().add(dFdy(at.x).abs()),speck=grain(p.mul(6.2)),patina=grain(place.xz.mul(.9))
   const crystals=texture(grit,p.mul(340/256)).rgb,clouds=texture(grit,p.mul(97/256)).rgb
   const {paint}=stoneOf({along:at.x,row:floor(place.x.add(place.z).div(256)),chance,ahead,behind:across.sub(STONE),pixel,end:at.w})
-  const dry=paint({up,face,edge:across,speck,patina,crystals,clouds}).mul(surfaceWater.mul(-.28).add(1))
+  const dry=paint({up,face,edge:across,speck,patina,crystals,clouds}).mul(surfaceWater.mul(-.42).add(1))
   const n=normalWorldGeometry,front=smoothstep(.3,.7,n.y).oneMinus(),reached=property('float','kerbstoneReached')
   // The upright side has the same light as that of the painted stones.
-  material=lampLit({vertexColors:false},({indirectDiffuse:sky})=>{
+  material=lampLit({vertexColors:false},({indirectDiffuse:sky,indirectSpecular})=>{
     const above=lightFrom(place,vec3(0,1,0)).toVar()
     sky.assign(mix(sky,frontSky(sky,{albedo:diffuseColor.rgb,above,sun:sunOnGround()??vec3(0),reached}),front))
+    // The whole open sky lay on a wet top as a white line along the street. Most of what it mirrors there are houses and trees.
+    indirectSpecular.mulAssign(surfaceWater.mul(-.68).add(1))
   })
   material.colorNode=mix(dry,vec3(...SNOW),lying.mul(smoothstep(.3,.8,normalWorldGeometry.y)).mul(min(1,speck.mul(.6).add(.6))))
-  material.roughnessNode=mix(.74,.3,surfaceWater)
+  material.roughnessNode=mix(.74,.42,surfaceWater)
   const night=nightLight()??float(0),sun=sunWay()
   material.normalNode=cameraViewMatrix.transformDirection(normalize(n.add(vec3(0,float(1).div(frontLean(night)),0).mul(n.y.clamp(0,1).oneMinus()))))
   if(sun)Object.assign(material,{receivedShadowNode:(shadow:Node<'vec3'>)=>Fn(()=>{

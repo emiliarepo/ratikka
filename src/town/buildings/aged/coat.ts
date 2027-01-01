@@ -51,7 +51,7 @@ export function livelyPlaster(grains:Grains,hash:(p:V2)=>F,p:V2,{head,n,seed,pix
   // One lift is as high as a man reaches, and one day's work seven metres long. The edge is where two coats overlap.
   const y=p.y.div(2.05).add(near.x.mul(.09)).add(small.y.mul(.03)).toVar(),row=floor(y).toVar(),x=p.x.div(7.3).add(hash(vec2(row,seed))).add(near.y.mul(.05)).toVar()
   const day=hash(vec2(floor(x).add(row.mul(7)),seed.add(5))).sub(.5),lap=pixel.mul(.7).add(.03),seam=one.sub(smoothstep(0,lap,abs(fract(y).sub(.5)).sub(.5).negate().mul(2.05))).mul(float(.03).div(lap))
-  const tone=wide.x.mul(.24).add(near.z.mul(.22)).add(small.x.mul(.14)).add(dragged.x.mul(.18)).add(day.mul(.14)).sub(seam.mul(.05))
+  const tone=wide.x.mul(.28).add(near.z.mul(.22)).add(small.x.mul(.14)).add(dragged.x.mul(.09)).add(day.mul(.14)).sub(seam.mul(.05))
   const sun=smoothstep(-.2,.9,n.z).mul(wide.y.add(.5)).mul(.07),dust=exp(head.max(0).mul(-.6)).mul(near.w.add(.8)).mul(.24)
   return {paint:mix(vec3(1),vec3(1).add(tone.add(sun).sub(dust)).mul(vec3(1).add(vec3(.05,.004,-.07).mul(wide.z.add(small.z.mul(.6)).add(dust)))),much),lean:near.xy.mul(.07).add(small.zw.mul(.06)).mul(much)}
 }
