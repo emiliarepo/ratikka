@@ -325,6 +325,8 @@ export class CityView {
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
   blades:ReturnType<typeof createBlades>
+  /** The loading cover is up, so what would take too long for one picture may come now. */
+  hurry=false
   /** Flower beds, plant by plant. A phone keeps their pictures. */
   beds:ReturnType<typeof createBeds>|undefined
   banks:ReturnType<typeof createBanks>
@@ -1197,7 +1199,7 @@ export class CityView {
     this.flora.detail(this.deep)
     this.terrain.shared.autumn.value=autumnIn(ctx)
     this.terrain.shared.late.value=ctx.year||ctx.season==='summer'?drought(ctx.date):0
-    this.blades.update(camera,this.active,this.level.grassReach,ctx.year?'summer':ctx.season)
+    this.blades.update(camera,this.active,this.level.grassReach,ctx.year?'summer':ctx.season,this.hurry||!!this.recording)
     this.beds?.update(camera,this.active,ctx.season)
     const snowy=!!ctx.year||ctx.season==='winter',simple=this.mobile
     this.banks.update(camera.position,this.active,snowy,simple,undefined,ctx.year?.banks)
