@@ -102,7 +102,11 @@ kbd{font:var(--strong) var(--text-2)/1.1 var(--title);text-align:center;display:
  #page{--pad:22px}
  #page footer{padding:var(--space-4) var(--pad) 0 var(--pad-l)}
  .mapped #page .scroll{border-bottom:1px solid var(--faint)}
- #screen:not(.mapped) #page{width:100%}
+ /* The page covers the whole screen. Safari keeps several pictures of every layer that has something drawn in it. So leave
+  the page a plain colour, which needs none, and give its parts layers of their own size. Nobody sees a blur or a shadow here. */
+ #screen:not(.mapped){backdrop-filter:none;-webkit-backdrop-filter:none}
+ #screen:not(.mapped) #page{width:100%;box-shadow:none;animation-fill-mode:backwards}
+ #screen:not(.mapped) #page>*{will-change:transform}
  #atlas>div{top:env(safe-area-inset-top)!important}
 }
 @media(max-height:530px) and (orientation:landscape){

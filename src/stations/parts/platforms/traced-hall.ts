@@ -1,6 +1,7 @@
 import {Mesh,MeshLambertMaterial,Vector3,type Group} from 'three'
 import {Fn,diffuseColor,float,max,mix,normalWorld,output,positionWorld,smoothstep,vec3} from 'three/tsl'
 import {dress,ink,painted} from '../../../render/dress.js'
+import {stationPower} from '../../../render/current.js'
 import type {Shape} from '../../../render/gpu/lit.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {PLAIN,lampsOnFloor,lightRooms,roomLights,tracedRooms,withRoom,type LitRoom,type RoomSource,type Triple} from '../../../render/optics/rooms.js'
@@ -68,8 +69,8 @@ const waiting=Fn(()=>{
 })
 const shapeOf=(floor:boolean):Shape=>({directDiffuse,directSpecular,indirectDiffuse,indirectSpecular})=>{
   for(const part of [directDiffuse,directSpecular,indirectSpecular])part.assign(vec3(0))
-  indirectDiffuse.assign(diffuseColor.rgb.mul(mix(waiting(),vec3(PLAIN),tracedRooms)).mul(glows.oneMinus()))
-  if(floor)directSpecular.assign(lampsOnFloor(float(FLOOR),.25))
+  indirectDiffuse.assign(diffuseColor.rgb.mul(mix(waiting(),vec3(PLAIN),tracedRooms)).mul(glows.oneMinus()).mul(stationPower()))
+  if(floor)directSpecular.assign(lampsOnFloor(float(FLOOR),.25).mul(stationPower()))
 }
 /** Has the light of a station traced. Its batches hold their plain paint, see `followLight`. */
 export function followHall(group:Group,frame:Frame,start=0){

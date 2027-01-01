@@ -226,11 +226,11 @@ export const lampShine=(stone:Texture,share=1,smooth=STONE,pale?:number)=>initia
 /** The picture that polished stone has of its hall holds the lamps and pale walls as well. Both together turned a dark floor white, so where the light is traced only this much of it is left. */
 export const imageShare=initialLevel.passes===3?mix(1,.25,tracedRooms):float(1)
 /** Roughness spreads distant images. Individual slabs differ in polish,
- * while the dull joints lose nearly all the reflected light. */
-export function polishedStone(stone:Texture,level:number){
+ * while the dull joints lose nearly all the reflected light. Water lies `smooth` whatever its picture shows. */
+export function polishedStone(stone:Texture,level:number,smooth=false){
   const down=normalize(varying(fromEye())).y.negate().saturate()
   const tone=texture(stone,uv()).g.toVar()
-  const polish=smoothstep(.07,.31,tone).mul(.76).add(.24)
+  const polish=smooth?float(1):smoothstep(.07,.31,tone).mul(.76).add(.24)
   const blur=down.oneMinus().mul(1.7).add(1.85).sub(polish)
   const reflected=seenIn(hall,vec3(0),positionWorld,undefined,blur)
   const fresnel=down.oneMinus().pow(3).mul(.32).add(.13)

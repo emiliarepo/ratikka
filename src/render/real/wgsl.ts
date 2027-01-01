@@ -21,6 +21,7 @@ struct Now {
   gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it, w: how far the game opens it
   ground:vec4f,      // where the picture of the ground begins, metres of one of its squares, w: 1 if there is one
   rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are, z: how far a closed sky covers the blue, w: how pale it is around the sun
+  deep:vec4f,        // x: 1 for an eye so far below the street that no sky shows there
 }
 @group(0) @binding(0) var<uniform> now:Now;
 const PI=3.14159265;
@@ -297,12 +298,22 @@ fn lit(p:vec3f,n:vec3f)->vec3f{
   }
   return e/PI;
 }
+/** The light for a ray from p that meets nothing. Far below the street that is a hole among the triangles, as the bed of a track, and no sky: a floor of stone
+ * mirrored a blue one there. It gets the mean of its hall. */
+fn beyond(p:vec3f,way:vec3f,mirrored:bool)->vec3f{
+  if(now.deep.x>.5){
+    let room=roomOf(p);
+    if(room<0){return vec3f(0);}
+    return lamps[i32(now.rooms.x)+room*${ROOM}+3].rgb/PI;
+  }
+  return skyAt(way)*select(1.,lidAt(way),mirrored);
+}
 /** All the light that comes to a place against the way of a ray. */
 fn follow(start:vec3f,first:vec3f,mirrored:bool,pane:f32)->vec3f{
   var p=start;var way=first;var left=vec3f(1);var sum=vec3f(0);
   for(var i=0;i<i32(now.bounces);i++){
     let hit=strike(p,way,1500.,false);
-    if(hit.at<0){sum+=left*skyAt(way)*select(1.,lidAt(way),mirrored&&i==0);break;}
+    if(hit.at<0){sum+=left*beyond(p,way,mirrored&&i==0);break;}
     let there=placeAt(hit.at,way,p+way*hit.far);p+=way*hit.far+there.n*.004;
     // Scattered light has already asked the windows themselves.
     if(mirrored&&i==0){sum+=held(paneAt(p),pane);}
