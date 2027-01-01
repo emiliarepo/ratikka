@@ -55,7 +55,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
   const buzz=hair==='buzz',fade=buzz||hair==='undercut'
   const part=hair==='side',dir=face.bridge>.5?1:-1
   const width=36*(face.width-1)-1.2,salt=face.cheek*8,skin=ink(look.skin)
-  const capped=look.hat==='cap'||look.hat==='sunhat'
+  const capped=look.hat!=='none'
   const taper=!curly&&!tied&&!bald,receding=thin||high
   const tie=tieRing(hair),offset=tieSide(hair)
   const radius=Math.hypot(offset,tie),direction=Math.atan2(offset,-tie)
