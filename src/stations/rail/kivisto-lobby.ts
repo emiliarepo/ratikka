@@ -7,6 +7,8 @@ import type {StationBatch} from './station-batch.js'
 
 /** Metres of low ceiling beyond the lifts. */
 export const PAST=3.6
+/** Distance from the stair axis to the upstand at either side of the low ceiling. */
+export const RIM=3.25
 /** The low ceiling around a way up. */
 const LOW=5.78,WALL=2.78,DOOR=1.5
 const steel=0xb4b8b8,granite=0x5f5a54
@@ -93,13 +95,13 @@ export function* kivistoLobby(m:StationBatch,panes:Batch,kit:RingKit<KivistoPrin
   const end=p.lift+PAST,start=-LOBBY-1.5,pale=toned(0xd5d2ca,1.7),edge=toned(0xd5d2ca,1.05)
   for(const side of [-1,1]){
     m.axis(p,side*2.96,LOW+.08,(start+end)/2,.62,.16,end-start,pale)
-    m.axis(p,side*3.25,LOW+.42,(start+end)/2,.06,.84,end-start,edge)
+    m.axis(p,side*RIM,LOW+.42,(start+end)/2,.06,.84,end-start,edge)
   }
   // Concrete fills the space beside the two lifts, up to the floor of the hall.
   for(const side of [-1,1])m.axis(p,side*2.85,(LOW+.17+rise)/2,p.lift,.7,rise-LOW-.17,2.62,0xa5a29b)
   m.axis(p,0,LOW+.08,(start-.1)/2,5.32,.16,-start-.1,pale)
   m.axis(p,0,LOW+.08,p.lift+(1.3+PAST)/2,5.32,.16,PAST-1.3,pale)
-  for(const s of [start,end])m.axis(p,0,LOW+.42,s,6.56,.84,.06,edge)
+  for(const s of [start,end])m.axis(p,0,LOW+.42,s,2*RIM+.06,.84,.06,edge)
   for(const s of [-LOBBY/2,p.lift+PAST-1])for(const r of [-1.2,1.2])m.glow.axis(p,r,LOW-.012,s,.34,.03,.34,0xfff6e4)
   m.lamp(at(0,-LOBBY/2,LOW-.3),9,45)
   m.lamp(at(0,p.lift+2.4,LOW-.3),9,45)

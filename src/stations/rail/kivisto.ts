@@ -1,11 +1,11 @@
-import {along} from './station-frame.js'
+import {across,along} from './station-frame.js'
 import {frames as vaultFrames} from './vault.js'
 import type {Group} from 'three'
 import type {Sky} from '../../render/weather.js'
 import {Batch,paint,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {cutAlong,type Cut} from './ground-cuts.js'
 import {kivistoHalls} from './kivisto-hall.js'
-import {PAST,kivistoLobby} from './kivisto-lobby.js'
+import {PAST,RIM,kivistoLobby} from './kivisto-lobby.js'
 import {LOBBY,kivistoEntries} from './kivisto-plan.js'
 import {kivistoPrints,type KivistoPrint} from './kivisto-print.js'
 import {toned} from './lentoasema-finish.js'
@@ -42,8 +42,8 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
   const stones=slabs('#9b9b98',(i,j)=>206+(i*7+j*3)%5*4,true),paving=polish(paint({map:stones,color:0xc3cde0}),.75),deck=floor.add(root,paving,'Laiturikiveys')
   // Small pale stones, laid along the platform.
   if(deck)layFloor(deck,kivistoEntries[1].tx,kivistoEntries[1].tz,3.6)
-  /** Whether a place is under the low ceiling of a way up, or this much beside its end. */
-  const under=([x,,z]:Point,more=0)=>kivistoEntries.some(p=>{
+  /** The lobby over this place, allowing this much beyond its ends. */
+  const under=([x,,z]:Point,more=0)=>kivistoEntries.find(p=>{
     const s=along(p,x,z)
     return s>-LOBBY-1.5-more&&s<p.lift+PAST+more
   })
@@ -69,6 +69,7 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
       const near=(k:number)=>.72+.45*Math.exp(-((far(k)/2.8)**2))
       for(let k=0;k<PARTS;k++){
         const p=between(a,b,k/PARTS),q=between(a,b,(k+1)/PARTS),n=i*PARTS+k
+        const lobby=under(xyz(p,0,0,L/PARTS/2),-1)
         for(const side of [-1,1]){
           // Cast panels, two metres wide, from the track to the ceiling.
           for(let j=0;j<ROWS;j++){
@@ -76,12 +77,18 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
             cast.sheet([xyz(p,side*width,h),xyz(q,side*width,h),xyz(q,side*width,t),xyz(p,side*width,t)],[[0,0],[2.4,0],[2.4,1.2],[0,1.2]],
               toned(colour,1.6),[spot(k,h),spot(k+1,h),spot(k+1,t),spot(k,t)])
           }
-          const part=(sheets:typeof cast,from:number,to:number,colour:number,light:number,edge=light)=>
-            sheets.sheet([xyz(p,side*from,slope(from)),xyz(q,side*from,slope(from)),xyz(q,side*to,slope(to)),xyz(p,side*to,slope(to))],
-              [[n*1.97,0],[n*1.97+1.97,0],[n*1.97+1.97,from-to],[n*1.97,from-to]],colour,[edge*near(k),edge*near(k+1),light*near(k+1),light*near(k)])
+          // The tracks curve past the straight lobbies. Meet the rim at both ends of each panel.
+          const inner=(f:LinePose)=>{
+            if(!lobby)return INNER
+            const dot=f.tx*lobby.tx+f.tz*lobby.tz
+            return (RIM-side*Math.sign(dot)*across(lobby,f.x,f.z))/Math.abs(dot)
+          }
+          const part=(sheets:typeof cast,from:number,to:number,colour:number,light:number,edge=light,last=to)=>
+            sheets.sheet([xyz(p,side*from,slope(from)),xyz(q,side*from,slope(from)),xyz(q,side*last,slope(last)),xyz(p,side*to,slope(to))],
+              [[n*1.97,0],[n*1.97+1.97,0],[n*1.97+1.97,from-last],[n*1.97,from-to]],colour,[edge*near(k),edge*near(k+1),light*near(k+1),light*near(k)])
           part(cast,width,WOOL,0xb0aca4,2.5,1.7)
           part(rough,WOOL,PALE,0x9c9080,5.2)
-          part(cast,PALE,INNER,0xe6e3db,2.7)
+          part(cast,PALE,inner(p),0xe6e3db,2.7,2.7,inner(q))
           // Dark joints between the panels of wood wool.
           for(const u of [k/PARTS,(k+.5)/PARTS]){
             const s=u*L
@@ -90,7 +97,7 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
           for(const r of [WOOL,PALE])m.quad(xyz(p,side*r,slope(r)-.02),xyz(q,side*r,slope(r)-.02),xyz(q,side*(r-.07),slope(r)-.02),xyz(p,side*(r-.07),slope(r)-.02),0x504e4a)
         }
         // Milky glass between the rows of columns, in a thin frame.
-        if(under(xyz(p,0,0,L/PARTS/2),-1))continue
+        if(lobby)continue
         for(let j=0;j<2;j++){
           const u=between(p,q,j/2),v=between(p,q,(j+1)/2),d=Math.abs(1-(i-1+(k+(j+.5)/2)/PARTS)%2)*L
           const light=.62+.34*Math.exp(-((d/2.6)**2))+.1*pick(n,j+20)

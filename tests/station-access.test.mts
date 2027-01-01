@@ -62,6 +62,21 @@ test('The three escalator lanes at Kivistö stay open between solid posts at bot
   }
 })
 
+test('The ceiling follows both sides of each Kivistö lobby and leaves the stairs open',{skip},()=>{
+  const {rata}=stations()
+  const missing:string[]=[]
+  for(const p of kivistoEntries)for(const side of [-1,1]){
+    const closed=(r:number,s:number)=>{
+      const eye=new Vector3(...xyz(p,side*r,5.4,s))
+      return new Raycaster(eye,new Vector3(0,1,0),0,1.3).intersectObject(rata.group).length>0
+    }
+    for(const s of [-2,p.run/2,p.run,p.lift+1.9])
+      if(!closed(3.35,s))missing.push(p.exit+' '+side+' at '+s)
+    if(closed(2.35,p.run-4))missing.push(p.exit+' '+side+' over the escalator')
+  }
+  assert.deepEqual(missing,[])
+})
+
 test('The closed bridge at Kannelmäki stops a walker at the orange bars but leaves space beside them',{skip},()=>{
   const p={x:-3800.71,z:-7764.3,y:24.56,tx:-.841,tz:-Math.sqrt(1-.841**2)}
   for(const [side,r,s] of [[-1,-7.2,20],[1,8.4,26]]){

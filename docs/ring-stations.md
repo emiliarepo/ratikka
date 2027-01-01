@@ -437,6 +437,8 @@ are 11 m long in OSM. They take 13 m here, so that the escalators are not
 steeper than 30 degrees.
 
 The retaining walls beside each entrance stop at the tunnel ceiling.
+The tracks curve past the straight lobbies. Fit each ceiling panel to
+the rim of the lobby at both ends or a strip of sky shows beside it.
 At platform level check both sides of each lift lobby. A walker could
 reach the train through a wall that showed only with the ground drawn.
 
