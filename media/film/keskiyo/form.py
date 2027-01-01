@@ -31,6 +31,14 @@ HITS = [(48, 1), (48, 3), (49, 1), (49, 3), (50, 1), (50, 3), (50, 4), (51, 1), 
 STOP = (33, 6), (33, 14)
 SILENCE = (51, 12), (52, 0)
 
+# The short form: whole bars of the finished render, first and last. It keeps every part, and 12.5 is the middle of bar 12.
+SHORT = [(1, 1), (4, 12), (21, 22), (24, 25), (30, 31), (33, 35), (38, 38), (40, 41), (45, 45), (47, 53), (57, 61.5)]
+
+
+def runs():
+    """The short form as places to join: from the start of one bar to the start of another."""
+    return [(first, last+1 if last == int(last) else last) for first, last in SHORT]
+
 
 def moment(bar, step=0):
     picture = ((bar-1)*16+step)*PICTURES//4
@@ -47,6 +55,36 @@ def cues(accents=()):
         hits=[dict(number=10-i, oompahs=2 if i < 5 else 1, **beat(*hit)) for i, hit in enumerate(HITS)],
         stops=[dict(what='dead stop, mid-step: hold one still picture, no cut', **span(*STOP)), dict(what='one silent beat before midnight', **span(*SILENCE))],
         accents=[dict(sound=sound, **moment(bar, step)) for sound, bar, step in accents])
+
+
+def shorter(whole):
+    """The cues of the short form from those of the whole piece."""
+    spans, here = [], 0
+    for first, last in runs():
+        low, high = (moment(1, (bar-1)*16)['picture'] for bar in (first, last))
+        spans.append((int(low), int(high), here))
+        here += int(high-low)
+
+    def moved(picture, end=False):
+        for low, high, start in spans:
+            if low < picture <= high if end else low <= picture < high:
+                return picture-low+start
+
+    def told(entry):
+        picture = moved(entry['picture'])
+        return None if picture is None else dict(entry, seconds=round(picture/60, 3), picture=picture)
+    when = lambda picture: dict(seconds=round(picture/60, 3), picture=picture)
+
+    def spanned(entry):
+        low, high = entry['from']['picture'], entry['to']['picture']
+        inside = [(max(a, low)-a+s, min(b, high)-a+s) for a, b, s in spans if min(b, high) > max(a, low)]
+        return dict(entry, **{'from': when(inside[0][0]), 'to': when(inside[-1][1])}) if inside else None
+    some = lambda entries, change: [new for entry in entries if (new := change(entry))]
+    parts = some(whole['parts'], spanned)
+    for part in parts:
+        part['oompahs'] = (part['to']['picture']-part['from']['picture'])/PICTURES
+    return dict(whole, title=whole['title']+', short', length=when(here), parts=parts, cuts=some(whole['cuts'], told), hits=some(whole['hits'], told),
+                stops=some(whole['stops'], spanned), accents=some(whole['accents'], told), seams=[when(start) for _, _, start in spans[1:]])
 
 
 def write(path, accents=()):
