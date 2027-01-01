@@ -436,6 +436,10 @@ benches, and which hall has which colour are estimates. The two eastern stairs
 are 11 m long in OSM. They take 13 m here, so that the escalators are not
 steeper than 30 degrees.
 
+The retaining walls beside each entrance stop at the tunnel ceiling.
+At platform level check both sides of each lift lobby. A walker could
+reach the train through a wall that showed only with the ground drawn.
+
 ### Northern station replay
 
 On 21 December 2026 the HSL directory returned a browser challenge.
@@ -718,6 +722,8 @@ The [exit check](#can-passengers-get-out) covers all four stations.
 - **Malminkartano** follows both sides beyond the two portals.
   Compare w248446667 and w190644723 at the south and w672842645
   and w672842641 at the north. The northern rock bank remains steep.
+  Its retaining sides follow the paving where the two paths bend away
+  from the tracks towards the underpass.
   Portal surrounds, retaining walls, seats and finishes are estimates.
 
 ## Ramps from the street

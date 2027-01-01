@@ -1,5 +1,5 @@
 import {tramStair} from './huopalahti-plan.js'
-import type {Cut} from './ground-cuts.js'
+import {cutAlong,type Cut} from './ground-cuts.js'
 import {directionBoard} from './platform-boards.js'
 import type {Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
@@ -27,7 +27,7 @@ export function haagaRoofs(ids:Set<string>){
 }
 
 export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,level:(x:number,z:number,y:number)=>number){
-  const lifts:StationLift[]=[],paths:Walk[]=[]
+  const lifts:StationLift[]=[],paths:Walk[]=[],cuts:Cut[]=[]
   function path(id:string,width:number,steps:number,...points:Point[]){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
   }
@@ -146,7 +146,11 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
     if(ids.has(west?'w30727334':'w30727336')){
       for(const s of [-72,-24,24,72])seat(rock,side*8.46,s,side)
       path(west?'w248446667':'w190644723',2.7,0,xyz(rock,side*7.4,0,-114),xyz(rock,west?-7.7:7.1,-.42,-141),xyz(rock,west?-8.6:7.3,-.6,-168))
-      path(west?'w672842645':'w672842641',2.7,0,xyz(rock,side*7.4,0,114),xyz(rock,side*7.6,-.23,131),xyz(rock,side*7.3,west?.38:-.58,155),xyz(rock,side*7.25,-.65,210),xyz(rock,west?-12.2:15.1,-1.06,251))
+      // The paths turn away from the tracks before they leave the bank.
+      const width=2.7,way=[xyz(rock,side*7.4,0,114),xyz(rock,side*7.6,-.23,131),xyz(rock,side*7.3,west?.38:-.58,155),
+        xyz(rock,side*7.25,-.65,210),xyz(rock,west?-12.2:15.1,-1.06,251)]
+      path(west?'w672842645':'w672842641',width,0,...way)
+      for(let i=1;i<way.length;i++)cuts.push({...cutAlong(way[i-1],way[i],width,.3),below:28})
     }
   }
   if(ids.has('w30727334')&&ids.has('w30727336')){
@@ -222,9 +226,6 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
       for(const side of [-1,1])sign(p,.31+side*.12,2.72,s,side,side<0?'4   Huopalahti · Hoplax':'3   Huopalahti · Hoplax')
     }
   }
-  const cuts:Cut[]=[]
-  if(ids.has('w30727334')&&ids.has('w30727336'))
-    for(const r of [[-8.72,-5.85],[5.85,8.72]] as const)cuts.push({p:rock,s:[117,225],r,below:28})
   if(junction){
     // Keep the outside bank out of the two packed rail stairs, from
     // the lower landing through the slot in the platform above.

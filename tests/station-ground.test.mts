@@ -9,10 +9,11 @@ import {footprint} from '../web/stations/parts/access/footprint.js'
 import {walked} from '../web/stations/rail/coast-clearance.js'
 import {end,entrances} from '../web/stations/rail/airport-plan.js'
 import {stationPlans} from '../web/stations/rail/coast-plan.js'
+import {kivistoEntries} from '../web/stations/rail/kivisto-plan.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/stations/rail/ground-cuts.js'
 import {openPlatform,platformTops,sinkGround} from '../web/stations/rail/platform-ground.js'
-import {Batch,paint,xyz} from '../web/render/mesh.js'
+import {Batch,paint,xyz,type Point} from '../web/render/mesh.js'
 
 const heightAt=({x,z,h}:HeightTile,u:number,v:number)=>{
   const i=Math.min(191,Math.floor(u-x)),k=Math.min(191,Math.floor(v-z)),a=k*193+i,s=u-x-i,t=v-z-k
@@ -212,6 +213,42 @@ test('ground stays under a platform and neighbouring tiles agree about it',()=>{
 const city=process.env.RATIKKA_CITY??'web/city'
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+'/'+name+'.rc')).toString())
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null
+
+test('retaining walls leave the lift approaches at Kivistö and the bends at Malminkartano open',t=>{
+  if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
+  const paths=read('paths')
+  if(!record(paths)||!record(paths.rata)||!paths.rata.kivisto||!paths.rata.rockStation)return t.skip('No ring line')
+  mockCanvas()
+  const rata=createRata(paths,true)
+  assert.ok(rata)
+  const floors=new Map<string,Mesh|null>(),blocked:string[]=[]
+  const clear=(name:string,a:Point,b:Point)=>{
+    const eye=new Vector3(...a),end=new Vector3(...b),dir=end.clone().sub(eye)
+    const ray=new Raycaster(eye,dir.normalize(),0,eye.distanceTo(end))
+    for(const key of new Set([eye,end].map(p=>Math.floor(p.x/192)+'_'+Math.floor(p.z/192)))){
+      if(!floors.has(key)){
+        const tile=hydrate(read('tiles/'+key) as Parameters<typeof hydrate>[0])
+        floors.set(key,rata.pitFloor(tile))
+      }
+      const mesh=floors.get(key)
+      if(mesh&&ray.intersectObject(mesh).length)blocked.push(name)
+    }
+  }
+  // From each lift lobby out to the two platform edges.
+  for(const p of kivistoEntries)for(const side of [-1,1]){
+    const at=(r:number)=>xyz(p,r*side,1.66,p.lift+2.25)
+    clear(p.exit+' '+side,at(1.28),at(4.5))
+  }
+  // Both paths fan out towards the underpass at the north end.
+  const p={x:-4689.79,z:-8878.56,y:23.91,tx:-.432,tz:-Math.sqrt(1-.432**2)}
+  for(const side of [-1,1])for(const offset of [-.8,0,.8]){
+    const at=(d:number)=>xyz(p,side*7.25+offset+((side<0?-12.2:15.1)-side*7.25)*d/41,1.1-.65-.41*d/41,210+d)
+    clear('Malminkartano '+side+' '+offset,at(0),at(15))
+  }
+  for(const mesh of floors.values())mesh?.geometry.dispose()
+  rata.dispose()
+  assert.deepEqual(blocked,[])
+})
 
 test('no cut at any ring station leaves a hole in the ground',t=>{
   if(!existsSync(city+'/paths.rc'))return t.skip('No local city')

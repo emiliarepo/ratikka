@@ -3,7 +3,7 @@ import {frames as vaultFrames} from './vault.js'
 import type {Group} from 'three'
 import type {Sky} from '../../render/weather.js'
 import {Batch,paint,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
-import type {Cut} from './ground-cuts.js'
+import {cutAlong,type Cut} from './ground-cuts.js'
 import {kivistoHalls} from './kivisto-hall.js'
 import {PAST,kivistoLobby} from './kivisto-lobby.js'
 import {LOBBY,kivistoEntries} from './kivisto-plan.js'
@@ -37,7 +37,7 @@ const pick=(i:number,j:number)=>{
 // those on Wikimedia Commons show the panels, columns, ceiling, lobbies, benches and signs.
 export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,sky?:Sky){
   const kit=yield* ringKit<KivistoPrint>('Kivistö',kivistoPrints),{cast,rough,pierced,print,printed}=kit
-  const cuts:{a:Point,b:Point,width:number}[]=[],panes=new Batch()
+  const cuts:Cut[]=[],panes=new Batch()
   yield
   const stones=slabs('#9b9b98',(i,j)=>206+(i*7+j*3)%5*4,true),paving=polish(paint({map:stones,color:0xc3cde0}),.75),deck=floor.add(root,paving,'Laiturikiveys')
   // Small pale stones, laid along the platform.
@@ -129,7 +129,10 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
       for(const side of [-1,1])m.axis(p,side*width,3.1,0,.62,7,.65,0x969592)
     }
     for(let i=0;i<points.length-1;i+=8){
-      cuts.push({a:points[i],b:points[Math.min(i+8,points.length-1)],width})
+      const a=points[i],b=points[Math.min(i+8,points.length-1)]
+      // Only the station hall has shafts. Their sides must stop at its ceiling.
+      cuts.push({...cutAlong(a,b,2*width+.6,3),lined:hall,
+        below:Math.max(a[1],b[1])+CEILING,floor:Math.min(a[1],b[1])-.5})
     }
     if(hall)yield* furnish(frames)
   }
@@ -238,11 +241,7 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
   const glazing=paint({transparent:true,opacity:.3,depthWrite:false})
   panes.add(root,glazing,'Kivistön lasit')
   return {
-    cuts:cuts.map(({a,b,width}):Cut=>{
-      const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)
-      return {p:{x:a[0],y:a[1],z:a[2],tx:dx/length,tz:dz/length},s:[-3,length+3],r:[-width-.3,width+.3],
-        below:Math.max(a[1],b[1])+6.45,floor:Math.min(a[1],b[1])-.5}
-    }),
+    cuts,
     dispose(){closeHalls();kit.dispose();glazing.dispose();stones.dispose();paving.dispose()}
   }
 }
