@@ -494,6 +494,9 @@ FILMS += [
     reel('film-9e-2', 'The gold in the water, before the ice changes', GOLD, 2.9, 8),
 ]
 
+# In 6b a person crosses right before the other tram, which then rushes past as 4.5 flashes a second. Other minutes of the same storm, as drafts.
+FILMS += [reel(f'6b-{n}', f'Blizzard from the cab, {n} min past two', RIDES['blizzard-cab-220'], 1.2, 14, hz=15, hour=14+n/60) for n in (4, 9, 16)]
+
 
 def final(name, start, beats, **more):
     """The film of a picked still at full size: from the second `start` of its ride, for so many oom-pahs."""
