@@ -1,4 +1,4 @@
-import {BufferGeometry,InstancedMesh,Mesh,Sphere,type Material,type Object3D,type Vector3} from 'three'
+import {Box3,BufferGeometry,InstancedMesh,Mesh,Sphere,type Material,type Object3D,type Vector3} from 'three'
 import type {Grown,Lump,Piece} from '../optics/lumps.js'
 import {pieceOf} from '../optics/shapes.js'
 import {BRANCH,NAMES,SHAPE,growTree,leafOf} from '../optics/tree.js'
@@ -15,7 +15,7 @@ const SQUARE=48
 const MOST=2_400_000
 /** Branches of the small tree over all others. */
 const TOP=16384
-const ball=new Sphere()
+const ball=new Sphere(),box=new Box3()
 /** A square of the city's ground, 192 m along a side, from its corner at `x` and `z`. */
 export interface Patch {key:string;x:number;z:number;h:Int16Array<ArrayBuffer>}
 
@@ -27,13 +27,20 @@ export const hidden=(m:Material)=>'positionNode' in m&&!!m.positionNode||'vertex
 /** Metres to the last person who darkens the ground. */
 const CLOSE=60
 /** The people drawn nearby, on the street, in a hall or in a train, just as they stand. A plain doll for each cut into the neck of whoever looked down, and it had no shoes to darken the floor. */
-export function bodiesOf(scene:Object3D,eye:Vector3):Lump[]{
-  return everybody(scene,eye,CLOSE).map((piece,i)=>({name:'person '+i,pieces:[piece]}))
+export function bodiesOf(scene:Object3D,eye:Vector3,lid=Infinity):Lump[]{
+  return everybody(scene,eye,CLOSE,lid).map((piece,i)=>({name:'person '+i,pieces:[piece]}))
 }
 
+/** Whether all of a shape lies higher than that. */
+function above(o:Mesh,lid:number){
+  const own:{boundingBox:Box3|null;computeBoundingBox():void}=o instanceof InstancedMesh?o:o.geometry
+  if(!own.boundingBox)own.computeBoundingBox()
+  return box.copy(own.boundingBox!).applyMatrix4(o.matrixWorld).min.y>=lid
+}
 interface Heap {name:string;pieces:Piece[];near:number}
-/** What stands around the eye as lumps for the workers, the nearest first. It goes on a little at a time. */
-export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):Work<Lump[]>{
+/** What stands around the eye as lumps for the workers, the nearest first. It goes on a little at a time. Far below the street, `lid` is its height: a ray that
+ * finds a gap in the rock would bring the sun of the houses up there. */
+export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3,lid=Infinity):Work<Lump[]>{
   const heaps=new Map<string,Heap>(),grounds:{lump:Lump;near:number}[]=[]
   let seen=0
   const visit=function*(o:Object3D,housed=false):Generator<undefined>{
@@ -43,7 +50,7 @@ export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):W
       const own:{boundingSphere:Sphere|null;computeBoundingSphere():void}=o instanceof InstancedMesh?o:o.geometry
       if(!own.boundingSphere)own.computeBoundingSphere()
       const {center,radius}=ball.copy(own.boundingSphere!).applyMatrix4(o.matrixWorld),far=Math.max(0,center.distanceTo(eye)-radius)
-      if(far<REACH&&radius>far*LEAST&&radius<5000){
+      if(far<REACH&&radius>far*LEAST&&radius<5000&&!(center.y+radius>=lid&&above(o,lid))){
         const piece=pieceOf(o,housed)
         if(piece){
           const name=radius>SQUARE?o.uuid:`${Math.floor(center.x/SQUARE)} ${Math.floor(center.z/SQUARE)}`,heap=heaps.get(name)??{name,pieces:[],near:Infinity}
@@ -57,7 +64,7 @@ export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):W
     for(const child of o.children)yield* visit(child,housed||litRoots().has(child))
   }
   yield* visit(scene)
-  for(const tile of tiles){
+  if(lid===Infinity)for(const tile of tiles){
     const {x,z,h}=tile,near=Math.hypot(Math.max(x-eye.x,0,eye.x-x-192),Math.max(z-eye.z,0,eye.z-z-192))
     if(near<REACH*2)grounds.push({near,lump:{name:'ground '+tile.key,ground:{x,z,h},crowns:crownsOf(tile)}})
   }
