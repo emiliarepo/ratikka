@@ -1765,7 +1765,7 @@ export class Flow{
     // A short link between two junctions is no place to wait. Enter it only
     // with room beyond it too, or its queue would close the junction behind.
     // For those in front of a tram, crosses() looks for any way past the tracks there.
-    if(l.length[b]<short&&this.wait[i]<(this.zones[b].length&&this.inTheWay(i)?0:40)){
+    if(l.length[b]<short&&this.wait[i]<(this.zones[b].length&&this.wait[i]>6&&this.urgent(i)?0:40)){
       const u=this.following(i,b),far=u<0?-1:this.goal[u]
       let end=far<0||far===c.link[i]?-1:this.tail[far],need=2*c.half[i]+3.5
       // Whoever still rolls towards a queue there will stand behind it in a moment.
