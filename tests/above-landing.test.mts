@@ -55,6 +55,22 @@ test('the way goes round the poles of a street and turns with the vehicle',()=>{
   assert.equal(wallAt(hull,-1,0),HALF+.77)
 })
 
+test('the way in does not lead through a tram on the other track',()=>{
+  // The seat is on the left, where the other track is, so that is the way in on an empty street.
+  const seat={x:-.77,y:2.4,z:.7,yaw:-1.13,pitch:0,fov:62},hull={tx:0,tz:-1,aside:-.77,half:HALF},walls=sides(-.77,.7)
+  const side=(speed:number,ahead:number)=>{
+    // It comes the other way, 27 m long.
+    const others=later.map((_,i)=>[-10,-5,0,5,10].map(along=>({x:-3.1,y:0,z:along-ahead+speed*(i*STEP-1),tx:0,tz:1,half:HALF})))
+    const landing=new Landing(seat,hull,{walls,people:[],clearance:free,later,others})
+    return {x:landing.at(0,seat,hull,46).x,struck:landing.struck}
+  }
+  assert.ok(new Landing(seat,hull,{walls,people:[],clearance:free,later}).at(0,seat,hull,46).x<-HALF)
+  const met=side(9,30)
+  assert.ok(met.x>HALF,`on the free side, ${met.x}`)
+  assert.equal(met.struck,0)
+  assert.ok(side(9,400).x<-HALF,'one that is far away does not matter')
+})
+
 test('the way in keeps clear of the lit sign of a stop',()=>{
   const seat={x:.77,y:2.4,z:.7,yaw:1.13,pitch:0,fov:62},hull={tx:0,tz:-1,aside:.77,half:HALF},walls=sides(.77,.7)
   const clearance=new Clearance({surface:()=>({y:0,blocked:false})})

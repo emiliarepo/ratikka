@@ -12,6 +12,9 @@ const ASIDE=[2.4,1.7],ABOVE=.5
 const SLANT=.9,MOST=1.17
 /** Room that the eye needs around poles, and that it leaves before the pane when it has come down to the seat. */
 const ROOM=.4,LEVEL=.35
+/** Room that the eye needs beside another tram or train. Places along it are looked at twice `ALONG` apart. */
+const BESIDE=.45
+export const ALONG=2.5
 /** And around a sign or a lamp that shines. */
 export const LAMP=2
 /** Seconds between two places of the way that are looked at. */
@@ -27,7 +30,11 @@ interface Scene {
   clearance:Pick<Clearance,'reach'|'crossed'|'glare'>
   /** Where the vehicle will be, as far as it goes and turns, every `STEP` seconds from one second before the eye sets off for the pane. */
   later:readonly {x:number;y:number;z:number;turn:number}[]
+  /** Places every `ALONG`*2 metres along all other trams and trains near by, at each of these moments. */
+  others?:readonly (readonly Hulk[])[]
 }
+/** A piece of another tram or train, and half its width. */
+export interface Hulk extends Place {tx:number;tz:number;half:number}
 const bearing=({tx,tz}:Pick<Hull,'tx'|'tz'>)=>Math.atan2(tx,-tz)
 /** Metres from the seat to the side of the vehicle in this direction. */
 export function wallAt({tx,tz,aside,half}:Hull,dx:number,dz:number){
@@ -72,7 +79,9 @@ export class Landing {
   pane=0
   /** How many metres it comes too near to something that shines. */
   glare=0
-  constructor(seat:View,hull:Hull,{walls,people,clearance,later}:Scene){
+  /** At how many of these moments another tram or train is where the eye would be. */
+  struck=0
+  constructor(seat:View,hull:Hull,{walls,people,clearance,later,others=[]}:Scene){
     this.start=bearing(hull)
     // Behind the seat is behind whoever sits there, also where the seats look back.
     const facing=Math.sin(seat.yaw)*hull.tx-Math.cos(seat.yaw)*hull.tz<-.2?-1:1
@@ -87,16 +96,17 @@ export class Landing {
         const x=p.x-seat.x,z=p.z-seat.z,along=x*dx+z*dz
         if(along>.1&&along<pane+.2&&Math.abs(x*dz-z*dx)<.36)cost+=2
       }
-      let last:Place|undefined,glare=0
+      let last:Place|undefined,glare=0,struck=0
       for(const [i,{x,y,z,turn}] of later.entries()){
         const c=Math.cos(turn),s=Math.sin(turn),far=long*(1-smoother((i*STEP-1)/(BOARD*.88))),from={x:seat.x+x,y:seat.y+y+ABOVE,z:seat.z+z},now={x:from.x+(dx*c-dz*s)*far,y:from.y,z:from.z+(dx*s+dz*c)*far}
         if(far>pane&&clearance.reach(from,now)<far-.02)cost+=1
+        if(far>pane&&others[i]?.some(o=>Math.abs(o.y-now.y)<4&&Math.abs((now.x-o.x)*o.tx+(now.z-o.z)*o.tz)<=ALONG&&Math.abs((now.z-o.z)*o.tx-(now.x-o.x)*o.tz)<o.half+BESIDE))struck++
         if(last&&far>pane)glare=Math.max(glare,clearance.glare(last,now,LAMP))
         if(last)cost+=clearance.crossed(last,now,ROOM)+(clearance.reach(last,now)<Math.hypot(now.x-last.x,now.z-last.z)-.02?2:0)
         last=now
       }
-      cost+=4*glare
-      if(cost<least){least=cost;Object.assign(this,{dx,dz,long,pane,glare})}
+      cost+=4*glare+8*struck
+      if(cost<least){least=cost;Object.assign(this,{dx,dz,long,pane,glare,struck})}
     }
   }
   /** Metres that are left at a moment, straight to the seat. */
