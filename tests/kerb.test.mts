@@ -175,7 +175,8 @@ test('cars come into a far main street from a side street behind houses, but not
   }
   const behind=at(true),open=at(false)
   assert.deepEqual([behind(600),open(600)],[true,false])
-  assert.deepEqual([behind(200),open(200)],[false,false],'nobody starts close by, houses or not')
+  assert.deepEqual([behind(200),open(200)],[true,false])
+  assert.deepEqual([behind(100),open(100)],[false,false],'nobody starts close by, houses or not')
   assert.deepEqual([behind(1200),open(1200)],[true,true])
 })
 

@@ -93,10 +93,19 @@ device. Ship this client together with the city containing the access rules and 
   lines can start local trips beyond view even when all their approaches are loaded.
 - A car that is due to drive in waits up to 20 seconds for a gap. It used to be dropped, and so was every car from a side
   street beyond a main street that is loaded farther out than its side streets. Only half of the counted cars came. Now these
-  start over 345 m away at High, behind a building that hides them from the player. None joins a main street that already
+  start over 110 m away, behind buildings that hide them from the player. None joins a main street that already
   holds what its count asks for. A car that waits counts twice there, so a street with a queue gets fewer.
   On 16 rides near Kaisaniemenkatu at noon and 16:30 the [forward cone](#cars-ahead-of-the-driver)
   held 3.0 motor vehicles on average. The model predicted 3.3.
+- A street that trams drive along is never bare by day. Whatever its class or count says, each of its lanes beside the
+  tracks asks for a car every 40 m on High, or every 45 m where the map calls it residential, such as Hämeentie. The
+  turns into it ask for the same number on the lanes clear of the rails, or the cars would leave at the first corner.
+  Counting the lanes on the rails too made a queue on Kaisaniemenkatu that held a tram for 81 s. At night a twelfth is left.
+- When such a street is short of cars, side streets up to two junctions away give it some, up to 900 an hour each. These
+  cars start at least 110 m away, where houses hide them from the tram and from 35 m to every side of it. A side street
+  with four cars waiting gives no more, nor does one within about 250 m of a driver who has waited for 25 s, or the cars
+  lock around a block. Cars from 330 m away alone did not fill the street: most had turned off before
+  the tram came, and asking for more only made queues.
 - [`kerb.ts`](../src/life/traffic/flow/kerb.ts) brings the surveyed parking bays to life in the whole region. Nobody stands anywhere
   else, so tracks, pavements, crossings and cycle lanes stay free, and a street without bays, such as Kaisaniemenkatu, has none.
   From 7 to 18 a van within 18 m of a shop can have its hazard lights on, at most one to 90 m. A taxi can wait with its driver.
@@ -438,6 +447,10 @@ controls may still cover pixels. A car counts at 144 pixels of visible area
 in a 1440 × 900 picture, equivalent to a 12 × 12 square. This is a working
 threshold for spotting a car at a glance. Keep the areas so a different
 threshold can be tried without another ride.
+
+Count what the driver sees and not only how many cars are awake. On 1 January 2027 Hämeentie, Mannerheimintie and
+Bulevardi had no car at 144 pixels in 13, 13 and 21 of 21 seconds. With the rule for tram streets it was 0, 3 and 1. The
+first eight seconds of the Kaisaniemenkatu ride are in a street without car lanes.
 
 The earlier Kaisaniemenkatu comparison sampled once a second from 250 m before the
 stop to 150 m past it. It took motor vehicles within 150 m and 53° either side of

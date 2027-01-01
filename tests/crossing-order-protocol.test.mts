@@ -1034,17 +1034,23 @@ test('a driver in front of a tram leaves as soon as the tram can no longer reach
     }
     // Somebody on foot stands in the junction until the other car is on the tracks further on.
     const person={id:90,x:0,z,y:10,h:.3,w:.3,speed:0,tx:0,tz:1}
-    let crossing=false,left=0,clear=0
+    let crossing=false,left=0,clear=0,other=1000
     for(let i=1;i<=400&&!clear;i++){
       if(i===30){
         const key=[...flow['lanes']].find(([key,k])=>{const l=flow.links,p=l.first[k],q=p+l.count[k];return key>=0&&Math.abs(l.x[p]-60)<4&&l.z[p]>100&&l.z[q]<30&&l.z[q]>0})!
-        assert.ok(flow.accept(key[0]*2,2,'car',flow.links.length[key[1]]-from,speed))
+        // The first number whose driver goes straight on, across the tracks.
+        for(;;other++){
+          assert.ok(flow.accept(key[0]*2,other,'car',flow.links.length[key[1]]-from,speed))
+          const j=flow['id'].indexOf(other),l=flow.links,turn=flow['goalOf'](j),on=turn<0?-1:flow['goal'][turn]
+          if(on>=0&&l.z[l.first[on]+l.count[on]]<l.z[l.first[on]]-20)break
+          flow['remove'](j)
+        }
       }
-      const cars=flow.visible(at+(i-1)/10,0,0),other=cars.find(a=>a.id===2),first=cars.find(a=>a.id===id)
-      crossing||=!!other&&other.z<z+14
+      const cars=flow.visible(at+(i-1)/10,0,0),crosser=cars.find(a=>a.id===other),first=cars.find(a=>a.id===id)
+      crossing||=!!crosser&&crosser.z<z+14
       streets.others=crossing?[]:[person]
       // The other driver counts on the first one to stay in front of the tram.
-      if(!crossing)flow['plans'].get(flow['id'].indexOf(2))?.behind.add(flow['id'].indexOf(id))
+      if(!crossing)flow['plans'].get(flow['id'].indexOf(other))?.behind.add(flow['id'].indexOf(id))
       // The tram follows as fast as it can.
       tram.speed=Math.min(14,tram.speed+.13,Math.sqrt(2*Math.max(0,streets.room(tram)-.5)))
       tram.s+=tram.speed/10
@@ -1052,7 +1058,7 @@ test('a driver in front of a tram leaves as soon as the tram can no longer reach
       for(const car of flow.visible(at+i/10,0,0))
         assert.ok(!overlaps(covers(car)[0],{x:tram.s-400,y:10,z,tx:1,tz:0,h:half,w:spec.width/2}),JSON.stringify({from,speed,i,id:car.id}))
       if(!left&&first&&first.speed>1)left=i
-      if(other&&other.z<z-5)clear=i
+      if(crosser&&crosser.z<z-5)clear=i
     }
     assert.ok(clear,JSON.stringify({from,speed}))
     if(left)early++

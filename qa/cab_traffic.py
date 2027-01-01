@@ -15,6 +15,9 @@ RIDES = [
     ('Kaisaniemenkatu', '9-0', 9, 59034, 59097),
     ('Mannerheimintie', '4-0', 9, 59289, 59334),
     ('Hämeentie', '6-0', 12, 59121, 59176),
+    ('Bulevardi', '6-0', 4, 59428, 59475),
+    ('Mäkelänkatu', '1-0', 19, 60838, 60895),
+    ('Helsinginkatu', '8-0', 3, 59340, 59395),
 ]
 
 INSTALL = """async journey => {

@@ -63,11 +63,23 @@ export class Tracks {
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(this.districts.has(at+i+65536*j))return true
     return false
   }
-  /** Whether a tram drives along most of a lane, on it or right beside it. */
-  beside(path:{x:ArrayLike<number>;z:ArrayLike<number>},first:number,count:number){
+  /** Whether a tram drives along most of a street, on it or within some metres, as across a platform. */
+  beside(path:{x:ArrayLike<number>;z:ArrayLike<number>},first:number,count:number,far=15){
     let near=0
-    for(let p=first;p<=first+count;p++)if(this.cells.row(bin(path.x[p],path.z[p]))>=0)near++
+    for(let p=first;p<=first+count;p++)if(this.within(path.x[p],path.z[p],far))near++
     return near*2>count
+  }
+  private within(x:number,z:number,far:number){
+    if(!this.hasCells(x,x,z,z,far))return false
+    const {cells,x0,z0,dx,dz,d2}=this
+    for(let i=Math.floor((x-far)/cell);i<=Math.floor((x+far)/cell);i++)for(let j=Math.floor((z-far)/cell);j<=Math.floor((z+far)/cell);j++){
+      const row=cells.row(i+65536*j)
+      if(row>=0)for(let n=cells.from(row),end=cells.to(row);n<end;n++){
+        const seg=cells.list[n],u=Math.max(0,Math.min(1,((x-x0[seg])*dx[seg]+(z-z0[seg])*dz[seg])/d2[seg]))
+        if((x0[seg]+dx[seg]*u-x)**2+(z0[seg]+dz[seg]*u-z)**2<far*far)return true
+      }
+    }
+    return false
   }
   constructor(tracks:readonly Track[]){
     const cells=new Cells
