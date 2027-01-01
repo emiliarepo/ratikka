@@ -689,8 +689,7 @@ export class Lamplight implements ShopList {
         })
         const {air}=this
         if(air&&share)If(share.greaterThan(0),()=>{
-          const far=air.at(p,normalWorld)
-          sum.addAssign(body().mul(seesThrough?max(far,air.at(p,normalWorld.negate())):far).mul(share.div(Math.PI)))
+          sum.addAssign(body().mul(seesThrough?air.through(p,normalWorld):air.at(p,normalWorld)).mul(share.div(Math.PI)))
         })
         if(whole){
           sum.assign(before.add(whole.colour.mul(sum)).add(gold))
