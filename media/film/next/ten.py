@@ -123,9 +123,9 @@ def display(key, stop, side, close=False):
     return glide(key, stop-90, 2, SOON(-40), 'snow', 'winter', 6, path)
 
 
-def metro(name, direction, beyond, eye, look, hour, **more):
+def metro(name, direction, beyond, eye, look, hour, beats=2, **more):
     """A Metro train in the open, so many metres beyond a station. Places are metres from its middle: ahead, right and up."""
-    return kit.station(name, 2, None, [[0, *eye], [2, *eye]], [[0, *look], [2, *look]], hour, meet=dict(direction=direction, beyond=beyond), **more)
+    return kit.station(name, beats, None, [[0, *eye], [beats, *eye]], [[0, *look], [beats, *look]], hour, meet=dict(direction=direction, beyond=beyond), **more)
 
 
 def platform(key, stop, eye, look, sky=kit.SUN, back=30):
@@ -541,6 +541,10 @@ FILMS += [
     reel('5i-sweep', 'The inspectors sweep, Korkeasaari', sweeping('12-0', 2921, 17.5), 1.5, 16, hz=15),
 ]
 
+# The Metro over the sound, in summer and over the ice: the eye goes along with the train for four oom-pahs.
+FILMS += [dict(name=name, label=label, mode=METRO, film=True, hz=15, take=4, shot=metro('p-'+name, 1, ('Kulosaari', past), [66, 28, 4], [18, 0, 1], hour, 4, **more)) for name, label, past, hour, more in (
+    ('sea-metro', 'The Metro over the sound', 1285, 8.8, {}), ('ice-metro', 'The Metro over the ice', 1225, 11.5, dict(sky=SNOWY)))]
+
 
 def final(name, start, beats, **more):
     """The film of a picked still at full size: from the second `start` of its ride, for so many oom-pahs."""
@@ -554,7 +558,7 @@ FINAL = [
     final('7m-hush', 1, 6), final('7c-hush', 0, 6),
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4), final('5g-train', 0, 4), final('5a', 4.9, 4),
-    final('glide-central', 0, 12), final('glide-hall', 0, 12), final('glide-hall-2', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
+    final('glide-central', 0, 12), final('glide-hall', 0, 12), final('glide-hall-2', 0, 12), final('sea-metro', 0, 4), final('ice-metro', 0, 4), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
     final('6b-16', 2.8, 4), final('6c', 1.5, 4), final('6c-2', .5, 4), dict(final('6c-3', .5, 4), wide=2912), final('3k', 3.1, 4), final('5b', 5.1, 4), dict(final('5b-2', 5.1, 4), wide=2560), final('6f', 3.2, 4), final('6f-2', 1.5, 6), final('3n', 12.7, 4), final('3a', 4.1, 4), final('3f', 5.8, 4), final('3r', 5.6, 4), final('3o', 5.6, 4), final('3b', 3.1, 4), final('3d', 2.45, 4), final('3h', 4, 4),
     final('5h-sweep', 5.75, 4), final('2b-bike', 1, 4, air=ROWS), final('2b-bike-2', 1, 4, air=ROWS), final('2c-bike', 1, 4, air=ROWS), final('y-metro-seat-2', 0, 4), final('y-train-front-4', 1.15, 4), final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
     *[final(n, 0, 4) for n in ('hall-yliopisto-2', 'hit-rastila-2', 'hit-soukka', 'hit-airport-3')], *[final(n, 0, 6) for n in ('hit-puistola-5', 'hit-puistola-6')],

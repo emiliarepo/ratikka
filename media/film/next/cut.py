@@ -22,14 +22,14 @@ HOLDS = [(3626, 3682)]
 CUT = [
     (0, '1a', 0), (168, '1d', 0), (336, 'x-wet-stop-3|x-wet-stop-2|1c', 0),
     (448, 'y-tram-front', 0), (560, 'y-tram-seat-2|2e-tram', 0), (672, 'y-rail-front', 0), (784, 'y-rail-seat-2|2a-rail', 0),
-    (896, 'y-metro-seat-2', 0), (1008, 'm-metro-350', 0), (1120, '2b-train', 0), (1232, 'y-train-front-4', 0),
+    (896, 'y-metro-seat-2', 0), (1008, 'sea-metro|m-metro-1300', 0), (1120, '2b-train', 0), (1232, 'y-train-front-4', 0),
     (1344, '2b-bike-2|2b-bike', 0), (1456, '2c-bike', 0), (1568, 'y-foot-sea', 0), (1680, 'y-foot-out-2', 0),
     # One storm: it stands over the sea, its wind arrives, it rains into the night, it strikes, and the sun comes out under it.
     (1792, '3r', 0), (1904, '3a', 0), (2016, '3k', 0), (2128, '3d', 0), (2240, '3n', 0), (2352, '3b', 0), (2464, 'x-cab-night-2', 0), (2576, '3h', 0),
     (2688, 'glide-hall-2|glide-hall|glide-central', 0), (3024, 'glide-deep', 0), (3136, 'hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),
     (3472, 'hit-airport-3|hit-airport-2', 0), (3584, 'hit-puistola-5|hit-puistola-4|hit-puistola-2', 0),
     (3808, 'x-kallio-dawn', 0), (3920, '5a', 0), (4032, '5b-2|5b', 0), (4144, '5h-sweep', 4.25),
-    (4256, '6b-16', 0), (4368, '6c-3|6c-2|6c', 0), (4480, 'x-january-tram-2', 0), (4592, 'x-january-square-2', 0), (4704, '6f-2|6f', 0), (4816, '6i-metro', 0),
+    (4256, '6b-16', 0), (4368, '6c-3|6c-2|6c', 0), (4480, 'x-january-tram-2', 0), (4592, 'x-january-square-2', 0), (4704, '6f-2|6f', 0), (4816, 'ice-metro|m-metro-ice', 0),
     (4928, '7m-hush|7k-hush|7j-hush', 0), (5096, '7c-hush', 0),
     (5264, 'n10a', 0), (5320, 'n9a', 0), (5376, 'n8b', 0), (5432, 'n7b', 0), (5488, 'n6b', 0), (5544, 'n5b', 0), (5572, 'n4a', 0), (5600, 'n3b', 0),
     # The last number is held through the silent beat.
