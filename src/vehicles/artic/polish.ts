@@ -1,5 +1,5 @@
 import type { Node } from 'three/webgpu';
-import { abs, cameraPosition, cameraWorldMatrix, clamp, cross, dot, float, fract, max, min, mix, normalize, positionWorld, pow, reflect, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, cameraPosition, cameraWorldMatrix, clamp, cross, dot, float, fract, fwidth, length, max, min, mix, normalize, positionWorld, pow, reflect, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Object3D } from 'three';
 import { grain } from '../../render/gpu/grain.js';
 import { around } from '../../render/rainlight/around.js';
@@ -48,8 +48,13 @@ interface Coat {
   /** A river of water at this place: how far aside of its middle, and how much of the place it covers. */
   run: Record<'lean' | 'cover', F>;
 }
+/** How far the sheets lean up at the height `y`. The lower panels bulge a little, the belt under the roof is round, and each upper edge turns away to the sky. */
+const bulgeAt = (y: F) => {
+  const low = step(y, 1.16), belt = step(2.74, y).mul(step(y, 2.9));
+  return low.mul(y.sub(0.74).mul(0.21)).add(belt.mul(y.sub(2.815).mul(2.4))).add(low.mul(smoothstep(0.98, 1.139, y).pow2().mul(0.5)));
+};
 /** Which way lacquer sends the look of the eye. A panel is never quite flat, hangs a little askew, and is round at its edges: so what it
- * mirrors wobbles, jumps at each joint, and draws out into a line along the shoulders. */
+ * mirrors wobbles, jumps at each joint, and draws out into a line along the shoulders. `turning` is half the turn of that way within one pixel. */
 export function bentRay({ normal, p, along, panel, aged, run }: Coat) {
   const face = normalize(cameraWorldMatrix.mul(vec4(normal, 0)).xyz).toVar(), eye = normalize(positionWorld.sub(cameraPosition)).toVar();
   // Where no joint is known, a wall turns slowly from one place to the next. A jump there would tear what it mirrors in the middle of a sheet.
@@ -60,15 +65,17 @@ export function bentRay({ normal, p, along, panel, aged, run }: Coat) {
   const fine = vec2(grain(at.mul(vec2(7, 9))), grain(at.mul(vec2(8, 7)).add(17))).sub(0.5).mul(0.007);
   // The film of rain runs down in long folds, which lean to the sides.
   const folds = grain(vec2(along.mul(31), p.y.mul(1.7))).sub(0.5).mul(carRain).mul(0.03);
-  // The lower panels bulge a little, the belt under the roof is round, and each upper edge turns away to the sky.
-  const low = step(p.y, 1.16), belt = step(2.74, p.y).mul(step(p.y, 2.9));
-  const bulge = low.mul(p.y.sub(0.74).mul(0.21)).add(belt.mul(p.y.sub(2.815).mul(2.4))).add(low.mul(smoothstep(0.98, 1.139, p.y).pow2().mul(0.5)));
+  // Far away a shoulder is a few pixels high and ends with a snap. A card compares pixels two by two, so it would see that snap in some pairs and not in
+  // others, and the line would break into pieces. What the bulge does within a pixel therefore comes from the bulge itself.
+  const tall = fwidth(p.y).toVar(), below = bulgeAt(p.y.sub(tall)).toVar(), above = bulgeAt(p.y.add(tall)).toVar(), here = bulgeAt(p.y).toVar();
+  const bulge = here.mul(2).add(below).add(above).mul(0.25), bend = max(abs(here.sub(below)), abs(above.sub(here)));
   const upright = smoothstep(0.5, 0.2, abs(face.y)).toVar();
   const aside = normalize(cross(vec3(0, 1, 0), face).add(vec3(1e-4, 0, 0)));
-  const bent = normalize(face.add(aside.mul(broad.x.add(fine.x).add(folds).add(luck(1).mul(aged.mul(0.03).add(0.03))).add(run.lean.mul(run.cover).mul(0.3))).mul(upright))
-    .add(vec3(0, 1, 0).mul(broad.y.add(fine.y).add(luck(5).mul(aged.mul(0.02).add(0.03))).add(bulge)).mul(upright))).toVar();
+  const sheet = face.add(aside.mul(broad.x.add(fine.x).add(folds).add(luck(1).mul(aged.mul(0.03).add(0.03))).add(run.lean.mul(run.cover).mul(0.3))).mul(upright))
+    .add(vec3(0, 1, 0).mul(broad.y.add(fine.y).add(luck(5).mul(aged.mul(0.02).add(0.03)))).mul(upright)).toVar();
   const facing = clamp(dot(eye, face).negate(), 0, 1).toVar();
-  return { ray: normalize(reflect(eye, bent)).toVar(), facing };
+  const turning = length(fwidth(reflect(eye, normalize(sheet)))).mul(0.5).add(bend.mul(upright)).min(0.5).toVar();
+  return { ray: normalize(reflect(eye, normalize(sheet.add(vec3(0, bulge.mul(upright), 0))))).toVar(), facing, turning };
 }
 /** The share of light that lacquer gives back: a twentieth straight on, and nearly all along the side. Water on it adds a little. */
 export const glossy = (facing: F) => pow(facing.oneMinus(), 3.4).mul(0.86).add(0.07).add(carRain.mul(0.022));

@@ -14,7 +14,7 @@ import {PLOT} from '../water/seen.js'
 import {createStreaks} from './streaks.js'
 import type {SkyUniforms} from '../weather.js'
 
-type Uniforms={showMirror:{value:number};sunlight:{value:T.Color};sunBright:{value:number};night?:{value:number}}
+type Uniforms={showMirror:{value:number};sunBright:{value:number};night?:{value:number}}
 /** The smallest radius that a shape is drawn with, as a share of its distance. That is three texels, which no pane or puddle shows. */
 const LEAST=.007
 /** Upright strips to a view. */
@@ -37,7 +37,7 @@ export const worth=({axis,aim,age}:Pick<View,'axis'|'aim'|'age'>,forward:T.Vecto
 }
 
 // Ultra draws the live street all the way round the eye, a strip or two of one view a frame, for all that mirrors it.
-export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
+export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms,sun:Pick<T.DirectionalLight,'color'|'intensity'>){
   if('mirrored' in u)above.sky=u as unknown as SkyUniforms
   const metres=uniform(new T.Vector2()),side=uniform(new T.Vector2())
   const view=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
@@ -144,7 +144,8 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       display.rebind()
     }
     indoors.value=u.night?.value??0
-    sunbeam.value.copy(u.sunlight.value).multiplyScalar(u.sunBright.value*.8)
+    // By night the same lamp is the moon, which stands elsewhere.
+    sunbeam.value.copy(sun.color).multiplyScalar(u.sunBright.value>0?sun.intensity/Math.PI:0)
     const seen=showing.value,wet=street.live.value
     here.copy(camera.position)
     here.y+=lift
