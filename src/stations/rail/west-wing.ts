@@ -182,11 +182,12 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
             if(long)walls.wall(a.u0,x,a.u1,x,l,h,c,q,e)
             else walls.wall(x,a.v0,x,a.v1,l,h,c,q,e)
         }
-        // Skirting and rail between the openings.
+        // Skirting and rail between the openings. The rail also stops at the frame of a mural.
+        const murals=long||s<0?[]:wingBenches.filter(b=>Math.abs(b.u0-x)<.2&&b.v0>=a.v0&&b.v1<=a.v1).map(b=>({from:b.v0-from,to:b.v1-from,low:F+1.1,high:F+3}))
         const strip=(h:number,t:number,deep:number,c:number)=>{
           let from0=0
           const run=(p:number,q:number)=>{if(q-p>.03){const mid=from+(p+q)/2;long?box(mid,x+s*deep/2,h,q-p,deep,t,c):box(x+s*deep/2,mid,h,deep,q-p,t,c)}}
-          for(const o of cut.filter(o=>o.low<h&&o.high>h).sort((p,q)=>p.from-q.from)){run(from0,o.from);from0=Math.max(from0,o.to)}
+          for(const o of [...cut,...murals].filter(o=>o.low<h&&o.high>h).sort((p,q)=>p.from-q.from)){run(from0,o.from);from0=Math.max(from0,o.to)}
           run(from0,length)
         }
         strip(base+.06,.12,.03,tiles===undefined?0x4a4038:0x3c3833)

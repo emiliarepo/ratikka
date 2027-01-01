@@ -47,11 +47,11 @@ function washed(){
     const {next,between}=dice(97)
     c.clearRect(0,0,w,h)
     for(let y=0;y<h;y+=4){
-      const far=y/h,most=.46*(1-far*.55)*Math.min(1,y/10+.3),g=c.createLinearGradient(0,0,w,0),edge=.04+.05*far*(1+Math.sin(y*.05)*.5)
-      g.addColorStop(0,'rgba(84,80,73,0)');g.addColorStop(edge,'rgba(84,80,73,'+most+')');g.addColorStop(1-edge,'rgba(84,80,73,'+most+')');g.addColorStop(1,'rgba(84,80,73,0)')
+      const far=y/h,most=.8*(1-far*.45)*Math.min(1,y/10+.3),g=c.createLinearGradient(0,0,w,0),edge=.04+.05*far*(1+Math.sin(y*.05)*.5)
+      g.addColorStop(0,'rgba(58,55,50,0)');g.addColorStop(edge,'rgba(58,55,50,'+most+')');g.addColorStop(1-edge,'rgba(58,55,50,'+most+')');g.addColorStop(1,'rgba(58,55,50,0)')
       c.fillStyle=g;c.fillRect(0,y,w,4)
     }
-    for(let i=0;i<26;i++){const x=between(w*.07,w*.93);c.fillStyle='rgba(58,54,48,'+between(.04,.16)+')';c.fillRect(x,8,between(1,3),h*between(.3,.9))}
+    for(let i=0;i<26;i++){const x=between(w*.07,w*.93);c.fillStyle='rgba(36,33,29,'+between(.06,.2)+')';c.fillRect(x,8,between(1,3),h*between(.3,.9))}
     c.globalCompositeOperation='destination-out'
     for(let i=0;i<240;i++){
       const y=h*(1-next()**2.2*.72),x=w*next(),r=between(6,34)*(y/h),g=c.createRadialGradient(x,y,0,x,y,r)
@@ -61,11 +61,11 @@ function washed(){
     const end=c.createLinearGradient(0,h*.72,0,h);end.addColorStop(0,'rgba(0,0,0,0)');end.addColorStop(1,'rgba(0,0,0,1)');c.fillStyle=end;c.fillRect(0,h*.72,w,h*.28)
   }))
 }
-const film=(map:ReturnType<typeof trodden>)=>roomLight(paint({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),40,.6,3,.16,
-  initialLevel.stations==='high'?light=>{light.directSpecular.addAssign(polishedStone(map,F).mul(2.2))}:undefined)
+const film=(map:ReturnType<typeof trodden>,smooth=false)=>roomLight(paint({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),40,.6,3,.16,
+  initialLevel.stations==='high'?light=>{light.directSpecular.addAssign(polishedStone(map,F,smooth).mul(2.2))}:undefined)
 /** Hang the washed strip from `from` to `to` along the long hall. It is wet in any weather. */
 export function washedStrip(root:Group,name:string,{from,to,v,wide}:{from:number;to:number;v:number;wide:number},disposables:{dispose():void}[]){
-  const strip=new Printed(),map=washed(),material=film(map),n=6,place=(t:number,s:number)=>at(from+(to-from)*t,v+s*wide/2,F+.008)
+  const strip=new Printed(),map=washed(),material=film(map,true),n=6,place=(t:number,s:number)=>at(from+(to-from)*t,v+s*wide/2,F+.008)
   for(let i=0;i<n;i++)strip.sheet([place(i/n,-1),place(i/n,1),place((i+1)/n,1),place((i+1)/n,-1)],[0,1-i/n,1,1-i/n,1,1-(i+1)/n,0,1-(i+1)/n])
   disposables.push(map,material)
   return strip.hang(root,material,name)??undefined

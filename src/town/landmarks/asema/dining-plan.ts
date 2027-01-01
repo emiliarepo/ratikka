@@ -63,8 +63,10 @@ function build(room:typeof rooms.westDining|typeof rooms.eastDining,door:1|-1):D
       const u=outer+door*(3.1+i*2.52)
       if(i%3===1){four(u,-17.85);lamps.push([u,-17.85])}else{pair(u,-17.85+.1*(i%2),.12*(i%2?1:-1));if(i%3===0)lamps.push([u,-17.85])}
     }
-    for(let i=0;i<5;i++){
+    for(let i=0;i<7;i++){
       const u=outer+door*(3.6+i*2.75)
+      // The way in stays open round the desk.
+      if((inner-u)*door<3.2)continue
       pair(u,-21.15+.08*(i%2),.1*(i%2?-1:1));if(i%2)lamps.push([u,-21.15])
     }
     for(const [d,v] of [[2.9,-25.6],[2.85,-28.5]] as const){four(inner-door*d,v);lamps.push([inner-door*d,v])}

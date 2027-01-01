@@ -50,7 +50,7 @@ export function laidTable(f:Fit,seats:readonly At[],setting:Setting,long:boolean
 }
 /** A table for four on two feet. */
 export function longTable(f:Fit,kind:'marble'|'oak'){
-  const top=kind==='marble'?0xe2ddd4:oak
+  const top=kind==='marble'?0x948c80:oak
   f.whole(()=>{
     for(const s of [-1,1]){f.hard.post(s*.42,0,0,.2,.025,iron,.17,12);f.hard.post(s*.42,.025,0,.03,.68,iron,.028,8)}
     f.hard.box(0,.695,0,1.34,.035,.74,top);f.soft.box(0,.67,0,1.26,.025,.66,kind==='marble'?brass:oakDark)

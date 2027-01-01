@@ -5,7 +5,7 @@ import {glowing} from './station-batch.js'
 import {stocked} from '../parts/passage/goods.js'
 
 /** Furniture of Helsinki Central, each piece drawn round its own middle with its front to `z`. All shapes are ours. */
-const oak=0xa5743f,oakDark=0x7d5129,walnut=0x55331d,steel=0xa7abac,iron=0x26282a,bronze=0x4a3a28,brass=0xb9904e,marble=0xe2ddd4,white=0xece9e2
+const oak=0xa5743f,oakDark=0x7d5129,walnut=0x55331d,steel=0xa7abac,iron=0x26282a,bronze=0x4a3a28,brass=0xb9904e,/** Dark enough that plates stand out under the lamps. */marble=0x948c80,white=0xece9e2
 const greens=[0x3f6b35,0x4f7d3c,0x2f5a33,0x5d8a45] as const
 const round=()=>initialLevel.compact?7:12
 /** A shade lighter or darker, so that no two boards or cups are quite alike. */
@@ -158,7 +158,7 @@ export function shelves(f:Fit,width:number,levels:readonly number[],inks:readonl
   })
 }
 /** A counter with a stone top. `panels` gives its front boards. */
-export function counter(f:Fit,width:number,{ink=0x6a4527,top=marble,high=1.02,deep=.68,ribs=true,till=true}:{ink?:number;top?:number;high?:number;deep?:number;ribs?:boolean;till?:boolean}={}){
+export function counter(f:Fit,width:number,{ink=0x6a4527,top=0xe2ddd4,high=1.02,deep=.68,ribs=true,till=true}:{ink?:number;top?:number;high?:number;deep?:number;ribs?:boolean;till?:boolean}={}){
   f.hard.box(0,0,0,width,.1,deep-.1,iron)
   f.hard.box(0,.1,0,width,high-.14,deep,ink)
   if(ribs&&!initialLevel.compact)for(let x=-width/2+.05;x<width/2;x+=.1)f.soft.post(x,.12,deep/2,.032,high-.2,ink,.032,6)
