@@ -54,6 +54,11 @@ WORD = """async word=>{
  const a=player,{game:g}=a,{view}=g,{createAntics}=await import('/scene/antics/index.js')
  createAntics(a).toggle(word);g.view=view
 }"""
+SKY = """air=>{
+ const s=player.stage
+ if(s.days)for(const d of [s.days,s.photoDays]){d.fixed=true;d.held=air??undefined}
+ if(s.passing)s.passing.chance=0
+}"""
 # Metres along the whole line, which begins further west than the one in the first data.
 ALONG = """([direction,station,past])=>{
  const route=ratikka.subway.cityJourney.routes[direction],i=route.stations.findIndex(p=>p.fi===station)
@@ -110,10 +115,22 @@ def rides(stage, out, web, shots, began):
                 if used > 1 and page.evaluate('()=>!!player.subway?.world') and 'below' not in shot:
                     page.evaluate('()=>player.subway.end()')
                 errors.clear()
+                # Rides and fixed views say it once more. The bicycle and the Metro have no other place for it.
+                page.evaluate(SKY, shot.get('air'))
                 if 'beats' in shot and 'below' in shot:
                     page.evaluate(BELOW, shot['below'])
                     write(out, shot, (page.evaluate(ABOARD, shot['hz']) for _ in range(round(shot['beats']*28*shot['hz']/60))))
                     page.evaluate('()=>{player.playing=false}')
+                    if errors:
+                        raise RuntimeError(errors[:2])
+                    print(shot['name'], round(monotonic()-began), flush=True)
+                    continue
+                if 'beats' in shot and 'cycle' in shot:
+                    page.evaluate('()=>{player.stage.lens.operator=undefined}')
+                    page.evaluate(cycles.START, shot['cycle'])
+                    for _ in range(round(shot['take']*28)):
+                        page.evaluate('()=>{rideFrame()}')
+                    write(out, shot, (page.evaluate('()=>rideFrame()') for _ in range(shot['beats']*28)))
                     if errors:
                         raise RuntimeError(errors[:2])
                     print(shot['name'], round(monotonic()-began), flush=True)
