@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
+import {buildFigure,handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -66,6 +66,19 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   // An outfit for which the new surface has no geometry keeps the ordinary shape.
   assert.equal(sculpt(model,lookOf(124,'winter',{wears:'hardhat'})),undefined)
   assert.throws(()=>unpack(new ArrayBuffer(4)))
+})
+
+test('dry jacket sleeves stay matte across the stop, while a raincoat keeps its sheen',()=>{
+  const base=lookOf(184,'summer',{proportions:true})
+  for(const top of ['jacket','puffer','parka','raincoat'] as const){
+    const look={...base,top}
+    for(const {color,skin} of [sculpt(model,look)!,buildFigure(look,1,{},false,'portrait')]){
+      const sleeve=new Set<number>()
+      for(let i=0;i<skin.length;i+=4)if(skin[i]===limb(1,'upper'))sleeve.add(color[i+3])
+      assert.ok(sleeve.has(top==='raincoat'?stuffs.shell:stuffs.cloth),top)
+      assert.equal(sleeve.has(stuffs.shell),top==='raincoat',top)
+    }
+  }
 })
 
 test('a raised collar turns back inside the jacket and the zip stays together below the chest',()=>{

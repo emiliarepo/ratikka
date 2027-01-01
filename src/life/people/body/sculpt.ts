@@ -1,5 +1,5 @@
 import {blend,bones,bump,Clay,complexion,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,UNIT,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
-import {buildBag,dressFigure,neckVertex,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildBag,dressFigure,topFabric,neckVertex,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {bagVertices,bagFaces,behindEar,crop,dressHair,growBeard,type Whisker,knot,napeDepth,looseHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
@@ -774,7 +774,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(edge)clay.comb(v,[x*5,-.16,z*8])
   }
   if(!lightClothes){
-    part('sweater',wool?'wool':jacket?'shell':'knit',garment)
+    part('sweater',work?'shell':topFabric(look),garment)
     if(jacket)part('facing',wool?'wool':'cloth',garment)
   }
   if(!lightClothes)part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
