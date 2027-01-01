@@ -523,10 +523,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         onBag=true
         holdSide=s!==bias&&(b>>>13)%3!==0
         if(holdSide){
-          goal=[(shift+s*(w+.021))*h,(hipY+top-.032)*h,(-.266+d)*h]
+          goal=[(shift+s*(w+.021))*h,(hipY+top-.032)*h,(-.266+Math.max(d,.08))*h]
           palm=.1;curl=.54
         }else{
-          goal=[(shift+s*w*.61)*h,(hipY+top+.023)*h,-(.184+.013*s*bias+.022*own)*h]
+          goal=[(shift+s*w*.61)*h,(hipY+top+.023)*h,-(.184+.013*s*bias+.022*own-(look.bag==='tote'?.012:0))*h]
           palm=1.54;curl=s===bias?.23:.12
         }
       }else{

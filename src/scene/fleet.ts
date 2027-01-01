@@ -341,12 +341,17 @@ export class Fleet{
       people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit',towel,...tram.springs.aboard.sway(0,seed,0,false)})
     }
     const first=people.length,base=firstPassenger(tram.fleetNumber)
+    let section=-1
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
       if(i===selected||!occupied(tram.fleetNumber,i))continue
-      tmp.set(seat.x,seat.floor??.38,seat.z)
-      body.localToWorld(tmp)
-      // Grade adds a tiny world-space vertical correction through localToWorld.
+      // Every seat in this section shares one transform for the frame.
+      if(section!==seat.section){
+        body.updateWorldMatrix(true,false)
+        section=seat.section
+      }
+      tmp.set(seat.x,seat.floor??.38,seat.z).applyMatrix4(body.matrixWorld)
+      // The transform also follows the grade of the track.
       const turn=seat.yaw??(seat.facing===1?0:Math.PI)
       const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
       const id=base+i

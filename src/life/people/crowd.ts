@@ -76,6 +76,14 @@ const standing=({x,y,z,yaw}:StreetPerson)=>transform(null,x,y,z,0,yaw,0,1,1,1,gr
 /** A pram follows the slope, and it can stand beside its owner. */
 const pushed=(p:StreetPerson)=>standing(p).multiply(pramFrame(p,frame))
 
+// Pair neighbouring seat numbers, not visible riders. Taking a seat or
+// looking away must never change what somebody else is carrying.
+export function passengerBag(id:number,look:Look):Look['bag']{
+  if((seed((id+1)>>1)^id)&1)return 'none'
+  if(look.age<17)return 'school'
+  return look.bag==='none'?(['backpack','tote','crossbody'] as const)[seed(id+8)%3]:look.bag
+}
+
 /** Pre-cached keys for ordinary pedestrians without special flags, avoiding per-person string concatenation. */
 const plainKeys=new Map<string,readonly [string,string,string,string]>()
 const rainKeys=new Map<string,readonly [string,string,string,string]>()
@@ -293,7 +301,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
     const detailed=quality==='portrait'&&initialLevel.deep&&!person.sunbath&&!wears&&!person.singing
-    if(detailed&&key.startsWith('coffee ')&&look.age>=18&&look.bag==='none')look.cup=true
+    if(detailed&&pose==='sit'&&person.windowSide!==undefined&&!suited&&!towel&&!person.aid&&!person.driving){
+      if(key.startsWith('coffee ')&&look.age>=18&&look.bag==='none')look.cup=true
+      else if(!person.routine)look.bag=passengerBag(id,look)
+    }
     const make=(level:Detail)=>{
       const close=level===2&&detailed?sculpt:undefined
       return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))

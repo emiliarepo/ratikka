@@ -18,7 +18,7 @@ import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
 import {rooms,Skins} from '../web/life/people/skin.js'
 import {setSmallCrowd,smallCrowd} from '../web/life/people/budget.js'
-import {prepareSculptor} from '../web/life/people/crowd.js'
+import {passengerBag,prepareSculptor} from '../web/life/people/crowd.js'
 import {doorFloor,gaitOf,stepping} from '../web/life/people/steps.js'
 import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
@@ -791,6 +791,23 @@ test('a short passenger can sit on an adult cushion without burying either knee'
       assert.ok(front>.26&&height>.54,`rider ${id} knee ${side}: ${front}, ${height}`)
     }
   }
+})
+
+test('neighbours share out bags without losing all three silhouettes',()=>{
+  const counts=new Map<string,number>(),width=new Map<string,number>()
+  for(let id=64753;id<64817;id++){
+    const look=lookOf(id,'summer',{proportions:true})
+    look.bag=passengerBag(id,look)
+    counts.set(look.bag,1+(counts.get(look.bag)??0))
+    if(look.bag==='none'||width.has(look.bag))continue
+    const form=sculpt(model,look,true)!
+    let edge=0
+    for(let i=0;i<form.vertices;i++)if(form.skin[4*i]===bones.pelvis&&form.position[4*i+2]<-.17*UNIT)
+      edge=Math.max(edge,Math.abs(form.position[4*i])/UNIT)
+    width.set(look.bag,edge)
+  }
+  assert.equal(counts.get('none'),32)
+  assert.ok(width.get('crossbody')!<width.get('backpack')!&&width.get('backpack')!<width.get('tote')!)
 })
 
 test('the hands of a passenger without a phone rest on the top or side of the bag',()=>{
@@ -2152,7 +2169,9 @@ test('the cup stays level as the rider sways and turns',()=>{
     const heights=cup.map(i=>posedPoint(body,b,i).y)
     const top=Math.max(...heights)
     assert.ok(top-Math.min(...heights)>.09)
-    assert.ok(heights.filter(y=>top-y<.00025).length>=16)
+    const rim=cup.filter((_,i)=>top-heights[i]<.00025)
+    assert.ok(rim.length>=16)
+    assert.ok(rim.every(i=>body.color[4*i]<120),'dark lid under the saloon lights')
   }
 })
 
