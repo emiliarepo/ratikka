@@ -306,7 +306,10 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
       for(const u of [0,1] as const)for(const v of sides){
         const x=u?to:from
         n.copy(along).multiplyScalar(x).addScaledVector(wide,v*half).addScaledVector(high,-fold*Math.abs(v)*half-(u?nod*to:0))
+        // The middle of the stalk lies on the root itself and still has to look somewhere: without a direction its place in the map of the sun is no number, and
+        // the whole card was sunlit in the shade of a house.
         const far=n.length()||1e-6
+        if(far<1e-5)n.copy(along).multiplyScalar(far)
         vertex(root,n.multiplyScalar(1/far),far,rank,sky,code(u,v)/32767*GRAIN[3])
         opens.push(open)
       }
