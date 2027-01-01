@@ -481,7 +481,7 @@ FINAL = [
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4),
     final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
-    final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
+    final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
 ]
