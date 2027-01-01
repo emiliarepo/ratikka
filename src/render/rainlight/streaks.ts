@@ -17,8 +17,7 @@ const TAPS=16,LEVELS=7
 const SIDE=.35
 
 /** How far a light outshines a sky as bright as `sky`. By day a lit shop hardly does, and only a lamp counts. Otherwise the shop lies on wet
- * slabs like a fire. A low sun shines on white walls while the sky is dim already, and a dry road mirrored a church as if it were a lamp: 25 m of setts lay there
- * in deep orange. So no wall counts while the `sun` shines. */
+ * slabs like a fire. A low sun shines on white walls while the sky is dim already, so no wall counts as a lamp while the `sun` shines. */
 export const outshines=(light:F,sky:F,sun:F=float(0))=>light.sub(sky.mul(.9)).sub(.2).sub(max(smoothstep(.42,.7,sky),smoothstep(0,.25,sun))).max(0)
 
 /** What a wet night leaves of the light of a plain wall in the road, and how many times more a white light counts there. */
