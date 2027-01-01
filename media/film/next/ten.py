@@ -440,6 +440,8 @@ FILMS += [
     reel('film-9c', 'Two people from behind, the rockets over them', towards(RIDES['midnight-people'], -22), 3.5, 8, up=.17),
     reel('film-9d', 'Above the roofs', above(SCENES['roofs'], SOON(24), midnight=True), 0, 4),
     reel('film-9e', 'The gold in the water', GOLD, 4.2, 8),
+    # The ice turns from gold to blue in one picture at 2.8, 6.68 and 7.35 s of the ride. This one lies between the first two.
+    reel('film-9e-2', 'The gold in the water, before the ice changes', GOLD, 2.9, 8),
 ]
 
 
