@@ -37,6 +37,7 @@ Agents have taken these for faults more than once. Leave them alone. Before you 
 Each vehicle has a folder: `src/vehicles/artic` (X54), `src/vehicles/x34`, `src/vehicles/valmet`, `src/vehicles/sparakoff`, `src/vehicles/commuter` (Sm5 and Sm7), `src/vehicles/m300` and `src/vehicles/metro-classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/vehicles/saloon` uses it for walking, sitting and the camera.
 
 - **One list of seats.** The mesh, occupancy, camera, seat plan and aiming all read the same list. A second list drifts.
+- **Passing Artics.** On Ultra, up to two light traffic cars show a furnished saloon. `saloon/passing.ts` instances each type once for the fleet, following each articulated section. The painted interior takes over between 10 and 18 metres from the nearest section centreline. A third car shortens that range as it approaches. Cars that already have a full interior keep it.
 - **Axes.** Metres, +X right, +Y up, −Z forward, with the origin on the rail head at the middle of the vehicle. Door side +1 is the right.
 - **Sections follow the track.** Place each section from the track before calling `update`. The bellows bend between neighbours. Keep all section transforms under one parent.
 - **The caller owns the doors.** Models draw a door progress from 0 to 1. The simulation decides when they may open.
