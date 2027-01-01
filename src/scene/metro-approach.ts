@@ -14,7 +14,7 @@ const AGAIN=20
 /** Prepares the stations ahead: builds deferred rooms in slices, and warms the parts that always exist. */
 export function createApproach(display:Display,scene:Scene,layer:Object3D,
                                roots:readonly (Object3D|undefined)[],stops:readonly Stop[]){
-  const always=roots.filter(o=>o!==undefined),primer=createPrimer(display,scene,layer,new Set(always))
+  const always=roots.filter(o=>o!==undefined),stations=new Set(always),primer=createPrimer(display,scene,layer,stations)
   // With how many pictures had left the graphics card by then. More may have to come back.
   const done=new Map<string,number>()
   const taken=()=>display.idlePictures?.taken??0
@@ -46,6 +46,11 @@ export function createApproach(display:Display,scene:Scene,layer:Object3D,
     jobs.clear()
   }
   return {
+    /** Counts the halls of a station that was built later. */
+    add(roots:readonly Object3D[]){
+      for(const root of roots){always.push(root);stations.add(root)}
+      done.clear()
+    },
     /** Call before the rooms look at the eye. */
     follow(eye:Eye,riding:boolean){
       works.covered=riding

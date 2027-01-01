@@ -1,6 +1,6 @@
-import {DataTexture,FloatType,RGBAFormat} from 'three'
+import {DataTexture,FloatType,RGBAFormat,Vector4} from 'three'
 import type {Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,bool,dot,floor,int,ivec2,positionWorld,texture} from 'three/tsl'
+import {Break,Fn,If,Loop,bool,dot,floor,int,ivec2,positionWorld,texture,uniform} from 'three/tsl'
 import type {Keep} from './openings.js'
 
 // Safari needs about a second to build a shader that spells out the openings of every station. A level surface cuts
@@ -68,16 +68,21 @@ export function drawCuts(hollows:readonly Hollow[],y:number):CutMap{
   return {data,rows,west:west*SQUARE,north:north*SQUARE,across,down}
 }
 
-/** True where a level surface at height `y` stays, outside all of these hollows. */
-export function keepOutside(hollows:readonly Hollow[],y:number):Keep{
-  const {data,rows,west,north,across,down}=drawCuts(hollows,y),picture=new DataTexture(data,WIDTH,rows,RGBAFormat,FloatType)
-  picture.needsUpdate=true
-  const map=texture(picture),read=(i:Node<'int'>)=>map.load(ivec2(i.mod(int(WIDTH)),i.div(int(WIDTH)))) as unknown as Node<'vec4'>
-  return Fn(()=>{
+/** `keep` is true where a level surface at height `y` stays, outside all of these hollows. `redraw` takes others, for
+ * stations that open later. */
+export function keepOutside(hollows:readonly Hollow[],y:number):{keep:Keep;redraw(hollows:readonly Hollow[]):void}{
+  const draw=(hollows:readonly Hollow[])=>{
+    const {data,rows,west,north,across,down}=drawCuts(hollows,y),picture=new DataTexture(data,WIDTH,rows,RGBAFormat,FloatType)
+    picture.needsUpdate=true
+    return {picture,area:new Vector4(west/SQUARE,north/SQUARE,across,down)}
+  }
+  const {picture,area}=draw(hollows)
+  const map=texture(picture),squares=uniform(area),read=(i:Node<'int'>)=>map.load(ivec2(i.mod(int(WIDTH)),i.div(int(WIDTH)))) as unknown as Node<'vec4'>
+  const keep=Fn(()=>{
     const keep=bool(true).toVar(),place=positionWorld.xz.toVar()
-    const at=floor(place.div(SQUARE)).toVar(),i=int(at.x).sub(int(west/SQUARE)).toVar(),k=int(at.y).sub(int(north/SQUARE)).toVar()
-    If(i.greaterThanEqual(int(0)).and(k.greaterThanEqual(int(0))).and(i.lessThan(int(across))).and(k.lessThan(int(down))),()=>{
-      const list=read(k.mul(int(across)).add(i)).toVar()
+    const at=floor(place.div(SQUARE)).toVar(),i=int(at.x.sub(squares.x)).toVar(),k=int(at.y.sub(squares.y)).toVar()
+    If(i.greaterThanEqual(int(0)).and(k.greaterThanEqual(int(0))).and(i.lessThan(int(squares.z))).and(k.lessThan(int(squares.w))),()=>{
+      const list=read(k.mul(int(squares.z)).add(i)).toVar()
       Loop({start:int(0),end:int(list.y),type:'int',condition:'<'},({i:n}:{i:Node<'int'>})=>{
         const first=int(list.x).add(n.mul(int(LONG))).toVar(),box=read(first).toVar(),p=place.sub(box.xy).toVar()
         If(p.x.greaterThan(0).and(p.y.greaterThan(0)).and(p.x.lessThan(box.z)).and(p.y.lessThan(box.w)),()=>{
@@ -92,4 +97,10 @@ export function keepOutside(hollows:readonly Hollow[],y:number):Keep{
     })
     return keep
   })() as unknown as Keep
+  return {keep,redraw(hollows){
+    const old=map.value,{picture,area}=draw(hollows)
+    map.value=picture
+    squares.value.copy(area)
+    old.dispose()
+  }}
 }
