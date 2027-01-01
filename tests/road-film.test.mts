@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {float} from 'three/tsl'
-import {closedFilm,skyPoints} from '../web/render/rainlight/road-film.js'
+import {closedFilm,skyPoints,slabFilm} from '../web/render/rainlight/road-film.js'
 import {random} from '../web/core/random.js'
 import {valueOf} from './tsl-value.mjs'
 
-const film=(given:Partial<Record<'polish'|'speck'|'patina'|'sunk'|'smooth'|'tar'|'iron'|'gutter',number>>={})=>{
+const film=(given:Partial<Record<'polish'|'speck'|'patina'|'scatter'|'sunk'|'smooth'|'tar'|'iron'|'gutter',number>>={})=>{
   const at=(name:keyof typeof given,usual=0)=>float(given[name]??usual)
-  return valueOf(closedFilm({polish:at('polish'),speck:at('speck',.5),patina:at('patina',.5),sunk:at('sunk'),smooth:at('smooth'),tar:at('tar'),iron:at('iron'),gutter:at('gutter')}))[0]
+  return valueOf(closedFilm({polish:at('polish'),speck:at('speck',.5),patina:at('patina',.5),scatter:at('scatter',.5),sunk:at('sunk'),smooth:at('smooth'),tar:at('tar'),iron:at('iron'),gutter:at('gutter')}))[0]
 }
 /** The grit of the game between its points: 256 by 256 even values. */
 const grit=()=>{
@@ -26,6 +26,14 @@ test('rain closes over wheel paths, sunken patches, tar and the gutter, and leav
   assert(film({polish:.8,sunk:-.004})<film({polish:.8})*.6,'a patch that stands out sheds its water')
   assert.equal(film({tar:1,sunk:-.004}),1)
   for(const polish of [0,.3,1])for(const speck of [0,1])for(const patina of [0,1]){const share=film({polish,speck,patina,gutter:1,smooth:1,sunk:.02});assert(share>=0&&share<=1)}
+})
+
+test('a track bed is wet all over, with no hole in its film, and even between the wheels a road is not one plane',()=>{
+  const slab=[...Array(41).keys()].map(i=>valueOf(slabFilm(float(i/40)))[0])
+  assert(Math.min(...slab)>.8&&slab.every((v,i)=>!i||Math.abs(v-slab[i-1])<.02))
+  assert(film({patina:.75,scatter:.7})>film({patina:.3,scatter:.4})+.25)
+  assert(film({polish:.25})>film()+.5,'a path that some wheels took')
+  assert(film({polish:.1})>film()+.1,'a path in a back street')
 })
 
 test('the points of the sky are as bright on the mean at every distance, never wider than a stone, and none is left ten metres off',()=>{

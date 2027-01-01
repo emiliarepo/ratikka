@@ -67,5 +67,6 @@ test('a street that drowns is opened, a view that glares is closed, and what lie
 test('the eye opens for a dim hallway and leaves a white tunnel alone',()=>{
   const at=(mean:number,room:number)=>valueOf(comfortable(float(mean),float(0),float(0),float(room)))[0]!
   assert.ok(at(.11,1)>1.3&&at(.11,0)===1)
-  assert.equal(at(.25,1),1)
+  assert.equal(at(.22,1),1)
+  assert.ok(at(.35,1)<.8&&at(.35,0)>at(.35,1),'white walls keep their shape')
 })

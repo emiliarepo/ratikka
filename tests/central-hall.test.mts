@@ -10,7 +10,7 @@ import {surfaceWater} from '../web/render/materials.js'
 import {SHAPE} from '../web/town/adverts/wide-show.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
 import {doorBays,porch,railFrontage} from '../web/town/landmarks/asema/hall-frontage.js'
-import {doors,dryHalls,floorHeight,hallFloorAt,hallLocal,hallWorld,lobbies,lobby,onStall,outdoors,rooms,roomToWalk,screens,sheltered,stalls,well,westWays} from '../web/town/landmarks/asema/hall-plan.js'
+import {dining,diningTop,hallFloor as F,doors,dryHalls,floorHeight,hallFloorAt,hallLocal,hallWorld,lobbies,lobby,onStall,outdoors,rooms,roomToWalk,screens,sheltered,stalls,well,westWays} from '../web/town/landmarks/asema/hall-plan.js'
 import {inGate,overUnderpass,underpassWay,wing,wingDoors,wingFloor,wingGaps} from '../web/town/landmarks/asema/wing-plan.js'
 import {asemaJRailSocket} from '../web/stations/metro/central/asematunneli-east.js'
 import {railwayHallFrame,railwayWell} from '../web/stations/metro/central/railway-hall-j.js'
@@ -295,3 +295,14 @@ test('the stage remembers from frame to frame that the eye is in a hall',()=>{
   assert.match(stage,/ctx\.inHall=hallward\b/)
   assert.doesNotMatch(stage,/ctx\.(\w+)=\(?ctx\.\1\b[^\n]*Math\.exp/)
 })
+
+test('nobody looks through the arches over the ceiling of the restaurants',()=>withHall((hall,root)=>{
+  const {entrance,westDining,eastDining}=rooms,middle=(entrance.u0+entrance.u1)/2,from=hallWorld(middle,dining.at)
+  hall.contact([from.x,F,from.z],from.x,from.z-.1)
+  root.updateMatrixWorld(true)
+  for(const [side,room] of [[-1,westDining.u1],[1,eastDining.u0]] as const)for(const v of [-.9,.2,1.1]){
+    const to=hallWorld(room+side*3,dining.at+v),eye=new Vector3(from.x,diningTop+.3,from.z),way=new Vector3(to.x-from.x,0,to.z-from.z)
+    const hit=new Raycaster(eye,way.clone().normalize(),0,way.length()).intersectObject(root,true)
+    assert.ok(hit.length,`open at ${side} ${v}`)
+  }
+}))

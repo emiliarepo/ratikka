@@ -259,7 +259,7 @@ export class RealLight {
     const {r,g,b}=u.hazeTint.value
     n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT,opens.value||1],56)
     n.set(this.street,68)
-    n.set(this.indoors,72)
+    n.set([...this.indoors,u.lid.value,u.pale.value],72)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
   }
   /** One frame: some rows of the next sample, and the picture as it is now. Tells whether there was one. */

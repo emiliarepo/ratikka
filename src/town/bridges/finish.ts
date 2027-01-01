@@ -6,6 +6,7 @@ import {dress,painted} from '../../render/dress.js'
 import type {Light} from '../../render/gpu/lit.js'
 import {among,steady} from '../../render/gpu/nodes.js'
 import {SNOW,scanEdition,scanned} from '../../render/materials.js'
+import {SUNKEN,hollowAt} from '../../render/hollows.js'
 import {ruts} from '../../render/ruts.js'
 import {groundTint} from '../ground/colours.js'
 import {carriageway} from '../ground/road.js'
@@ -108,7 +109,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   const world=positionLocal,p=world.xz.toVar(),reach=distance(cameraPosition,world).toVar(),id=floor(lane.z.add(.5)).toVar()
   near.assign(one.sub(smoothstep(27,155,reach)))
   speck.assign(grain(p.mul(6.2)))
-  patina.assign(grain(p.mul(.293)))
+  patina.assign(grain(hollowAt(p).mul(SUNKEN)))
   scatter.assign(grain(p.mul(.049)))
   g.assign(grain(p.mul(83)))
   tone.assign(.5)
@@ -151,7 +152,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       moisture.assign(.67)
       if(road)If(driven,()=>{
         const tyre=(middle:number)=>smoothstep(.1,.42,abs(abs(side.sub(middle)).sub(.76))).oneMinus(),drip=(middle:number)=>smoothstep(.04,.42,abs(side.sub(middle))).oneMinus().mul(.3)
-        road.lay({base:groundTint(float(7)),p,x:across,y:down,reach,speck,patina,scatter,drift:grains.sample(p.mul(.293/256)).gb,fines:grains.sample(p.mul(83/256)).rgb,gutter:float(0),
+        road.lay({base:groundTint(float(7)),p,x:across,y:down,reach,speck,patina,scatter,drift:grains.sample(hollowAt(p).mul(SUNKEN/256)).gb,fines:grains.sample(p.mul(83/256)).rgb,gutter:float(0),
           water:smoothstep(0,.35,rain),snow,night:u.night,deck:kind==='PITKA'?vec2(max(tyre(1.68),tyre(5)),max(drip(1.68),drip(5))):vec2(0)})
         albedo.assign(road.albedo)
         look.lean.assign(road.lean.mul(1.25))
