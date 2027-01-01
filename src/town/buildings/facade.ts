@@ -729,11 +729,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
         })
         If(share.greaterThan(0),()=>{
+          // In the shade a joint is dark because the blocks beside it hide most of the sky from it. Its flanks alone would shine in the rain.
           const lie=groove(off.y,.017,.03,ray.y,metre.y),post=groove(off.x,.015,.03,ray.x,metre.x)
           beds.assign(max(lie.open,post.open))
-          joints?.tint(mix(1,lot.sub(.5).mul(uneven).add(1).mul(one.sub(beds.mul(.2))),share))
+          joints?.tint(mix(1,lot.sub(.5).mul(uneven).add(1).mul(one.sub(beds.mul(mix(.5,.2,inSun)))),share))
           joints?.shade(max(lie.dark,post.dark).mul(inSun).mul(share).mul(SHADED))
-          joints?.tilt(vec2(post.lean,lie.lean).mul(.95).mul(share))
+          joints?.tilt(vec2(post.lean,lie.lean).mul(mix(.3,.95,inSun)).mul(share))
         })
       }
       // A storey-high precast panel ends at a bay. Brick and older
@@ -1803,7 +1804,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     // seams and remains continuous on level decks.
     const slip=noise(vec2(along.mul(.79),run.mul(.14))).add(wear.mul(.22))
     const bank=one.sub(smoothstep(.04,.31,edge.x)).mul(.13)
-    const retained=smoothstep(.32,.54,slip.add(bank).add(n.y.sub(.79).mul(1.75)))
+    // It stays on a gentle slope. One small hole there, striped by the seams, looked like the marks of a claw.
+    const retained=smoothstep(.32,.54,slip.add(bank).add(n.y.sub(.79).mul(1.75)).add(smoothstep(.85,.93,n.y).mul(.5)))
     const cover=smoothstep(.47,.78,n.y).mul(snow).mul(select(flat,1,retained)).toVar()
     rough.assign(mix(rough,.91,cover))
     paint.assign(mix(paint,vec3(.744,.81,.865),cover.mul(.91)))
