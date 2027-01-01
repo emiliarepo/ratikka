@@ -1,3 +1,4 @@
+import {standsIn} from '../../render/bodies.js'
 import {initialLevel} from '../../render/levels.js'
 import {onPhone} from './aboard.js'
 import {errands,purchase} from './errands.js'
@@ -202,6 +203,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     slot.page.write(slot.at,row,form)
     return slot
   }
+  standsIn(group,close=>skins.shapes(close))
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null,unseen=false){
     if(person.cityBike==='saddle'){
       const base=standing(person).multiply(frame.makeRotationZ(-(person.bank??0)))
