@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {BoxGeometry,DirectionalLight,Group,HemisphereLight,Matrix4,Mesh,MeshLambertMaterial,PerspectiveCamera,Texture} from 'three'
 import {texture} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
@@ -66,4 +67,11 @@ test('after a jump panes and lacquer trust the triangles only once the houses th
   assert.ok(bounce.waiting())
   assert.equal(planted.value,1)
   assert.ok(holds(3000)&&!holds(0))
+})
+
+test('the hour of a picture is compared with that of the last only once a take has set its own',()=>{
+  const lines=readFileSync(new URL('../src/scene/stage.ts',import.meta.url),'utf8').split('\n'),line=(text:string)=>lines.findIndex(l=>l.includes(text))
+  const set=line('act.play?.('),compared=line('ctx.hour-previous.hour')
+  assert.ok(set>0&&compared>0)
+  assert.ok(compared>set,'A take filmed at its own hour then starts the traced light anew in every picture, and never has any')
 })
