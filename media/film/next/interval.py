@@ -128,9 +128,9 @@ def tiles():
             kw['meet'] = dict(direction=1, station=name, lead=1.2, stock=stock)
         return station('t-'+name.lower(), 1, name, [[0, at, side, up], [1, at-7, side, up]], [[0, at-52, side, up+1.4], [1, at-59, side, up+1.4]], **{'hide': ['water'], **kw})
 
-    def train(name, line, right, up=2.8, weather=EVEN, hour=13, **kw):
+    def train(name, line, right, up=2.8, weather=EVEN, hour=13):
         # The train comes in beside the camera.
-        return platform('t-'+name.lower(), 1, stop(line, name, -34), 17, [[0, 52, right, up], [1, 48, right, up]], [[0, 6, 0, 2.8], [1, 12, 0, 2.8]], hour, line=line, sky=weather, **kw)
+        return platform('t-'+name.lower(), 1, stop(line, name, -34), 17, [[0, 52, right, up], [1, 48, right, up]], [[0, 6, 0, 2.8], [1, 12, 0, 2.8]], hour, line=line, sky=weather)
 
     def tram(name, line, right=4.4, hour=13, weather=CLOUDS):
         return shot('t-'+name.lower(), 1, line, stop(line, name, -16), 9, hour, 52, sky=weather,
@@ -140,7 +140,7 @@ def tiles():
             [metro('Tapiola', 27, -7), tram('Karhupuisto', '9-0', hour=22, weather=WET), train('Pasila', 'P-0', 4.2), metro('Urheilupuisto')],
             [train('Leppävaara', 'E-0', 4.6), metro('Aalto-yliopisto', 40), tram('Nihti', '12-0', hour=20), train('Tuomarila', 'U-0', -4)],
             [metro('Kamppi', 32), train('Kivistö', 'P-0', 3.3), tram('Kaivopuisto', '3-1', hour=18, weather=SUN), metro('Hakaniemi', 30, -5.4, 3, stock='M100')],
-            [tram('Maari', '15-0'), metro('Matinkylä', 30), train('Myyrmäki', 'P-0', -3.6, hour=17, weather=SUN, run=[[0, -4.5], [1, -2.5]]), metro('Kulosaari', 26, 5, 3, hide=[], hour=18)],
+            [tram('Maari', '15-0'), metro('Matinkylä', 30), train('Myyrmäki', 'P-0', -3.6, hour=17, weather=SUN), metro('Kulosaari', 26, 5, 3, hide=[], hour=18)],
             [metro('Espoonlahti', 30), tram('Linnanmäki', '3-0', weather=FALL), metro('Sörnäinen', 30, -5.4, 3), train('Malmi', 'K-0', 4.4)],
             [train('Vehkala', 'P-0', 4.6), metro('Ruoholahti', 8), metro('Vuosaari', 22, -4.5, 3, hide=[], hour=17), tram('Arabiankatu', '6-0', weather=SNOW, hour=16)]]
     return [(n, corner, t) for n, row in enumerate(grid) for corner, t in enumerate(row)]
@@ -214,7 +214,7 @@ def board():
             station('kaitaa', 2, 'Kaitaa', [[0, 25, -8, 3.6], [2, 21, -8.1, 4.6]], [[0, -14, -5, 5.6], [2, -24, -4, 6]], hide=['water']),
         ]),
         (23, 'Stations and stops', [
-            platform('kauniainen', 2, stop('U-0', 'Kauniainen', -30), 17, [[0, 38, 4.4, 2.2], [2, 40, 4.3, 2.3]], [[0, 2, 0, 3.4], [2, 14, .6, 4]], line='U-0', sky=SUN, run=[[0, 12], [2, 17]]),
+            platform('kauniainen', 2, stop('U-0', 'Kauniainen', -30), 17, [[0, 38, 4.4, 2.2], [2, 40, 4.3, 2.3]], [[0, 2, 0, 3.4], [2, 14, .6, 4]], line='U-0', sky=SUN),
             station('niittykumpu', 1, 'Niittykumpu', [[0, 32, -7, 4.2], [1, 23, -7, 4.2]], [[0, -18, -7, 5.8], [1, -27, -7, 5.8]], hide=['water']),
             station('finnoo', 1, 'Finnoo', [[0, 34, -8.6, 4], [1, 25, -8.6, 4]], [[0, -14, -4, 5.6], [1, -23, -4, 5.6]], hide=['water']),
             station('koivusaari', 2, 'Koivusaari', [[0, 36, -14, 5], [2, 17, -14, 4.8]], [[0, -8, -8, 6.6], [2, -28, -2, 6.8]], hide=['water']),
