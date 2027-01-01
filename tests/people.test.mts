@@ -192,6 +192,29 @@ test('a seated rider puts the bag across the thighs and takes it away on leaving
   }finally{life.dispose()}
 })
 
+for(const hz of [15,60])test(`${hz} Hz: the same shoe crosses the sill into and out of the saloon`,()=>{
+  const street=createLife(),saloon=createLife(),continuous=createLife()
+  try{
+    for(const direction of [1,-1]){
+      const passage={},id=510001+direction
+      for(let i=0;i<2*hz;i++){
+        const t=i/hz,z=1.405+direction*1.3*(1-t),aboard=z<1.405
+        const sill=z>.74&&z<1.86?{out:z,drop:0,dx:0,dz:direction}:undefined
+        const p=person(id,{z,yaw:direction===1?0:Math.PI,speed:1.3,pose:'walk',aboard,sill,passage:sill?passage:undefined})
+        const clock=56700+t
+        street.update({time:clock,people:aboard?[]:[p],eye:null})
+        saloon.update({time:22+t,clock,people:aboard?[p]:[],eye:null})
+        continuous.update({time:clock,people:[{...p,passage:undefined}],eye:null})
+        const active=aboard?saloon:street
+        for(const foot of [0,1]){
+          const a=active.feet(id)![foot],b=continuous.feet(id)![foot]
+          assert.ok(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.002,`shoe ${foot} changed at ${t}s going ${direction}`)
+        }
+      }
+    }
+  }finally{street.dispose();saloon.dispose();continuous.dispose()}
+})
+
 test('palms meet the pole and planted soles stand on the deck',()=>{
   const life=createLife()
   for(const side of [-1,1])for(let i=0;i<24;i+=3){
@@ -206,6 +229,20 @@ test('palms meet the pole and planted soles stand on the deck',()=>{
     near(hand.low.z,hand.high.z,.21)
   }
   life.dispose()
+})
+
+test('a tall rider holds the straight part of the curved Artic rail below the bend',()=>{
+  const level=levels.indexOf(initialLevel),life=createLife()
+  try{
+    if(startGraphics(5).passes!==3)return
+    for(const id of [510100,510101,600001,67])for(const side of [-1,1]){
+      life.update({time:100,season:'summer',people:[person(id,{x:.3*side,y:.36,yaw:-side*Math.PI/2,aboard:true,hand:side,grip:1})],eye:null})
+      const fingers=corners(life.group).filter(p=>p.bones.includes(limb(side,'fingers')))
+      const hand=bounds(fingers)
+      assert.ok(hand.high.y<1.5,`hand above bend at ${hand.high.y}`)
+      assert.ok(fingers.some(p=>Math.hypot(p.at.x-side*.62,p.at.z-.23)<.023),`missed the rail on side ${side}`)
+    }
+  }finally{life.dispose();startGraphics(level)}
 })
 
 test('a crowd takes a few draws, and nobody is drawn twice while the detail changes',()=>{

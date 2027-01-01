@@ -11,6 +11,7 @@ export const lining:Record<Stock|MetroStock,number>={
 }
 
 // Body construction and passenger interaction share these dimensions (metres).
+export const HOOP = { inner: 0.62, outer: 0.9, foot: 0.41, top: 1.6, bars: [0.55, 0.96, 1.39], radius: 0.0172, offset: 0.085 } as const
 export const lengths = [8.8, 5.15, 6.1, 5.15, 8.8]
 export const frontBogie = 4.681
 /** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
@@ -85,6 +86,9 @@ for(const [section,length] of lengths.entries()){
   }
 }
 seats.sort((a,b)=>a.z-b.z||a.x-b.x)
+
+/** Fleet assigns consecutive identities to the seats, starting here. */
+export const firstPassenger=(number:number)=>number*101+315
 
 /** Which seats are taken, by the number of the car. The same people sit in a fuller car on Ultra, and more beside them. */
 export function occupied(number:number,index:number){

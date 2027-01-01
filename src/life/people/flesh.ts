@@ -63,7 +63,7 @@ export function ceilingLight(level:Node<'float'>,up:Node<'float'>,skin:Node<'flo
 // The upper lip receives some of that light from both sides.
 export function warmShade(plane:Node<'float'>,warmth:Node<'float'>,mouth:Node<'float'>){
   const lost=max(plane.oneMinus(),0).mul(warmth)
-  return vec3(.51,.21,.08).add(mouth.mul(vec3(.25,.32,.38))).mul(lost).add(plane)
+  return vec3(.37,.25,.18).add(mouth.mul(vec3(.25,.32,.38))).mul(lost).add(plane)
 }
 
 // Use the same plateau for the cheek, neck, ears and hands, including
@@ -115,6 +115,14 @@ export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'floa
   const strength=warmth?roll.mul(warmth.mul(-.53).add(1)):roll
   const over=max(green.sub(1),0)
   return extraRoll?skin.mul(strength).add(extraRoll).mul(over).add(1):skin.mul(over).mul(strength).add(1)
+}
+
+/** Soften the turn from light to shade on skin. Over the middle
+ * third of the cosine range, join the two slopes of max(facing,0)
+ * with a quadratic. Leave the fully lit and unlit planes alone. */
+export function sunSpread(facing:Node<'float'>){
+  const reach=max(float(.32).sub(facing.abs()),0)
+  return reach.mul(reach).div(4*.32)
 }
 
 /** A street lamp also lights the underside of a cheek through the
@@ -186,15 +194,13 @@ export class FleshLight extends ShapedSheen {
     }
     super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
-    // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.
-    // Spread a little of the incident light to the red edge. Deduct
-    // its energy from the face of the lit surface.
-    const scatter=portrait?vec3(.62,.21,.095):vec3(1.15,.36,.16)
     const grazing=exp(lit.mul(-4.5)).mul(lit)
-    const soft=lamp?vec3(.94,1.05,1.14).mul(skin).mul(lampSpread(facing)).add(hair.mul(.7).mul(grazing)).toVar():
-      scatter.mul(skin).add(hair.mul(.7)).mul(grazing).toVar()
-    const through=max(facing.negate(),0).mul(strands.y).mul(skin).mul(portrait?vec3(.32,.08,.04):vec3(.55,.13,.06))
-    if(portrait&&!lamp)soft.subAssign(scatter.mul(skin).mul(lit).mul(.093))
+    const spread=lamp?vec3(.94,1.05,1.14).mul(lampSpread(facing)):
+      close?vec3(1.09,1,.94).mul(sunSpread(facing)):
+      portrait?vec3(.62,.21,.095).mul(grazing.sub(lit.mul(.093))):vec3(1.15,.36,.16).mul(grazing)
+    const soft=spread.mul(skin).add(hair.mul(.7).mul(grazing)).toVar()
+    const transmitted=close?vec3(.21,.105,.075):portrait?vec3(.32,.08,.04):vec3(.55,.13,.06)
+    const through=max(facing.negate(),0).mul(strands.y).mul(skin).mul(transmitted)
     reflectedLight.directDiffuse.addAssign(soft.add(through).mul(lightColor).mul(diffuseColor.rgb).mul(1/Math.PI))
     // The way of the strands is where their number stays the same.
     const n=normalView,x=dFdx(positionView),y=dFdy(positionView),slope=cross(y,n).mul(dFdx(strands.x)).add(cross(n,x).mul(dFdy(strands.x)))

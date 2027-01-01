@@ -106,7 +106,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return share
   }
   const lamplit=(p:V3,n:V3)=>{
-    const sum=vec3(0).toVar()
+    const sum=vec3(0).toVar(),air=lamps?.air,share=air?.share(p).toVar()
     lamps?.around(p,(place,light,size)=>{
       const pane=light.w.greaterThan(WINDOW)
       // Trams and cars pass faster than the points can follow, and would leave a trail.
@@ -117,10 +117,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,left,light.w))})
         sent.mulAssign(max(0,dot(n,l)))
         // The paving before a shop throws its light back at the wall around the window.
-        if(initialLevel.passes===3)If(pane,()=>{sent.assign(Lamplight.fromPane(place,light.w.sub(4+WINDOW),size(),p,n))})
+        if(initialLevel.passes===3)If(pane,()=>{sent.assign(Lamplight.fromPane(place,light.w.sub(4+WINDOW),size(),p,n,share))})
         sum.addAssign(light.rgb.mul(sent))
       })
     })
+    if(air&&share)If(share.greaterThan(0),()=>{sum.addAssign(air.at(p,n).mul(share))})
     // A spot right by a lamp must not outshine the whole street. On Ultra the lit foot of a wall lights the road before it, as it is all that a shadow there gets.
     return sum.div(max(sum.r,max(sum.g,sum.b)).mul(initialLevel.passes===3?.2:.5).add(1))
   }
@@ -406,7 +407,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   let placed=false,grown=0
   /** The city from above is still being drawn. */
   let waiting=false
-  const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3()
+  const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3(),clock=new T.Vector3(),before=new T.Vector3()
   /** Look around from a block of points, given in points of the grid `k`. */
   function fill(k:number,from:T.Vector3,x:number,y:number,z:number,step:number,fresh:boolean){
     far.value=k
@@ -492,15 +493,19 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     distantClip.value.copy(maps.distant)
     // Another time of day or weather.
     light.set(sun.intensity,even.intensity,night.value*3+snow.value*3).addScaledVector(towards.value,2)
-    const change=light.distanceTo(was)
-    if(change>.25){
+    if(light.distanceTo(was)>.25){
       was.copy(light)
       hasty=TURNS[1]*6
       moved.times++
-      if(change>1)moved.jumps++
     }
-    // Day light must not linger after a jump into the night.
-    if(change>1)filled=[false,false]
+    // Day light must not linger after a jump into the night. The clock shows in what the sky gives by itself: a rocket, a strike and the moon take the place of
+    // the sun from one picture to the next, and when that counted as a jump, all light went from the shade and the eye opened at once.
+    clock.set(sky.own.sun,sky.own.fill,night.value*3+snow.value*3).addScaledVector(sunDir.value,2)
+    if(clock.distanceTo(before)>1){
+      filled=[false,false]
+      moved.jumps++
+    }
+    before.copy(clock)
     memory.value=hasty>0?HASTY:CALM
     hasty--
     picture++

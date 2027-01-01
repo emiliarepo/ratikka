@@ -53,6 +53,13 @@ export const paned=(mark:F)=>mark.greaterThan(1.5).and(mark.lessThan(1.66))
 export const withPane=(inside:Node<'bool'>,rest:Node<'vec4'>=output):Node<'vec4'>=>
   initialLevel.passes===3?vec4(rest.rgb,select(outputMode.lessThan(-.5).and(outputMode.greaterThan(-2.5)).and(inside),PANED,rest.a)):rest
 
+/** The mark of a hall of a station that has its light in its paint. It counts as a window for everything but the shade of an eye in there. A ticket hall at the
+ * level of the street got the light of a street without a sky on top, and its floor was black by day. */
+const PAINTED=1.53
+export const selfLit=(mark:F)=>mark.greaterThan(1.5).and(mark.lessThan(1.555))
+export const withOwnLight=(rest:Node<'vec4'>=output):Node<'vec4'>=>
+  initialLevel.passes===3?vec4(rest.rgb,select(outputMode.lessThan(-.5).and(outputMode.greaterThan(-2.5)),PAINTED,rest.a)):rest
+
 const standIns=new WeakSet<Texture>()
 /** This picture only stands in for one that the page draws. */
 export const standsForDrawing=<P extends Texture>(map:P)=>{standIns.add(map);return map}

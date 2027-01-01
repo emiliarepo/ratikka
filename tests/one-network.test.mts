@@ -130,16 +130,21 @@ test('a stretch of track is clear only of trams that cannot come in time',()=>{
 test('a street for buses alone has no cars, and everybody else goes round it',()=>{
   const roads=[road('Main','secondary',CARS|BUSES,[[-900,0],[-100,0]]),road('Main','secondary',CARS|BUSES,[[100,0],[900,0]]),
     road('Gate','secondary',BUSES,[[-100,0],[100,0]]),road('Round','tertiary',CARS|BUSES,[[-100,0],[-100,200],[100,200],[100,0]])]
-  const n=net(roads),flow=new Flow(n,flat),there=new Map<string,number>()
+  const n=net(roads),there=new Map<string,number>()
   for(let e=0;e<n.from.length;e++)for(const bus of [false,true])for(const back of [false,true])if(n.open[e]&pass(back,bus)){
     const next=exits(n,e,back,bus)
     assert.ok(next.length||n.rim[back?n.from[e]:n.to[e]]===1,'no way on')
     for(let i=0;i<next.length;i+=2)assert.ok(n.open[next[i]]&pass(!!next[i+1],bus))
   }
-  for(let i=0;i<9000;i++){
-    flow.advance(at+i/10,0,0)
-    assert.deepEqual([...flow.astray()],[])
-    if(i%10===0)for(const car of flow.visible(at+i/10,0,0))if(Math.abs(car.x)<80&&Math.abs(car.z)<8)there.set(car.kind,(there.get(car.kind)??0)+1)
+  // Only a few buses an hour pass through such a small town.
+  for(const begin of [8,11,14,at/3600]){
+    const flow=new Flow(n,flat)
+    for(let i=0;i<9000;i++){
+      const t=begin*3600+i/10
+      flow.advance(t,0,0)
+      assert.deepEqual([...flow.astray()],[])
+      if(i%10===0)for(const car of flow.visible(t,0,0))if(Math.abs(car.x)<80&&Math.abs(car.z)<8)there.set(car.kind,(there.get(car.kind)??0)+1)
+    }
   }
   assert.deepEqual([...there.keys()],['bus'])
 })
@@ -526,11 +531,11 @@ test('a car stays before the rails when '+(shared?'shared track':'a crossing')+'
   // The main roads are visible before the local exit comes into range.
   const focus={x:waiting?-400:-450,z:0}
   streets.advance(.1,[],focus,at)
-  assert.ok(flow.accept(0,123,'car',855,8))
+  assert.ok(flow.accept(0,126,'car',855,8))
   for(let i=1;i<=100;i++)streets.advance(.1,[],focus,at+i/10)
   const [car]=flow.visible(at+10,0,0)
   assert.ok(car&&car.x+2.25<5,JSON.stringify(car))
-  const behind={key:'2-0',s:55,speed:0,top:14,half:13,queuedBehind:123}
+  const behind={key:'2-0',s:55,speed:0,top:14,half:13,queuedBehind:126}
   if(!waiting)focus.x=-360
   for(let i=101;i<=260;i++)flow.advance(at+i/10,focus.x,0,[],waiting?[behind]:[])
   assert.ok(flow.visible(at+26,0,0)[0].x>65)
@@ -1086,9 +1091,9 @@ test('nobody lets a driver go first who stands there for a cyclist',()=>{
     streets.others=pair(6).slice(0,alone?1:2).map(b=>({...b,waitingFor:alone?undefined:b.waitingFor}))
     streets.advance(.1,[],focus,at)
     assert.ok(flow.accept(0,2,'car',880,6))
-    assert.ok(flow.accept(32,3,'car',870,4))
+    assert.ok(flow.accept(32,4,'car',870,4))
     for(let i=1;i<=200;i++)streets.advance(.1,[],focus,at+i/10)
-    const side=flow.visible(at+20,0,0).find(a=>a.id===3)!
+    const side=flow.visible(at+20,0,0).find(a=>a.id===4)!
     // If the cyclist waits for somebody in turn, that one could need the room.
     assert.equal(side.z>10,alone)
   }
@@ -1213,14 +1218,14 @@ test('nobody lets a driver go first who can only leave after them',()=>{
     streets.others=pair(6)
     streets.advance(.1,[],focus,at)
     assert.ok(flow.accept(0,2,'car',880,6))
-    assert.ok(flow.accept(32,3,'car',870,4))
+    assert.ok(flow.accept(32,4,'car',870,4))
     const slot=(id:number)=>flow['id'].indexOf(id)
     for(let i=1;i<=200;i++){
       // At another junction the way out of the first car leads back to the second.
-      if(ring)flow['refuse'](slot(2),slot(3))
+      if(ring)flow['refuse'](slot(2),slot(4))
       streets.advance(.1,[],focus,at+i/10)
     }
-    assert.equal(flow.visible(at+20,0,0).find(a=>a.id===3)!.z>10,ring)
+    assert.equal(flow.visible(at+20,0,0).find(a=>a.id===4)!.z>10,ring)
   }
 })
 

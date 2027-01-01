@@ -22,6 +22,10 @@ const SOFT=2.2
 /** How far their colours are pulled apart. */
 const VIVID=1.7
 
+/** The share of ice that is left so many metres above the eye, in air that holds some up to `top`. For an eye far above the lamp the height is below zero,
+ * and the power of it would grow past all numbers. Times a light of zero that is no number, and a black block in the picture. */
+export const thinned=(height:F,top:F)=>exp(max(height,0).div(top.mul(.38)).negate()).mul(smoothstep(top.mul(.3),top,height).oneMinus().pow(1.6))
+
 /** Light pillars. Thin plates of ice sink level through still air, and each is a small mirror. Those that send a lamp to the eye hang halfway
  * between the two, so the eye sees the lamp drawn out into a column that stands on it. At `e` metres above a lamp, as the eye measures it there,
  * the light is that of the plates `e / 2` above the middle of the way. It falls as 1 / e, and with the share that ice mirrors at that angle:
@@ -53,7 +57,7 @@ export function createPillars(haze:F,/** Room for so many of them. */most:number
   const veil=mx_noise_float(vec3(middle.x.div(330).add(time.mul(.003)),plates.div(120),middle.y.div(330))).mul(1.5).add(.6).clamp(.03,1.4)
   const layer=mx_noise_float(vec3(middle.x.div(600),plates.div(10).add(mx_noise_float(middle.div(210)).mul(1.6)),middle.y.div(600).add(time.mul(.004)))).mul(1.5).add(.62).clamp(.06,1.5)
   const floor=mx_noise_float(middle.div(290).add(4.7)).mul(1.6).add(lot(29).mul(.7)).sub(.55).max(0).mul(46),foot=smoothstep(floor.mul(.55),floor.mul(1.3).add(.01),plates).mul(.97).add(.03)
-  const density=exp(plates.div(top.mul(.38)).negate()).mul(smoothstep(top.mul(.3),top,plates).oneMinus().pow(1.6)).mul(veil).mul(layer).mul(foot).mul(strong).mul(breath)
+  const density=thinned(plates,top).mul(veil).mul(layer).mul(foot).mul(strong).mul(breath)
   const pixel=float(1).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)).mul(2).mul(slant)
   // Some plates lie much farther out of the level than most, so high up it fades more slowly than 1 / e.
   const near=far.mul(ROCK*.5).add(.8).toVar()

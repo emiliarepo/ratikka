@@ -63,6 +63,7 @@ const flat=(room:LitRoom,x:number,z:number)=>{
 }
 /** Is the eye deep below the street? */
 let below=false
+export const farBelow=()=>below
 /** Is this drawing there, and on the same side of the street as the eye? A station hangs in a frame of its own, which comes and goes. */
 const there=(drawn:Object3D,rooms:readonly LitRoom[],deep:boolean)=>drawn.visible&&!!drawn.parent&&!!rooms[0]?.deep===deep&&(!deep||drawn.parent.visible)
 /** Metres to the nearest room whose lamps are known, and 0 inside. */

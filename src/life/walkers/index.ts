@@ -944,6 +944,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(p.leader!==undefined&&!next.has(p.leader))continue
       // Newcomers take no place that is taken. Whoever is here already steps aside instead.
       if(!last.has(p.id)&&visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2))continue
+      if(p.sill)p.passage=last.get(p.id)?.passage??{}
       visible.push(p);next.set(p.id,p)
     }
     // A child needs a place in the same frame as the adult pulling the sled.

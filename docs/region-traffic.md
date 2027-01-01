@@ -95,6 +95,11 @@ device. Ship this client together with the city containing the access rules and 
   Around a driver who has stood on tram tracks for more than eight seconds, none starts either.
   A car that waits counts twice, so a street with a queue gets fewer, and no car starts on a street that a driver at a
   junction needs to be empty.
+- Where drivers turn follows the counts. Habits alone sent 2 % of them off a busy street into Kaisaniemenkatu, whose
+  count asks for a quarter. `balance` scales the turns of each junction until every street gives and gets its share.
+  Roundabouts are left out. Few drivers turn into a street that is jammed. A main street that is short of cars draws up to three times as many, one with a queue fewer.
+- A ride starts with the cars that the counts ask for on main streets, also where the blocks are short. Measure a
+  street from a moving tram: one that is parked in the only lane keeps the street ahead of it empty.
 - A driver who waits 20 seconds for a road that is not loaded, or holds up a tram, asks for that
   road. If it is too far away, they leave there, out of sight, instead of holding up everyone
   behind them.
@@ -175,6 +180,7 @@ device. Ship this client together with the city containing the access rules and 
   lead there pass this on.
 - Paths of one-way roads that join take turns by their distance to the join. Every second of waiting counts as five
   metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
+  So does whoever stands right in front of such a car, or the three would wait for each other for good.
 - Nobody enters a road without space for themselves and everyone already on the way there, behind the
   first car that stands on it.
 - A request to cross several short blocks can run back to its starting lane.
@@ -205,6 +211,9 @@ a tram section at both ends of each track segment, even across a search cell bou
   arrival beyond that stop includes the wait until departure. A player can set off early, so
   drivers leave room for that even with the doors open.
 - Trams count from as far away as they could matter, section by section.
+- Drivers keep clear of the nose of a tram up to 12 m past a bend, where it still swings out.
+- Nobody drives into a short stretch between two junctions if the queue ahead will fill it once it stops.
+- The driver in front goes first, also when the one behind has already reserved the turn.
 - A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
   is still winding round a terminal loop. Its braking room at its speed there stays free. A tram that is early
   for its next stop drives slowly, and drivers know from its driving plan when it will pass. A tram that a player drives may be faster.
