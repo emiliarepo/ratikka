@@ -1028,6 +1028,24 @@ function landmark(x:number,y:number){
   return 4*v
 }
 
+test('under a ceiling strip the tip of a seated nose catches more light than the underside',()=>{
+  for(const id of [64812,64758,64757,144,170,207]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const {normal}=sculpt(model,look,true)!
+    const up=(x:number,y:number)=>{
+      const i=landmark(x,y)
+      return (normal[i+1]+normal[i+3])/127
+    }
+    const tip=up(0,81),base=up(0,73)
+    assert.ok(tip>base+.18,`${id} tip ${tip}, underside ${base}`)
+    for(const side of [-1,1]){
+      const nostril=up(9*side,73)
+      assert.ok(nostril<base&&nostril>-.8,`${id} nostril ${nostril}`)
+    }
+    for(const i of [landmark(43,78),landmark(16,151)])assert.equal(normal[i+3],0)
+  }
+})
+
 test('skin shares one base pigment across a close face, bare arms and fingertips',()=>{
   for(const id of [29,52,170,207]){
     const look=lookOf(id,'summer',{proportions:true})

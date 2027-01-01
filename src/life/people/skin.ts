@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node,type TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,float,floor,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalWorldGeometry,normalize,output,select,smoothstep,step,texture,uniform,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,diffuseColor,dot,float,floor,fract,int,ivec2,length,materialEmissive,mix,normalLocal,normalWorldGeometry,normalize,output,select,smoothstep,step,texture,uniform,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
@@ -15,7 +15,7 @@ import {speckle} from '../../render/optics/space.js'
 import {markHere,roaming,unlessTraced} from '../../render/optics/rooms.js'
 import {initialLevel,shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {ceilingLight,contact,FleshLight,strands,workwear} from './flesh.js'
+import {riderLight,contact,FleshLight,strands,workwear} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
 import {boneCount,streetBones,drape,portraitRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
@@ -59,10 +59,18 @@ function stride(poses:TextureNode,last:TextureNode,back:Node<'mat4'>){
 function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   const lamps=varyingProperty('float','personLamps'),fade=varyingProperty('float','personFade')
   const shade=varyingProperty('float','personContact'),detailed=fine()
+  const strip=initialLevel.deep&&detailed&&!smallCrowd()?varyingProperty('float','personStrip'):undefined
   const positionNode=Fn(()=>{
-    const {first,second,bone,t,own,rows:[a,b,c],at,way,turn,vertex,q,posed,place}=joints(poses),n=normalGeometry
+    const {first,second,bone,t,own,rows:[a,b,c],at,way,turn,vertex,q,posed,place}=joints(poses)
+    const packed=attribute<'vec4'>('normal','vec4'),n=packed.xyz
     normalLocal.assign(turn(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n))).toVar()))
-    lamps.assign(way.z)
+    if(strip){
+      // The strip runs along the aisle. Turn the face with the head
+      // before measuring how much of it looks towards the aisle.
+      const aisle=select(way.z.lessThan(0),way.z.add(2),float(0))
+      strip.assign(packed.w.add(dot(a.xyz,n).mul(aisle).mul(.37)))
+    }
+    lamps.assign(strip?way.z.max(0):way.z)
     fade.assign(way.w)
     const stuff=attribute<'vec4'>('color','vec4').w.mul(255).toVar(),gone=float(second.div(int(BONE))).div(MOST).toVar()
     // On a phone thin hair is made of dots, like somebody who fades in.
@@ -92,12 +100,13 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
   const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
-  const ceiling=initialLevel.deep&&cloth&&!smallCrowd()?materialEmissive.mul(ceilingLight(materialEmissive.g,normalWorldGeometry.y,cloth.flesh.skin,rest.y)):materialEmissive
+  const cabin=strip&&cloth?riderLight(materialEmissive.g,normalWorldGeometry.y,cloth.flesh.skin,rest.y,strip,rest.w.negate()):undefined
+  const ceiling=cabin?materialEmissive.mul(cabin.ceiling):materialEmissive
   const made=Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:unlessTraced<'vec3'>(ceiling.add(lamps)).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},roaming(light)),{positionNode})
   if(!cloth)return made
   const lit=cloth.worn?vec4(workwear(output.rgb,ink,cloth.worn,exposure),output.a):output
   // A strand that covers part of a pixel fills as many of its samples.
-  return Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light),alphaToCoverage:true,outputNode:initialLevel.passes===3?markHere(lit,cloth.cover):vec4(lit.rgb,cloth.cover)})
+  return Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light,cabin?.window),alphaToCoverage:true,outputNode:initialLevel.passes===3?markHere(lit,cloth.cover):vec4(lit.rgb,cloth.cover)})
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
@@ -377,10 +386,13 @@ export class Skins {
     last.frame.copy(group.matrixWorld)
   }
   /** `fade` is the share of the body that is drawn, in fine dots. */
-  place(row:number,x:number,y:number,z:number,yaw:number,lamps:number,fade=1){
+  place(row:number,x:number,y:number,z:number,yaw:number,lamps:number,fade=1,windowSide=0){
     const o=row*this.width*4,{data}=this
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=1
-    data[o+4]=Math.cos(yaw);data[o+5]=Math.sin(yaw);data[o+6]=lamps
+    data[o+4]=Math.cos(yaw);data[o+5]=Math.sin(yaw)
+    // Seated riders get their light from the car material. In their
+    // unused lamp slot, -1 and -3 tell the shader which side the aisle is on.
+    data[o+6]=windowSide&&!lamps?-2-windowSide:lamps
     // Well over every dot, so that rounding leaves no holes in a whole body.
     data[o+7]=fade<1?fade:2
   }
