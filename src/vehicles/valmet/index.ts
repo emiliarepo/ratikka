@@ -1,3 +1,4 @@
+import { bowls } from './bowl.js';
 import { CORD } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
 import { letIn, type Opening } from '../saloon/sunlight.js';
@@ -196,6 +197,7 @@ export function* valmetSteps({
   }, false, follows() ? rebuilt : behind);
   finishesByName.paint.userData.valmet = true;
   finishesByName.glass.userData.valmet = true;
+  bowls(finishesByName.head);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Cannot draw Valmet markings without a 2D context');
   ctx.save();
