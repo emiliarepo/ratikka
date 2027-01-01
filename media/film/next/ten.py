@@ -497,6 +497,9 @@ FILMS += [
 # In 6b a person crosses right before the other tram, which then rushes past as 4.5 flashes a second. Other minutes of the same storm, as drafts.
 FILMS += [reel(f'6b-{n}', f'Blizzard from the cab, {n} min past two', RIDES['blizzard-cab-220'], 1.2, 14, hz=15, hour=14+n/60) for n in (4, 9, 16)]
 
+# After the dawn at the stop another place, not the same people again: the whole walk along the avenue as a draft, to pick its best four oom-pahs.
+FILMS += [reel('5a-long', 'The avenue in gold, the whole way', RIDES['row-october'], 2, 14, hz=15)]
+
 
 def final(name, start, beats, **more):
     """The film of a picked still at full size: from the second `start` of its ride, for so many oom-pahs."""
@@ -509,7 +512,7 @@ FINAL = [
     final('2e-tram', 4.1, 4), final('2f-tram', 2.9, 4), final('2a-rail', 3.2, 4), final('2c-rail', 1.5, 4), final('2b-metro', 0, 4), final('2b-train', 2.1, 4),
     final('7m-hush', 1, 6), final('7c-hush', 0, 6),
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
-    final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4),
+    final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4), final('5g-train', 0, 4),
     final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
     final('6b', 4.1, 4), final('6c', 1.5, 4), final('3k', 3.1, 4), final('5b', 5.1, 4), final('5b-2', 5.1, 4), final('6f', 3.2, 4), final('3n', 12.7, 4), final('3a', 4.1, 4), final('3f', 5.8, 4), final('3r', 5.6, 4), final('3o', 5.6, 4), final('3b', 3.1, 4), final('3d', 2.45, 4), final('3h', 4, 4),
     final('2b-bike', 1, 4, air=ROWS), final('2c-bike', 1, 4, air=ROWS), final('y-metro-seat-2', 0, 4), final('y-train-front-4', 1.15, 4), final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
