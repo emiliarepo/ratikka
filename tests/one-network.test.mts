@@ -130,16 +130,21 @@ test('a stretch of track is clear only of trams that cannot come in time',()=>{
 test('a street for buses alone has no cars, and everybody else goes round it',()=>{
   const roads=[road('Main','secondary',CARS|BUSES,[[-900,0],[-100,0]]),road('Main','secondary',CARS|BUSES,[[100,0],[900,0]]),
     road('Gate','secondary',BUSES,[[-100,0],[100,0]]),road('Round','tertiary',CARS|BUSES,[[-100,0],[-100,200],[100,200],[100,0]])]
-  const n=net(roads),flow=new Flow(n,flat),there=new Map<string,number>()
+  const n=net(roads),there=new Map<string,number>()
   for(let e=0;e<n.from.length;e++)for(const bus of [false,true])for(const back of [false,true])if(n.open[e]&pass(back,bus)){
     const next=exits(n,e,back,bus)
     assert.ok(next.length||n.rim[back?n.from[e]:n.to[e]]===1,'no way on')
     for(let i=0;i<next.length;i+=2)assert.ok(n.open[next[i]]&pass(!!next[i+1],bus))
   }
-  for(let i=0;i<9000;i++){
-    flow.advance(at+i/10,0,0)
-    assert.deepEqual([...flow.astray()],[])
-    if(i%10===0)for(const car of flow.visible(at+i/10,0,0))if(Math.abs(car.x)<80&&Math.abs(car.z)<8)there.set(car.kind,(there.get(car.kind)??0)+1)
+  // Only a few buses an hour pass through such a small town.
+  for(const begin of [8,11,14,at/3600]){
+    const flow=new Flow(n,flat)
+    for(let i=0;i<9000;i++){
+      const t=begin*3600+i/10
+      flow.advance(t,0,0)
+      assert.deepEqual([...flow.astray()],[])
+      if(i%10===0)for(const car of flow.visible(t,0,0))if(Math.abs(car.x)<80&&Math.abs(car.z)<8)there.set(car.kind,(there.get(car.kind)??0)+1)
+    }
   }
   assert.deepEqual([...there.keys()],['bus'])
 })

@@ -78,5 +78,13 @@
     "to": "",
     "check": "tests/region-traffic.test.mjs",
     "fails": "more drivers turn into a main street that is short of cars, and fewer into one that has too many"
+  },
+  {
+    "name": "a car from the start of the ride comes again",
+    "file": "life/traffic/flow/index.js",
+    "from": "main ? (1 << 25) + m : m",
+    "to": "m",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "a car at the start of a ride never comes again as one that drives in later"
   }
 ]

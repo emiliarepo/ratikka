@@ -797,7 +797,8 @@ export class Flow{
       const at=l.first[link]+Math.floor(s*l.count[link]/length)
       // Slow enough to stop where a junction may turn them down.
       const top=crossed?Math.sqrt(5*(length-lap-s)):Infinity
-      this.put(link,s,Math.min(v,l.v[at]*.9,top),lane,m)
+      // These cars are counted from another start than those that drive in later. No two may be the same.
+      this.put(link,s,Math.min(v,l.v[at]*.9,top),lane,main?(1<<25)+m:m)
     }
   }
   // The share of drivers who come from roads beyond the active circle. The roads
@@ -1315,7 +1316,8 @@ export class Flow{
             const ahead=this.tail[entry]
             if(ahead>=0&&ahead!==i)return this.deny(i,'entering ahead',entry,ahead)
           }
-          const claim=this.claims.get(u)
+          // Whoever queues behind us in this lane cannot use the turn before we do.
+          const held=this.claims.get(u),claim=held!==undefined&&this.follows(held,i)?undefined:held
           const other=queue>=0?queue:this.tail[u]>=0?this.tail[u]:claim!==undefined&&claim!==i?claim:-1
           const driver=other<0?this.crossingDriver(u):-1
           if(other>=0||driver>=0){
@@ -1456,9 +1458,18 @@ export class Flow{
     this.drop(i)
     if(turns.length&&this.source[turns[0]]===c.link[i])this.pick[i]=this.owner[this.goal[turns[0]]]
     this.plans.set(i,{start:t,zones,turns,behind,holds,round:went,firm})
-    for(const u of turns){this.claims.set(u,i);this.users[u]++}
+    for(const u of turns){
+      const last=this.claims.get(u)
+      if(last!==undefined){
+        const plan=this.plans.get(last)
+        if(plan)plan.turns=plan.turns.filter(v=>v!==u)
+        this.users[u]--
+      }
+      this.claims.set(u,i);this.users[u]++
+    }
     return true
   }
+  private follows(j:number,i:number){return this.cars.link[j]===this.cars.link[i]&&this.cars.s[j]<this.cars.s[i]}
   // Whether somebody still needs a car to stay in front of a tram.
   private keeps(i:number){
     for(const [j,plan] of this.plans)if(plan.behind.has(i)){
@@ -1710,9 +1721,11 @@ export class Flow{
     // A short link between two junctions is no place to wait. Enter it only
     // with room beyond it too, or its queue would close the junction behind.
     if(l.length[b]<short&&this.wait[i]<40){
-      const u=this.following(i,b),far=u<0?-1:this.goal[u],end=far<0||far===c.link[i]?-1:this.tail[far]
-      if(end>=0&&c.v[end]<2){
-        let need=2*c.half[i]+3.5
+      const u=this.following(i,b),far=u<0?-1:this.goal[u]
+      let end=far<0||far===c.link[i]?-1:this.tail[far],need=2*c.half[i]+3.5
+      // Whoever still rolls towards a queue there will stand behind it in a moment.
+      for(;end>=0&&c.v[end]>=2;end=c.ahead[end])need+=2*c.half[end]+2.5
+      if(end>=0){
         for(let j=last;j>=0;j=c.ahead[j])need+=2*c.half[j]+2.5
         for(const g of this.entries[b])for(let j=this.tail[g];j>=0;j=c.ahead[j])need+=2*c.half[j]+2.5
         if(c.s[end]-c.half[end]<need)return false
@@ -2157,6 +2170,11 @@ export class Flow{
       const u=this.goalOf(b)
       return u>=0&&bound(b,u,d+c.s[j]-c.s[b])
     }
+    // Whoever queues behind a car that stands cannot use their place in the row.
+    const queued=(j:number)=>{
+      const a=c.ahead[j]
+      return c.v[j]<=.05&&this.wait[j]>=8&&a>=0&&a!==i&&c.link[a]===c.link[j]&&c.v[a]<=.05&&c.s[a]-c.half[a]-c.s[j]-c.half[j]<4
+    }
     const sure=bound(i,t,own)||pushed(i,own),place=own-this.standing(t),granted=this.owns(i,t)
     // Whether the second car can still stop behind the first.
     const behind=(a:number,near:number,b:number,far:number)=>far-near-c.half[a]-c.half[b]>c.v[b]*c.v[b]/5+2
@@ -2164,7 +2182,7 @@ export class Flow{
     const see=(j:number,u:number,d:number,credit:number)=>{
       const first=bound(j,u,d)||pushed(j,d),mine=d-credit===place?this.id[i]<this.id[j]:place<d-credit
       if(first&&sure?d===own?this.id[j]>this.id[i]:d>own:
-        first?mine&&behind(i,own,j,d):sure?mine||!behind(j,d,i,own):mine)return
+        first?mine&&behind(i,own,j,d):sure?mine||!behind(j,d,i,own):mine||queued(j))return
       const brake=term(v,own-d-c.half[j]-c.half[i],c.v[j])
       if(brake>press){
         this.delays?.set(this.id[i],{why:'merge at turn '+t,by:this.id[j]})
