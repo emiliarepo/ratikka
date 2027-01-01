@@ -25,18 +25,51 @@ import words as words_kit  # noqa: E402
 
 OUT = ROOT/'.local/trailer/next'
 RATE = {960: '12M', 1280: '20M', 1920: '80M'}
+MAC = sys.platform == 'darwin'
+# What comes by lot or by the calendar stays away, and every shot has the same day for its season and weather.
+CALM = """()=>{
+ const s=ratikka.stage
+ for(const d of [s.days,s.photoDays])if(d){d.reset?.();d.fixed=true;d.held=undefined}
+ if(s.passing)s.passing.chance=0
+ if(s.midnight)s.midnight.lots.on=()=>false
+ for(const one of [s.thunder,s.hush,s.blizzard,s.flags])if(one)one.lots.fixed=false
+ if(s.nights)s.nights.fixed={}
+ if(s.spells)s.spells.fixed=0
+ if(s.calendar)s.calendar.fixed=false
+}"""
+# A cold day in February, with the snow of the night on everything. Streets are ploughed otherwise, and half of the ground is wet and dark.
+WHITE = """async()=>{
+ const s=ratikka.stage
+ s.calendar.fixed={yday:35,warmer:-9}
+ s.spells.fixed=.5
+ const root=document.querySelector('script[type=module]').src
+ const {fresh,laden}=await import(new URL('render/winter-day.js',root).href)
+ for(const one of [fresh,laden])Object.defineProperty(one,'value',{get:()=>1,set(){}})
+}"""
+# After a jump the light of the new place builds up over many pictures, or shade grows dark while one watches.
+SETTLE = """async n=>{
+ const s=ratikka.stage
+ for(let i=0;i<n;i++){s.frame(0,{});if(i%3===2)await new Promise(resolve=>setTimeout(resolve))}
+}"""
+
+
+def video(width):
+    """The video engine of this computer, for clips that are only a step on the way."""
+    return ['-c:v', 'h264_videotoolbox', '-b:v', RATE[width]] if MAC else ['-c:v', 'h264_nvenc', '-preset', 'p6', '-rc', 'constqp', '-qp', '15']
 
 
 def roomy():
     """Stop before the machine runs out of memory for the map build."""
-    text = subprocess.run(['memory_pressure'], capture_output=True, text=True).stdout
-    free = int(re.search(r'percentage: (\d+)%', text)[1])
+    free = 100
+    if MAC:
+        text = subprocess.run(['memory_pressure'], capture_output=True, text=True).stdout
+        free = int(re.search(r'percentage: (\d+)%', text)[1])
     return free >= 25 and shutil.disk_usage(ROOT).free > 16e9
 
 
 def encoder(out, width):
     return subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', str(kit.FPS), '-i', '-', '-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2,'+shoot.HD,
-                             '-c:v', 'h264_videotoolbox', '-b:v', RATE[width], '-pix_fmt', 'yuv420p', *shoot.TAGS, '-g', '30', '-bf', '0', out], stdin=subprocess.PIPE)
+                             *video(width), '-pix_fmt', 'yuv420p', *shoot.TAGS, '-g', '30', '-bf', '0', out], stdin=subprocess.PIPE)
 
 
 def grab(page, shot, i):
@@ -50,8 +83,12 @@ def grab(page, shot, i):
 
 
 def film(args, rows):
-    folder = OUT/'interval'/str(args.width)
+    folder = args.folder
     folder.mkdir(parents=True, exist_ok=True)
+    # The compiled scripts for the page lie beside the build that is filmed.
+    shoot.ROOT = args.web.resolve().parent
+    # One compiled here is newer, since a build of the game does not know the cameras of this branch.
+    shoot.SCRIPTS = [str(ROOT/f) if (ROOT/f).exists() else f for f in shoot.SCRIPTS]
     began, bad = time.monotonic(), []
     init = f'window.filmDetail=true;window.filmBeat={kit.BEAT};window.filmRate={kit.FPS};'
     shoot.SEEDED = init+shoot.SEEDED
@@ -65,15 +102,19 @@ def film(args, rows):
             if not roomy():
                 print('Low memory or disk space, stopping before', shot['name'], flush=True)
                 break
-            if page is None or shot['kind'] != 'stage' or rows[n-1]['kind'] != 'stage' or n % 6 == 0 or bad and bad[-1] == rows[n-1]['name']:
+            if page is None or shot['kind'] != 'stage' or rows[n-1]['kind'] != 'stage' or rows[n-1].get('effect') or n % 6 == 0 or bad and bad[-1] == rows[n-1]['name']:
                 if page:
                     page.close()
                 page = pages(shot.get('upright'))
             at = time.monotonic()
             try:
+                page.evaluate(CALM)
+                if shot.get('white'):
+                    page.evaluate(WHITE)
                 info = page.evaluate(cycles.START, shot) if shot['kind'] == 'cycle' else shoot.start(page, shot)
                 settings = page.evaluate('[ratikka.stage.display.api, ratikka.settings.graphics, ratikka.stage.level.deep]')
                 assert settings == ['WebGPU', 5, True], settings
+                page.evaluate(SETTLE, 120)
                 ready = time.monotonic()
                 if args.what == 'glance':
                     # One picture from the middle, with a clock in big steps.
@@ -138,11 +179,21 @@ def grid(folder, shot, width):
         chain.append(f"[{last}][c{i}]overlay={corner%columns*(a+gap)}:{corner//columns*(b+gap)}:eof_action=pass[o{i}]")
         last = f'o{i}'
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-filter_complex_threads', '2', *inputs, '-filter_complex', ';'.join(chain), '-map', f'[{last}]', '-frames:v', str(n),
-                    '-c:v', 'h264_videotoolbox', '-b:v', RATE[width], '-pix_fmt', 'yuv420p', *shoot.TAGS, out], check=True)
+                    *video(width), '-pix_fmt', 'yuv420p', *shoot.TAGS, out], check=True)
+
+
+def borrowed(folder, shot, width, films):
+    """A film of ten.py, which has 60 pictures a second and the colours of a JPEG, as a clip of this one."""
+    source = next((f/(shot['film']+'.mp4') for f in films if (f/(shot['film']+'.mp4')).exists()), None)
+    if not source:
+        return
+    crop = 'crop=iw*{0}:ih*{0}:iw*{1}:ih*{2},'.format(*shot['closer']) if shot['closer'] else ''
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', str(shot['start']), '-i', source, '-vf', f'{crop}fps={kit.FPS},scale={width}:{width*9//16}:flags=lanczos:in_color_matrix=bt601:out_color_matrix=bt709,tpad=stop_mode=clone:stop_duration=1',
+                    '-frames:v', str(shot['frames']), *video(width), '-pix_fmt', 'yuv420p', *shoot.TAGS, folder/(shot['name']+'.mp4')], check=True)
 
 
 def cut(args, rows, words):
-    folder = OUT/'interval'/str(args.width)
+    folder = args.folder
     starts, total = {}, 0
     for r in rows:
         starts[r['name']] = total, r['frames']
@@ -151,6 +202,8 @@ def cut(args, rows, words):
         r.setdefault('file', r['name'])
         if r['kind'] == 'tiles' and all((folder/(t['name']+'.mp4')).exists() for *_, t in r['tiles']):
             grid(folder, r, args.width)
+        if r['kind'] == 'ten':
+            borrowed(folder, r, args.width, args.films)
     have = lambda r: (folder/(r['file']+'.mp4')).exists()
     still = lambda r: folder/(r['file']+'-glance.jpg')
     missing = [r['name'] for r in rows if not have(r)]
@@ -184,7 +237,7 @@ def cut(args, rows, words):
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-filter_complex_threads', '2', *inputs, '-i', args.music or OUT/f"music/vuorovali-{'short' if args.short else 'cut'}.m4a", *pictures,
                     '-filter_complex', ';'.join(chain+laid+[f'[{last}]format=yuv420p[v]']),
                     '-map', '[v]', '-map', f'{k}:a', '-frames:v', str(total), '-t', str(total/kit.FPS), '-r', str(kit.FPS),
-                    '-c:v', 'h264_videotoolbox', '-b:v', '60M' if args.width == 1920 else '8M', *shoot.TAGS, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], check=True)
+                    *(['-c:v', 'h264_videotoolbox', '-b:v', '60M' if args.width == 1920 else '8M'] if MAC else video(args.width)), *shoot.TAGS, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], check=True)
     print(out, look.flashes(out, kit.FPS))
 
 
@@ -199,24 +252,35 @@ def main():
     parser.add_argument('--minutes', type=float, default=5)
     parser.add_argument('--limit', type=float, default=285, help='seconds after which a shot is given up')
     parser.add_argument('--music', type=Path)
+    parser.add_argument('--films', type=Path, nargs='*', default=[], help='where the films of ten.py are, the best folder first')
+    parser.add_argument('--tries', type=Path, help='other lights and cameras for shots of the film, as JSON')
+    parser.add_argument('--folder', type=Path, help='where the clips are')
     parser.add_argument('--out', type=Path)
     parser.add_argument('--short', action='store_true', help='the 30-second cut')
     args = parser.parse_args()
+    args.folder = args.folder or OUT/'interval'/str(args.width)
     kit.FPS, kit.BEAT = args.rate, 28*args.rate//60
     interval.CITY = args.city.resolve()
     rows, words = interval.film()
     if args.what != 'cut':
+        rows = [r for r in rows if r['kind'] != 'ten']
         # A render is made in Blender, from shots of its own. A shot that starts late in the film is still filmed whole.
         rows = [t for r in rows for t in ([q[2] for q in r['tiles']] if r['kind'] == 'tiles' else r['of'] if r['kind'] == 'render' else [r])]
         rows = [dict(r, frames=r['frames']+r.get('skip', 0)+r.get('tail', 0)) for r in rows]
     elif args.short:
         rows, words = interval.short(rows)
+    if args.tries:
+        # The same shot again with another light or camera: {"rise+noon": {"sky": {"hour": [[0, 12]]}}}.
+        known = {t['name']: t for t in rows}
+        for name, change in json.loads(args.tries.read_text(encoding='utf8')).items():
+            shot = known[name.split('+')[0]]
+            rows.append({**shot, **change, 'name': name, **{k: {**shot[k], **v} for k, v in change.items() if isinstance(v, dict) and isinstance(shot.get(k), dict)}})
     unknown = set(args.names)-{r['name'] for r in rows}
     if unknown:
         parser.error('Unknown shot '+' '.join(unknown))
     if args.what == 'cut':
         return cut(args, rows, words)
-    folder = OUT/'interval'/str(args.width)
+    folder = args.folder
     done = '-glance.jpg' if args.what == 'glance' else '.mp4'
     log = folder/f'failed-{args.what}.txt'
     # A shot that failed twice waits for somebody to look at it.
