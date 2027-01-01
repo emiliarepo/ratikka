@@ -239,6 +239,15 @@ export function handedOn(sun:Color,sky:Color,up:number,low:number,gold:number){
   sky.multiplyScalar(1+MORE_SKY*gold)
 }
 
+/** How much of what a rough road mirrors beside a wall is the sky above it. */
+const SKY_BESIDE=.35
+/** The least green and blue beside its red that a pale wall in the sun, and the sky beside it, send to a rough road, with the sun at `up`. `low` is how low it
+ * is, from 0 to 1. */
+export function leastOfWalls(up:number,low:number):[green:number,blue:number]{
+  const [green,blue]=leftByAir(up).map(left=>(left+(1-left)*SKY_BESIDE)*low)
+  return [green,blue]
+}
+
 /** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
  * has its real colour. Under cloud and in mist the sky is therefore nearly white by day, or a cream wall would turn grey. */
 export function whiteSky({color,intensity}:Pick<HemisphereLight,'color'|'intensity'>,{cloud,mist,night}:Pick<SkyUniforms,'cloud'|'mist'|'night'>,out:Color){

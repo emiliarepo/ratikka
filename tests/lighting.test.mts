@@ -4,7 +4,7 @@ import {Color,CustomToneMapping,FogExp2,Object3D,PerspectiveCamera,Scene,Vector3
 import {float} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {clearAir} from '../web/render/sky.js'
-import {handedOn,leftByAir} from '../web/render/daylight.js'
+import {handedOn,leastOfWalls,leftByAir} from '../web/render/daylight.js'
 import {openSky} from '../web/render/gpu/lit.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
@@ -496,6 +496,12 @@ test('a wall in a low sun hands on light of its true colour, and at noon nothing
   // The moon is bluer than any sun, and stays so.
   const moon=new Color(.32,.5,.85),kept=hand(moon,6,1).sun
   assert.ok(Math.abs(kept.b/kept.r-moon.b/moon.r)<1e-6)
+})
+test('a dull road mirrors a wall in a low sun without its gold, and at noon nothing changes',()=>{
+  const at=(up:number,low=1)=>leastOfWalls(Math.sin(up*Math.PI/180),low),[green,blue]=at(11)
+  assert.ok(green>.83&&green<.95&&blue>.6&&blue<.75,`${green} ${blue}`)
+  assert.ok(at(3)[0]<green&&at(3)[1]<blue,'the last sun of an evening is redder')
+  assert.deepEqual(at(50,0),[0,0])
 })
 test('by day the grid alone knows the shade, and every picture has the same gold in a low sun',()=>{
   const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number,weather:Weather,eye=true)=>{

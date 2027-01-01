@@ -1,5 +1,5 @@
 import {DataTexture,LinearFilter} from 'three'
-import {If,abs,cameraPosition,dot,float,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
+import {If,abs,cameraPosition,dot,float,luminance,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {pair} from './gpu/nodes.js'
 import type {SkyUniforms} from './weather.js'
@@ -190,4 +190,11 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
 }
 
 // The vehicle and building shaders share the same world, like the rain mirrors.
+/** From `leastOfWalls`, and nothing while the sun is high. */
+export const leastGold=pair()
+/** What a dull thing mirrors of walls in a low sun, as bright as before and without the gold that they have in the picture. Dry asphalt before a sunny front was red. */
+export const ungilt=(seen:V3)=>{
+  const sent=vec3(seen.r,max(seen.g,seen.r.mul(leastGold.x)),max(seen.b,seen.r.mul(leastGold.y))).toVar()
+  return sent.mul(luminance(seen).div(luminance(sent).max(1e-4)))
+}
 export const streetImage=streetSky()
