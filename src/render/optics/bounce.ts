@@ -161,9 +161,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
   const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3},street?:{n:V3;beside:(q:V3,n:V3)=>V3})=>{
+    // The grid knows only coarse walls and takes a little off their paint. Cells keep as much as the traced picture, for what is lost adds up from wall to wall.
+    const keeps=street?.9:.8
     const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar(),holes=street?through(p,street.n,d,select(found.lessThan(0),1e4,metres.sub(3))):bool(false)
     If(holes,()=>{seen.assign(skyFill.mul(PANE))}).ElseIf(found.greaterThanEqual(0),()=>{
-      const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
+      const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(keeps).toVar()
       If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,abs(n.y).lessThan(.5),q.y))})
       const dry=indoors?albedo.toVar():albedo
       albedo.mulAssign(float(1).sub(rain.mul(max(n.y,0)).mul(.45)))
@@ -172,7 +174,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       // A room has no sky, and no map of the street knows its walls. There `indoors` finds the light and says so.
       const housed=indoors?indoors(q,n,light):float(0)
       // Neither snow nor rain falls in there, and its paint is clean. What is lost from wall to wall adds up.
-      if(indoors)albedo.assign(mix(albedo,select(paint.w.lessThan(LEAF+.5),dry,dry.mul(.9/.8)),housed))
+      if(indoors)albedo.assign(mix(albedo,select(paint.w.lessThan(LEAF+.5),dry,dry.mul(.9/keeps)),housed))
       If(housed.lessThan(.5),()=>{
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
       // Without the lamps on the wall across, the shadow of a tram was black.
