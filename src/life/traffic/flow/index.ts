@@ -2138,7 +2138,7 @@ export class Flow{
           if(first){
             const blocked=this.barred[i],wait=this.wait[i]
             const urgent=blocked&&wait>3&&this.pressed.has(i)
-            const stuck=wait>14+(this.id[i]&7)&&(blocked&&(blocked!==2||wait>45)||this.circle(k)&&this.full(i,this.goal[cur]))
+            const stuck=wait>11+(this.id[i]&7)&&(blocked&&(blocked!==2||wait>45)||this.circle(k)&&this.full(i,this.goal[cur]))
             if(urgent||stuck)cur=this.detour(i,k,cur)
           }
           if(!earlier&&this.held[i]<0&&ready&&this.grant(i,cur,rest)){this.held[i]=cur;this.won[i]=this.now;this.users[cur]++}
