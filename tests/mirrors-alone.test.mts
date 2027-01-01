@@ -48,3 +48,15 @@ test('round trim far away shows the soft views and not what single rays met',()=
   // A tram 25 m away with trim rounded at 3 cm: a pixel of 2.5 cm there turns the ray by more than a radian. A flat side 10 m away turns it by a thousandth.
   assert.ok(ROUND>.05&&ROUND<.2,`${ROUND}`)
 })
+
+// The shoulder of a tram ends with a snap. Compared pixel by pixel, in twos, that snap showed in some pairs and not in others, and the line along the side broke.
+test('how far the shoulder of a tram turns within a pixel comes from its shape and not from a look at the next pixel',async()=>{
+  const {bentRay}=await import('../web/vehicles/artic/polish.js')
+  const {ray,turning}=bentRay({normal:vec3(1,0,0),p:positionWorld,along:float(.5),panel:float(1),aged:float(1),run:{lean:float(0),cover:float(0)}})
+  /** Whether the end of the lower panels, 1.16 m up, has a part in `node`. */
+  const snaps=(node:object):boolean=>{let found=false;(node as Walked).traverse(part=>{found||=(part as Walked).value===1.16});return found}
+  const pairs:object[]=[];(turning as object as Walked).traverse(part=>{if((part as Walked).method==='fwidth')pairs.push(part)})
+  assert.ok(snaps(ray)&&snaps(turning),'the shoulder bends the ray, and its turn counts')
+  assert.ok(pairs.length>1&&!pairs.some(snaps))
+})
+interface Walked{traverse(look:(part:object)=>void):void;value?:unknown;method?:string}

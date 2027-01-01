@@ -10,7 +10,7 @@ import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {deepened} from '../soak.js'
 import {storm} from '../storm.js'
-import {showing} from './around.js'
+import {viewsShown} from './around.js'
 import {closedMirror,openMirror,plainGrey,skyPoints} from './road-film.js'
 import {wavesAt} from '../water/seen.js'
 import {shivers} from '../stir/tremor.js'
@@ -131,7 +131,7 @@ export function steelReflection(ray:V3){
   const mirror=seenIn(street,sky,positionWorld.add(ray.mul(AWAY)),undefined,float(.7)).toVar()
   // Wheels scratch the steel along its length, so a lamp ahead draws a line on it and never a picture.
   const share=street.live.mul(.86).toVar()
-  if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
+  if(!initialLevel.compact)If(viewsShown.greaterThan(0),()=>{
     If(share.greaterThan(0),()=>{mirror.assign(groundStreak(ray,float(.3)).min(.5))})
     // On a dry street only the steel shines. Between the houses it shows the houses, and the sky where there is sky. Worn steel gives
     // back little more than half of it. At night no lamp may burn it out.
@@ -153,7 +153,7 @@ export function filmReflection(up:V3,still:F):{image:V3;share:F}{
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. Of rough stone some part always leans to the eye.
   const away=one.sub(clamp(dot(eye,face).negate(),0,1)),share=pow(away,mix(3.6,5,still)).mul(mix(.62,.95,still)).add(mix(.045,.025,still)).toVar()
   const ray=normalize(turned).toVar(),image=vec3(0).toVar()
-  If(showing.greaterThan(0),()=>{
+  If(viewsShown.greaterThan(0),()=>{
     If(still.greaterThan(.01),()=>{image.assign(groundMirror(positionWorld.add(vec3(0,.02,0)),ray,float(.006)).min(6))})
     If(still.lessThan(.99),()=>{image.assign(mix(tempered(groundStreak(ray,float(.42)).toVar(),share),image,still))})
   }).Else(()=>{image.assign(seenIn(street,skyAt(tones,ray).mul(mirroredSky),positionWorld.add(ray.mul(AWAY)),undefined,mix(3.4,.8,still)))})
@@ -170,7 +170,7 @@ export function wetMarking(lean:V2,wear:F){
   const point=positionWorld.add(ray.mul(AWAY)).toVar()
   const image=seenIn(street,vec3(0),point,warp,wear.mul(-1.6).add(2)).toVar()
   const halo=seenIn(street,image,point,warp.add(vec2(0,.044)),float(3.2)).toVar()
-  if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
+  if(!initialLevel.compact)If(viewsShown.greaterThan(0),()=>{
     const way=reflect(view,normalize(vec3(lean.x.mul(.25),1,lean.y.mul(.25)))).toVar()
     way.y.assign(max(way.y,.012))
     image.assign(groundMirror(positionWorld.add(vec3(0,.02,0)),normalize(way),float(.03)))
@@ -462,12 +462,12 @@ function moving({falling,rain,t}:SkyUniforms,grains:TextureNode,{p,water,foam}:W
   return {toss,stream,known}
 }
 /** What is left of the highlights of lamps and sun on every grain. The true mirror shows the lamps themselves, and among so many grains they would only sparkle. */
-export const grainLight=(specular:V3)=>initialLevel.compact?specular:specular.mul(select(showing.greaterThan(0),0,1))
+export const grainLight=(specular:V3)=>initialLevel.compact?specular:specular.mul(select(viewsShown.greaterThan(0),0,1))
 /** Water on paving, for the light that already left it. */
 export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   if(initialLevel.compact)return mirroredFilm(u,noise,dry,wetness)
   const out=vec3(0).toVar()
-  If(showing.greaterThan(0),()=>{out.assign(trueFilm(u,noise,dry,wetness))}).Else(()=>{out.assign(mirroredFilm(u,noise,dry,wetness))})
+  If(viewsShown.greaterThan(0),()=>{out.assign(trueFilm(u,noise,dry,wetness))}).Else(()=>{out.assign(mirroredFilm(u,noise,dry,wetness))})
   return out
 }
 
@@ -484,7 +484,7 @@ export function glazing(ray:V3,world:V3){
   }
   if(initialLevel.compact)return planar()
   const out=vec3(0).toVar()
-  If(showing.greaterThan(0),()=>{out.assign(glassMirror(world.add(ray.mul(.06)),ray))}).Else(()=>{out.assign(planar())})
+  If(viewsShown.greaterThan(0),()=>{out.assign(glassMirror(world.add(ray.mul(.06)),ray))}).Else(()=>{out.assign(planar())})
   return out
 }
 

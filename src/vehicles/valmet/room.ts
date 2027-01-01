@@ -138,7 +138,9 @@ function lamp(b: Batch, from: number, to: number) {
   for (const z of [from + cap / 2, to - cap / 2]) b.box(0x8b8c88, 0, HIGH - 0.043, z, 2 * LAMP[1] + 0.008, 0.042, cap);
   b.surface(5);
 }
-const POLES = [[-2.537, -1.053, 0.431, 1.915], [-1.535, 1.535], [-2.086, -0.602, 0.882, 2.366]] as const;
+/** Along each section, the nearest to its first door at the front. */
+export const POLES = [[-2.537, -1.053, 0.431, 1.915], [-1.535, 1.535], [-2.086, -0.602, 0.882, 2.366]] as const;
+export const READER = 0x2f6fa6;
 
 export function room(b: Batch, i: number, start: number, end: number, seats: ValmetSeat[], up: boolean) {
   const mid = i === 1, base = mid ? 0.39 : 0.91;
@@ -180,10 +182,10 @@ export function room(b: Batch, i: number, start: number, end: number, seats: Val
     const row = (y: number): Vector3Tuple[] => [[-0.446, y, start + 0.257], [0.446, y, start + 0.257]];
     b.strip(0xffb851, row(2.676), row(2.791), 'print', inside);
   }
-  // The reader for travel cards hangs on the pole beside a door.
-  const z = mid ? 0.868 : i === 0 ? -2.523 : -2.082;
-  b.box(0x2f6fa6, 0.521, 1.785 - (mid ? 0.36 : 0), z, 0.15, 0.27, 0.1);
-  b.box(0x173048, 0.521, 1.83 - (mid ? 0.36 : 0), z + 0.051, 0.12, 0.11, 0.004, 'glow');
+  // The reader for travel cards hangs on the pole beside a door. In the middle it clears the rail that runs down to that pole.
+  const z = POLES[i][0] + 0.01, y = mid ? 1.585 : 1.785;
+  b.box(READER, 0.521, y, z, 0.15, 0.27, 0.1);
+  b.box(0x173048, 0.521, y + 0.045, z + 0.051, 0.12, 0.11, 0.004, 'glow');
   for (const { section, z: at, width } of valmetSpec.doors) if (section === i) for (const t of sides) {
     const p = at + t * (width / 2 + 0.075);
     if (p > start + 0.06 && p < end - 0.06 && !(i === 0 && p < -3.2)) doorButtons(b, 1, 1.0615, base + 0.6, p, 0.125);
