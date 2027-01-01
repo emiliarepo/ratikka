@@ -332,6 +332,27 @@ FINDS = [
     still('x-january-square', 'Railway Square, January', fly([-55, 1.7, -156], [-151, 34, -175], 60, 13, 'clear', 'winter', air=dict(pressure=1028, damp=[.5, .3, .42], wind=[5, 9, 24], front=36)), FOOT),
     moment('x-cab-night', 'Cab in night rain', RIDES['drive-rain-night'], 7),
 ]
+
+
+def turned(scene, degrees, step=(0, 0), **more):
+    """A fixed view, turned to the right by so many degrees, the eye moved by metres east and south."""
+    (x, y, z), (u, h, w), a = scene['eye'], scene['aim'], radians(degrees)
+    return {**scene, 'eye': [x+step[0], y, z+step[1]], 'aim': [x+step[0]+(u-x)*cos(a)-(w-z)*sin(a), h, z+step[1]+(u-x)*sin(a)+(w-z)*cos(a)], **more}
+
+
+SEEN = {s['name']: s['view'] for s in FINDS if 'view' in s}
+JANUARY = [(t, (x, z, y), (u, w, h), 50) for t in (0, 8) for (x, y, z), (u, h, w) in [(SEEN['x-january-rails']['eye'], SEEN['x-january-rails']['aim'])]]
+FINDS += [
+    still('x-wet-stop-2', 'The wet stop, without the shop', turned(SCENES['hero-still'], 10)),
+    still('x-front-sea-2', 'A front over the sea, without the pole', turned(SEEN['x-front-sea'], 11), FOOT),
+    still('x-sea-evening-2', 'Evening sky over the sea, without the pole', turned(SEEN['x-sea-evening'], 11), FOOT),
+    still('x-january-square-2', 'Railway Square, January, a step aside', turned(SEEN['x-january-square'], 2, (0, 3)), FOOT),
+    still('x-january-square-3', 'Railway Square, January, a step back to the other side', turned(SEEN['x-january-square'], 0, (0, -4)), FOOT),
+    moment('x-january-tram', 'Helsinginkatu, January, the tram comes', glide('8-1', 3062, 9, 11, 'clear', 'winter', 8, JANUARY, stock='x34', world=True), 4),
+    moment('x-january-tram-2', 'Helsinginkatu, January, the tram is close', glide('8-1', 3062, 9, 11, 'clear', 'winter', 8, JANUARY, stock='x34', world=True), 5.2),
+    moment('x-cab-night-2', 'Cab in night rain, past the shops', RIDES['drive-rain-night'], 9.5),
+    moment('x-cab-night-3', 'Cab in night rain, the next street', RIDES['drive-rain-night'], 34),
+]
 PARTS += DAY+FINDS
 
 
@@ -407,6 +428,7 @@ FINAL = [
     final('2e-tram', 4.1, 4), final('2f-tram', 2.9, 4), final('2a-rail', 3.2, 4), final('2c-rail', 1.5, 4), final('2b-metro', 0, 4), final('2b-train', 2.1, 4),
     final('7c-hush', 0, 6),
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
+    final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4),
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
 ]
