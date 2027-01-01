@@ -8,6 +8,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from qa.bridge_room import tight
 from qa.street_scan.__main__ import OSM, lines, look
 from qa.street_scan.compare import blocked, listed, rails
 from qa.wall_feet import spikes
@@ -72,6 +73,9 @@ def main():
     args = parser.parse_args([' '+a if a.startswith('-') and a[1:2].isdigit() else a for a in sys.argv[1:]])
     cells = {tuple(map(int, key.split('_'))) for key in args.cells}
     faults = list(wall_changes(args.live, args.trial, cells))
+    clearance = tight(read(args.trial/'paths.rc'), read(args.live/'paths.rc'), cells)
+    for name, (room, before, x, z) in clearance.items():
+        faults.append(f'{name} leaves {room:.2f} m over the track at {x:.0f}, {z:.0f}, previously {before:.2f} m')
     for fault in faults:
         print(fault, flush=True)
     shut = steps(args.live, args.trial, cells, args.map)

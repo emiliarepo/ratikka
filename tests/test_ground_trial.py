@@ -9,7 +9,7 @@ from scripts.retaining_walls import packed
 
 def city(root, wall, rise=0):
     (root/'tiles').mkdir(parents=True)
-    (root/'paths.rc').write_bytes(packed(dict(routes={'train': dict(points=[[190, 0, 0], [190, 0, 80]])})))
+    (root/'paths.rc').write_bytes(packed(dict(crossings=[], routes={'train': dict(points=[[190, 0, 0], [190, 0, 80]])})))
     for i in (0, 1):
         grid = np.zeros((193, 193), '<i2')
         if not i:
@@ -56,3 +56,12 @@ def test_new_step_stops_the_trial_even_without_a_lost_wall(monkeypatch, tmp_path
     monkeypatch.setattr(sys, 'argv', ['trial', str(new), str(old), '--cells', '0_0'])
     with pytest.raises(SystemExit, match='before baking'):
         trial.main()
+
+
+def test_low_deck_in_trial_only():
+    old = dict(routes={'tram': dict(points=[[190, 0, 0], [190, 0, 80]])}, crossings=[])
+    new = dict(old, crossings=[dict(way='bridge', axis=[180, 30, 1, 0, 20, 4, 4, 0],
+                                    outline=[[180, 25], [200, 25], [200, 35], [180, 35]])])
+    assert 'bridge' in trial.tight(new, old, {(0, 0)})
+    assert not trial.tight(new, old, {(1, 0)})
+    assert not trial.tight(new, new, {(0, 0)})
