@@ -104,7 +104,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
 | A phone picture check waits forever on the title screen | Use `qa.regional_rooms.open_stage` for a live city before choosing a journey. Run `qa.webgpu_drive --phone` and `qa.rock --mobile` to cover both phone and touch-only contexts. |
 | A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
-| A post stands on the airport escalator or a walker passes through a guide rail | `tests/station-access.test.mts` checks both lanes against the drawn station and walks through each gap at both Aviapolis entrances. |
+| A post stands on the airport escalator or a walker passes through a guide rail | `tests/station-access.test.mts` checks both lanes, the walls beside the shaft, the ceiling above the lift and each gap at both Aviapolis entrances. |
 | Walkers can cut through a handrail at the last stair | `tests/station-access.test.mts` crosses both sides of the stairs at Pohjois-Haaga, takes both flights up and down and turns on each landing. |
 | The glass around a lift can cover an open doorway | `tests/station-access.test.mts` looks both ways through each railway lift doorway for fixed panes at chest height. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
@@ -228,7 +228,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Glass railings stop walkers and leave the way onto a landing open | `tests/coast-stations.test.mts` checks both sides of a stair opening, the way through it and the path below. |
 | The steel frames of covered coast line stairs stop walkers and leave room between the legs | `tests/station-access.test.mts` checks the uprights and the passages under the steps at Leppävaara and Pitäjänmäki. |
 | The railings and walls in west Vantaa stop walkers, and a lamp or bank wall stays out of the way | `tests/west-vantaa.test.mts` checks the rails, passage walls, open turn and lift approach. `tests/ring-ways.test.mts` fits the map to a stair and a ramp while keeping the street above. |
-| A platform warning line turned across the stairs at Martinlaakso, with gaps at the bends | In `tests/pasila-edges.test.mts`, draw a platform with a stair opening. Check that the warning paint runs only beside the two tracks. |
+| A warning line crossed the stairs at Martinlaakso and the join between two platform sections at Pasila | `tests/pasila-edges.test.mts` checks both sides of the stair opening and the four trackside lines where Pasilansilta meets the railway. |
 | Main line stair and ramp walls, shelter rails and posts stop walkers while the landings stay open | `tests/ring-ways.test.mts` walks across the sides and past their ends at Tikkurila, Puistola, Hiekkaharju and Tapanila. |
 | A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
 | The eight Compass sign rods meet the mesh or beam without piercing it | `tests/metro-hangers.test.mts` checks both qualities to within a millimetre |

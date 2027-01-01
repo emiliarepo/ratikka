@@ -478,10 +478,12 @@ and heights are judged from the photographs. On a phone the station costs about
 
 Two mapped platforms often share one island. `joinIslands` leaves out the kerb
 and the yellow line wherever the next platform goes on within 0.35 m. For the
-remaining edges, [`plainSides`](../src/stations/rail/platform-edge.ts)
-checks for a parallel track before painting the warning line. At Martinlaakso,
-face the stairs to the buses. The line should run along each track and leave
-the turn to the stairs and the lift clear.
+remaining edges, [`plainSides`](../src/town/track/platform.ts) checks for a
+parallel track before painting the warning line. At Pasila the railway and
+Pasilansilta draw different parts of the same platforms. Check both sides
+of the join 98 m north of the bridge. At Martinlaakso, face the stairs to
+the buses. The line should run along each track and leave the turn to the
+stairs and the lift clear.
 
 The [access plan](../src/stations/rail/airport-plan.ts) follows OpenStreetMap in the
 local EPSG:3879 frame. At Aviapolis, ways 462123857 and 462128913 trace the
@@ -501,8 +503,11 @@ above the passage. Recheck the shell hash on tile `5_-86` after refreshing
 the regional source.
 
 At the bend above the escalators, the crossbeam spans the open well.
-The posts stand outside it. Check both lanes from the terminal side
-and try walking through the glass on each side of the terminal door.
+The posts stand outside it. The glass continues to the outer corner
+behind the lift and meets both sides of the escalator shaft. From the
+steps, look up at the ceiling over the lift. Check both lanes from the
+terminal side and try walking through the glass beside the shaft and
+on each side of the terminal door.
 At both Aviapolis entrances, check the three gaps between the steel
 guides from the street and again from the escalators.
 
