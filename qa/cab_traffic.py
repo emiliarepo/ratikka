@@ -1,0 +1,143 @@
+"""Count motor vehicles by their visible area in the cab, once a second.
+
+python3 -m qa.cab_traffic STAGE OUT [--web web]
+"""
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+
+from qa import frame_budget
+from qa.regional_selector import chromium, pinned_city
+
+# Start at the preceding stop. Take pictures at the first, middle and last second.
+# Times are seconds after midnight in the pinned weekday timetable.
+RIDES = [
+    ('Kaisaniemenkatu', '9-0', 9, 59034, 59097),
+    ('Mannerheimintie', '4-0', 9, 59289, 59334),
+    ('Hämeentie', '6-0', 12, 59121, 59176),
+]
+
+INSTALL = """async () => {
+  const T=await import('three'), {uniform,vec2,vec4,float,instanceIndex,positionView,screenUV}=await import('three/tsl')
+  const {metresOf,pick,depthOf}=await import('/render/gpu/passes.js')
+  const {life,display,camera,optics}=player.stage, fleet=life.fleet
+  const owners=new Map(), offsets=new Map()
+  // Each vehicle can fill several batches (body, wheels, windows). Record which
+  // slots it filled while the renderer still knows the vehicle's identity.
+  const {reset,add}=fleet
+  fleet.reset=function(...args){owners.clear();reset.apply(this,args)}
+  fleet.add=function(car,...args){
+    add.call(this,car,...args)
+    for(const mesh of fleet.group.children){
+      if(!mesh.isInstancedMesh||!mesh.count||mesh.material.transparent)continue
+      if(!owners.has(mesh))owners.set(mesh,[])
+      const row=owners.get(mesh)
+      while(row.length<mesh.count)row.push(car)
+    }
+  }
+  const width=1440,height=900
+  const target=new T.RenderTarget(width,height,{type:T.FloatType,format:T.RGFormat})
+  const scene=new T.Scene(), paint=new T.MeshBasicNodeMaterial({fog:false,blending:T.NoBlending})
+  const base=uniform(0).onObjectUpdate(({object})=>offsets.get(object))
+  const metres=uniform(new T.Vector2())
+  const at=vec2(screenUV.x,screenUV.y.oneMinus()),size=uniform(new T.Vector2())
+  const front=metres.x.div(pick(depthOf(optics.city),at,size).r.add(metres.y))
+  // Match the visible surface in the actual frame, allowing for subpixel
+  // sampling at a different resolution. A nearer surface hides the vehicle.
+  paint.fragmentNode=vec4(base.add(float(instanceIndex)),positionView.z.negate().sub(front),0,1)
+  scene.overrideMaterial=paint
+  scene.background=new T.Color(0)
+  window.measureCab=async()=>{
+    const slots=[null], pixels=new Map()
+    offsets.clear()
+    scene.children=[]
+    for(const [mesh,row] of owners){
+      if(!mesh.visible)continue
+      offsets.set(mesh,slots.length)
+      slots.push(...row)
+      scene.children.push(mesh)
+    }
+    size.value.set(optics.city.width,optics.city.height)
+    metresOf(camera,metres.value)
+    const previous=display.getRenderTarget()
+    try{
+      display.setRenderTarget(target)
+      display.render(scene,camera)
+    }finally{display.setRenderTarget(previous)}
+    const data=await display.readRenderTargetPixelsAsync(target,0,0,width,height)
+    const stride=data.length/height
+    for(let y=0;y<height;y++)for(let i=y*stride;i<y*stride+width*2;i+=2){
+      const car=slots[Math.round(data[i])]
+      if(!car?.kind||Math.abs(data[i+1])>=.15)continue
+      const x=(i-y*stride)/2
+      if(!pixels.has(car))pixels.set(car,{area:0,left:x,right:x,top:y,bottom:y})
+      const box=pixels.get(car)
+      box.area++
+      box.left=Math.min(box.left,x)
+      box.right=Math.max(box.right,x)
+      box.bottom=y
+    }
+    return {clock:player.game.clock,s:player.game.car.s,vehicles:[...pixels].map(([a,box])=>
+      ({id:a.id,type:a.type,speed:a.speed,distance:Math.sqrt(a.d),...box}))}
+  }
+}"""
+
+ADVANCE = """async goal=>{
+  const {game,stage:{city}}=player
+  const frame=()=>new Promise(requestAnimationFrame)
+  const settle=async()=>{
+    for(let n=0;city.pending.size||city.loadQueue.length||city.renderQueue.length;n++){
+      if(n>300)throw Error('Street did not load')
+      player.step(player.last)
+      await frame()
+    }
+  }
+  if(game.clock>goal+.02||goal-game.clock>120)throw Error('Departure outside sample window: '+game.clock)
+  while(goal-game.clock>.02){
+    const until=Math.min(goal,game.clock+2)
+    while(until-game.clock>.02)game.advance(Math.min(.1,until-game.clock-1/60))
+    stepFrame()
+    await frame()
+    if(goal-game.clock<=.02)await settle()
+  }
+}"""
+
+
+def ride(browser, url, out, name, key, index, start, first):
+    errors = []
+    page = frame_budget.opened(browser, url, False, 2, errors)
+    try:
+        journey = dict(mode='ride', key=key, index=index, time=start, view='cab')
+        page.evaluate(frame_budget.LOAD, [dict(start=journey, weather='clear', season='summer'), False, 2])
+        page.evaluate(INSTALL)
+        counts = []
+        with (out / f'{name}.jsonl').open('w') as log:
+            for second in range(first, first + 21):
+                page.evaluate(ADVANCE, second)
+                if (second - first) % 10 == 0:
+                    page.screenshot(path=out / f'{name}-{second}.png', scale='css')
+                sample = page.evaluate('measureCab()')
+                if errors:
+                    raise RuntimeError(errors)
+                count = sum(a['area'] >= 144 for a in sample['vehicles'] if a['type'] == 'car')
+                counts.append(count)
+                print(json.dumps(dict(sample, cars=count)), file=log, flush=True)
+        print(name, counts, counts.count(0), 'empty seconds', flush=True)
+    finally:
+        page.close()
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--web', type=Path, default=Path('web'))
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    with pinned_city(args.stage, args.web) as url, chromium() as browser:
+        for route in RIDES:
+            ride(browser, url, args.out, *route)
+
+
+if __name__ == '__main__':
+    main()

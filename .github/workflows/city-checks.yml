@@ -9,7 +9,7 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, platforms, departures, junctions, passages, tiles]
+        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, cab, platforms, departures, junctions, passages, tiles]
         default: all
       stations:
         description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
@@ -271,6 +271,25 @@ jobs:
             failed=1
           fi
           [ -z "$failed" ]
+
+  cab:
+    name: Traffic through the cab windows
+    if: inputs.suite == 'cab'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        with:
+          browsers: chromium
+      - run: python -u -m qa.cab_traffic .local/ci/stage .local/cab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cab-traffic
+          path: .local/cab
+          retention-days: 7
 
   traffic:
     name: Traffic ${{ matrix.lines }}
