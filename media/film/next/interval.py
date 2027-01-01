@@ -188,7 +188,8 @@ def board():
             shot('sea', 4, *IDLE, 20.4, 48, sky=sky('summer', 'clear', hour=[[0, 4.6]], wind=.25), meet=dict(direction=0, s=26455, lead=1), cam={'in': 'metro', 'eye': [[0, -40, -17, 14], [4, -8, -9.5, 5]], 'look': [[0, 20, 0, 2], [4, 34, 0, 2]]}),
             # The light rail in a snowstorm, without a straight step in the deep snow below.
             ten('snowstorm', 4, 'f-6c-4', closer=(.74, 0, .12)),
-            shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', seed=8, hide=['people'], cam={'in': 'work', 'eye': [[0, 30, 1.7, 1.1], [2, 19, 2.4, 1], [4, 6.5, 2.9, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
+            # Close to the rails: a pole stands where the camera of the first trailer passed.
+            shot('banaani', 4, *IDLE, 23.7222, 40, sky=WET, warm=6, scene='work', seed=8, hide=['people'], cam={'in': 'work', 'eye': [[0, 30, 1.5, 1.1], [2, 19, 1.7, 1], [4, 6.5, 2.3, .9]], 'look': [[0, 0, 0, 1.6], [2.6, 0, 0, 1.4], [4, .5, .4, .9]]}),
         ]),
         (8, 'Drive, ride, walk, cycle', [
             shot('cabtrain', 4, 'I-0', 11195, 30, 12.43222+2/3600, 62, view='cab', angle=[.04, .25], sky=FALL, warm=3),
@@ -205,7 +206,7 @@ def board():
         (14, 'From the trains to the Metro', [
             shot('take', 6, '15-0', 11600, 12, 12, 74, warm=2, hide=['water'], skip=2*kit.BEAT, cam=dict(**WORLD, **hall)),
             shot('compass', 8, '15-0', 11600, 12, 12, 74, warm=2, hide=['water'], cam=dict(**WORLD, **compass)),
-            station('deep', 6, 'Rautatientori', [[0, 21.4, -6, 3.5], [6, 5, -4.7, 2.9]], [[0, -20, -4.6, 2.6], [6, -34, -4, 2.2]], hide=['water']),
+            station('deep', 6, 'Rautatientori', [[0, 21.4, -6, 3.5], [6, 5, -4.7, 2.9]], [[0, -20, -4.6, 2.6], [6, -34, -4, 2.2]], hide=['water'], seed=8),
         ]),
         (19, 'Ticket?', [
             # Kauppatori. The landing comes with the tenth beat of the music, and the fine with the hit on the twelfth.
@@ -239,7 +240,7 @@ def board():
                  cam=dict(eye=[[0, 27, 3.2, 3], [4, 20, 2.8, 2.6]], look=[[0, 2, 0, 2.4]])),
             ten('lightning', 4, 'f-3b'),
             ten('aurora', 4, 'f-7a-hush'),
-            platform('pasila', 4, 47336, 9.5, [[0, 18, 3.1, 2.7], [4, 29, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 95, 7, 3.2]], 19.4, sky=WET),
+            platform('pasila', 4, 47336, 9.5, [[0, 18, 3.1, 2.7], [4, 29, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 95, 7, 3.2]], 19.4, sky=WET, seed=8),
         ]),
         (40, 'A year in one drive', [cab('spring', 0, SPRING, 10), cab('summer', 1, SUN, 10), cab('autumn', 2, WET, 10), cab('winter', 3, SNOW, 10)]),
         (42, 'Flat out', [
