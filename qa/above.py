@@ -75,6 +75,9 @@ STEP = """async ([count,fps,stay,spot,after])=>{
     film.took.push(performance.now()-began)
     // Before the next tick: afterwards the canvas can be empty.
     ink.drawImage(s.display.domElement,0,0)
+    // The seat fades out on a canvas of its own.
+    const veil=b?.veil
+    if(veil){ink.globalAlpha=+(veil.style.opacity||1);ink.drawImage(veil,0,0,paper.width,paper.height);ink.globalAlpha=1}
     await new Promise(requestAnimationFrame)
     film.t+=1/fps
     const label=b?.label
