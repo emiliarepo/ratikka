@@ -1,5 +1,5 @@
 import {momentOf,sunDay} from './helsinki.js'
-import {streetImage,type streetSky} from './street-sky.js'
+import {leastGold,streetImage,type streetSky} from './street-sky.js'
 import * as T from 'three'
 import {grit} from './grit.js'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
@@ -36,7 +36,7 @@ import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {packAt} from './pack.js'
 import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
-import {airAt,beamAt,dayAir,dayLook,veilBeam,blankAir,blankBeam,metered,risen,sheer,streetDome} from './daylight.js'
+import {airAt,beamAt,dayAir,dayLook,leastOfWalls,veilBeam,blankAir,blankBeam,metered,risen,sheer,streetDome} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -711,6 +711,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows?
         fill.position.lerp(UP,below)
       }
       u.shaded.value.copy(fill.color).multiplyScalar(fill.intensity/pi)
+      leastGold.value.set(...leastOfWalls(u.sunDir.value.y,u.raking.value))
       u.open.value.copy(u.shaded.value).add(sun.color.clone().multiplyScalar(sun.intensity*Math.max(0,u.sunDir.value.y)/pi))
       panorama?.update()
       // A zero leaves exposure to the direct draw. The eye closes before sunlit ground. Without one, meter the ground itself.

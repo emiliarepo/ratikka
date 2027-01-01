@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Box3,Group,Mesh,Raycaster,Vector3} from 'three'
+import {Box3,Group,Mesh,PlaneGeometry,Raycaster,Vector3} from 'three'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
@@ -11,6 +11,7 @@ import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {cutAround,finish,levelFaces} from '../web/stations/rail/ground-cuts.js'
 import {Batch,paint,xyz,type Point} from '../web/render/mesh.js'
 import {end,entrances,run} from '../web/stations/rail/airport-plan.js'
+import {kivistoEntries} from '../web/stations/rail/kivisto-plan.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 
 // City checks unpack the city in web/city.
@@ -48,6 +49,48 @@ function walk([x,y,z]:Point,[u,,v]:Point){
   for(let i=0;i<n;i++)if(!ground.move(p,(u-x)/n,(v-z)/n))return false
   return true
 }
+
+test('The three escalator lanes at Kivistö stay open between solid posts at both ends',{skip},()=>{
+  for(const p of kivistoEntries)for(const d of [-1,1]){
+    const h=d<0?0:p.street-p.y,s=d<0?-1:p.run+1.3
+    for(const r of [-1.52,0,1.52])assert.ok(walk(xyz(p,r,h,s+d*1.25),xyz(p,r,h,s-d*1.45)),p.exit+' lane')
+    for(const side of [-1,1]){
+      const r=side*.86
+      assert.ok(!walk(xyz(p,r-.63,h,s),xyz(p,r+.63,h,s)),p.exit+' indicator')
+      assert.ok(!walk(xyz(p,side*2.5,h,s+d*1.1),xyz(p,side*2.5,h,s-d*.7)),p.exit+' outer post')
+    }
+  }
+})
+
+test('The ceiling follows both sides of each Kivistö lobby and leaves the stairs open',{skip},()=>{
+  const {rata}=stations()
+  const missing:string[]=[]
+  for(const p of kivistoEntries)for(const side of [-1,1]){
+    const closed=(r:number,s:number)=>{
+      const eye=new Vector3(...xyz(p,side*r,5.4,s))
+      return new Raycaster(eye,new Vector3(0,1,0),0,1.3).intersectObject(rata.group).length>0
+    }
+    for(const s of [-2,p.run/2,p.run,p.lift+1.9])
+      if(!closed(3.35,s))missing.push(p.exit+' '+side+' at '+s)
+    if(closed(2.35,p.run-4))missing.push(p.exit+' '+side+' over the escalator')
+  }
+  assert.deepEqual(missing,[])
+})
+
+test('The closed bridge at Kannelmäki stops a walker at the orange bars but leaves space beside them',{skip},()=>{
+  const p={x:-3800.71,z:-7764.3,y:24.56,tx:-.841,tz:-Math.sqrt(1-.841**2)}
+  for(const [side,r,s] of [[-1,-7.2,20],[1,8.4,26]]){
+    const from=(along:number)=>xyz(p,r+side*1.1,0,s+along)
+    for(const a of [-1.4,0,1.4])assert.ok(!walk(from(a),xyz(p,r-side*.3,0,s+a)))
+    for(const a of [-2.7,2.7])assert.ok(walk(from(a),xyz(p,r-side*.3,0,s+a)))
+    // From either platform the whole notice stands in front of the glass and the blue posts.
+    for(const a of [-1.25,0,1.25]){
+      const eye=new Vector3(...xyz(p,r-side*3,1.66,s+a)),out=new Vector3(-side*p.tz,0,side*p.tx)
+      const [hit]=new Raycaster(eye,out,0,3).intersectObject(stations().rata.group)
+      assert.ok(hit?.object instanceof Mesh&&hit.object.geometry instanceof PlaneGeometry,'bridge notice '+side+' at '+a)
+    }
+  }
+})
 
 test('Aviapolis gates keep all three lanes open and stop people at the posts',{skip},()=>{
   for(const entry of entrances.filter(e=>e.station==='Aviapolis')){

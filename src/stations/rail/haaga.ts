@@ -1,5 +1,5 @@
 import {tramStair} from './huopalahti-plan.js'
-import type {Cut} from './ground-cuts.js'
+import {cutAlong,type Cut} from './ground-cuts.js'
 import {directionBoard} from './platform-boards.js'
 import type {Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
@@ -14,6 +14,7 @@ function frame(x:number,z:number,y:number,tx:number){
 const hoplax=frame(-2965.52,-5436.17,22.71,-.812)
 const north=frame(-3453.93,-6747.62,28.81,.393)
 const gamlas=frame(-3800.71,-7764.3,24.56,-.841)
+const gamlasScreen=(side:number)=>side<0?-6.1:7.33
 const rock=frame(-4689.79,-8878.56,23.91,-.432)
 const steel=0x46525b,green=0x236e70,blue=0x244882
 
@@ -27,12 +28,12 @@ export function haagaRoofs(ids:Set<string>){
 }
 
 export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,level:(x:number,z:number,y:number)=>number){
-  const lifts:StationLift[]=[],paths:Walk[]=[]
+  const lifts:StationLift[]=[],paths:Walk[]=[],cuts:Cut[]=[]
   function path(id:string,width:number,steps:number,...points:Point[]){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
   }
-  function sign(p:LinePose,r:number,h:number,s:number,side:number,text:string){
-    directionBoard(root,xyz(p,r,h,s),Math.atan2(side*p.tz,-side*p.tx),text,'wide')
+  function sign(p:LinePose,r:number,h:number,s:number,side:number,text:string,size:'wide'|'compact'='wide'){
+    directionBoard(root,xyz(p,r,h,s),Math.atan2(side*p.tz,-side*p.tx),text,size)
   }
   function lift(p:LinePose,id:string,r:number,s:number,street:number,tracks:string,exit:string,end:number){
     lifts.push(platformLift(m,p,r,s,end,{id,levels:[p.y,street],destinations:[tracks,exit]},'haaga',green))
@@ -136,7 +137,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
       }
     }
     if(ids.has(west?'w22889182':'w22889185')){
-      const p=gamlas,r=west?-6.1:7.33
+      const p=gamlas,r=gamlasScreen(side)
       canopy(p,side,west?r:6.8,-39,west?-25:0,'Kannelmäki · Gamlas')
       canopy(p,side,r,west?-15:9,40,'Kannelmäki · Gamlas')
       const s=west?-20:4.4
@@ -146,7 +147,11 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
     if(ids.has(west?'w30727334':'w30727336')){
       for(const s of [-72,-24,24,72])seat(rock,side*8.46,s,side)
       path(west?'w248446667':'w190644723',2.7,0,xyz(rock,side*7.4,0,-114),xyz(rock,west?-7.7:7.1,-.42,-141),xyz(rock,west?-8.6:7.3,-.6,-168))
-      path(west?'w672842645':'w672842641',2.7,0,xyz(rock,side*7.4,0,114),xyz(rock,side*7.6,-.23,131),xyz(rock,side*7.3,west?.38:-.58,155),xyz(rock,side*7.25,-.65,210),xyz(rock,west?-12.2:15.1,-1.06,251))
+      // The paths turn away from the tracks before they leave the bank.
+      const width=2.7,way=[xyz(rock,side*7.4,0,114),xyz(rock,side*7.6,-.23,131),xyz(rock,side*7.3,west?.38:-.58,155),
+        xyz(rock,side*7.25,-.65,210),xyz(rock,west?-12.2:15.1,-1.06,251)]
+      path(west?'w672842645':'w672842641',width,0,...way)
+      for(let i=1;i<way.length;i++)cuts.push({...cutAlong(way[i-1],way[i],width,.3),below:28})
     }
   }
   if(ids.has('w30727334')&&ids.has('w30727336')){
@@ -180,9 +185,12 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
       for(const r of [-31.9,-9.1])m.axis(p,r,3.04,s,.3,6.1,.3,steel)
     }
     for(const [side,r,s] of [[-1,-7.2,20],[1,8.4,26]]){
-      for(const d of [-2,2])m.axis(p,r,1.1,s+d,.1,2.2,.1,steel)
-      for(const h of [.46,1.1,1.8])m.axis(p,r,h,s,.09,.16,4.1,0xe68c34)
-      sign(p,r-side*.13,1.66,s,side,'Asemasilta suljettu · Stängd')
+      m.solid.whole(()=>{
+        for(const d of [-2,2])m.solid.axis(p,r,1.1,s+d,.1,2.2,.1,steel)
+        for(const h of [.46,1.1,1.8])m.solid.axis(p,r,h,s,.09,.16,4.1,0xe68c34)
+      })
+      // The bars stand outside the shelter. Read the notice from the platform.
+      sign(p,gamlasScreen(side)-side*.14,1.66,s,side,'Asemasilta suljettu · Stängd','compact')
     }
     const at=(r:number,s:number,y:number)=>xyz(p,r,y-p.y,s)
     path('w1512379957',2,0,at(-5.3,42,24.5),at(-5.32,121,24.43),at(-6.3,123.5,24.43))
@@ -220,9 +228,6 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
       for(const side of [-1,1])sign(p,.31+side*.12,2.72,s,side,side<0?'4   Huopalahti · Hoplax':'3   Huopalahti · Hoplax')
     }
   }
-  const cuts:Cut[]=[]
-  if(ids.has('w30727334')&&ids.has('w30727336'))
-    for(const r of [[-8.72,-5.85],[5.85,8.72]] as const)cuts.push({p:rock,s:[117,225],r,below:28})
   if(junction){
     // Keep the outside bank out of the two packed rail stairs, from
     // the lower landing through the slot in the platform above.
