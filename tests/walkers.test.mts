@@ -352,7 +352,7 @@ test('a child can join their parent within arm’s reach without displacing othe
   })
   const sim=createWalkers({version:1,loops},ground,{}, {platforms:[]})
   t.after(()=>sim.dispose())
-  let pair:number|undefined
+  let pair:number|undefined,matched=0
   for(let i=0;i<=60;i++){
     const people=sim.update({clock:43100+i/30,season:'summer',focus:{x:55,y:1,z:22},limit:60})
     const child=people.find(p=>p.stage==='child'&&p.leader!==undefined&&p.hands?.left&&(pair===undefined||p.id===pair))
@@ -361,5 +361,7 @@ test('a child can join their parent within arm’s reach without displacing othe
     const parent=people.find(p=>p.id===child.leader)
     assert.ok(parent?.hands?.right)
     assert.ok(Math.hypot(parent.x-child.x,parent.z-child.z)<.72)
+    if(i>10&&parent.speed>.8&&Math.abs(parent.speed-child.speed)<.02)matched++
   }
+  assert.ok(matched>=45)
 })
