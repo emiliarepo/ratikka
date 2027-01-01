@@ -348,17 +348,32 @@ export function createDisplays(service:MetroService,quality:'light'|'high',rooms
     return routes.every(r=>r.stations[i].id===stations[i].id)?[board(routes,i,quality)]:routes.map(r=>board([r],i,quality))
   }))
   group.add(...boards.map(b=>b.group))
-  const adverts=rooms.flatMap(room=>room.wideScreen?[wideBoard(room,room.wideScreen)]:[])
-  for(const room of rooms)for(const screen of room.departureScreens??[]){
-    const hall=hallBoard(service,room,screen,quality)
-    if(hall)boards.push(hall)
+  const adverts:ReturnType<typeof wideBoard>[]=[]
+  function furnish(rooms:readonly DepartureRoom[]){
+    const start=boards.length
+    for(const room of rooms)if(room.wideScreen)adverts.push(wideBoard(room,room.wideScreen))
+    for(const room of rooms)for(const screen of room.departureScreens??[]){
+      const hall=hallBoard(service,room,screen,quality)
+      if(hall)boards.push(hall)
+    }
+    return boards.slice(start)
   }
+  furnish(rooms)
   // A hall is searched once, as part of building it and before the graphics chip takes its shapes.
   const rods=boards.flatMap(b=>b.rods??[]),screens=new Set<Object3D>([group,...boards.map(b=>b.group)])
   const built=(room:Object3D)=>hang(room,rods,screens)
   for(const root of roots)complete(built(root))
   works.built.add(built)
-  return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
+  return {group,
+    /** The screens of stations that were built later, and the halls that they hang in. */
+    add(rooms:readonly DepartureRoom[],roots:readonly Object3D[]){
+      for(const b of furnish(rooms)){
+        screens.add(b.group)
+        rods.push(...[b.rods??[]].flat())
+      }
+      for(const root of roots)complete(built(root))
+    },
+    update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     for(const b of boards)b.update(eye,clock,changes)
     for(const ad of adverts)ad.update(eye,clock)
   },dispose(){

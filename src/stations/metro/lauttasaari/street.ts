@@ -206,6 +206,8 @@ function bankEnvelope(B:Flight){
 }
 const originalShaft=bankEnvelope(otavantieMain),hallShaft=bankEnvelope(otavantieHallBank)
 export const {lauttisBankDryAt,lauttisBankSkirtAt,lauttisBankHeadAir}=originalShaft
+/** The vaulted escalator of the full street room, where it is below the sea. */
+export const lauttisSeaCut=hallShaft.lauttisBankSeaCut
 
 const front:XY=[...gyldenOut],across:XY=[front[1],-front[0]]
 const inGyldenSlot=(p:XY)=>gyldenAxes.some(q=>{

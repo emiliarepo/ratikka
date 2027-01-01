@@ -109,7 +109,8 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms,fine
     get picture(){return image.value},
     /** The size of the screen, and that at which Ultra draws the city. */
     resize(w:number,h:number,inner?:{x:number;y:number}){
-      reset()
+      // Ultra keeps its pictures at the size of the screen, so they go on when it draws more or fewer points.
+      if(!inner||w!==frames[0].width||h!==frames[0].height)reset()
       for(const f of frames)f.setSize(w,h)
       if(inner)moves.setSize(inner.x,inner.y)
       else moves.dispose()

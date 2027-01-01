@@ -7,8 +7,8 @@ import {startGraphics} from '../web/render/levels.js'
 import {occupied,seats} from '../web/vehicles/saloon/layout.js'
 import {Route} from '../web/core/route.js'
 
-function stop(width:number,code:string,random:(n:number)=>number,two=false){
-  const platform:Platform={track:'4-0',code,side:1,width,start:45,end:95,s:70,
+function stop(width:number,code:string,random:(n:number)=>number,two=false,centre=70){
+  const platform:Platform={track:'4-0',code,side:1,width,start:45,end:95,s:centre,
     points:Array.from({length:17},(_,i)=>[45+i*50/16,10,0,1,0])}
   const platforms=[platform]
   if(two)platforms.push({...platform,code:'next',start:150,end:200,s:175,points:platform.points.map(([,y,z,u,v],i)=>[150+i*50/16,y,z,u,v])})
@@ -174,5 +174,20 @@ test('a late passenger runs along the platform and walks over the sill only if t
     assert.ok(last)
     if(dwell===4||blocked)assert.ok(!crossed&&distance<.01)
     else assert.ok(peak>2.45&&aboard&&distance>5.8,JSON.stringify({peak,aboard,distance}))
+  }
+})
+
+test('only the flat part of the end pane can take a shoulder, including the poster case',()=>{
+  for(const [centre,id,offset] of [[58.6,510003,.408],[73.4,510001,-.376]]){
+    const {exchange,route}=stop(3.6,'stop',()=>.5,false,centre)
+    exchange.begin(route.pose(70),1,x54)
+    const supported:number[]=[]
+    exchange.platform((who,p)=>{
+      if(!p.shelter)return
+      supported.push(who)
+      assert.ok(Math.abs(p.shelter.gap-offset)<.001)
+      assert.ok(Math.abs(p.shelter.yaw)<.001)
+    },0)
+    assert.deepEqual(supported,[id])
   }
 })

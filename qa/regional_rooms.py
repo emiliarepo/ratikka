@@ -24,8 +24,10 @@ def start_on(page, step):
 
 def keep_step(page):
     """Materials, signs and stations are built once, for the step on which the page was opened. A step chosen later would
-    show them beside the resolution and the light of another step, so refuse it."""
+    show them beside the resolution and the light of another step, so refuse it. Ultra also keeps all its points, however slow
+    the pictures are."""
     page.evaluate("""()=>{
+      player.points?.hold()
       const {settings}=player,step=settings.graphics
       // Older builds have no such step.
       if(typeof step!=='number')return

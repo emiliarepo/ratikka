@@ -6,7 +6,7 @@ import {complete,type Work} from '../../core/works.js'
 import {ageOf,lookOf} from '../people/body/look.js'
 import {centres,doors,lengths,seats,occupied,type Door} from '../../vehicles/saloon/layout.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
-import {clearOfStop,isIsland,passesStop,shelterBack,shelterFront,sheltered} from '../../town/stops/footprint.js'
+import {clearOfStop,isIsland,passesStop,shelterBack,shelterFront,shelterEnd,sheltered} from '../../town/stops/footprint.js'
 import {valmetSpec,valmetSections,floorHeight} from '../../vehicles/valmet/spec.js'
 import {centres as offsets,foldedUp} from '../../vehicles/valmet/interior.js'
 import {owner} from '../people/aid.js'
@@ -31,10 +31,11 @@ export const valmet:Layout={
   bay:{section:1,wall:.48,chair:0,pram:0,turn:.28},room:foldedUp
 }
 type Point={x:number,y:number,z:number}
+export type WaitingPlace=Point & {covered?:boolean;shelter?:{gap:number;yaw:number}}
 type Foot={x:number,z:number}
 type Person={id:number,yaw:number,speed:number,hand:number,grip:number,wheels?:Wheels}
 /** `at` is where they are now. A tram that has stopped calls them to its door, and `face` is how they stand at home. */
-type Waiting=Person & {home:Point & {covered?:boolean},at:Point,face:number,claimed:boolean,ride?:Ride,door?:Point,called?:number,late?:Door}
+type Waiting=Person & {home:WaitingPlace,at:Point,face:number,claimed:boolean,ride?:Ride,door?:Point,called?:number,late?:Door}
 export interface Roads {revision:number;waitingRoom(center:Foot,radius:number):(p:Point)=>boolean}
 type Bay={revision?:number;free?:(p:Point)=>boolean;queue:Waiting[],left:PersonAt[],acts?:readonly Foot[],platform:Platform,center:Point,watch:Point,loaded:boolean,visit:number}
 type PersonAt=Person & {point:Point,look:number,room?:Point}
@@ -60,7 +61,7 @@ type Motion={
 type Lane={rider?:Rider,motion?:Motion,delay:number,served?:Bay}
 type Car={lanes:Lane[],layout:Layout,last:number}
 type Train={saloon?:Saloon,s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean,number?:number,run?:{number?:number}}
-type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling,watch?:Point,covered?:boolean,settle?:Sitting)=>void
+type Submit=(id:number,p:WaitingPlace,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling,watch?:Point,covered?:boolean,settle?:Sitting)=>void
 /** A pram or a wheelchair, where it is seen from its person, and how much it tilts. */
 export interface Rolling {aid:Wheels;hold?:Spot&{y:number};climb?:number}
 // A free strip beside each door, where people getting off stop, and how far
@@ -343,8 +344,10 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
         return Math.abs(at.z-oz)>=o.width/2+doorRoom-.02&&Math.hypot(at.x-side*landing.x,at.z-oz+side*landing.z)>=.9
       })){
         if(covered)return {...deck,covered:true}
-        if(!roof)return deck
-        outside=deck
+        const panel=p.s===undefined?undefined:shelterEnd(p.width,p.code,deep,along,side)
+        const place=panel?{...deck,shelter:{gap:panel,yaw:part.yaw+side*Math.PI/2}}:deck
+        if(!roof)return place
+        outside=place
       }
     }
     return outside
