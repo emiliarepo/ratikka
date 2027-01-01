@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {exp,float,floor,ivec2,max,mix,select,smoothstep,texture} from 'three/tsl'
 import {pair} from '../gpu/nodes.js'
 import {rutAt} from '../materials.js'
+import {SUNKEN,hollowAt} from '../hollows.js'
 import {standing} from '../rainlight/shaders.js'
 import {HOLDS,type Bed} from './field.js'
 import {filled} from './onset.js'
@@ -18,7 +19,7 @@ const GROOVE=.484
 const RUT=.006,DEEP=.008,GRATE=.012
 /** How many times the rain that falls beside a kerb comes to it from the street further up. */
 const FEED=5
-/** Noise at `.293` texels to the metre from which on a place has sunk, and by how many metres. Elsewhere asphalt is even to some millimetres. */
+/** The noise of the hollows from which on a place has sunk, and by how many metres. Elsewhere asphalt is even to some millimetres. */
 const SUNK=[.66,.86] as const,DIP=.04,EVEN=.014
 
 /** The ground below the water, on the graphics card: the lattice, and on it all that is finer than its half metre. */
@@ -37,7 +38,7 @@ export function createBed(noise:Texture,side:number,step:number){
   }
   /** How far a place lies below the even street, by the same noise that has the painted puddles. */
   const hollow=(p:V2)=>{
-    const patina=grain(p,.293).toVar(),low=standing({patina,scatter:grain(p,.049),speck:grain(p,6.2)},.14).mul(EVEN).add(smoothstep(...SUNK,patina).mul(DIP))
+    const patina=grain(hollowAt(p),SUNKEN).toVar(),low=standing({patina,scatter:grain(p,.049),speck:grain(p,6.2)},.14).mul(EVEN).add(smoothstep(...SUNK,patina).mul(DIP))
     return low.add(rutAt(p).r.mul(RUT))
   }
   const bed:Bed={
@@ -53,7 +54,7 @@ export function createBed(noise:Texture,side:number,step:number){
     },
     start(p){
       const [shape,holds]=lies(p),gutter=smoothstep(-.7,-.1,shape.y).mul(smoothstep(-.02,.02,shape.y).oneMinus()).mul(shape.z.mul(9).min(1))
-      const stands=max(smoothstep(...SUNK,grain(p,.293)).mul(DIP*.4),gutter.mul(.007)).add(select(holds.y.sub(GROOVE).abs().lessThan(.07),DEEP*.8,0))
+      const stands=max(smoothstep(...SUNK,grain(hollowAt(p),SUNKEN)).mul(DIP*.4),gutter.mul(.007)).add(select(holds.y.sub(GROOVE).abs().lessThan(.07),DEEP*.8,0))
       return stands.add(HOLDS).mul(filled).mul(holds.x.oneMinus().max(0))
     }
   }

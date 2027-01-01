@@ -2,7 +2,7 @@ import type {Node} from 'three/webgpu'
 import {Break,If,Loop,abs,cameraPosition,cos,distance,dot,float,floor,fract,int,ivec2,length,luminance,max,min,mix,mod,select,sign,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import {ASPHALT,MEAN,METRES,askew,rutAt,scan,scanSlope,scanned,widened} from '../../render/materials.js'
 import {rutCentre} from '../../render/ruts.js'
-import {closedFilm} from '../../render/rainlight/road-film.js'
+import {closedFilm,slabFilm} from '../../render/rainlight/road-film.js'
 import {CRACK,DEPTHS,LID,NET,OIL,PATCH,SEAM,SLAB,YEAR} from './repairs.js'
 import {listed,placed,row,two} from './shelf.js'
 
@@ -216,7 +216,10 @@ export function carriageway(){
     tar.assign(sealed)
     iron.assign(plate)
     warm.assign(thawed)
-    closed.assign(closedFilm({polish,speck,patina,sunk,smooth,tar:sealed,iron:plate,gutter}))
+    // The wheel paths show further off in the film than in the colour, as far as the map of them goes.
+    const pressed=mark.mul(smoothstep(50,61,distance(cameraPosition.xz,p)).oneMinus()).mul(smoothstep(.7,2.4,wide).oneMinus()).mul(tyres)
+    // The joints beside a track bed count, but not the noise that they are made of where it lies under the concrete.
+    closed.assign(mix(closedFilm({polish:pressed,speck,patina,scatter,sunk,smooth,tar:sealed.mul(strip.oneMinus()),iron:plate,gutter}),slabFilm(patina),strip))
     // The road ages in broad fields, and dust and drops of tar lie on it.
     const age=patina.mul(.55).add(scatter.mul(.45)).sub(.5),grain=fines.b.sub(.5).mul(.4).add(speck.sub(.5).mul(.17))
     const colour=base.mul(AGED).mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1)).toVar()

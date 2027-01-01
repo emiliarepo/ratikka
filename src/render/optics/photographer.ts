@@ -33,12 +33,12 @@ export const metered=(fourth:F,dark:F,eye:F):F=>
  * drowns, above the second it glares. Snow and the white of a closed sky are meant to be brighter. */
 const DIM=[.095,.125] as const,GLARING=[.3,.42] as const
 /** A lit room is no street in the shade: a hallway with dark stone and wood is dimmer than a street, and the eye opens for it as a camera would. */
-const DIM_ROOM=.165,OPENS_ROOM=1.6
+const DIM_ROOM=.165,GLARING_ROOM=.24,OPENS_ROOM=1.6
 /** The least that a glaring view is closed to, and the most that a dim one is opened, under a clear sky and a closed one. In the shade of a sunny street it is not a grey day. */
 const CLOSES=.65,OPENS=[1.3,2.2] as const
 /** What brings a view back into that range by day. `mean` is its light on the film, `closed` how far cloud covers the sky and `pale` how white the ground or the air is. In between nothing changes. */
 export const comfortable=(mean:F,closed:F,pale:F,/** How far the eye is in a lit room. */room:F=float(0)):F=>{
-  const dim=mix(mix(...DIM,closed),DIM_ROOM,room),glaring=mix(...GLARING,pale)
+  const dim=mix(mix(...DIM,closed),DIM_ROOM,room),glaring=mix(mix(...GLARING,pale),GLARING_ROOM,room)
   return clamp(max(dim.div(max(mean,1e-3)),1).mul(min(glaring.div(max(mean,1e-3)),1)).pow(.8),CLOSES,mix(mix(...OPENS,closed),OPENS_ROOM,room))
 }
 

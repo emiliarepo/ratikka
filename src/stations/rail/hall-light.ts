@@ -216,10 +216,15 @@ export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from
 }
 
 /** Tells whoever follows the light by itself how smooth this floor is. The joints are dull. */
-export const polished=<M extends object>(material:M,stone:Texture)=>Object.assign(material,{polish:roughness(stone)})
-const roughness=(stone:Texture)=>mix(.42,.17,smoothstep(.07,.31,texture(stone,uv()).g))
+export const polished=<M extends object>(material:M,stone:Texture,smooth=STONE)=>Object.assign(material,{polish:roughness(stone,smooth)})
+/** How rough the smoothest slabs of a stone floor are, and the oiled boards of a restaurant. */
+const STONE=.17
+export const BOARDS=.36
+const roughness=(stone:Texture,smooth:number)=>mix(.42,smooth,smoothstep(.07,.31,texture(stone,uv()).g))
 /** What a floor of this `stone` shows of the lamps over it, where their light is traced. Tables and chairs hide all but a `share`. */
-export const lampShine=(stone:Texture,share=1)=>initialLevel.passes===3?lampsOnFloor(roughness(stone)).mul(share):vec3(0)
+export const lampShine=(stone:Texture,share=1,smooth=STONE)=>initialLevel.passes===3?lampsOnFloor(roughness(stone,smooth)).mul(share):vec3(0)
+/** The picture that polished stone has of its hall holds the lamps and pale walls as well. Both together turned a dark floor white, so where the light is traced only this much of it is left. */
+export const imageShare=initialLevel.passes===3?mix(1,.25,tracedRooms):float(1)
 /** Roughness spreads distant images. Individual slabs differ in polish,
  * while the dull joints lose nearly all the reflected light. */
 export function polishedStone(stone:Texture,level:number){
