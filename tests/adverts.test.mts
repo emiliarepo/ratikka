@@ -115,3 +115,36 @@ test('one missing poster leaves the other phone prints in their own cells and re
   }
   assert.equal(closed,2)
 })
+
+test('a sheet that comes back to the graphics card shows dark cases until its pictures are there, and never white ones',async()=>{
+  const saved={document:globalThis.document,fetch,createImageBitmap:globalThis.createImageBitmap,matchMedia:globalThis.matchMedia}
+  const sent:string[]=[]
+  let fetches=0,ground=''
+  const ctx={fillStyle:'',scale(){},fillRect(){ground=ctx.fillStyle},drawImage(){ground='picture'}}
+  Object.assign(globalThis,{
+    document:{createElement:()=>({getContext:()=>ctx})},matchMedia:()=>({}),
+    fetch:async()=>{fetches++;return new Response(new Blob())},
+    createImageBitmap:async()=>({close(){}})
+  })
+  const sheet=posterSheet(['lampoarvio'],1)
+  /** Three reads the picture and then says that it is on the card. */
+  const upload=async()=>{
+    assert.ok(sheet.map.source.data)
+    sheet.map.onUpdate?.(sheet.map)
+    sent.push(ground)
+    await new Promise(resolve=>setTimeout(resolve,5))
+  }
+  try{
+    await new Promise<void>(resolve=>sheet.ready(resolve))
+    await upload()
+    const {version}=sheet.map
+    await upload()
+    assert.equal(fetches,2)
+    assert.ok(sheet.map.version>version,'the pictures are back and nobody asks for another upload')
+    await upload()
+    assert.deepEqual(sent,['picture','#23272a','picture'])
+  }finally{
+    sheet.dispose()
+    Object.assign(globalThis,saved)
+  }
+})
