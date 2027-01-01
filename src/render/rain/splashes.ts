@@ -11,6 +11,7 @@ import type {Cover} from '../optics/cover.js'
 import {soaking} from './air.js'
 import {stands} from '../water/seen.js'
 import {HOLLOW,earthPool} from '../rainlight/shaders.js'
+import {SUNKEN,hollowAt} from '../hollows.js'
 import type {Over} from '../showers.js'
 import type {Sky} from '../weather.js'
 import type {RoadCar} from './cars.js'
@@ -289,11 +290,11 @@ function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'p
       const own=fract(seed.mul(vec3(1,1,7.7)).add(turn.mul(vec3(.6180,.4142,.7321)))).toVar(),found=landing(over,own.xy,float(SQUARE),ground).toVar(),p=found.xyz.toVar(),range=length(p.sub(cameraPosition)).toVar()
       // Water stands in the hollows of the road, where the ground has its puddles. Elsewhere a film of it is only thick enough in hard rain,
       // and on a dry street there is none at all.
-      const deep=smoothstep(.36,.62,grain(p.xz.mul(.293)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
+      const deep=smoothstep(.36,.62,grain(hollowAt(p.xz).mul(SUNKEN)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
       const most=found.w.mul(smoothstep(SQUARE*.36,SQUARE*.5,range).oneMinus()).mul(deep).mul(smoothstep(.35,.7,soaking)).toVar()
       if(holdsAt){
         // Grass and sand drink the rain, and on paving the water itself has rings. These lie in the puddles of trodden earth.
-        const held=holdsAt(p.xz).toVar(),pool=smoothstep(.0,.02,earthPool(grain(p.xz.mul(.293)).x,grain(p.xz.mul(HOLLOW)).x))
+        const held=holdsAt(p.xz).toVar(),pool=smoothstep(.0,.02,earthPool(grain(hollowAt(p.xz).mul(SUNKEN)).x,grain(p.xz.mul(HOLLOW)).x))
         most.mulAssign(select(held.greaterThan(.75),stands.oneMinus(),select(held.greaterThan(.25),pool,0)))
       }
       If(most.greaterThan(.01),()=>{
