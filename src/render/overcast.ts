@@ -80,7 +80,7 @@ export const foldedAt=({deck,snow}:Pick<SkyUniforms,'deck'|'snow'>,open:F)=>{
 }
 /** The share of such a sky that a picture shows, at the edge and high up. A photograph of a grey day is taken for the sky as much as for the street: the
  * lid is never paper white, and its middle hangs darker than the pale edge. The light in the street stays that of the whole sky. */
-const SHOWN=[.84,.6] as const
+export const SHOWN=[.84,.6] as const
 export const shownAt=({pale,sunDir}:Pick<SkyUniforms,'pale'|'sunDir'>,d:V3)=>
   mix(...SHOWN,d.y.smoothstep(.03,.85)).mul(pale.mul(.8).mul(exp(max(0,float(1).sub(dot(d,sunDir))).mul(-4))).oneMinus())
 /** How many times as much light as usual comes through the cloud above the eye, `passed` seconds into the clock of the clouds. That changes too slowly to
