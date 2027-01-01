@@ -95,11 +95,17 @@ ADVANCE = """async goal=>{
   const {game,stage:{city}}=player
   const frame=()=>new Promise(requestAnimationFrame)
   const settle=async()=>{
-    for(let n=0;city.pending.size||city.loadQueue.length||city.renderQueue.length;n++){
-      if(n>300)throw Error('Street did not load')
-      player.step(player.last)
+    if(!city.pending.size&&!city.loadQueue.length&&!city.renderQueue.length)return
+    // Build the queued tiles without repainting the full street for each one.
+    // The final draw must include every tile before we read the depth buffer.
+    const deadline=performance.now()+120000
+    while(city.pending.size||city.loadQueue.length||city.renderQueue.length){
+      if(performance.now()>deadline)throw Error('Street did not load')
+      city.process(40,true)
       await frame()
     }
+    player.step(player.last)
+    await player.stage.display.drawn()
   }
   if(game.clock>goal+.02||goal-game.clock>120)throw Error('Departure outside sample window: '+game.clock)
   while(goal-game.clock>.02){
