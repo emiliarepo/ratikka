@@ -409,6 +409,58 @@ test('a fringe and the parting of loose hair follow the forehead in profile',()=
   }
 })
 
+test('winter hats leave a band of short hair over the nape and earflaps cover both ears',()=>{
+  for(const id of [17,56,67]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const first=firstMaterial(sculpt(model,look)!)
+    for(const x of [-.055,-.044,.044,.055])for(const y of [.099,.113,.138]){
+      const ray=new Ray(new Vector3(x*look.head,headPivot[1]+y*look.head,.4),new Vector3(0,0,-1))
+      assert.equal(first(ray,true),y<.12?stuffs.hair:stuffs.knit,`nape of ${id} at ${x},${y}`)
+    }
+  }
+  const look=lookOf(47,'winter',{proportions:true})
+  const first=firstMaterial(sculpt(model,look)!)
+  for(const side of [-1,1])for(const h of [.07,.1,.132]){
+    const at=new Vector3(side*.3,headPivot[1]+h*look.head,headPivot[2])
+    assert.equal(first(new Ray(at,new Vector3(-side,0,0)),true),stuffs.knit)
+  }
+})
+
+test('winter boots cover both trouser cuffs when the detail changes',()=>{
+  for(const id of [5,17,47,105]){
+    const look=lookOf(id,'winter',{proportions:true})
+    for(const [form,material] of [[sculpt(model,look)!,stuffs.hard],[buildFigure(look,1,{},false,'portrait'),stuffs.shell]] as const){
+      const first=firstMaterial(form)
+      for(const side of [-1,1]){
+        const ray=new Ray(new Vector3(side*.092,.207,-.4),new Vector3(0,0,1))
+        assert.equal(first(ray,true),material,`boot of ${id}`)
+        ray.origin.y=.27
+        assert.equal(first(ray,true),look.bottom==='jeans'?stuffs.denim:stuffs.cloth)
+      }
+    }
+  }
+})
+
+test('winter layers keep the loose end of a scarf just above each coat front',()=>{
+  for(const id of [5,17,105,110]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const {index,position,skin,color,vertices}=sculpt(model,{...look,bag:'none'})!
+    const points=Array.from({length:vertices},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    for(const y of [1.115,1.17,1.206,1.248,1.285]){
+      const ray=new Ray(new Vector3(.052,y,-.4),new Vector3(0,0,1))
+      let scarf=Infinity,coat=Infinity
+      for(let j=0;j<index.length;j+=3){
+        const a=index[j],b=index[j+1],c=index[j+2]
+        if(!ray.intersectTriangle(points[a],points[b],points[c],false,hit))continue
+        if(color[4*a+3]===stuffs.knit&&skin[4*a]===bones.torso&&skin[4*a+1]===bones.neck)scarf=Math.min(scarf,hit.z)
+        else coat=Math.min(coat,hit.z)
+      }
+      assert.ok(coat-scarf>.005&&coat-scarf<.032,`${look.top} at ${y} has ${Math.round((coat-scarf)*1000)} mm to scarf front`)
+    }
+  }
+})
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})
@@ -1396,6 +1448,51 @@ test('a long lock follows the chest below the collar',()=>{
     if(color[i+3]===stuffs.hair&&p[i+1]/UNIT<1.46)front=Math.min(front,p[i+2]/UNIT)
   }
   assert.ok(front>-.16&&front<-.09)
+})
+
+test('age and stature agree at the crown after shortening the legs',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [67,106,30,5,78,17,63,7,9,83]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const body=sculpt(model,{...look,hat:'none',hair:'bald',bag:'none'})!
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[0,0]},look,18.16,0,b,0,undefined,undefined,body.fit)
+    let top=-Infinity,chin=Infinity
+    for(let i=0;i<body.vertices;i++)if(body.skin[4*i]===bones.head&&body.color[4*i+3]===stuffs.skin){
+      const y=posedPoint(body,b,i).y
+      top=Math.max(top,y);chin=Math.min(chin,y)
+    }
+    const nominal=lookOf(id,'winter').height*1.76
+    assert.ok(Math.abs(top-nominal)<.05,`${id} measured ${top} m, expected ${nominal} m`)
+    assert.ok(top/(top-chin)>5.65&&top/(top-chin)<7.3)
+  }
+})
+
+for(const hz of [15,60])test(`schoolchildren and older walkers take shorter steps without racing at ${hz} Hz`,()=>{
+  const cadence=(id:number)=>{
+    const look=lookOf(id,'winter',{proportions:true}),speed=1.35
+    const actor={id,x:0,y:0,z:0,yaw:0,speed,pose:'walk' as const},gait=gaitOf(id,look,actor)
+    const b=new Float32Array(poseSize)
+    let start=0,flat=0
+    for(let i=0;i<=hz*4;i++){
+      const time=i/hz,walked=time*speed
+      actor.z=-walked
+      gait.follow(actor,{walked,time,speed,run:0,chance:.6})
+      if(!i)start=gait.cycle
+      const {foot}=strike(actor,look,time,walked,b,0,stepping(gait,0))
+      for(const [j,shoe] of gait.feet.entries())if(!shoe.swinging&&Math.abs(shoe.pitch)<.01){
+        const sole=new Vector3(0,-.09,0).applyMatrix4(foot[j])
+        assert.ok(Math.abs(sole.y)<.005&&Math.abs(sole.z-shoe.z)<.005,`${id} sole at ${sole.y} m`)
+        flat++
+      }
+    }
+    assert.ok(flat>hz)
+    return (gait.cycle-start)*30
+  }
+  const adult=cadence(144)
+  for(const id of [67,106,5,47,105,390]){
+    const steps=cadence(id)
+    assert.ok(steps>adult+10&&steps<180,`${id} took ${steps} steps per minute`)
+  }
 })
 
 test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{

@@ -498,7 +498,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   for(let i=browStart;i<base;i++)fibres.push(i)
   const sweep:XYZ[]=[]
   const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0
-  const capped=brim&&(cropped||curls||look.hair==='fringe')
+  const knitted=look.hat==='beanie'||look.hat==='pompom'||look.hat==='earflaps'
+  const capped=(brim||knitted)&&(cropped||curls)||brim&&look.hair==='fringe'
   const fitted=capped||look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
   if(look.hat==='none'&&(long||look.hair==='bob')){
     const before=clay.freeVertices
@@ -600,7 +601,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
     const rib=row<=6?(i%2?1.13:.76):1
     const light=row<2?.58:row===6?1.21:row===7||row===8?.54:1
-    clay.vertex(up(x,y,z),shade(ink(look.hatInk),light*rib),onHead)
+    const flap=look.hat==='earflaps'?ease((.204-y)/.052):0
+    clay.vertex(up(x*(1+.11*flap),y,z),shade(ink(look.hatInk),light*rib),onHead)
   })
   const shell=!lightClothes&&look.age>=18&&(look.top==='jacket'||look.top==='puffer')
   if(!lightClothes)part('neck','skin',(x,y,z)=>{
@@ -628,6 +630,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const wool=look.top==='coat',work=look.top==='work'
   const fastened=!wool&&(look.second>>>3)%5!==0
   const gather=gathers(look,seated)
+  // Seven cross sections under the loose scarf, from hem to collar.
+  // Keep the highest fold of the quilt, lapel or zip in each section.
+  const chestDepth=!lightClothes&&look.scarf!==undefined?new Float32Array(14):undefined
   const buttons:{p:XYZ;bone:Skin}[]=[]
   const knit=ink(look.second),teeth=shell?blend(top,ink(0x635f5d),.63):blend(knit,ink(0x838182),.64)
   // The slider is the last part of the facing. Follow the actual depth
@@ -766,6 +771,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         x*=1-.063*slope
       }
     }
+    if(chestDepth&&x>=0&&x<.112&&z<-.06&&!sleeve){
+      const section=Math.round((y-1.10)/.045)
+      // Separate the raised fastening from the cloth beside it.
+      const k=section*2+Number(x>.046)
+      if(k>=0&&k<chestDepth.length)chestDepth[k]=Math.max(chestDepth[k],-z)
+    }
     const sheen=group==='sweater'||sleeve||group.startsWith('welt')?1.32:1
     // The edge rolls into the lining. Keep the outside normal facing
     // out instead of averaging it with the underside of the coat.
@@ -779,7 +790,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   }
   if(!lightClothes)part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
     const side=Math.sign(x),down=.961-y
-    const tuck=ease((.22-y)/.062)
+    const tuck=look.shoes==='boots'?ease((.267-y)/.082):ease((.22-y)/.062)
     x-=tuck*.49*(x-side*.092)
     z*=1-.48*tuck
     const tucked=seated?ease((y-.786)/.097):ease((y-(coat?.729:.83))/(coat?.119:.085))
@@ -832,17 +843,25 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const colour=lace?blend(leather,ink(0xc3b499),.54):row<=4?sole:row===5?shade(leather,1.52):
       row===6||row>=21?shade(leather,.44):row===20?shade(leather,1.27):leather
     const shaft=ease((y-.096)/.064)
+    // Extend the shaft above the laces. Its rolled top turns with the shin.
+    y+=.049*ease((y-.14)/.016)
     clay.vertex([x,y,z],colour,shaft?[limb(side,'foot'),limb(side,'shin'),shaft]:inShoe(side,z))
   })
-  if(!lightClothes&&look.scarf!==undefined){
+  if(chestDepth&&look.scarf!==undefined){
     const scarf=blend(ink(look.scarf),ink(0x777e89),.055)
     part('scarf','knit',(x,y,z,group,i)=>{
       const fringe=group==='fringe',end=group==='end'||fringe,row=Math.floor((i-1)/16)
       const colour=fringe?shade(scarf,.78+.22*(i%2)):end&&(row===2||row===4)?blend(scarf,knit,.54):scarf
       const weight=end?.38*ease((y-1.355)/.07):.38
       if(end){
-        z+=.013*ease((1.39-y)/.12)+.009*ease((1.23-y)/.096)
-        z-=(.02*mass+.025*round+(padded?.025:coat?.014:0))*ease((1.4-y)/.09)
+        // Lay the end over the outer cloth, preserving the packed
+        // folds and thickness. Blend back into the turn at the neck.
+        const level=Math.max(0,Math.min(6,(y-1.10)/.045)),j=Math.min(5,Math.floor(level))
+        const inside=lerp(chestDepth[2*j],chestDepth[2*j+2],level-j)
+        const outside=lerp(chestDepth[2*j+1],chestDepth[2*j+3],level-j)
+        const depth=lerp(inside,outside,ease((x-.013)/.041))
+        const rest=.159+.007*bump(y,1.25,.05)-.029*ease((y-1.26)/.132)
+        z+=(rest-depth-.008+.22*(.052-x))*ease((1.408-y)/.046)
       }
       if(!end){
         const edge=ease((Math.abs(x)-.073)/.043)
@@ -933,7 +952,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     for(const side of [-1,1]){
       const strap=helmet?ink(0x313135):ink(look.hatInk)
       const path=helmet?[[.09,.159,-.035,.007],[.09,.092,-.041,.006],[.075,.045,-.048,.006],[.051,.012,-.051,.006],[.026,-.003,-.05,.006],[0,-.006,-.05,.006]]:
-        [[.094,.162,0,.052],[.098,.114,-.002,.048],[.096,.074,-.005,.038],[.088,.055,-.008,.021]]
+        [[.099,.162,0,.047],[.108,.114,-.002,.048],[.106,.074,-.005,.038],[.098,.047,-.008,.019]]
       clay.sheet(path.map(([x,y,z,w])=>[-1,0,1].map(u=>
         clay.vertex(up(side*(x+(u?0:.003)),y,z+w*u*side),shade(strap,u?.68:1),onHead)
       )),false)
@@ -945,7 +964,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const h=Math.PI*(j+.16)/5.32
       return Array.from({length:10},(_,i)=>{
         const a=i*Math.PI/5,r=.036*Math.sin(h)*(.97+.08*Math.sin(13*i+7*j))
-        return clay.vertex(up(.018+r*Math.sin(a),.28-.031*Math.cos(h),.041-r*Math.cos(a)),shade(cap,1.3),onHead)
+        return clay.vertex(up(.018+r*Math.sin(a),.288-.033*Math.cos(h),.041-r*Math.cos(a)),shade(cap,1.3),onHead)
       })
     })
     clay.sheet(rows.reverse(),true)
