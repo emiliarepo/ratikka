@@ -2,7 +2,7 @@ import type {Scene} from 'three'
 import type {MetroData} from '../../../travel/metro/data.js'
 import {nativeStreetPair} from './contract.js'
 import {bindNativeStreetDoors,nativeStreetAdmission,
-  type NativeStreetContract,type NativeStreetRendererRole} from './native-activation.js'
+  type NativeStreetContract,type NativeStreetDoor,type NativeStreetRendererRole} from './native-activation.js'
 import type {StreetPortal,StreetPortals} from '../../parts/access/street-portal.js'
 
 interface Assignment {
@@ -14,6 +14,7 @@ interface StreetRendererOwners {
   readonly scene:Scene
   readonly data:MetroData
   readonly assigned:WeakMap<StreetPortal,Assignment>
+  readonly reviewed:ReadonlyMap<string,NativeStreetDoor>
 }
 const staged=new WeakMap<StreetPortals,StreetRendererOwners>()
 
@@ -33,18 +34,34 @@ export function registerNativeStreetRenderers(
   if([...unavailable].some(([id,why])=>!declared.has(id)||!why))throw Error('Unknown held native Metro owner')
   const native=portals.doors.filter(d=>!branch.includes(d))
   const doors=bindNativeStreetDoors(admitted.filter(d=>!unavailable.has(d.entrance)),native)
-  const reviewed=new Map(admitted.map(d=>[d.entrance,d.renderer]))
-  const assigned=new WeakMap<StreetPortal,Assignment>()
+  const reviewed=new Map(admitted.map(d=>[d.entrance,d])),assigned=new WeakMap<StreetPortal,Assignment>()
+  const count=assign(assigned,reviewed,doors)
+  if(count)staged.set(portals,{scene,data,assigned,reviewed})
+  return count
+}
+
+function assign(assigned:StreetRendererOwners['assigned'],reviewed:StreetRendererOwners['reviewed'],doors:readonly StreetPortal[]){
   let count=0
   for(const door of doors){
-    const role=reviewed.get(door.entrance)
+    const role=reviewed.get(door.entrance)?.renderer
     if(role){
       assigned.set(door,{role,group:door.group,contact:door.contact})
       count++
     }
   }
-  if(count)staged.set(portals,{scene,data,assigned})
   return count
+}
+
+/** The same for stations that open later in a registry that was checked at the start. */
+export function extendNativeStreetRenderers(portals:StreetPortals,doors:readonly StreetPortal[]){
+  const grant=staged.get(portals)
+  if(!grant)throw Error('No native Metro registry to extend')
+  const reviewed=doors.map(({entrance})=>{
+    const door=grant.reviewed.get(entrance)
+    if(!door)throw Error('Unknown native Metro owner: '+entrance)
+    return door
+  })
+  return assign(grant.assigned,grant.reviewed,bindNativeStreetDoors(reviewed,doors))
 }
 
 /** Identity, not nearest route, a query flag, an object snapshot, a raw

@@ -150,6 +150,22 @@ export function gathers(look:Look,seated:boolean){
 }
 const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',robe:'knit',towel:'knit',jacket:'shell',puffer:'shell',parka:'shell',raincoat:'shell',uniform:'shell',coat:'wool',blazer:'wool'}
 
+// Sample at garment height above the hips in both meshes. Keep the
+// repeats broad enough to read on the sparse rings across the street.
+export function fabricDye(look:Look,main:Ink,second:Ink,a:number,y:number):Ink{
+  if(look.trim==='check'){
+    const warp=Math.cos(8*a)>0,weft=Math.cos(44*y)>0
+    return blend(main,second,(Number(warp)+Number(weft))*(look.top==='coat'?.065:.19))
+  }
+  if(look.trim==='bands')return y>.21&&y<.32||y<.005?blend(main,second,.65):main
+  return y>.29?blend(main,second,.45):main
+}
+
+export function wornDenim(dye:Ink,wear:number,down:number,z:number){
+  const front=ease(-z/.08)
+  return blend(dye,ink(0xa6b2b8),wear*front*(.57*bump(down,.26,.14)+bump(down,.46,.085)))
+}
+
 // Keep the same weave when a passenger crosses the five metre boundary.
 // Coated rainwear still catches the sky along its folds.
 export function topFabric(look:Look):Stuff{
@@ -286,7 +302,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     if(furry)return bodyTone(furry,Math.cos(a),y,a)
     if(look.top==='towel')return y>.35?main:shade(second,(y>.3||y<-.36&&y>-.41?.78:1)-.12*bump(Math.sin(a*5),1,.5))
     if(look.top==='work'&&(y<.07&&y>.01||y<.27&&y>.21))return ink(0xdfe3e2)
-    const dye=striped(y)||look.pattern==='block'&&y>.26?second:main
+    const dye=striped(y)||look.pattern==='block'&&y>.26?second:look.trim?fabricDye(look,main,second,a,y):main
     // Shade the seams. The cloth surface itself follows the body normals.
     const underarm=bump(y,.3,.12)*bump(Math.abs(Math.sin(a)),1,.31)
     const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
@@ -409,7 +425,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       const hem=near?(short?.0009:.004)*bump(t,cut.sleeve-.009,.011):0
       const loose=cut.ease*(short?.39:.56)+(t>.5?-cut.ease*.56+cut.cuff:0)+quilt+hem
       const colour=look.pattern==='stripes'&&t<.5&&Math.floor(t/.045)%2===0||look.pattern==='block'&&t<.1?second:
-        furry?limbTone(furry,t/.57):look.top==='work'&&t>.36&&t<.46?ink(0xdfe3e2):t>.53&&look.top!=='shirt'?shade(main,.84):main
+        furry?limbTone(furry,t/.57):look.top==='work'&&t>.36&&t<.46?ink(0xdfe3e2):t>.53&&look.top!=='shirt'?shade(main,.84):
+        look.trim==='yoke'&&t<.11?blend(main,second,.45):main
       const next=ring.map((_,k)=>{
         const bend=2*Math.PI*k/count
         const pinch=near&&!furry?.5*bump(t,.32,.073)*(.5+.5*Math.sin(139*t-2*side*Math.sin(bend))):0
@@ -551,7 +568,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     else if(cut.collar==='shirt')collar([start,ring(.524,.98,main,-.004),ring(.505,.84,shade(main,.6))])
     else if(cut.collar==='high'){
       const tall=look.top==='puffer'?.555:.54,puff=look.top==='puffer'?1.32:1.18
-      collar([start,ring(.52,puff,main),ring(tall,puff*.98,look.pattern==='block'?second:main,-.006),ring(tall-.004,puff*.84,shade(main,.7),-.006),ring(.505,.84,shade(main,.4))])
+      collar([start,ring(.52,puff,main),ring(tall,puff*.98,look.pattern==='block'?second:main,-.006),ring(tall-.004,puff*.84,shade(look.trim?second:main,.7),-.006),ring(.505,.84,shade(look.trim?second:main,.4))])
     }else if(cut.collar==='hood'&&look.hat==='hood')collar([start,ring(.52,1.02,main),ring(.54,1.02,main),ring(.505,.84,shade(main,.4))])
     else if(cut.collar==='hood'){
       // A hood that lies on the back: a thick rolled edge round the neck that opens at the throat, and a pouch that sags behind.
@@ -787,7 +804,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
         const draped=seated&&part==='clothes'&&!skirted&&bottom!=='shorts'
         const looseLeg=draped&&bottom==='wide'?ease((t-.155)/.19):0
         const p=at(side,a,t-rise,extra(t)*(1-.5*looseLeg)+fold+.005*knee)
-        const colour=shade(dye,1+.16*knee-.32*cuff*bump(t,end-.018,.005))
+        const washed=look.wash&&bottom==='jeans'?wornDenim(dye,look.wash,t,p[2]):dye
+        const colour=shade(washed,1+.16*knee-.32*cuff*bump(t,end-.018,.005))
         const wrinkles=first||under?slack*legFolds(t):0
         if(draped)return seatedTrouser(clay,side,p,colour,legSkin(side,t),wrinkles,tall)
         return clay.vertex(p,colour,legSkin(side,t),wrinkles)

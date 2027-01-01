@@ -199,7 +199,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const watching=actor.sky&&heed&&rest&&!shoes?.[0].swinging&&!shoes?.[1].swinging?
     ease((time-actor.sky.from-.6)/.6)*ease((actor.sky.until-time)/.75)*ease(heed[1]/.45)*idle:0
   // Now and then the weight goes to the other leg, and mostly it is on the same one.
-  const waiting=fit&&actor.watch&&rest&&!aid&&!grip&&!busy
+  const waiting=atStop&&rest&&!aid&&!grip&&!busy
   const backStep=waiting?actor.stepBack??0:0
   const brace=ease(backStep)
   const leading=backStep&&actor.watch?Math.sign((actor.watch.x-actor.x)*Math.cos(yaw)-(actor.watch.z-actor.z)*Math.sin(yaw)):0
@@ -212,14 +212,26 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const along=settled&&!actor.mate&&!texting?
     Math.max(-1.22,Math.min(1.22,direction))*ease(1.65*Math.sin(time*(.31+.12*own)+beat)-.48)*(1-(heed?.[2]??0)):0
   const stanceTurn=settled*(company?.4*company*(1-(heed?.[2]??0)):.35*(other-.5)+.28*along)
+  // A passenger can rest a shoulder against the shelter until the
+  // tram comes. The boots stay where they were planted.
+  const support=settled&&actor.shelter&&!texting&&!actor.mate&&!air.umbrella&&h>.89?
+    settled*(1-(heed?.[2]??0)):0
+  const panel=support?(actor.shelter??0)/h:0
+  // Settle over one leg before tapping the other boot twice in the cold.
+  const frost=settled&&air.cold>.5&&!panel&&!air.umbrella&&!backStep&&!texting&&!actor.mate&&b%3===0?
+    (time+beat)%(21+b%11):Infinity
+  const planting=frost<2?ease(frost/.45)*ease((2-frost)/.45):0
+  const tap=frost>.45&&frost<1.55?(frost-.45)%.55:0
+  const stamp=tap&&.063*ease(tap/.31)*ease((.48-tap)/.17)
   const resting=idle&&bias*(1-watching)*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
-  const weight=backStep?lerp(resting,-bias*.78*Math.sin(2*Math.PI*backStep),ease(5*backStep)*ease(5*(1-backStep))):resting
+  const weight=backStep?lerp(resting,-bias*.78*Math.sin(2*Math.PI*backStep),ease(5*backStep)*ease(5*(1-backStep))):lerp(resting,bias,planting)
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
   const swayRoom=byWall?Math.max(0,gap-room)*.6:Infinity
   const swayAtSeat=aid==='chair'&&actor.aboard?Math.max(-.01,Math.min(.01,aside)):
     byWall&&aside*side>swayRoom?side*swayRoom:aside
   const turned=(footing?.lean??0)+swayAtSeat/h
   let shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+settled*(.012+.012*own)+.007*(b%3)+.004*sway)+turned
+  if(panel)shift=lerp(shift,Math.sign(panel)*.124,support)
   const tilt=-lerp(.05,.085,look.form)*rock**.6*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.095
   const twist=.44*stanceTurn-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
   // Keep both ankles within reach when one shoe is on the lower tread.
@@ -282,7 +294,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     +.05*(rock-1)*moving*Math.sin(gait-1.88)-.09*limp*moving*Math.max(0,Math.sign(limp)*Math.cos(gait))+(laden?.05*(Number(!!hands?.right)-Number(!!hands?.left)):0)
   // The neck bends to follow the screen, with the shoulders over the hips.
   const lean=fit&&texting?lerp(pitch,-.016-bow-(footing?.bow??0),calm):pitch
-  transform(scaleOnly,shift,hipY,hipZ,lean,wring,slant,1,1,1,torso)
+  // The sleeve extends roughly 5 cm past the shoulder joint. Reach the
+  // rest of the way from the hip, keeping the head nearly upright.
+  const joint=shoulderOf(look)
+  const reachWall=panel?Math.min(.36,Math.max(0,Math.abs(panel)-.124-joint-.048)/SHOULDER):0
+  const roll=panel?lerp(slant,-Math.sign(panel)*reachWall,support):slant
+  transform(scaleOnly,shift,hipY,hipZ,lean,wring,roll,1,1,1,torso)
   // The reader lowers the phone as the tram catches their eye. Between
   // glances the thumb moves in short strokes with a pause to read.
   const reading=fit&&texting?calm*(1-(heed?.[2]??0)):0
@@ -332,7 +349,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // A passenger beside the glass can lean towards it. An aisle seat
   // gets the same glance without the displacement across its neighbour.
   const towards=quiet&&byWall?side*(.78*outside+doze):0
-  const level=actor.driving?turn-wring:moving||heed?turn-wring*.9:turn,upright=actor.driving?-slant:.043*sway*(1-moving)-(sitting?0:slant*.8)-.165*towards
+  const level=actor.driving?turn-wring:moving||heed?turn-wring*.9:turn,upright=actor.driving?-slant:.043*sway*(1-moving)-(sitting?0:roll*.8)-.165*towards
   // Cold and rain pull the shoulders up to the ears.
   const hunch=.014*air.cold+.012*air.wet
   const drop=fit?lerp(.018,.035,ease((17-look.age)/7.5)):0
@@ -381,7 +398,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
-  const joint=shoulderOf(look),palmed=handSize(look),outer=look.top!=='tee'&&look.top!=='dress'
+  const palmed=handSize(look),outer=look.top!=='tee'&&look.top!=='dress'
   // Some keep their hands in their pockets on the way, and more of them in warm clothes.
   // Children carry school bags and swing their arms. The adult
   // pocket targets fall inside a child's shorter jacket.
@@ -407,6 +424,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const spread=sitting?look.form>.5||look.top==='dress'?.004:.03+.012*(a%4):0
     let footX=stands?.[i].x??s*(.092+spread+(.003+.006*(b%6))*idle)
     let footY=(stands??feet)?.[i].y??ANKLE+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
+    if(s!==bias)footY+=stamp
     if(lowering){
       footZ-=.44*lowering/h
       footX-=side*.14*lowering/h
@@ -486,7 +504,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       curl=actor.routine||actor.dog?1.35:.5;share=reach
     }
     else if(s===1&&air.umbrella){
-      goal=air.stop==='folded'?[.254*h,(hipY+.025)*h,-.145*h]:[.185*h,(hipY+.305)*h,-.19*h]
+      goal=air.stop==='folded'?[.254*h,(hipY+.025)*h,-.145*h]:[.185*h,(hipY+.305+(air.stop==='raised'?.093*own:0))*h,-.19*h]
       curl=1.3;palm=.1;elbowOut=.3;share=ease(air.umbrella*2)
       stance.umbrella=goal
     }
@@ -643,7 +661,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         share=1;pocket*=1-lift;fold*=1-lift
       }
     }
-    if(waiting&&look.scarf!==undefined&&s===bias&&!hands&&!texting&&!calls&&!air.umbrella){
+    if(fit&&waiting&&!planting&&look.scarf!==undefined&&s===bias&&!hands&&!texting&&!calls&&!air.umbrella){
       const t=(time+beat)%(21+b%13)
       if(t<2.1){
         // Touch the near fold with curled fingers. The thinner jacket

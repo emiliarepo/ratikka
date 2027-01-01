@@ -113,7 +113,10 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(tied?2.4:taper?3.2:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
     // The centre of the nape slopes back more steeply than the sides.
     const inset=tied?2+1.6*ease((r-2.46)/.6):0
-    const flatten=tied?3.1*earFade+lerp(2.7,inset,napeFade**2)*napeFade:0
+    // Tuck both rings into the forehead where a ponytail pulls the
+    // hair back. In a turned view the far temple is on the skyline.
+    const templeFit=tied?bump(r,.91,.32)*ease((v-.59)/.29):0
+    const flatten=tied?4.9*templeFit+3.1*earFade+lerp(2.7,inset,napeFade**2)*napeFade:0
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     // Let the last few millimetres lie flat against the forehead. The
     // turned edge beneath them has the same gaps between the strands.
@@ -178,6 +181,9 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
       const pale=receding&&!sideLock?.92:taper?ease((.195-y)/.083)*along:0
       const tone=shade(blend(colour,skin,Math.min(.72,(sideLock?.043+.16*ease((j-5)/2):.13+.12*along)+.49*pale)),(.81+.4*rand())*(1-.18*pale))
       const tip=rand()*.009
+      // At the exposed temple the cut has already faded into skin.
+      // Let the last roots end with it, without a second row of tips.
+      if(receding&&!capped&&Math.abs(u-20)>5.5&&Math.abs(u-20)<10)continue
       const point=(t:number,d:number)=>{
         // Follow the forehead up onto the scalp. A vertical stroke
         // here only meets a sloping forehead at a single point.
@@ -540,6 +546,8 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     if(adult&&!parted&&at[1]>.024&&at[2]>.01)return
     const fall=clipped?.34:tight?.49+front*.38:curly?1.18:1
     if(clipped&&(!front||tight&&edge))return
+    // A long lock needs a column of hair beyond its root for the turn.
+    if(adult&&hair==='receding'&&Math.abs(u-20)>4.5)return
     const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped?.26:bangs?.41:parted&&front?.55:1)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
     const brow=parted&&hair==='bob'&&part===20&&edge?front:0
