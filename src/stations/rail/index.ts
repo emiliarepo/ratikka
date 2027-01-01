@@ -16,7 +16,8 @@ import {mainLineBands,northMain,northPlatform,northMainRoofs} from './north-main
 import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
 import {atHiekkaharju,brickLines,hiekkaBands,hiekkaharju} from './hiekkaharju.js'
-import {fitEdges,plainSides,platformsBeside,trackBands} from './platform-edge.js'
+import {fitEdges,plainSides} from '../../town/track/platform.js'
+import {platformsBeside,trackBands} from './platform-edge.js'
 import {clearance,deckFloor} from './coast-clearance.js'
 import {coastSteps,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
@@ -765,18 +766,18 @@ function stationSites(data:RataData,central:StationData['central'],berths:readon
   return sites
 }
 
-/** Platforms at Huopalahti, Pasila and Kannelmäki with a side along a wall, a stair or a pillar, where no train passes. */
+/** At Huopalahti, Pasila and Kannelmäki the mapped track can run farther from the platform edge. */
 const walled=new Set(['w852607670','w852607669','w688162493','w22889182','w22889185'])
 function fitIslands(mapped:RataData,coast:boolean){
   const rails=mapped.lines.map(line=>line.points)
   // The map fits only the platforms of the Ring Rail trains to their tracks. At Pasila the others stood up to a metre too far away.
   const islands=mapped.islands.map(island=>{
     const {ids}=island,points=ids.some(id=>pasilaPlatforms.has(id))?fitEdges(island.points,rails):island.points
-    if(mainLineBands(ids)||atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
-    return ids.some(id=>walled.has(id))?{...island,points,plain:plainSides(points,rails,3.4)}:{...island,points}
+    const plain=plainSides(points,rails,ids.some(id=>walled.has(id))?3.4:undefined)
+    const paved=mainLineBands(ids)||atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)
+    return {...island,points,plain,...paved&&{paved:true as const}}
   })
-  return coast?coastIslands(islands).map(island=>
-    island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands
+  return coast?coastIslands(islands):islands
 }
 /** Every roof over a railway track, however thin the ground on it is, by the middle of what it covers. */
 export function trainTunnels(paths:unknown):Point[][]{

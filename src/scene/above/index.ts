@@ -433,7 +433,7 @@ export class Above extends Bird {
   /** Takes the best of the free seats. */
   private choose(){
     const {game}=this.player,{seats,freeSeat}=interior(game.stock)
-    game.seat=places(game.stock,seats,i=>freeSeat(game.number,i)===i)[0]??game.seat
+    game.seat=places(game.stock,seats,i=>freeSeat(game.number,i)===i&&!game.boardingSeats.has(i))[0]??game.seat
   }
   private enter(entry?:SessionTraffic){
     if(this.from)return

@@ -21,7 +21,7 @@ import {trueMirror} from '../../render/rainlight/trace.js'
 import {withPane} from '../../render/gpu/marks.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
-import {SOAKS,deepened,rainedOn,wetSheen} from '../../render/soak.js'
+import {SOAKS,deepened,housed,rainedOn,streetWet,wetSheen} from '../../render/soak.js'
 import {GREY,RED,SAWN} from '../ground/stones.js'
 import {COPING,ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived} from './soot.js'
@@ -75,6 +75,10 @@ export function masonryLight(light:Light,u:SkyUniforms,n:V3,coverage:F=one){
   const masonry=clear.mul(coverage).mul(one.sub(abs(n.y)))
   light.indirectDiffuse.mulAssign(mix(vec3(1),vec3(.69,.72,.77),masonry))
   light.directDiffuse.mulAssign(mix(vec3(1),vec3(1.19,1.09,.98),masonry))
+}
+/** Every material that a wall is made of has to call this, or its stone stays grey in the rain beside that of its neighbour. `coverage` leaves out glass and metal. */
+export function wetWall(light:Light,n:V3,coverage:F=one){
+  if(initialLevel.passes===3)light.indirectSpecular.mulAssign(housed(n,streetWet.mul(coverage)))
 }
 /** A tile of houses, with the table of the windows in its walls. */
 export class FacadeMaterial extends SheenMaterial {
@@ -1526,7 +1530,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const at=vec2(uv.x.sub(.5).sub(halfW).sub(.09),y.sub(level).add(.11)),reach=max(dd,vec2(.022,.034)).toVar(),off=at.div(reach).toVar()
             glow.addAssign(vec3(1.5,1.08,.62).mul(burns).mul(exp(dot(off,off).mul(-1.2))).mul(max(.3,float(.022*.034).div(reach.x.mul(reach.y)))))
           })
-          // On Ultra the film on the wall mirrors what really stands before it. This glow of the sky on top made brown stone blue-grey in the rain.
+          // On Ultra the film on the wall mirrors what stands before it. This glow of the sky on top counted the rain twice.
           if(initialLevel.passes!==3)If(rain.greaterThan(.01),()=>{
             const damp=pow(one.sub(clamp(dot(n,v),0,1)),4).mul(.18).add(.03)
             glow.addAssign(mix(skyMid,skyTop,.3).mul(damp.mul(rain).mul(one.sub(aperture)).mul(one.sub(snow)).mul(.42)))
@@ -1892,6 +1896,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   const lit=(light:Light)=>{
     light.indirectDiffuse.mulAssign(streetFill(u,surface,n))
     if(deep)masonryLight(light,u,n,one.sub(glassShare))
+    wetWall(light,n)
     const across=dot(vec3(n.z.negate(),0,n.x),u.sunDir)
     const facing=relief.x.mul(across).add(relief.y.mul(u.sunDir.y))
     light.directDiffuse.mulAssign(facing.mul(5).clamp(-.75,.42).mul(u.raking).add(1))
