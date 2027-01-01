@@ -49,10 +49,10 @@ RIDE = RIDE.replace(LINE, '''if(v.world){
       return {x,z,y:k===0&&h<2?s.city.ground.surface(x,z,s.city.ground.height?.(x,z)??3).y+h:h}
     }
     '''+LINE)
-# The joke that a player gets by typing a word. Its first letter also changes the camera of a game.
+# The joke that a player gets by typing a word. Its first letter also changes the camera of a game, which lets go of the one that flies.
 WORD = """async word=>{
- const a=player,{game:g}=a,{view}=g,{createAntics}=await import('/scene/antics/index.js')
- createAntics(a).toggle(word);g.view=view
+ const a=player,{game:g,stage:{lens}}=a,{view}=g,{free}=lens,{createAntics}=await import('/scene/antics/index.js')
+ createAntics(a).toggle(word);g.view=view;lens.free=free
 }"""
 SKY = """air=>{
  const s=player.stage
