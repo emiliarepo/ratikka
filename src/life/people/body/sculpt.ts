@@ -139,8 +139,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // The sculpt already includes both corners. Vary their separation
   // around the original width, keeping the philtrum on the midline.
   const lipWidth=lerp(1+1.2*(face.mouth-1),.84,child*.78)
-  const lipHeight=lerp(face.lips*(1.09+.13*softFace-.15*old-.12*mature),1.2,child*.86)
-  const eyeDrop=.007*child,eyeSize=1.05+.045*child
+  const lipHeight=lerp(face.lips*(1.09+.13*softFace-.15*old-.12*mature),1.39,child*.86)
+  const eyeDrop=.0115*child,eyeSize=1.05+.105*child
   const freckled=look.beard==='none'&&face.lids>.71
   const full=look.beard==='full',trimmed=look.beard==='short'
   // Hair length is independent of the shape of the skull.
@@ -259,12 +259,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // Full cheeks carry down towards the chin. A narrow bulge just
       // under the outer corner of each eye would leave a pointed cheek.
       if(child){
-        y+=.019*jaw*child*(1-.56*side)
+        // Shorten the chin below the lips. Raising the whole lower face
+        // would squeeze the mouth flat and crowd the nose.
+        y+=child*(.017*jaw-.0035*mouth)*(1-.45*side)
         // Round the angle of the shortened mandible into the cheek.
-        x*=1+child*side*(.048*bump(y,.078,.028)-.022*bump(y,.05,.021))
+        x*=1+child*side*(.073*bump(y,.074,.035)-.043*bump(y,.041,.021))
         if(z<-.037){
-          z-=.0028*child*bump(a,.038,.023)*bump(y,.071,.024)
-          z+=.0028*child*bump(a,0,.013)*bump(y,.084,.012)
+          z-=.0052*child*bump(a,.038,.026)*bump(y,.069,.026)
+          z+=.0046*child*bump(a,0,.013)*bump(y,.084,.012)
         }
       }
       if(z<-.055&&a<.027&&y>.058&&y<.122){
@@ -279,8 +281,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         z+=grown*((.0032-projection)*tip-.00175*bulb-.0041*wing+.0019*nares
           -(.003+.005*(face.bridge-.5))*ridge)
         const base=bump(a,0,.021)*bump(y,.08,.019)
-        x*=1+(.13+.84*(face.wings-1))*grown*base-.1*child*base
-        y+=(.003*(face.wings-face.nose)*grown-.0008*mature+.002*grown)*base
+        x*=1+(.13+.84*(face.wings-1))*grown*base-.18*child*base
+        y+=(.003*(face.wings-face.nose)*grown-.0008*mature+.002*grown+.0015*child)*base
       }
       z-=.0038*(face.cheek-.5)*cheek
       z-=.002*grown*face.brow*bump(y,.132,.011)*bump(a,.031,.023)
@@ -291,7 +293,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         const bow=.00072*bump(a,.008,.0055)-.00028*bump(a,.016,.005)
         x*=1+(lipWidth-1-(.013+.019*softFace)*grown)*mouth
         const part=.00067*face.parted*Math.tanh(seam/.0018)
-        y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+(.00125*child+(.00065+.00115*relaxed)*grown)*corner*ease((.036-a)/.012))
+        y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+(.0037*child+(.0015+.0011*relaxed+.00115*mature)*grown)*corner*ease((.036-a)/.012))
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
       }
     }
@@ -319,13 +321,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         z-=grown*width*(.0024*(upperLip+lowerLip)+.00085*bump(seam,0,.0021))
         z+=.00032*bump(a,.025,.005)*mouth
         y+=grown*(.45-.33*mature)*seam*bump(seam,0,.009)*width
-        y-=.0006*(1-relaxed)*grown*mouth*corner
+        y-=.00018*(1-relaxed)*grown*mouth*corner
       }
     }
     // Move the socket, lids and cornea together, including the shared
     // vertices at their boundaries. Ease out into the upper cheek.
-    if(z<-.035&&y>.081&&y<.152){
-      const orbit=ease((.065-a)/.015)*ease((a-.004)/.009)*ease((y-.081)/.018)*ease((.152-y)/.022)
+    if(z<-.035&&y>.072&&y<.152){
+      const orbit=ease((.065-a)/.015)*ease((a-.004)/.009)*ease((y-.081+.009*child)/(.018+.009*child))*ease((.152-y)/.022)
       x+=(x-Math.sign(x)*.031)*(eyeSize-1)*orbit
       y+=((y-.1125)*(eyeSize-1)-eyeDrop)*orbit
     }
@@ -491,9 +493,10 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const rise:Skin=[bones.head,smile,(.33+.085*arch)*(x<0?.84:1)]
     // Vary the resting sweep without tipping both inner ends down.
     y+=grown*(.0013*(face.lids-.5)*arch-.0012*bump(Math.abs(x),.034,.021)-.00039*Math.sign(x))
-    y+=grown*(.0023*softFace*bump(Math.abs(x),.036,.016)+.0016*relaxed*(1-arch))
+    y+=child*(.0024*(1-arch)+.0023*bump(Math.abs(x),.036,.013)+.00074*Math.sign(x)*(face.lids-.5))
+    y+=grown*(.00085*(1-arch)+.0023*softFace*bump(Math.abs(x),.036,.016)+.0016*relaxed*(1-arch))
     if(strand&&i%3===2)y+=.0009
-    clay.vertex(up(x,y-eyeDrop*.6+.00015*grown*ease((.039-Math.abs(x))/.024),z-.002*face.brow*grown),shade(fibre,strand?.44:.8-.23*child),rise)
+    clay.vertex(up(x,y-eyeDrop*.69+.00015*grown*ease((.039-Math.abs(x))/.024),z-.002*face.brow*grown-.0006*child),shade(fibre,strand?.44:.8-.16*child),rise)
   })
   for(let i=browStart;i<base;i++)fibres.push(i)
   const sweep:XYZ[]=[]
