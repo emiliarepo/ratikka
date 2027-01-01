@@ -30,6 +30,15 @@ assert RIDE != START
 # A path in metres of the city instead of a line, for a view from above the roofs.
 LINE = 'const p=g.route.pose(smooth(t,k),smooth(t,k+1))'
 assert LINE in RIDE
+# A tram that stands for a fixed camera, if need be with its doors open.
+REST = 'if(v.night)return {}'
+OFF = "  if(v.speed)g.train.speed=v.speed\n  if(v.stands)"
+assert REST in RIDE and OFF in RIDE
+RIDE = RIDE.replace(REST, 'if(v.night||v.stays)return {}').replace(OFF, '''  if(v.open){
+    const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-g.train.s)<3)
+    Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})
+  }
+'''+OFF)
 RIDE = RIDE.replace(LINE, 'if(v.world)return {x:smooth(t,k),z:smooth(t,k+1),y:smooth(t,k+2)}\n    '+LINE)
 # The joke that a player gets by typing a word. Its first letter also changes the camera of a game.
 WORD = """async word=>{
@@ -64,22 +73,42 @@ BELOW = """async b=>{
 }"""
 
 
+# One step of a film from a seat in the Metro.
+ABOARD = """async hz=>{
+ const a=player,{subway,stage:s}=a
+ a.playing=true
+ window.metroNow=(window.metroNow??performance.now()+1e5)+1000/hz
+ subway.frame(window.metroNow,1/hz,{})
+ return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
+}"""
+
+
 def rides(stage, out, web, shots, began):
     bad, errors = 0, []
     with pinned_city(stage, web) as url, chromium() as browser:
-        page, used = None, 0
+        page, used, size = None, 0, None
         for shot in shots:
             try:
-                if page is None or used == 8:
+                wide = shot.get('wide', ten.WIDTH)
+                if page is None or used == 8 or size != wide:
                     if page:
                         page.close()
-                    page, used = open_game(browser, url, errors, ten.WIDTH, level=5, height=ten.HEIGHT), 0
+                    page, used = open_game(browser, url, errors, wide, level=5, height=wide*9//16), 0
+                    size = wide
                 used += 1
                 if used > 1 and page.evaluate('()=>!!player.subway?.world') and 'below' not in shot:
                     page.evaluate('()=>player.subway.end()')
                 errors.clear()
+                if 'beats' in shot and 'below' in shot:
+                    page.evaluate(BELOW, shot['below'])
+                    write(out, shot, (page.evaluate(ABOARD, shot['hz']) for _ in range(round(shot['beats']*28*shot['hz']/60))))
+                    page.evaluate('()=>{player.playing=false}')
+                    if errors:
+                        raise RuntimeError(errors[:2])
+                    print(shot['name'], round(monotonic()-began), flush=True)
+                    continue
                 if 'beats' in shot:
-                    page.evaluate(RIDE, [shot['ride'], 5])
+                    page.evaluate(RIDE, [shot.get('ride') or ten.standing(ten.CITY, shot), 5])
                     first, count = round(shot['take']*shot['hz']), round(shot['beats']*28*shot['hz']/60)
                     for i in range(first):
                         page.evaluate('([i,hz])=>{rideStep(i,hz,false)}', [i, shot['hz']])
@@ -132,7 +161,7 @@ def rides(stage, out, web, shots, began):
 def write(out, shot, pictures):
     """A silent film of one shot: the sound of this trailer is its music."""
     encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', str(shot['hz']), '-i', '-',
-                                '-c:v', 'h264_nvenc' if sys.platform == 'win32' else 'h264_videotoolbox', '-b:v', '12M', '-pix_fmt', 'yuv420p', out/f"{shot['name']}.mp4"], stdin=subprocess.PIPE)
+                                '-c:v', 'h264_nvenc' if sys.platform == 'win32' else 'h264_videotoolbox', '-b:v', '40M' if shot.get('wide') else '12M', '-pix_fmt', 'yuv420p', out/f"{shot['name']}.mp4"], stdin=subprocess.PIPE)
     for picture in pictures:
         encoder.stdin.write(base64.b64decode(picture))
     encoder.stdin.close()
@@ -143,7 +172,7 @@ def write(out, shot, pictures):
 def recorded(stage, out, web, shots, began):
     bad = 0
     shoot.ROOT = web.parent
-    with shoot.studio(stage, web, ten.WIDTH) as pages:
+    with shoot.studio(stage, web, shots[0].get('wide', ten.WIDTH)) as pages:
         page, again, line = None, set(), list(shots)
         while line:
             shot = line.pop(0)

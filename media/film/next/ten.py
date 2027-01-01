@@ -359,7 +359,23 @@ FILMS += [
     reel('film-9d', 'Above the roofs', above(SCENES['roofs'], SOON(24), midnight=True), 0, 4),
     reel('film-9e', 'The gold in the water', GOLD, 4.2, 8),
 ]
-SHOTS = COUNT+PARTS+FILMS
+
+
+def final(name, start, beats, **more):
+    """The film of a picked still at full size: from the second `start` of its ride, for so many oom-pahs."""
+    shot = next(s for s in COUNT+PARTS+FILMS if s['name'] == name)
+    return dict(shot, name='f-'+name, still=name, film=True, hz=60, wide=1920, take=start, beats=beats, **more)
+
+
+FINAL = [
+    final('1a', 1.2, 6), final('1d', 5.7, 6), final('1c', 0, 4),
+    final('2e-tram', 4.1, 4), final('2f-tram', 2.9, 4), final('2a-rail', 3.2, 4), final('2c-rail', 1.5, 4), final('2b-metro', 0, 4), final('2b-train', 2.1, 4),
+    final('7c-hush', 0, 6),
+    *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
+    # The last number is held through the silent beat.
+    final('n1a', 0, 2),
+]
+SHOTS = COUNT+PARTS+FILMS+FINAL
 CITY = None
 
 
@@ -376,6 +392,14 @@ def view(city, shot):
     kind = kind or ('x54' if line in match_cut.LONG else 'x34')
     seen = match_cut.camera(city, shot['key'], shot['at'], kind, **shot['match'])
     return dict(seen, hour=shot['hour'], weather=shot['weather'], season=shot['season'], key=shot['key'], at=shot['at'], stock=kind, speed=0, **shot['more'])
+
+
+def standing(city, shot):
+    """A fixed view as a ride, for stills.py: the tram stands, and rain, snow and people move."""
+    v = view(city, shot)
+    (x, y, z), (u, h, w) = v['eye'], v['aim']
+    path = [(t, (x, z, y), (u, w, h), v['fov']) for t in (0, 8)]
+    return dict(v, mode='drive', view='exterior', seconds=8, path=path, world=True, stays=True)
 
 
 def beside(city, key, s, right, up):
