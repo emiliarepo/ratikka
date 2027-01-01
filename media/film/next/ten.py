@@ -467,8 +467,8 @@ def main():
         topic, commit, thread = own
         home = Path(subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], text=True).strip()).parent
         data = dict(topic=topic, commit=commit, thread=thread, by='00:00', compare=False, look='Stills of the storyboard. Ultra.',
-                    films=[dict(name=topic, script=str(HERE/'stills.py'), args=' '.join(['STAGE OUT WEB', *(s['name'] for s in shots if 'match' not in s)]), seconds=0)] if any('match' not in s for s in shots) else [],
-                    views=[dict(name=s['name'], levels=[5], width=WIDTH, height=HEIGHT, view=view(city, s)) for s in shots if 'match' in s])
+                    films=[dict(name=topic, script=str(HERE/'stills.py'), args=' '.join(['STAGE OUT WEB', *(s['name'] for s in shots if s.get('film') or 'match' not in s)]), seconds=0)] if any(s.get('film') or 'match' not in s for s in shots) else [],
+                    views=[dict(name=s['name'], levels=[5], width=WIDTH, height=HEIGHT, view=view(city, s)) for s in shots if 'match' in s and not s.get('film')])
         (home/f'.local/studio/in/{topic}.json').write_text(json.dumps(data, indent=1), encoding='utf8')
         print(len(shots), 'views')
     else:
