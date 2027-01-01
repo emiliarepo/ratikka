@@ -48,6 +48,23 @@ export function unpack(bytes:ArrayBuffer):Model {
   return parts
 }
 
+// A strip overhead sees a rounder tip than the broad daylight normal.
+// Use the template landmarks in mm, so the turn stays on the same
+// triangles as the nose grows. The spare signed byte holds the change
+// in the upward component for this light alone.
+function noseUnderStrip({rest,groups}:Part,normal:Int8Array){
+  for(let v=0;v<groups[1].start;v++){
+    const x=Math.abs(rest[3*v])/16,y=rest[3*v+1]/16
+    if(x>23||y<58||y>123||rest[3*v+2]>-55*16)continue
+    const tip=bump(x,0,12)*bump(y,80,11)
+    const up=Math.min(.29,Math.max(-.25,(y-79)*.085))
+    const nostril=bump(x,9,3.8)*bump(y,73,3)
+    const side=bump(x,11,5)*bump(y,96,16)
+    const change=(up-normal[v*4+1]/127)*tip-.34*nostril-.4*side
+    normal[v*4+3]=Math.round(127*Math.max(-1,Math.min(1,change)))
+  }
+}
+
 /** Rings from the crown to the shoulders. The opening narrows at the
  * brow and under the jaw. Each edge turns back towards the skin. */
 function headCover(clay:Clay,look:Look,up:(x:number,y:number,z:number)=>XYZ){
@@ -1121,6 +1138,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   },true))
 
   const result=clay.form(ink(look.skin)[0],transmission)
+  if(seated)noseUnderStrip(model.get('head')!,result.normal)
   // A brow and the roots of a beard lie on skin triangles. Keep
   // their own response to light, including the silver in a grey beard.
   for(const i of fibres)result.position[i*4+3]*=-1
