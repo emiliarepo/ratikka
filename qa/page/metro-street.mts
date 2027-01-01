@@ -143,18 +143,28 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   for(outside of places)if(pavement=scout(street,spot(outside),[away],'any').ways.get('street'))break
   if(!pavement)throw Error('the pavement outside leads nowhere')
 
+  let ridingLift=false
   const metro:OnFoot<MetroJourney['station']>={
     get person(){return j.person},get clock(){return j.clock},get walking(){return j.walking},
     get direction(){return j.direction},set direction(d){j.direction=d},
     get station(){return j.station},set station(s){j.station=s},
     get mappedWalk(){return j.mappedWalk},
     move:(p,dx,dz)=>j.move(p,dx,dz),
-    lift:apply=>j.lift(apply),
+    lift:apply=>{
+      const cue=j.lift(apply)
+      if(apply&&cue?.handled&&!cue.label.startsWith('Call'))ridingLift=true
+      return cue
+    },
     advance(dt,input){
       const from=spot(j.person)
       w.advance(dt,input)
       if(j.walking&&b.leaveStation(from,w))return
-      look(false)
+      // Pictures replay the pose later, when the car has moved. Wait until both feet are on the landing.
+      if(ridingLift){
+        if(!input.forward||j.lift())return
+        ridingLift=false
+        look(true,'landing')
+      }else look(false)
     },
   }
   let level=NaN,seen=0

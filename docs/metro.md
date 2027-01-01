@@ -126,6 +126,8 @@ A test that finds a door in the pack does not show that a person can walk throug
 
 The local browser check starts no new walk after four minutes by default. It records each attempt in `results.jsonl`. Use `--again` to retry failures. City checks use `--complete` so a part cannot pass by stopping early. The browser driver allows 12 minutes per round trip including pictures and 20 minutes for the transfer to commuter trains. A timeout fails that attempt and closes the page before anyone starts the next walk. To check for a blocked door, repeat the walk on its own and check where the player stops.
 
+The test draws the pictures after the walk. On stairs it looks both ways at each change of six metres in height. On a lift ride it waits for the walker to step onto the landing, since the car can be on another floor by the time the picture is drawn.
+
 Many Metro tests skip when a pack is missing, so read the skip count.
 
 ## Known gaps
