@@ -118,8 +118,9 @@ def koivusaari(s, h, d=0):
 
 
 RAIN = dict(season='autumn', weather='rain')
-# The first shot, turned a little to the right so that the signal post stays out of the picture.
-HERO = dict(RIDES['hero'], path=[(t, eye, (aim[0], aim[1]+{6: .6, 10: 2, 13: 1.6}.get(t, 0), aim[2]), {10: 40, 13: 44}.get(t, fov)) for t, eye, aim, fov in RIDES['hero']['path']])
+# The first shot, past the signal post at 314 m before the tram stops: in front of it the blank back of its sign is in the picture.
+HERO = dict(RIDES['hero'], path=[*RIDES['hero']['path'][:1], (6, (316.4, .3, .5), (287, .9, 1.6), 44), (9, (312.6, .9, .85), (289, 1.6, 1.7), 42),
+                                 (13, (308, 5, 1.7), (288, 2, 1.8), 46), *RIDES['hero']['path'][4:]])
 # Turned to the left, away from the mist over the open water.
 LIGHTS = dict(RIDES['lights-bridge'], path=[(t, eye, (aim[0]-5, *aim[1:]), 54) for t, eye, aim, _ in RIDES['lights-bridge']['path']])
 GREAT = dict(frost=True, aloft={'lights': 1, 'age': 150})
@@ -129,6 +130,7 @@ PARTS = [
     # 1 Wet stones
     moment('1a', 'Wet setts, headlamps come', RIDES['hero'], 2.5),
     moment('1b', 'The tram stops beside us', HERO, 9),
+    moment('1d', 'The tram stops, a moment earlier', HERO, 7.6),
     still('1c', 'Doors open, warm light', SCENES['hero-doors']),
     # 2 Six ways to travel, one bar from the seat and one from outside. Fronts look left and right in turn.
     moment('2a-tram', 'Seat: the lime avenue in Munkkiniemi, June', RIDES['row-cab'], 6.7),
