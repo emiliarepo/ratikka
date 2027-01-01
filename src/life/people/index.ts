@@ -3,7 +3,7 @@ import {createSkywatch,type Glance} from './skywatch.js'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
 import {sofaShape} from './sofa.js'
-import type {Shoe} from '../../core/gait.js'
+import type {Gait,Shoe} from '../../core/gait.js'
 import type {Matrix4} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import type {Aid} from './aid.js'
@@ -21,6 +21,8 @@ export interface StreetPerson extends MovingActor {
   hand?:number
   grip?:number
   sill?:Sill
+  /** One stride across the two renderers, only while passing through a door. */
+  passage?:{gait?:Gait;steps?:Clock}
   aboard?:boolean
   crossing?:boolean
   /** How far somebody who has just come into view has taken shape, from 0 to 1. */
@@ -136,7 +138,7 @@ import type {Glide} from './glide.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {createPeople} from './crowd.js'
 import {vehicles} from './vehicles.js'
-import {odometer} from './odometer.js'
+import {odometer,type Clock} from './odometer.js'
 
 export function createLife(glide?:Glide,light?:Shape) {
   const group=new THREE.Group()
@@ -189,7 +191,10 @@ export function createLife(glide?:Glide,light?:Shape) {
           const speaker=word(Math.min(actor.id,other.id),time)
           person={...actor,mate:other,talks:Math.max(0,actor.id<other.id?speaker:-speaker)}
         }
-        people.draw(glide?.place('person',person)??person,time,season,steps.advance(actor,time),eye,unseen?.(actor))
+        // The street counts from the start of the day and the saloon from
+        // the start of the scene. People crossing between them need one clock.
+        const now=actor.aboard?clock:time
+        people.draw(glide?.place('person',person)??person,now,season,steps.advance(actor,now,actor.passage),eye,unseen?.(actor))
       }
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()

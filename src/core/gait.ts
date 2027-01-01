@@ -185,7 +185,9 @@ export class Gait{
     }
     if(!dt)return
     const mx=x-this.x-fx*own,mz=z-this.z-fz*own
-    if(Math.hypot(mx,mz)>.4*own+.01)this.carry(mx,own?0:p.y-this.y,mz,own?0:wrap(yaw-this.facing))
+    // At an aisle corner the feet have already changed direction while
+    // the shoulders are still turning. Only excess travel comes from the car.
+    if(Math.hypot(x-this.x,z-this.z)>1.4*own+.01)this.carry(mx,own?0:p.y-this.y,mz,own?0:wrap(yaw-this.facing))
     this.advance(to,dt,{face:yaw,run,floor})
   }
 
