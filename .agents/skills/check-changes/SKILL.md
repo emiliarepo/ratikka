@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A piece of computing on Ultra asked for nine lists, and every graphics card has to grant only eight, so the traced light went out | `tests/storage-lists.test.mts` writes the shaders of that light and counts their lists. They are at eight now, so a new list must share the buffer of another. |
 | Fixed portraits in the Valmet mirror stayed on empty seats. | `tests/tram-windows.test.mts` checks the driver’s mirror against the occupied front rows, then empties individual seats and the whole tram. |
 | Passing trams showed flat passengers and bars for seats beside the platform. | The nearest Artics on Ultra share an instanced interior. `tests/tram-windows.test.mts` checks the two-car limit, the change to transparent panes and the return to opaque glass. |
 | Drops from a wire beside a street lamp flashed white over the whole picture, four times a second | Whatever flies through lamplight takes it through `glint` in `src/render/glint.ts`. `tests/glint.test.mts` finds each such effect and refuses one without that limit. Before a release, measure the flashes of a wet ride at night. |
@@ -464,6 +465,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Black blocks grew over the city as seen from high above in a hard frost. Far below the eye the ice of a light pillar was a power past all numbers, times a light of zero | `tests/light-pillars.test.mts` asks for the ice 1,500 m below the eye. Keep what goes into `exp` from growing above zero. Look at the pictures before you trust a number, since black houses never flash. |
 | Dry sleeves gleamed like rubber in sunlight | Check the sleeve material on both sides of the five metre boundary in `tests/people-sculpt.test.mts`. Compare dark shoulders in direct sun and keep the shine on rainwear. |
 | Several neighbours at a stop read in the same raised hand | Check the nearer wrist, the screen facing the eyes and the range of hand heights for a dozen waiting readers at both detail levels in `tests/people-sculpt.test.mts`. |
+| Small riders' knees disappeared inside the seat and hands floated over bags | In `tests/people-sculpt.test.mts`, measure both knees against an adult cushion and the posed fingers against the bag triangles. |
 | A caller held a bright screen away from the face and an elbow across a neighbour | Check the screen normal in the frame of the head and the elbow in the frame of the body on both sides of five metres in `tests/people-sculpt.test.mts`. |
 | A row of people faced the track with their feet parallel | In `tests/people-sculpt.test.mts`, reverse the draw order and check that nearby companions face each other, their hips turn less than their shoulders, and neither foot slides. Check a distant and a different-stop pair too. |
 | Short legs reduced a child’s height twice, and a short shuffle made the feet race | Measure the posed crown above the sole. In `tests/people-sculpt.test.mts`, count steps over the same walk at 15 and 60 Hz and check that the planted boot stays on the ground. |
