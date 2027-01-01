@@ -169,10 +169,19 @@ test('grass that begins on the way comes a little in each picture, and all at on
   for(let i=0;i<2000;i++){clock+=33;look(x,here)}
   const grown=blades.group.children.length
   assert.ok(grown>20,`${grown} cells in the end`)
-  // A camera that a tool sets down elsewhere finds all of it at once.
-  clock+=33
-  look(900,none)
-  clock+=33
+  // A camera that a tool sets down elsewhere finds all of it in the second picture.
+  const away=()=>{clock+=33;look(900,none);clock+=33}
+  away()
+  look(60,here)
   assert.ok(look(60,here).cells>20)
+  // The eye falls from the sky so fast that a picture looks like a leap. It is still on the way.
+  away()
+  for(const height of [900,600,300,180,120,90,70]){
+    clock+=33
+    eye.position.set(60,height,96)
+    const began=clock
+    blades.update(eye,here,46,'summer')
+    assert.ok(clock-began<60,`${clock-began} ms in one picture at ${height} m`)
+  }
   blades.dispose()
 })

@@ -32,7 +32,7 @@ const SURVEY=2
 /** Milliseconds a frame to plant the next cell, and with bare ground closer than `SHY` of the reach, where a player would see it. */
 const PLANT=4,HURRY=12,SHY=.7
 /** An eye that is this many metres further on, beside what it makes in a millisecond, has leapt. No train and no fall from above is as fast. */
-const LEAP=60,FASTEST=.15
+const LEAP=60,FASTEST=.15,STILL=3
 /** Metres of bare gravel on each side of the middle of a train track. */
 const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
@@ -445,13 +445,15 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
   }
   function clear(){planting=undefined;next.tile=undefined;for(const [key,cell] of cells)drop(key,cell)}
 
-  const last={eye:new T.Vector3(Infinity),at:0,covered:false}
+  const last={eye:new T.Vector3(Infinity),at:0,covered:false},landed=new T.Vector3()
   /** Whether all of it may come in one picture. That takes seconds, so never on the way. */
   let atOnce=true
   function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,radius:number,season?:Season,/** The loading cover is up, or a recording waits. */covered=false){
     const now=performance.now(),leapt=!(camera.position.distanceTo(last.eye)<LEAP+(now-last.at)*FASTEST)
+    if(leapt)landed.copy(camera.position)
     if(leapt||covered)atOnce=true
-    else if(last.covered||cells.size)atOnce=false
+    // Who leaps and flies on, as on the way down from above, is still on the way. So the picture of the leap itself lays nothing.
+    else if(last.covered||cells.size||camera.position.distanceTo(landed)>STILL)atOnce=false
     last.eye.copy(camera.position)
     last.at=now
     last.covered=covered
@@ -471,7 +473,7 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
     }
     wanted.sort((a,b)=>a[0]-b[0])
     const whole=atOnce&&!cells.size&&radius>=REACH
-    let budget=radius<REACH?1:whole?Infinity:2
+    let budget=radius<REACH?1:leapt&&!covered?0:whole?Infinity:2
     const until=whole?Infinity:performance.now()+SURVEY
     const began=until===Infinity?Infinity:performance.now()
     for(const [d,i,k] of wanted){
