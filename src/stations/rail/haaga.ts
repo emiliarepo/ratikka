@@ -14,6 +14,7 @@ function frame(x:number,z:number,y:number,tx:number){
 const hoplax=frame(-2965.52,-5436.17,22.71,-.812)
 const north=frame(-3453.93,-6747.62,28.81,.393)
 const gamlas=frame(-3800.71,-7764.3,24.56,-.841)
+const gamlasScreen=(side:number)=>side<0?-6.1:7.33
 const rock=frame(-4689.79,-8878.56,23.91,-.432)
 const steel=0x46525b,green=0x236e70,blue=0x244882
 
@@ -31,8 +32,8 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
   function path(id:string,width:number,steps:number,...points:Point[]){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
   }
-  function sign(p:LinePose,r:number,h:number,s:number,side:number,text:string){
-    directionBoard(root,xyz(p,r,h,s),Math.atan2(side*p.tz,-side*p.tx),text,'wide')
+  function sign(p:LinePose,r:number,h:number,s:number,side:number,text:string,size:'wide'|'compact'='wide'){
+    directionBoard(root,xyz(p,r,h,s),Math.atan2(side*p.tz,-side*p.tx),text,size)
   }
   function lift(p:LinePose,id:string,r:number,s:number,street:number,tracks:string,exit:string,end:number){
     lifts.push(platformLift(m,p,r,s,end,{id,levels:[p.y,street],destinations:[tracks,exit]},'haaga',green))
@@ -136,7 +137,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
       }
     }
     if(ids.has(west?'w22889182':'w22889185')){
-      const p=gamlas,r=west?-6.1:7.33
+      const p=gamlas,r=gamlasScreen(side)
       canopy(p,side,west?r:6.8,-39,west?-25:0,'Kannelmäki · Gamlas')
       canopy(p,side,r,west?-15:9,40,'Kannelmäki · Gamlas')
       const s=west?-20:4.4
@@ -188,7 +189,8 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,leve
         for(const d of [-2,2])m.solid.axis(p,r,1.1,s+d,.1,2.2,.1,steel)
         for(const h of [.46,1.1,1.8])m.solid.axis(p,r,h,s,.09,.16,4.1,0xe68c34)
       })
-      sign(p,r-side*.13,1.66,s,side,'Asemasilta suljettu · Stängd')
+      // The bars stand outside the shelter. Read the notice from the platform.
+      sign(p,gamlasScreen(side)-side*.14,1.66,s,side,'Asemasilta suljettu · Stängd','compact')
     }
     const at=(r:number,s:number,y:number)=>xyz(p,r,y-p.y,s)
     path('w1512379957',2,0,at(-5.3,42,24.5),at(-5.32,121,24.43),at(-6.3,123.5,24.43))
