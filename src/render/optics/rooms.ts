@@ -214,9 +214,11 @@ export const withRoom=(rest:V4,inside:F=float(1))=>vec4(rest.rgb,select(outputMo
 const STONE=.04
 /** How much of the light on the walls a floor shows past chairs, benches and people. */
 const WALLS=.7
+/** A streak of a lamp stays below so many times what white paint would be there. One without an end is a solid white bar, and real stone breaks it up. */
+const STREAK=.35
 /** The lamps of the room on a polished floor, as soft streaks as wide as the stone is `rough`, and the pale walls behind them. The paint of the floor tells
- * only what falls on it, so without them it was a third darker than it is. Nothing stands between here: that takes rays. */
-export const lampsOnFloor=(rough:F)=>Fn(()=>{
+ * only what falls on it, so without them it was a third darker than it is. Nothing stands between here: that takes rays. Under a dark ceiling `pale` is next to nothing. */
+export const lampsOnFloor=(rough:F,pale=WALLS)=>Fn(()=>{
   const out=vec3(0).toVar()
   If(tracedRooms.greaterThan(0),()=>{
     const {rows,of,mean}=roomLights(),p=positionWorld,room=of(p.add(vec3(0,.1,0))).toVar()
@@ -242,9 +244,10 @@ export const lampsOnFloor=(rough:F)=>Fn(()=>{
         })
       })
       // A rough mirror fades towards the horizon.
-      const walls=mean(room,vec3(0)).mul(WALLS/Math.PI).mul(nv.oneMinus().pow(5).mul(max(rough.oneMinus().sub(STONE),0)).add(STONE))
+      const walls=mean(room,vec3(0)).mul(pale/Math.PI).mul(nv.oneMinus().pow(5).mul(max(rough.oneMinus().sub(STONE),0)).add(STONE))
       // The light pass multiplies all it finds here by the light on the floor.
-      out.assign(glare.min(8).add(walls).mul(tracedRooms).div(max(all,.02).div(PLAIN*Math.PI)))
+      const most=max(all,.02).mul(STREAK/Math.PI)
+      out.assign(glare.mul(most.div(most.add(max(glare.r,max(glare.g,glare.b))))).add(walls).mul(tracedRooms).div(max(all,.02).div(PLAIN*Math.PI)))
     })
   })
   return out
