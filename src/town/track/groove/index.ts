@@ -199,7 +199,7 @@ function createFinish(){
       if(clean&&kept)ribbon.assign(mix(band.mul(wear.mul(.78).add(.22)).mul(rust.mul(.48).add(.76)).mul(mix(1,line.mul(.8).add(.2),dull)).mul(scuffed).add(beside.mul(.06)),line.mul(clean),wet).mul(mix(.45,1,busy)).mul(kept).mul(snowCover.mul(one.sub(wet)).mul(.9).add(1)))
       if(initialLevel.passes===3)If(wet.greaterThan(.3),()=>{
         // Rain breaks the shine of the head. It fills the groove, runs along it, and only here and there catches the sky.
-        const flow=seen.sample(vec2(x.mul(.11).add(rust.mul(3)),s.mul(1.3).sub(rainClock.mul(.62))).div(128)).r.toVar(),glint=smoothstep(.5,.78,flow).mul(.18).add(.02)
+        const flow=seen.sample(vec2(x.mul(.11).add(rust.mul(3)),s.mul(1.3).sub(rainClock.mul(.62))).div(128)).r.toVar(),glint=smoothstep(.5,.78,flow).mul(.3).add(.05)
         ribbon.mulAssign(one.sub(raining.mul(smoothstep(.35,.75,seen.sample(vec2(x.mul(.3),s.mul(31)).div(128)).r)).mul(.55)).mul(.72))
         ribbon.addAssign(strip(466,501).mul(smoothstep(.3,.75,wet)).mul(glint))
         colour.mulAssign(one.sub(strip(466,501).mul(wet).mul(.55)))
@@ -230,9 +230,7 @@ function createFinish(){
       const seen=steelReflection(ray),pale=mix(seen,luminance(seen).mul(vec3(1.03,1,.95)),.74)
       const along=smoothstep(.02,.17,ray.y).oneMinus(),sheen=pale.mul(mix(glancing.mul(.92).add(mix(.045,.2,lit)),along.mul(.6).add(.04),dull))
       // Three gives metal the whole open sky, and houses hide most of that from a rail in the shade.
-      // Rain does not open the street: with all of the sky a wet rail was twice as bright as in the traced picture, down into its groove.
-      const open=initialLevel.passes===3?lit.mul(wet.mul(.85).oneMinus()):lit
-      light.indirectSpecular.assign(light.indirectSpecular.mul(mix(.25,1,max(open,dull))).add(sheen.mul(ribbon)))
+      light.indirectSpecular.assign(light.indirectSpecular.mul(mix(.25,1,max(lit,dull))).add(sheen.mul(ribbon)))
     }
   })
   // The steel of porcelain(), whose vertex colours hold millimetres here.
