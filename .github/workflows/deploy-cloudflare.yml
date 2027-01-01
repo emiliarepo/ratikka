@@ -38,11 +38,23 @@ permissions:
   deployments: write
 
 jobs:
-  deploy:
-    name: Package & Deploy (Cloudflare Pages + R2)
+  shaders:
     if: >-
       (inputs.release_preview != true && (startsWith(inputs.tag, 'v') || startsWith(github.ref, 'refs/tags/v'))) ||
       (github.event_name == 'workflow_dispatch' && inputs.release_preview == true && startsWith(github.ref, 'refs/heads/release/'))
+    uses: ./.github/workflows/ready-shaders.yml
+    with:
+      ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+  deploy:
+    name: Package & Deploy (Cloudflare Pages + R2)
+    needs: shaders
+    # Without the lists the game only starts slower on a phone.
+    if: >-
+      !cancelled() && (
+      (inputs.release_preview != true && (startsWith(inputs.tag, 'v') || startsWith(github.ref, 'refs/tags/v'))) ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_preview == true && startsWith(github.ref, 'refs/heads/release/'))
+      )
     runs-on: ubuntu-latest
     env:
       CF_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'ratikka' }}
@@ -90,6 +102,14 @@ jobs:
           node scripts/vendor.mjs
           python3 qa/check_tree.py HEAD
 
+      - name: Fetch the recorded shaders
+        if: steps.check.outputs.configured == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ready-shaders-*
+          path: .local/shaders
+
       - name: Package client & audio for Cloudflare Pages (/city/* served from R2)
         if: steps.check.outputs.configured == 'true'
         env:
@@ -98,6 +118,9 @@ jobs:
           EXACT_PREVIEW_URL: ${{ inputs.exact_preview_url }}
         run: |
           python3 scripts/package_site.py --no-city --out .local/cloudflare
+          mkdir -p .local/shaders
+          # Versions before the lists do not have this script.
+          [ ! -f scripts/add_shaders.py ] || python3 scripts/add_shaders.py .local/cloudflare/dist .local/shaders
           if [ "$RELEASE_PREVIEW" = true ]; then
             [[ "$EXPECTED_PREVIEW_REVISION" =~ ^[a-f0-9]{64}$ ]]
             test "$(git show HEAD:deploy/city.sha256)" = "$EXPECTED_PREVIEW_REVISION"

@@ -19,8 +19,14 @@ permissions:
   deployments: write
 
 jobs:
+  shaders:
+    uses: ./.github/workflows/ready-shaders.yml
+
   beta:
     name: Package & deploy beta
+    needs: shaders
+    # Without the lists the beta only starts slower on a phone.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -38,6 +44,13 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Fetch the recorded shaders
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ready-shaders-*
+          path: .local/shaders
+
       - name: Package the client
         run: |
           npm ci
@@ -45,6 +58,8 @@ jobs:
           node scripts/vendor.mjs
           python3 qa/check_tree.py HEAD
           python3 scripts/package_site.py --no-city --out .local/cloudflare
+          mkdir -p .local/shaders
+          python3 scripts/add_shaders.py .local/cloudflare/dist .local/shaders
           # The WebGPU version had its own address on the beta. Bookmarks to it now open the game.
           printf '/webgpu /play/ 302\n/webgpu/* /play/ 302\n' > .local/cloudflare/dist/_redirects
 
