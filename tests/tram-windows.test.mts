@@ -226,3 +226,27 @@ test('passenger profiles use the real rows and leave the X54 doorways empty',asy
   }
   tram.dispose()
 })
+
+test('the yellow cap at the window and both eyes facing the cab have detail on Ultra',async()=>{
+  const {startGraphics,initialLevel,levels}=await import('../web/render/levels.js')
+  const {paintPassengers}=await import('../web/life/people/portraits.js')
+  const {WIDTH,HEIGHT,CELL,ROW}=await import('../web/vehicles/saloon/portraits.js')
+  const pixels=new Uint8Array(WIDTH*HEIGHT*4)
+  const previous=levels.indexOf(initialLevel)
+  try{
+    if(!startGraphics(5).deep)return
+    paintPassengers(pixels)
+    // Compare the eyes with the cheek below them in the finished texture.
+    const red=(column:number,row:number,x:number,y:number)=>pixels[((row*ROW+y)*WIDTH+column*CELL+x)*4]
+    const eye=(column:number,row:number,x:number,y:number)=>{
+      const iris=Math.min(red(column,row,x,y),red(column,row,x+1,y))
+      const cheek=red(column,row,x,y-3)
+      assert.ok(iris<.73*cheek&&cheek>40,`passenger ${column}, eye ${iris}, cheek ${cheek}`)
+    }
+    eye(1,0,19,46)
+    eye(3,1,32,69)
+    eye(3,1,37,69)
+    eye(4,1,32,79)
+    eye(4,1,37,79)
+  }finally{startGraphics(previous)}
+})

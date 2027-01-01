@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,clothRoll,darkHair,legCloth,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade,workwear} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,clothRoll,darkHair,legCloth,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,sunSpread,warmShade,workwear} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -208,6 +208,17 @@ test('the underside of a nose sees less of an open sky, with no change under lam
   assert.equal(plane(-1,.65,0),1)
   assert.ok(plane(-.4,.65)<plane(0,.65)&&plane(0,.65)<plane(.4,.65))
   assert.ok(plane(.4,.65)-plane(-.4,.65)>.2)
+})
+
+test('sunlight fades smoothly across the edge of a cheek without washing out either side',()=>{
+  const light=(cosine:number)=>Math.max(cosine,0)+valueOf(sunSpread(float(cosine)))[0]
+  assert.equal(light(-.5),0)
+  assert.equal(light(.5),.5)
+  assert.ok(light(0)>.05&&light(0)<.1)
+  for(let i=-49;i<=49;i++){
+    const x=i/100,left=light(x)-light(x-.01),right=light(x+.01)-light(x)
+    assert.ok(left>=0&&right>=0&&Math.abs(right-left)<.0002)
+  }
 })
 
 test('a lamp reaches around a cheek without a hard edge beneath the nose',()=>{

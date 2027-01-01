@@ -328,10 +328,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
     // Move the socket, lids and cornea together, including the shared
     // vertices at their boundaries. Ease out into the upper cheek.
-    if(z<-.035&&y>.072&&y<.152){
-      const orbit=ease((.065-a)/.015)*ease((a-.004)/.009)*ease((y-.081+.009*child)/(.018+.009*child))*ease((.152-y)/.022)
+    if(z<-.035&&y>.057&&y<.152){
+      const outer=ease((.065-a)/.015)*ease((.152-y)/.022)
+      const orbit=outer*ease((a-.004)/.009)*ease((y-.081)/.018)
       x+=(x-Math.sign(x)*.031)*(eyeSize-1)*orbit
-      y+=((y-.1125)*(eyeSize-1)-eyeDrop)*orbit
+      // Spread the drop over the whole cheek. Let the bridge carry
+      // part of it so the two sides of the nose stay together.
+      const cheek=outer*ease((y-.057)/.042)*ease(a/.021)
+      y+=((y-.1125)*(eyeSize-1)-eyeDrop)*lerp(orbit,cheek,child)
     }
     if(mature&&group.startsWith('eye')&&i<64){
       // Thicken the fold above and the pouch below, leaving the
@@ -379,7 +383,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
-    const flush=blend(warm,rose,Math.max(nose*(1-.34*pale),(.64+.25*face.cheek)*cheeks))
+    const flush=blend(warm,rose,.42*Math.max(nose*(1-.34*pale),(.64+.25*face.cheek)*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
     const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
     const nostril=bump(a,.0094,.0035)*bump(y,.0722+.002*grown+.18*(a-.0089),.00265)
@@ -398,11 +402,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
     const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.22*jaw-cap-brow-(.55-.19*child)*nostril-
-      .19*old*fold-.12*old*hollow-(.075+.044*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
+      .20*old*fold-.12*old*hollow-(.075+.044*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.95-.22*jaw-cap,value,front)),bone=onHead
     if(z<.009&&!ear){
-      const flush=((.49+.22*face.cheek)*cheeks+.76*nose*(1-.34*pale))*ease((-.01-z)/.044)
+      const flush=((.23+.085*face.cheek)*cheeks+.29*nose*(1-.34*pale))*ease((-.01-z)/.044)
       const trough=grown*(.32+.23*old)*bump(y,.097,.008)*bump(a,.031,.019)
       const shadeOfBeard=look.beard==='none'||look.beard==='moustache'?0:ease((.044+.05*ease((a-.014)/.05)-y)/.033)*ease((.073-a)/.026)*(1-lips)*front
       paint=[paint[0]*(1+.114*flush-.18*trough-.061*shadeOfBeard),
@@ -472,7 +476,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       clay.comb(v,[x*9,-.08,-1],i<32?.52:.32)
     }else if(soft>.01){
       const bag=grown*bump(a,.029,.022)*bump(y,.094,.009)
-      clay.comb(v,[x*9,(y-.08)*4,-1],(.46-.34*nose)*soft+.31*outer+.18*bag)
+      // The broad curve of a young cheek continues into the nose.
+      // Keep the tip round without carrying a sharp fold out to the ear.
+      const plane=(.46-.34*nose)*soft+.31*outer+.18*bag
+      const roll=child*front*bump(y,.073,.023)
+      clay.comb(v,[x*9,(y-.08)*4,-1],lerp(plane,.93-.27*nose,roll))
     }
   })
   clay.of('hard',()=>{
@@ -833,7 +841,15 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const knuckle=ease((out+.003)/.012)*(bump(t,.072,.013)+.77*bump(t,.11,.008))
     const pigment=shade(blend(tip&&!back&&t>.026?pad:skin,palm,inner),1-.18*knuckle)
     const crease=finger?.055*bump(t,.11,.008):0
-    const v=clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(pigment,.99-crease),bone,0,tip?.07:0)
+    // Padding sits on the back of the hand. The palm and fingers keep
+    // their grip on the rail and the inside of a pocket stays clear.
+    if(gloves){
+      const pad=.0035*ease(out/.015)*ease((t+.02)/.046)*ease((.15-t)/.064)
+      x+=side*pad*Math.cos(SPREAD)
+      y+=pad*Math.sin(SPREAD)
+    }
+    const yarn=gloves?shade(ink(look.gloves!),.78+.22*ease((t-.012)/.02)-.14*inner):undefined
+    const v=clay.vertex([x,y,z],yarn??shade(pigment,.99-crease),bone,0,tip?.07:0)
     // Let the highlight flow across the webs into each finger.
     if(tip?t<(thumb?.053:.104):t>.058){
       const normal=Math.tanh((out+.004)/.007)

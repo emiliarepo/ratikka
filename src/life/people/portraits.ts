@@ -1,4 +1,5 @@
-import {WIDTH,CELL,ROW,PPM,BASE} from '../../vehicles/saloon/portraits.js'
+import {initialLevel} from '../../render/levels.js'
+import {WIDTH,CELL,ROW,PPM,BASE,facingCab} from '../../vehicles/saloon/portraits.js'
 import {streetBones,UNIT} from './body/clay.js'
 import {lookOf} from './body/look.js'
 import {buildFigure} from './body/figure.js'
@@ -16,8 +17,14 @@ export function paintPassengers(pixels:Uint8Array){
 
 function portrait(pixels:Uint8Array,column:number,sit:boolean,id:number){
   const look=lookOf(id,'autumn'),bones=new Float32Array(streetBones*12)
-  const {position,skin,color,index,vertices}=buildFigure(look,0,{},sit)
-  strike({id,x:0,y:0,z:0,speed:0,yaw:0,pose:sit?'sit':'stand',aboard:true,seat:.46,windowSide:1},look,1,0,bones,0)
+  // A profile needs one visible eye, a nose and a mouth even at the
+  // window texture's resolution. Some stand turned towards the window.
+  const close=initialLevel.deep
+  const {position,skin,color,index,vertices}=buildFigure(look,close?1:0,{},sit)
+  const turn=close&&!sit&&facingCab.includes(column)?1.21:0
+  const c=Math.cos(turn),s=Math.sin(turn)
+  const gaze=close?turn?-.35:-[.51,.85,.39,.69,.97,.59,.78,.34][column]:undefined
+  strike({id,x:0,y:0,z:0,speed:0,yaw:0,pose:sit?'sit':'stand',aboard:true,look:gaze===undefined?undefined:[gaze,0],seat:.46,windowSide:1},look,1,0,bones,0)
   const points=Array.from({length:vertices},(_,i)=>{
     const j=i*4,x=position[j]/UNIT,y=position[j+1]/UNIT,z=position[j+2]/UNIT
     const t=skin[j+2]/65535
@@ -28,7 +35,8 @@ function portrait(pixels:Uint8Array,column:number,sit:boolean,id:number){
       }
       return read(0)*(1-t)+read(1)*t
     }
-    return {u:FINE*(CELL/2+PPM*axis(2)),v:FINE*PPM*(axis(1)-BASE),depth:axis(0)}
+    const across=axis(0),back=axis(2)
+    return {u:FINE*(CELL/2+PPM*(s*across+c*back)),v:FINE*PPM*(axis(1)-BASE),depth:c*across-s*back}
   })
   const depth=new Float32Array(WIDE*TALL).fill(-Infinity),seen=new Uint8Array(WIDE*TALL*3)
   for(let k=0;k<index.length;k+=3){
