@@ -192,6 +192,9 @@ PARTS = [
     moment('3c', 'Shop light on wet setts', walk([107.2, -266.4], [94, -240], 21.2, 'rain', 'autumn', still=True), 5),
     moment('3d', 'Kaivokatu, rain at night', glide('9-0', 3560, 6, 21.2, 'rain', 'autumn', 8, [(0, (3610, 4, 1.5), (3570, 0, 2), 50), (8, (3612, 4, 1.5), (3590, 0, 2), 50)], stock='x34'), 4),
     moment('3e', 'Rain down the window', RIDES['saloon-rain'], 6),
+    # Without the other tram behind the glass: the lights of the evening in the drops.
+    moment('3m', 'Rain down the window, evening', RIDES['saloon-rain'], 11, hour=21.2),
+    moment('3n', 'Rain down the window, later in the evening', RIDES['saloon-rain'], 14, hour=21.2),
     moment('3f', 'The cloud over the sea', glide('12-0', 3500, 10, 18.7, 'clear', 'summer', 10, [(0, (3560, 30, 12), (3680, -10, 14), 60), (10, (3560, 30, 12), (3700, -10, 14), 60)], storm=190), 6),
     moment('3g', 'Rainbow from the bridge', RIDES['storm-bow'], 4),
     moment('3h', 'Rainbow over the bridge', glide('12-0', 3680, 10, 18.7, 'clear', 'summer', 10, [(0, (3640, 36, 2), (3760, 0, 12), 62), (10, (3640, 36, 2), (3780, 0, 12), 62)], storm=412, wet=1), 5),
