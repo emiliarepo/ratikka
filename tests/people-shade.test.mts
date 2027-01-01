@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,clothRoll,darkHair,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade,workwear} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,clothRoll,darkHair,legCloth,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade,workwear} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -248,4 +248,13 @@ test('overhead strips leave detail on a raised hand without dimming a cheek or s
   const hand=receive(1,1,.86)
   assert.ok(hand>receive(0,1,.86)&&hand<1,`upward hand takes ${hand} times the light`)
   assert.ok(receive(.6,1,1.09)<hand)
+})
+
+test('the matte finish on long folds leaves shoes, upper clothing and bare legs alone',()=>{
+  const matte=(y:number,cloth=1)=>valueOf(legCloth(float(cloth),float(y)))[0]
+  assert.equal(matte(.09),0)
+  assert.equal(matte(.54),1)
+  assert.equal(matte(.54,0),0)
+  assert.equal(matte(1.05),0)
+  assert.ok(matte(.87)>0&&matte(.87)<1)
 })

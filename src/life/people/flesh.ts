@@ -11,7 +11,7 @@ export const strands=varyingProperty('vec2','personStrands')
 /** How near the floor is, from 1 on it to 0 from the ankle up. */
 export const contact=varyingProperty('float','personFloor')
 /** The parts of a person that take light in their own way, from 0 to 1: skin, hair, and how light this strand is. */
-export interface Flesh {darkHair?:Node<'float'>;extraRoll?:Node<'float'>;complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
+export interface Flesh {legCloth?:Node<'float'>;darkHair?:Node<'float'>;extraRoll?:Node<'float'>;complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
 
 type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;lightColor:Node<'vec3'>;reflectedLight:Record<'directDiffuse'|'directSpecular',Node<'vec3'>>}
 
@@ -77,6 +77,11 @@ export function skyFill(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>
 // vertex colour, before the surface texture goes on.
 export const hairRoll=(green:Node<'float'>,hair:Node<'float'>)=>green.mul(green).mul(hair).mul(.84)
 
+// The long folds of a skirt or trouser leg catch broad streaks of sky.
+// Fade out before the shoes and the waist, in the unposed body.
+export const legCloth=(cloth:Node<'float'>,height:Node<'float'>)=>
+  cloth.mul(smoothstep(.10,.19,height)).mul(smoothstep(.79,.95,height).oneMinus())
+
 // Pale cloth and fluorescent yellow reach the shoulder of the film
 // before the folds show up. Roll off the sun on the dye, leaving
 // dark fabric alone. Use one factor for all three colour channels.
@@ -136,6 +141,11 @@ export class FleshLight extends ShapedSheen {
       const red=skinRed(of.complexion,diffuseColor.r,of.bare)
       const {sky,sheen,sun}=skinLight(of.skin,red,initialLevel.deep)
       if(initialLevel.deep){
+        if(of.legCloth){
+          const reflection=of.legCloth.mul(-.65).add(1).toVar()
+          light.indirectSpecular.mulAssign(reflection)
+          light.directSpecular.mulAssign(reflection)
+        }
         if(of.darkHair){
           light.indirectSpecular.mulAssign(of.darkHair.mul(-.87).add(1))
           light.directSpecular.mulAssign(of.darkHair.mul(-.68).add(1))
