@@ -354,7 +354,12 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // The side that falls away from the eye shows only the next stone.
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
-  If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).mul(one.sub(day.mul(closed).mul(.75))).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(rough.mul(mix(.035,mix(.05,.006,closed),night.oneMinus()))).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus())))})
+  If(still.lessThan(1),()=>{
+    const tall=away.mul(away).mul(mix(.25,.025,damp)).mul(one.sub(day.mul(closed).mul(.75))).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(rough.mul(mix(.035,mix(.05,.006,closed),night.oneMinus()))).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus()).toVar()
+    // No light comes out of the road itself. Seen flat, the lower half of what a rough place gathers would, so its stones turn to what stands higher:
+    // the walls and the sky. Half of a far road's own grey in its mirror hid all that differs in it.
+    env.assign(groundStreak(normalize(vec3(way.x,mix(way.y,way.y.mul(way.y).add(tall.mul(tall).mul(.25)).sqrt(),day),way.z)),tall))
+  })
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
   // Without drops a puddle is a plain mirror: houses and sky stand in it upside down, and no lamp is drawn out.
   const close=vec4(0).toVar(),mirror=env.toVar(),calm=still.mul(tossed.oneMinus()).toVar()
@@ -390,7 +395,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
       If(long.lessThan(.2),()=>{top.assign(skyPoints((stones,aside,on)=>(grains.sample(p.add(flat.mul(on)).mul(stones.div(256)).add(aside)).level(float(0)) as unknown as Node<'vec4'>).r,long.mul(view.y),long))})
       points.assign(top.mul(closed.oneMinus()).mul(pool.oneMinus()).mul(film).mul(day))
       const open=pow(edge,4.6).mul(.34).add(.008).mul(top.mul(.2).add(.8)).mul(worn)
-      broken.assign(mix(broken,mix(open,pow(edge,5).mul(.82).add(.022),closed),night.oneMinus()))
+      broken.assign(mix(broken,mix(open,pow(edge,5).mul(.95).add(.022),closed),night.oneMinus()))
     })
     stone.assign(mix(stone,broken.mul(free).mul(film),rough.mul(night.mul(.6).oneMinus())))
   })
@@ -430,7 +435,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // Broken water is pale: the threads by the kerb, and the haze of all the splashes over a street seen along the ground.
   const pale=skyAt(tones,vec3(0,1,0)).mul(.32).add(env.mul(.25)).toVar()
   wet.assign(mix(wet,pale,stream.mul(.5)))
-  wet.assign(mix(wet,pale.mul(1.5),falling.mul(rain).mul(smoothstep(.03,.5,view.y).oneMinus()).mul(smoothstep(4,40,distance(world,cameraPosition))).mul(.08)))
+  wet.assign(mix(wet,pale.mul(1.5),falling.mul(rain).mul(smoothstep(.03,.5,view.y).oneMinus()).mul(smoothstep(4,40,distance(world,cameraPosition))).mul(mix(.08,.05,day))))
   return wet
 }
 /** How the surface of the water leans, how white it is where it breaks, and how much of that is real and not guessed. */
