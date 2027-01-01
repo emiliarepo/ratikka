@@ -15,7 +15,7 @@ export const NEARBY=40,LONGEST=150
 const ALIKE=.6,CROWN=5
 /** What the rays met, in the sheet of mirrors below all else: from `row` on the ways that they went, and to the right of those what they
  * found. `size` is that of each picture, and `share` how many of its texels lie in a pixel of the city. */
-export const walked={size:pair(1,1),row:number(),share:pair(1,1),live:number()}
+export const walked={size:pair(1,1),row:number(),share:pair(1,1),live:number(),/** Metres from the eye within which no house is missing among the triangles. */whole:number(LONGEST)}
 /** Notes the ray `r` that a surface mirrors along from `p`, for the picture of all such rays. */
 export const noteWay=(p:V3,r:V3)=>{
   const far=distance(cameraPosition,p).toVar()
@@ -61,7 +61,8 @@ export const walkedAt=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
         const q=p.add(r.mul(metres)).toVar(),away=length(q.sub(aroundEye)).toVar(),view=viewOf(q).toVar(),nearness=smooth(map,view.xy).a.toVar()
         const loose=select(met.w.lessThan(0),CROWN,ALIKE).add(away.mul(.01)).toVar(),off=abs(away.sub(away.div(view.z.mul(nearness).max(1e-4))))
         // Past the last triangles stand houses that the views show, and above them the sky. A view that shows something nearer there looks at another place.
-        const seen=select(metres.greaterThan(LONGEST*.99),smoothstep(1/LONGEST*.8,1/LONGEST*1.4,nearness).oneMinus().mul(smoothstep(.2,.3,r.y).oneMinus()),smoothstep(loose,loose.mul(2),off).oneMinus()).toVar()
+        // Where houses are still on their way to the triangles, the sky behind them is only a guess, and what the views show there counts.
+        const seen=select(metres.greaterThan(LONGEST*.99),smoothstep(walked.whole.reciprocal().mul(.8),walked.whole.reciprocal().mul(1.4),nearness).oneMinus().mul(smoothstep(.2,.3,r.y).oneMinus()),smoothstep(loose,loose.mul(2),off).oneMinus()).toVar()
         If(seen.greaterThan(0),()=>{light.assign(mix(light,curvedAt(map,q,spread(q,p,wide).max(1.4)),seen))})
       })
       out.assign(vec4(light,smoothstep(NEARBY*.85,NEARBY,far).oneMinus()))
