@@ -105,6 +105,9 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       poster(['Hiljaa hyvä tulee','kunhan tulee ennen lähtöä'],'#2d5a52','#f6e6bd',1),poster(['Pulla lämmin','juna myöhässä'],'#a8442f','#fff2d6',2),
       poster(['Talviaika','mutta kello käy'],'#2b3a5f','#f4d98c',3),poster(['Kuka jätti sateenvarjon?','Kysy löytötavaroista'],'#e3c15a','#33281a',4),
       chalk(['Tänään','lohikeitto','ja ruisleipä','jonoa: jonkin verran','juna odottaa?','ei odota'],'#20241f','#efe9d8'),chalk(['Yskä?','kuume?','molemmat?','ota numero','ja istu','Hyvää uutta vuotta'],'#17503b','#f2f6ea')],4,wide,wide/8)
+    // The murals are metres wide and people walk right past them, so they have a sheet of their own. Phones keep the small ones.
+    const murals=initialLevel.compact?undefined:sheetOf([mural(1,3),mural(2,3),mural(3,3),mural(4,3)],2,3072,768),large=new Printed()
+    const onWall:typeof pictures.hang=(into,i,...rest)=>murals&&i<4?murals.hang(large,i,...rest):pictures.hang(into,i,...rest)
     const sign=(i:number,u:number,v:number,h:number,w:number,facing:Facing,hung=false)=>{
       const t=w/8,side=facing==='north'||facing==='south',s=facing==='south'||facing==='east'?1:-1
       box(u,v,h,side?w+.08:.09,side?.09:w+.08,t+.08,iron)
@@ -122,7 +125,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     const hang=(i:number,u:number,v:number,h:number,w:number,t:number,facing:Facing,frame=oakDark)=>{
       const side=facing==='north'||facing==='south',s=facing==='south'||facing==='east'?1:-1
       box(u+(side?0:s*.02),v+(side?s*.02:0),h,side?w+.1:.04,side?.04:w+.1,t+.1,frame)
-      pictures.hang(art,i,u+(side?0:s*.045),v+(side?s*.045:0),h,w,t,facing)
+      onWall(art,i,u+(side?0:s*.045),v+(side?s*.045:0),h,w,t,facing)
     }
 
     /** A square clock. They all show the same minute, so they share a dial. */
@@ -312,7 +315,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       const w=length-.1
       box(south.u0+.05,v,F+3.02,.1,w+.3,.14,moulding);box(south.u0+.04,v,F+1.12,.08,w+.24,.08,oak)
       for(const k of [-1,1])box(south.u0+.05,v+k*(w/2+.1),F+2.05,.1,.14,1.95,moulding)
-      pictures.hang(art,i,south.u0+.03,v,F+2.05,w,1.8,'east')
+      onWall(art,i,south.u0+.03,v,F+2.05,w,1.8,'east')
       for(const k of [-1,0,1]){
         const x=south.u0+.62,y=v+k*w*.32
         fit(m,x,y,F+3.5).soft.post(0,0,0,.045,.12,iron,.045,8);fit(m,x,y,F+3.49).glow.post(0,0,0,.035,.012,glowing,.035,8)
@@ -651,6 +654,11 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     const dialled=new MeshBasicMaterial({map:dial.map})
     disposables.push(dialled,dial.map)
     dials.hang(root,dialled,'Länsisiiven kellot');print.hang(root,ink,'Länsisiiven kyltit');tables.hang(root,timed,'Länsisiiven aikataulut');art.hang(root,pictured,'Länsisiiven kuvat')
+    if(murals){
+      const painted=new MeshBasicMaterial({map:murals.map,color:0xd9d2c6})
+      disposables.push(painted,murals.map)
+      large.hang(root,painted,'Länsisiiven seinämaalaukset')
+    }
     glass.add(root,clear,'Länsisiiven lasit');m.glow.add(root,lit,'Länsisiiven valaisimet')
     reflected.push(...root.children.filter(child=>child!==pavement&&child!==trodden))
     lamps.push(...m.lamps)

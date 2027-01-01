@@ -103,7 +103,7 @@ function served(f:Fit,x:number,y:number,z:number,d:Dice){
   else if(pick<.8){f.soft.post(x,y,z,.1,.014,white,.12,round());f.soft.post(x,y+.014,z,.045,.04,0xb9793a,.03,8)}
 }
 /** A table on one foot, laid for whoever sits round it. */
-export function tableTop(f:Fit,kind:'marble'|'oak',lamp:boolean,seed:number){
+export function tableTop(f:Fit,kind:'marble'|'oak',lamp:boolean,seed:number,/** Somebody else lays it. */bare=false){
   const d=dice(seed),r=.37,top=.73
   f.whole(()=>{
     f.hard.post(0,0,0,.24,.025,iron,.2,round())
@@ -112,7 +112,8 @@ export function tableTop(f:Fit,kind:'marble'|'oak',lamp:boolean,seed:number){
     else{f.hard.box(0,top-.035,0,.74,.035,.74,oak);f.soft.box(0,top-.06,0,.66,.025,.66,oakDark)}
   })
   if(lamp)tableLamp(f,0,top,0)
-  else if(d.next()<.6)f.soft.box(.05,top,-.04,.09,.14,.012,near(0xe8dcc0,d))
+  if(bare)return
+  if(!lamp&&d.next()<.6)f.soft.box(.05,top,-.04,.09,.14,.012,near(0xe8dcc0,d))
   for(const s of [-1,1])served(f,.05*s,top,.2*s,d)
 }
 export function table(f:Fit,{kind,chairs,lamp=false,ink=0x2f5b4c,seed}:{kind:'marble'|'oak';chairs:number;lamp?:boolean;ink?:number;seed:number}){
