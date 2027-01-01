@@ -460,6 +460,8 @@ FILMS += [
     reel('film-9d', 'Above the roofs', above(SCENES['roofs'], SOON(24), midnight=True), .4, 4),
     reel('film-9e', 'The gold in the water', GOLD, 4.2, 8),
     reel('film-9s', 'The Cathedral under the rockets', above(fly([315, 1.65, 50], [347, 38, -56], 54, 12), SOON(13), midnight=True), 0, 8, FOOT),
+    # The ice of the square changes its colour in one picture, so there is less of it and more sky.
+    reel('film-9s-2', 'The Cathedral under the rockets, less of the ice', above(fly([315, 1.65, 50], [347, 58, -56], 54, 12), SOON(13), midnight=True), 0, 8, FOOT),
     reel('film-9d-2', 'Above the roofs, two oom-pahs longer', above(SCENES['roofs'], SOON(24), midnight=True), .4, 6),
     # The ice turns from gold to blue in one picture at 2.8, 6.68 and 7.35 s of the ride. This one lies between the first two: clean from its picture 50 on.
     reel('film-9e-2', 'The gold in the water, before the ice changes', GOLD, 2.9, 8),
