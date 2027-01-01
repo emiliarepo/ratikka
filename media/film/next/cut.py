@@ -44,6 +44,9 @@ CUT = [
 # In front of the tram in the storm the deep snow ends in a straight step, a fault of the game, and it stays below the picture.
 CLOSER = {'5b-2': (.78125, .109, .157), '6c-3': (.66, .3, 0)}
 
+# Full films that are longer than their place: the second where the clean part begins. Before this one a trunk stands in front of the sun, after it comes a railing.
+LATER = {'f-6f-2': 25/60}
+
 # Plain words on one cut: a mode of travel, or the station. The dead stop, the countdown and midnight have none.
 WORDS = {448: 'Tram', 560: 'Tram', 672: 'Light rail', 784: 'Light rail', 896: 'Metro', 1008: 'Metro', 1120: 'Commuter train', 1232: 'Commuter train',
          1344: 'City bike', 1456: 'City bike', 1568: 'On foot', 1680: 'On foot', 2688: 'Helsinki Central', 3024: 'Helsingin yliopisto', 3136: 'Helsingin yliopisto',
@@ -133,8 +136,8 @@ def cut(cards):
             sources.append(['-loop', '1', '-framerate', str(RATE), '-i', Path(cards)/f'{at}.png'])
             graph.append(f'[{i}:v]setsar=1,format=yuv420p,trim=end_frame={count},setpts=N/{RATE}/TB[v]')
         else:
-            # A full film begins at the pick. Only a draft is entered later.
-            sources.append(['-ss', str(0 if found.stem.startswith('f-') else start), '-i', found])
+            # A full film begins at the pick. Only a draft is entered later, and the few films of LATER.
+            sources.append(['-ss', str(LATER.get(found.stem, 0) if found.stem.startswith('f-') else start), '-i', found])
             still = f',loop=loop={held[1]-held[0]}:size=1:start={held[0]-at}' if held else ''
             # A film that is too short keeps its last picture.
             line = f'[{i}:v]{size},fps={RATE}{still},setpts=N/{RATE}/TB,tpad=stop_mode=clone:stop_duration=9,trim=end_frame={count},setpts=N/{RATE}/TB'
