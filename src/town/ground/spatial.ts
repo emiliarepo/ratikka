@@ -311,6 +311,11 @@ function shifted(h:ArrayLike<number>,{points,near,split}:Shift,x:number,z:number
   }
   return y
 }
+/** The height of the ground alone, which needs no more of a tile than this. */
+export const heightOn=({h,shift,x:left,z:top}:Pick<Tile,'h'|'shift'|'x'|'z'>,x:number,z:number)=>{
+  const a=clamp(x-left,0,SIZE),b=clamp(z-top,0,SIZE)
+  return shift?shifted(h,shift,a,b):elevation(h,a,b)
+}
 /** The surface material alone needs neither a height nor a wall triangle search. */
 export function surfaceId(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,z:number){
   const a=clamp(x-tile.x,0,SIZE),b=clamp(z-tile.z,0,SIZE)
