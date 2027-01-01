@@ -225,30 +225,30 @@ export function createRays(city:CasterCity){
     }
     return news
   }
-  /** Brings the houses around the eye, a few at a time. Says whether all of them are there. */
-  function follow(eye:Vector3){
+  /** Brings the houses around the eye, a few at a time. Says whether all of them are there. `deep` below the street only stations come, and the houses above stay as they are. */
+  function follow(eye:Vector3,deep=false){
     let news=send(eye)
     if(tick++%10&&settled)return settled&&!news
     const wanted:{name:string;from:object;box:Box3;far:number;lump:()=>Lump}[]=[]
-    for(const root of [city.layers.buildings,city.layers.bridges,city.layers.landmarks])if(root instanceof Object3D&&root.visible)for(const child of housesOf(root)){
+    if(!deep)for(const root of [city.layers.buildings,city.layers.bridges,city.layers.landmarks])if(root instanceof Object3D&&root.visible)for(const child of housesOf(root)){
       const box=boxOf(child),name=child.uuid
       wanted.push({name,from:child,box,far:box.isEmpty()?Infinity:box.distanceToPoint(eye),lump:()=>({name,pieces:piecesOf(child,litRoots())})})
     }
     const halls:typeof wanted=[]
-    for(const room of litRoots())if(room.visible&&room.parent){
+    for(const room of litRoots())if(room.visible&&room.parent?.visible){
       const box=boxOf(room),name=room.uuid,far=box.isEmpty()?Infinity:box.distanceToPoint(eye)
       // The room around the eye comes before the houses.
       halls.push({name,from:room,box,far:far||-1,lump:()=>({name,pieces:piecesOf(room,litRoots(),true)})})
     }
     wanted.push(...halls)
-    for(const [key,{tile}] of city.active)if(heights(tile)){
+    if(!deep)for(const [key,{tile}] of city.active)if(heights(tile)){
       const {x,z,h}=tile,box=new Box3(new Vector3(x,eye.y,z),new Vector3(x+192,eye.y,z+192)),name='ground '+key
       wanted.push({name,from:tile,box,far:box.distanceToPoint(eye),lump:()=>({name,ground:{x,z,h},crowns:crownsOf(tile)})})
     }
     const byName=new Map(wanted.map(w=>[w.name,w]))
     for(const [name,k] of kept){
       const now=byName.get(name)
-      if(!now||now.from!==k.from||now.far>FAR)news=drop(name,k)||news
+      if(now?now.from!==k.from||now.far>FAR:!deep)news=drop(name,k)||news
     }
     const missing=wanted.filter(w=>w.far<NEAR&&!kept.has(w.name)).sort((a,b)=>a.far-b.far)
     for(const {name,from,box,lump} of missing){

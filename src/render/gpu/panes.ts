@@ -96,11 +96,22 @@ export function left(way:V3,gap:V3,high:F,radius:F):F{
   const above=smoothstep(soft.negate(),soft,gap.y.add(high).sub(way.y.mul(far).div(run)))
   return mix(1,0,wide.mul(above).mul(smoothstep(0,.12,far)))
 }
+/** Half the width of the lamp that a window is to the shadow of a vehicle, and the widest edge of that, in metres. */
+const broadly=(wide:F)=>wide.div(3).add(.3),EDGE=4
+/** Whether the way from a place to a window passes a vehicle so closely that it can hide any of the light. Both ways are as the vehicle has them from its middle. The box is
+ * taken larger by the edge of the shadow and by how far the window reaches to the sides, where the way is nearest to it. */
+export function between(place:V3,middle:V3,size:V3,wide:F):Node<'bool'>{
+  const at=clamp(dot(place.xz,middle.xz).negate().div(max(dot(middle.xz,middle.xz),.01)).add(size.z.mul(.5).div(max(length(middle.xz),.1))),0,1).toVar()
+  const room=size.add(min(at.div(max(at.oneMinus(),.05)).mul(broadly(wide)).add(.1),EDGE)).add(vec3(1,0,1).mul(wide.mul(at).mul(.67))).toVar()
+  const turn=vec3(1).div(middle.add(1e-5)).toVar(),near=place.mul(turn).negate().toVar(),deep=abs(turn).mul(room).toVar(),from=near.sub(deep).toVar(),until=near.add(deep).toVar()
+  return max(max(from.x,from.y),max(from.z,0)).lessThan(min(min(until.x,until.y),min(until.z,1)))
+}
 /** How much of the light of a window a vehicle leaves over at a place. `to` is the way to the middle of the window and `along` the way along half of it, `off` the way
  * from the middle of the vehicle, all in the world. Three points stand for the whole width. */
 export function past(off:V3,to:V3,along:V3,wide:F,high:F,own:Node<'vec4'>):F{
   const seenBy=(v:V3)=>vec3(v.x.mul(own.y).sub(v.z.mul(own.x)),v.y,v.x.mul(own.x).add(v.z.mul(own.y))).toVar()
-  const place=seenBy(off),middle=seenBy(to),half=seenBy(along),size=vec3(own.z,high,own.w)
-  const one=(at:number)=>boxShade(place,middle.add(half.mul(at)),size,wide.div(3).add(.3),4)
-  return one(-.67).add(one(0)).add(one(.67)).div(3).oneMinus()
+  const place=seenBy(off),middle=seenBy(to),half=seenBy(along),size=vec3(own.z,high,own.w).toVar()
+  const one=(at:number)=>boxShade(place,middle.add(half.mul(at)),size,broadly(wide),EDGE)
+  // Most vehicles stand aside, and three ways through the box cost more than one look.
+  return select(between(place,middle,size,wide),one(-.67).add(one(0)).add(one(.67)).div(3).oneMinus(),1)
 }

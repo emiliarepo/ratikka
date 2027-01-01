@@ -193,7 +193,7 @@ export function* cavern(room:PlatformInterior){
     c.fillStyle='#504f50'
     for(let i=0;i<128;i+=4)for(let j=0;j<128;j+=4)c.fillRect(i,j,1.45,1.45)
   })
-  const screen=new Batch(world,mesh)
+  const screen=new Batch(world,mesh).ofRoom()
   const roof=new Batch(world,map,undefined,([x,y,z])=>{
     if(Math.abs(z)<coreHalf&&cut(x)){
       const u=z/coreHalf
@@ -201,8 +201,8 @@ export function* cavern(room:PlatformInterior){
     }
     const d=Math.min(1,Math.max(-1,(Math.abs(z)-15)/6.55))
     return [(x+.12*y)/4.65,(z-Math.sign(z)*d*(y-lip)*.78)/4.65]
-  })
-  const ends=new Batch(world,map,undefined,([,y,z])=>[z/4.5,y/4.5])
+  }).ofRoom()
+  const ends=new Batch(world,map,undefined,([,y,z])=>[z/4.5,y/4.5]).ofRoom()
   const light=([x,y,z]:Point)=>{
     const crown=clusters.reduce((sum,[u,v])=>{
       const r=(x-u)**2+(z-v)**2
