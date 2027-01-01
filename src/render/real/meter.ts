@@ -24,5 +24,5 @@ export function opened(read:Float32Array,/** How far the eye is in a lit room. *
   if(!n||!Number.isFinite(light+falls))return {gain:1,falls:0}
   const high=all.sort((a,b)=>a-b)[Math.floor(n*.95)]
   const mean=Math.exp(light/n),wide=OPEN*(mean/USUAL)**GOES
-  return {gain:Math.max(LEAST,Math.min(MOST,BRIGHT/Math.max(high,1e-4),FULL/mean,wide+(INDOORS-wide)*room)),falls:Math.exp(falls/n)}
+  return {gain:Math.max(LEAST,Math.min(MOST,BRIGHT/Math.max(high,1e-4),FULL/mean*(1-room)+INDOORS*room,wide+(INDOORS-wide)*room)),falls:Math.exp(falls/n)}
 }

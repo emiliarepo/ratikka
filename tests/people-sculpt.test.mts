@@ -900,6 +900,7 @@ test('the folds beside the nose and the stubble stay close to the colour of the 
     // Colour stores the square root of the linear channel. A cheek
     // may blush, but the crease should not look like different skin.
     const fold=landmark(23,61)
+    assert.ok(grain[landmark(32,32)/2]>.035)
     for(const v of [landmark(43,78),fold,landmark(32,32)]){
       const red=color[v]/color[hand],blue=color[v+2]/color[hand+2]
       const minimum=v===fold&&look.age>55?.87:.91
@@ -932,7 +933,8 @@ test('a sunlit complexion keeps the folds of an older face and a pinker cheek th
   assert.ok(aged[brow]<.94*aged[forehead]&&young[brow]>.97*young[forehead])
   assert.ok(aged[fold]<.94*young[fold]&&aged[fold]>.84*aged[cheek])
   const blush=(v:number)=>aged[v]/aged[v+1]
-  assert.ok(blush(cheek)>1.05*blush(forehead))
+  assert.ok(blush(cheek)>1.09*blush(forehead))
+  assert.ok(blush(landmark(0,81))>1.09*blush(forehead))
 })
 
 test('a child’s cheek shades gradually into the temple on both sides',()=>{
@@ -1627,28 +1629,54 @@ test('a beard thins to stubble and grows down from the moving jaw',()=>{
   assert.ok(stubble.tufts<90&&full.tufts<220)
 })
 
-test('a short cut tapers to the neck below the brow and stays full above it',()=>{
-  for(const id of [476,821,170,184]){
+test('short sides fade above the ear and stay close to the back of the head',()=>{
+  for(const id of [108,43,96,37]){
     const look=lookOf(id,'summer',{proportions:true})
-    const {position:p,color}=sculpt(model,{...look,hair:'short',hat:'none'})!
-    // Maximum depth in 20 mm bands, measured from the chin up.
-    const back=Array<number>(9).fill(0)
+    const {position:p,color,grain}=sculpt(model,look)!
+    let depth=0,fading=0
     for(let i=0;i<p.length;i+=4){
       if(color[i+3]!==stuffs.hair)continue
-      const mm=(j:number)=>(p[i+j]/UNIT-headPivot[j])*1000/look.head
-      const band=Math.round((mm(1)-65)/20)
-      if(band>=0&&band<back.length)back[band]=Math.max(back[band],mm(2))
+      const y=(p[i+1]/UNIT-headPivot[1])/look.head,z=(p[i+2]/UNIT-headPivot[2])/look.head
+      if(y>.115&&y<.19)depth=Math.max(depth,z)
+      if(y>.115&&y<.155&&z>-.025&&grain[i/2+1]>.34)fading++
     }
-    const crown=Math.max(...back)
-    assert.ok(crown>95&&crown<109&&back[0]>44&&back[0]<crown-46)
-    assert.ok(back[1]>back[0]&&back[2]>back[1]&&back[3]>back[2])
-    // Below 135 mm the outline retreats towards the collar. The old
-    // cut stayed within ten millimetres of the crown even at 105 mm.
-    assert.ok(back[1]<crown-25&&back[2]<crown-12)
-    assert.ok(back[3]>crown-13&&back[3]<crown)
-    for(const z of back.slice(4,7))assert.ok(z>crown-10)
-    assert.ok(back[7]<back[6]&&back[8]<back[7])
+    assert.ok(depth<.09&&depth>.082,`back of ${id} reaches ${depth}`)
+    assert.ok(fading>8,`only ${fading} fine roots on ${id}`)
   }
+})
+
+test('three short cuts follow the skull down to the nape and differ over the forehead',()=>{
+  const look=lookOf(108,'summer',{proportions:true})
+  const tops:number[]=[]
+  for(const hair of ['buzz','side','undercut'] as const){
+    const {position,index,color,vertices}=sculpt(model,{...look,hair,hat:'none'})!
+    const points=Array.from({length:vertices},(_,i)=>new Vector3().fromArray(position,4*i)
+      .divideScalar(UNIT).sub(new Vector3(...headPivot)).multiplyScalar(1000/look.head))
+    // Measure both surfaces on the same ray. A maximum over a band
+    // of heights can compare the hair to a lower part of the skull.
+    const hit=new Vector3()
+    const section=(y:number,x:number,z:number)=>{
+      const ray=new Ray(new Vector3(0,y,0),new Vector3(x,0,z))
+      let skull=0,cut=0
+      for(let i=0;i<index.length;i+=3){
+        const a=index[i],material=color[4*a+3]
+        if(material!==stuffs.hair&&material!==stuffs.skin)continue
+        if(!ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],false,hit))continue
+        const reach=hit.dot(ray.direction)
+        if(material===stuffs.hair)cut=Math.max(cut,reach)
+        else skull=Math.max(skull,reach)
+      }
+      return {cut,gap:cut-skull}
+    }
+    const back=[75,95,115,135,155,175,195,205].map(y=>section(y,0,1))
+    assert.ok(back[0].cut>43&&back[0].cut<58)
+    for(let i=1;i<=4;i++)assert.ok(back[i].cut>back[i-1].cut)
+    for(let i=5;i<back.length;i++)assert.ok(back[i].cut<back[i-1].cut)
+    const sides=[-1,1].flatMap(x=>[155,175,195].map(y=>section(y,x,0)))
+    for(const {gap} of [...back.slice(2),...sides])assert.ok(gap>2&&gap<15,`${hair} gap ${gap} mm`)
+    tops.push(Math.max(...points.map((p,i)=>p.z<-10&&color[i*4+3]===stuffs.hair?p.y:0)))
+  }
+  assert.ok(tops[0]+8<tops[1]&&tops[1]+4<tops[2],String(tops))
 })
 
 test('a smile widens the mouth and carries both cheeks up with it',()=>{

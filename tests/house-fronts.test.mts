@@ -4,13 +4,14 @@ import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
 import {CLOTHS,DIM,HOME,clothOf,lampWorth,roomShare} from '../web/town/buildings/glass.js'
 import {given,lanes} from '../web/town/buildings/residential/joinery.js'
-import {comesIn,createFitter,moulded,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
+import {comesIn,createFitter,moulded,panesOf,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
 import {AGES,clothOver,diceOf,freeOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
 import {HEAD,fitOut} from '../web/town/buildings/shopfronts/fitout.js'
 import {shopDoor,streetSign,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
-import {BoxGeometry,Color,MeshBasicMaterial} from 'three'
+import {BoxGeometry,Color,MeshBasicMaterial,Vector3} from 'three'
 import {bool,float,property,vec2,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
+import {pieceOf} from '../web/render/optics/shapes.js'
 
 const before=levels.indexOf(initialLevel),HIGH=4,ULTRA=5
 test.afterEach(()=>{startGraphics(before)})
@@ -48,6 +49,19 @@ test('a pair of windows becomes two models with a pier between them, and an odd 
   assert.equal(two.length,2)
   assert.ok(two[0].middle.x+two[0].size[0]/2<two[1].middle.x-two[1].size[0]/2-.1)
   assert.equal([...unitsFor(wall,opening(.3,.3),'classic',false,7,{paint:0xc0b080})].length,0)
+})
+
+test('rays of light meet a dark pane in every window, and nobody sees it',()=>{
+  const units=[...unitsFor(wall,opening(1.3,.3),'classic',false,7,{paint:0xc0b080},true)],panes=panesOf(units)!
+  assert.equal(panes.count,1)
+  assert.equal(panes.layers.mask,0)
+  const piece=pieceOf(panes)!,corner=(i:number)=>new Vector3(...Array.from(piece.at.array.slice(i*3,i*3+3)) as [number,number,number]).applyMatrix4(panes.matrixWorld.clone().fromArray(piece.places))
+  assert.ok(piece.tints[0]<.3)
+  const [a,b,c]=[0,1,2].map(k=>corner(piece.index![k])),out=b.clone().sub(a).cross(c.clone().sub(a))
+  assert.ok(out.z>0,'it faces the street')
+  const corners=[0,1,2,3].map(corner)
+  assert.deepEqual([Math.min,Math.max].map(f=>+f(...corners.map(v=>v.y)).toFixed(2)),[1,2.8])
+  assert.deepEqual([Math.min,Math.max].map(f=>+f(...corners.map(v=>v.x)).toFixed(2)),[0,1.3])
 })
 
 test('few windows of a street are half model and half paint at once',()=>{
