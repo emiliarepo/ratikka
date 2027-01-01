@@ -379,7 +379,9 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
   }
   // The air between lies over all of it.
   let air=exp(-far*far*now.haze.w*now.haze.w);glow[i]=vec4f(glow[i].rgb-min(own,vec3f(64))*(1.-air)+now.haze.rgb*(1.-air),glow[i].w);
-  e=clean(e*(1.-lum(f)*(1.-metal)))*air;s=clean(s)*air;
+  // Only what is smooth turns into a mirror at a flat angle. Taken from rough plaster too, a long ceiling lost half of its light.
+  let lost=f0+(max(vec3f(1.-rough),f0)-f0)*pow(1.-clamp(dot(n,v),0.,1.),5.);
+  e=clean(e*(1.-lum(lost)*(1.-metal)))*air;s=clean(s)*air;
   dull[i]+=vec4f(e*base,lum(e)*lum(e));shiny[i]+=vec4f(s,0);glow[i].w+=lum(s)*lum(s);
 }
 `
