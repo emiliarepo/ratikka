@@ -1,0 +1,46 @@
+name: Shaders ahead
+
+# A phone builds shaders one after another, and after an update it has to build all of them again. This records which
+# ones the first picture needs, so that the page can begin while the player still chooses. See qa/ready_shaders.py.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit, branch or tag to record
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    # Without the list a page starts as before, only slower.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [tram-winter, tram-summer, tram-rain, old-tram-winter, old-tram-summer, metro, train]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+        with:
+          browsers: chromium
+      - name: Start the phone page
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          START: ${{ matrix.start }}
+        run: python -u -m qa.ready_shaders "$STAGE" .local/shaders --starts "$START"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ready-shaders-${{ matrix.start }}
+          path: .local/shaders
+          include-hidden-files: true
+          retention-days: 7
