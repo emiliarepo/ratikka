@@ -455,7 +455,7 @@ FILMS += [
     travel('glide-hall-2', 'Central: through the great hall', 12, *hall(way=15, first=-36.5), 70, FOOT, key='12-0', s=245, warm=4),
     # Three oom-pahs longer: the light settles and the nearest people leave the picture before the cut begins.
     travel('glide-hall-3', 'Central: through the great hall', 15, *hall(15, 16.5, first=-36.5), 70, FOOT, key='12-0', s=245, warm=4),
-    # Longer again: until 2.3 s somebody on the right is half transparent, a fault of the game.
+    # Longer again: until 2.3 s a child on the right wears the colours of the floor and looks see-through in a small picture.
     travel('glide-hall-4', 'Central: through the great hall', 18, *hall(18, 17.5, first=-35.5), 70, FOOT, key='12-0', s=245, warm=4),
     travel('glide-deep', 'Helsingin yliopisto, further down', 4, *[[[b, *(o+d*way for o, d in zip(at, STEP))] for b, way in ((0, 0), (4, 7.5))] for at in ((92.4, -1, -210.3), (103.7, -17.5, -233.6))], 70, METRO, hide=['water']),
 ]
