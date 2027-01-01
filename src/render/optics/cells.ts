@@ -63,6 +63,10 @@ const WALL=.3,FLOOR=.65,SUNK=.2,BELOW=.65
  * 2^`COARSE`, under levels that no surface in sight has. */
 const COARSE=3,AIR=16,UNSEEN=32
 
+/** The mean of `had` rays once the `sum` of `came` more is in. By the rays alone: W of a cell also has a part behind the point, and with that in it a cell
+ * that few rays reach went dark while one stood and looked, down to half its light. */
+export const meanWith=(mean:V3,had:F,sum:V3,came:F)=>mean.mul(had).add(sum).div(had.add(came))
+
 /** One uint out of another, with nothing left of its order. */
 const mixed=(v:U)=>{
   const s=v.mul(uint(747796405)).add(uint(2891336453)).toVar(),w=s.shiftRight(s.shiftRight(uint(28)).add(uint(4))).bitXor(s).mul(uint(277803737)).toVar()
@@ -297,8 +301,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       }).ElseIf(came.greaterThan(0),()=>{
         const sum=vec3(float(atomicLoad(inbox.element(o))),float(atomicLoad(inbox.element(o.add(1)))),float(atomicLoad(inbox.element(o.add(2))))).div(FINE).toVar()
         const had=min(floor(mine.w),memory).toVar(),now=had.add(came).add(fract(mine.w)).toVar()
-        // By the rays alone. With the part behind the point in it, a cell that few rays reach went dark while one stood and looked, down to half its light.
-        mine.assign(vec4(mine.rgb.mul(had).add(sum).div(had.add(came)),now))
+        mine.assign(vec4(meanWith(mine.rgb,had,sum,came),now))
         age.assign(turn)
         for(let k=0;k<4;k++)atomicStore(inbox.element(o.add(k)),uint(0))
       }).ElseIf(turn.sub(age).greaterThan(PATIENCE),()=>{
