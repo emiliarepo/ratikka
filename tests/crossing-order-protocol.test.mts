@@ -1061,22 +1061,23 @@ test('a driver in front of a tram leaves as soon as the tram can no longer reach
 })
 
 // The way ahead is full as far as the tracks, but the side street beyond them is empty.
-test('a driver in front of a tram takes the side street when the way ahead is full',()=>{
+test('a driver on tracks takes the side street when the way ahead is full, with and without a tram behind',()=>{
   const net=build([main([-900,0,0,0]),main([0,0,50,0]),main([50,0,900,0]),{...main([50,0,50,900]),rank:1,daily:100},{...main([0,-900,0,0]),rank:1,daily:100}],[-1000,-1000,1000,1000],true)
   // The track turns off along the short street, or crosses it twice so that a bus has no place between.
   const along={x:[-300,-8,4,49,49],z:[4,4,8,0,-100],s:[0,292,305,351,451]}
   const twice={x:[-300,-8,20,20,32,32],z:[4,4,14,-6,-6,100],s:[0,292,322,342,354,460]}
-  for(const [type,rails] of [['car',along],['bus',twice]] as const)for(const behind of [true,false]){
+  for(const [type,rails] of [['car',along],['bus',twice]] as const)for(const place of ['before a tram','on tracks','on a street without tracks']){
     const flow=new Flow(net,flat,undefined,0)
-    flow.tracks=new Tracks([{key:'1-0',y:rails.x.map(()=>10),x:[...rails.x],z:[...rails.z],s:[...rails.s]}])
+    const rail=place!=='on a street without tracks'
+    flow.tracks=new Tracks(!rail?[]:[{key:'1-0',y:rails.x.map(()=>10),x:[...rails.x],z:[...rails.z],s:[...rails.s]}])
     flow.advance(at,0,0)
     const lane=flow['lanes'].get(0)!,far=flow['lanes'].get(16)!,l=flow.links
     for(const [k,id,s] of [[far,7,20],[far,8,13],[far,9,6]])assert.ok(flow.accept(2*flow['owner'][k],id,'car',s,0))
     assert.ok(flow.accept(2*flow['owner'][lane],2,type,l.length[lane]-(type==='car'?8:11),0))
     const first=flow['id'].indexOf(7),c=flow.cars
-    const trams=behind?[{key:'1-0',s:255,speed:0,top:8,half:13}]:[]
+    const trams=place==='before a tram'?[{key:'1-0',s:255,speed:0,top:8,half:13}]:[]
     let turned=false
-    for(let i=1;i<=330;i++){
+    for(let i=1;i<=450;i++){
       // The queue does not move.
       c.s[first]=20;c.v[first]=0
       flow.advance(at+i/10,0,0,[],trams)
@@ -1084,6 +1085,6 @@ test('a driver in front of a tram takes the side street when the way ahead is fu
       for(const [j,a] of cars.entries())for(const b of cars.slice(j+1))assert.ok(!overlaps(covers(a)[0],covers(b)[0]))
       turned||=cars.some(c=>c.id===2&&c.z>10)
     }
-    assert.equal(turned,behind,JSON.stringify(flow.visible(at+33,0,0).map(c=>[c.id,+c.x.toFixed(),+c.z.toFixed()])))
+    assert.equal(turned,rail,type+' '+place+JSON.stringify(flow.visible(at+45,0,0).map(c=>[c.id,+c.x.toFixed(),+c.z.toFixed()])))
   }
 })

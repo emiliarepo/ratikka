@@ -1643,8 +1643,8 @@ export class Flow{
   private asks({i,at}:{i:number;at:number}){
     return this.cars.link[i]>=0&&(at>=this.now-1||at>=this.now-60&&this.urgent(i)&&this.cars.v[i]<.05)
   }
-  // Whoever has kept a tram waiting for a moment, or soon will, takes whichever exit is free.
-  private inTheWay(i:number){return this.wait[i]>6&&this.urgent(i)}
+  // Whoever has kept a tram waiting for a moment, or stands where the next one will come, takes whichever exit is free.
+  private inTheWay(i:number){return this.wait[i]>6&&(this.urgent(i)||!!this.shares(i))}
   private urgent(i:number){return this.pressed.has(i)||this.heads.has(i)}
   // Whoever has a tram close behind goes first, then whoever has waited longest.
   private sooner(i:number,j:number){

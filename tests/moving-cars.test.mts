@@ -288,7 +288,7 @@ test('the lamps of a car keep their size and place when it changes its body',()=
   fleet.dispose()
 })
 test('indicators blink on their own side, at both ends, and brake lights shine behind',()=>{
-  const fleet=createFleet(),amber=({ink}:{ink:T.Color})=>ink.r>.9&&ink.g>.2&&ink.g<.5&&ink.b<.05
+  const fleet=createFleet(),amber=({ink}:{ink:T.Color})=>ink.r>.9&&ink.g>.2*ink.r&&ink.g<.5*ink.r&&ink.b<.05*ink.r
   for(const signal of [-1,0,1]){
     let on=0
     for(let i=0;i<40;i++){

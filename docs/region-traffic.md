@@ -220,7 +220,7 @@ a tram section at both ends of each track segment, even across a search cell bou
 - The driver in front goes first, also when the one behind has already reserved the turn.
 - A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
   is still winding round a terminal loop. Its braking room at its speed there stays free. A tram that is early
-  for its next stop drives slowly, and drivers know from its driving plan when it will pass. A tram that a player drives may be faster.
+  for its next stop drives slowly, and drivers know from its driving plan when it will pass. That holds for the tram the player rides in too. Only one that a player drives may be faster.
 - A driver takes only the bends slowly and the street between them at its own speed, so a long way out does not
   count as a slow one.
 - **The queue in front of a tram goes first.** Twenty seconds before the tram arrives, the first driver on its track gets
@@ -230,7 +230,7 @@ a tram section at both ends of each track segment, even across a search cell bou
     them free for three seconds after each refusal.
   - If another tram drives past in front of them, the others leave them the gap behind it.
   - They need no place to stand off the tracks: they may drive on along them as far as the next junction.
-  - After six seconds they take whichever exit beyond the tracks has room, also past a short street, instead of waiting for the one they wanted.
+  - After six seconds they, and whoever else stands on tracks, take whichever exit beyond the tracks has room, also past a short street, instead of waiting for the one they wanted.
   - While a queue stands on the tracks, no car drives in from beyond view within the 250 m blocks around it.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
