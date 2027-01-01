@@ -1554,9 +1554,9 @@ export function createGround(u:GroundUniforms){
         seen.mulAssign(luminance(u.horizon).div(max(luminance(seen),1e-4)).min(1))
         // That picture is the one from the eye, which may see over a wall at whose foot these stones lie: a church in the low sun lay there on 25 m of setts in
         // deep orange. The grid knows how much light comes to this place at all, and in the traced picture a dry stone mirrors about as much. Asked sideways, it
-        // still had the church that looks over the edge of the wall.
-        const fits=luminance(comes.rgb).mul(1.5).div(max(luminance(seen),1e-4)).min(1).toVar()
-        seen.assign(mix(seen,mix(comes.rgb,seen.mul(fits),fits),comes.w))
+        // still had the church that looks over the edge of the wall. What is far too bright is not what the stone sees, so then its colour goes as well.
+        const fits=luminance(comes.rgb).mul(1.3).div(max(luminance(seen),1e-4)).min(1).toVar()
+        seen.assign(mix(seen,mix(comes.rgb,seen.mul(fits),smoothstep(.5,1,fits)),comes.w))
         const mirror=seen.mul(share.x.mul(.04).add(share.y)).mul(one.sub(look.loose)).mul(one.sub(lies)).mul(one.sub(look.soaked))
         light.indirectSpecular.assign(mix(light.indirectSpecular,mirror,by))
         across.mulAssign(one.sub(by))
