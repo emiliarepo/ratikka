@@ -22,7 +22,7 @@ HOLDS = [(3626, 3682)]
 CUT = [
     (0, '1a', 0), (168, '1d', 0), (336, 'x-wet-stop-3|x-wet-stop-2|1c', 0),
     (448, 'y-tram-front', 0), (560, 'y-tram-seat-2|2e-tram', 0), (672, 'y-rail-front', 0), (784, 'y-rail-seat-2|2a-rail', 0),
-    (896, 'y-metro-seat-3|y-metro-seat-2|2b-metro', 0), (1008, '2c-metro|2d-metro', 0), (1120, '2b-train', 0), (1232, 'y-train-front-4|y-train-front-3', 0),
+    (896, 'y-metro-seat-2', 0), (1008, '2c-metro|2d-metro', 0), (1120, '2b-train', 0), (1232, 'y-train-front-4', 0),
     (1344, '2a-bike', 0), (1456, '2c-bike', 0), (1568, 'y-foot-sea', 0), (1680, 'y-foot-out-2', 0),
     (1792, 'x-front-sea-2|3a', 0), (1904, '3b', 0), (2016, '3k', 0), (2128, 'x-cab-night-2', 0), (2240, '3e', 0), (2352, '3f', 0), (2464, '3i-metro', 0), (2576, '3g', 0),
     (2688, 'glide-central', 0), (3024, 'glide-deep', 0), (3136, 'hall-yliopisto-2|hall-yliopisto', 0), (3248, 'hit-rastila-2|hit-rastila', 0), (3360, 'hit-soukka', 0),

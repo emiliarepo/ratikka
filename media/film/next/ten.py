@@ -370,7 +370,7 @@ DAY += [
     moment('y-foot-sea', 'Own feet: along the sea, evening', towards(walk([445, 1728], [400, 1800], 21.3, 'clouds'), 11), 2.5, FOOT),
     moment('y-foot-sea-2', 'Own feet: over the bridge to the island', walk([437, 1741], [405, 1790], 21.3, 'clouds'), 3, FOOT),
 ]
-K = lambda hour, side=-1: front('K-0', 11392, 30, hour, half=38, reach=14, off=4, side=side)
+K = lambda hour, side=-1: front('K-0', 11392, 30, hour, half=38, reach=14, off=4, side=side, air=ROWS)
 DAY += [
     moment('y-tram-seat-2', 'Seat: the lime avenue, early morning', RIDES['row-cab'], 5.2, hour=6.7, air=ROWS),
     moment('y-rail-seat-2', 'Seat: line 15 in the wood, morning, no pole', drive('15-0', 6180, 7.4, speed=14, air=ROWS), 5.1, LIGHT),
@@ -481,7 +481,7 @@ FINAL = [
     *[final(n, 0, 2) for n in ('n10a', 'n9a', 'n8b', 'n7b')], *[final(n, 0, 1) for n in ('n5b', 'n4a', 'n3b', 'n2a')],
     final('x-kallio-dawn', 0, 4), final('x-october-low', 0, 4),
     final('glide-central', 0, 12), final('glide-deep', 0, 4), final('y-tram-front', 2.2, 4), final('y-rail-front', 1.3, 4), final('y-foot-out-2', 0, 4),
-    final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4.1, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
+    final('y-metro-seat-2', 0, 4), final('y-train-front-4', 1.15, 4), final('y-tram-seat-2', 4.2, 4), final('y-rail-seat-2', 4.1, 4), final('film-9s-2', 0, 8), final('y-foot-sea', 1.4, 4), final('x-wet-stop-3', 0, 4), final('x-front-sea-2', 0, 4), final('x-cab-night-2', 8.3, 4), final('x-january-square-2', 0, 4), final('x-january-tram-2', 3.45, 4),
     # The last number is held through the silent beat.
     final('n1a', 0, 2),
 ]
