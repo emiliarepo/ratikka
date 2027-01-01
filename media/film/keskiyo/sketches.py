@@ -1,8 +1,9 @@
-"""Play the sketches: python media/film/keskiyo/sketches.py [a b c]. Four processes, about half a minute each."""
+"""Play the sketches a and b, and the whole of c: python media/film/keskiyo/sketches.py [a b c]. Four processes, one to three minutes."""
 import multiprocessing
 import sys
 import time
 
+import form
 import kello
 import kipina
 import yovuoro
@@ -25,4 +26,7 @@ if __name__ == '__main__':
         print('played', round(time.time()-began), 's', flush=True)
         for result in pool.imap_unordered(master, sheets):
             print(result, flush=True)
+    for sheet in sheets:
+        if hasattr(sheet, 'accents'):
+            form.write(OUT/'cues.json', sheet.accents)
     print(round(time.time()-began), 's')

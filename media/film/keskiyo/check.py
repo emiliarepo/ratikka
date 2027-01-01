@@ -74,13 +74,14 @@ def report(sheet, reference):
         print(f'silence {start/RATE:.2f} to {end/RATE:.2f} s, highest sample', np.abs(x[start:end]).max())
     print('hush below midnight', round(levels['midnight']-levels['hush'], 1), 'dB')
     clashes(sheet)
+    alike(sheet)
     draw(sheet, x)
 
 
 def clashes(sheet):
     """Semitones and major sevenths that sound together for more than a sixteenth, tune against bass and against chords."""
     groups = {name: p['group'] for name, p in sheet.parts.items()}
-    notes = [(e['at']/RATE, e['at']/RATE+e['hold'], k, e['part'], groups[e['part']], e) for e in sheet.events for k in e['keys'] if groups[e['part']] != 'drums']
+    notes = [(*span, e['part'], groups[e['part']], e) for e in sheet.events if groups[e['part']] != 'drums' for span in spans(e)]
     lines = set()
     for start, end, key, part, group, e in notes:
         if group != 'tune' or part == 'glock':
@@ -90,6 +91,25 @@ def clashes(sheet):
             if both > sheet.step/RATE*1.2 and (key-key2) % 12 in (1, 11) and (group2 == 'bass' or group2 in ('harmony', 'tune') and part < part2):
                 lines.add(f"{e['bar']}.{e['step']:g} {part} {name(key)} / {part2} {name(key2)}")
     print(len(lines), 'clashes:', '; '.join(sorted(lines, key=lambda x: float(x.split()[0].replace('.', '', 1) and x.split()[0].split('.')[0]))))
+
+
+def spans(e):
+    """Start, end and key of every note, also of those on one breath."""
+    start = e['at']/RATE
+    if isinstance(e['mark'], list):
+        return [(start+at, start+at+length, k) for k, (at, length, *_) in zip(e['keys'], e['mark'])]
+    return [(start, start+e['hold'], k) for k in e['keys']]
+
+
+def alike(sheet):
+    """Loud notes that follow the same note in the same part with the same strength and length."""
+    last, found = {}, []
+    for e in sorted((e for e in sheet.events if e['keys'] and not isinstance(e['mark'], list)), key=lambda e: e['at']):
+        before = last.get(e['part'])
+        if before and before['keys'] == e['keys'] and e['v'] > .8 and abs(before['v']-e['v']) < .04 and abs(before['hold']-e['hold']) < .02 and e['at']-before['at'] < sheet.bar/2:
+            found.append(f"{e['part']} {e['bar']}.{e['step']:g}")
+        last[e['part']] = e
+    print(len(found), 'loud notes alike:', '; '.join(found))
 
 
 def name(key):
@@ -110,11 +130,10 @@ def draw(sheet, x):
     for e in sorted(sheet.events, key=lambda e: sheet.parts[e['part']]['group'] == 'tune'):
         colour = COLOURS[sheet.parts[e['part']]['group']]
         shade = tuple(int(c*(.35+.65*min(1, e['v']))) for c in colour)
-        start = e['at']/RATE
-        for key in e['keys']:
+        for start, end, key in spans(e):
             y = high-6-(key-24)*7
-            pen.rectangle([at(start), y, max(at(start)+2, at(start+e['hold'])), y+5], fill=shade)
-    f, t, s = signal.stft(x.mean(1), RATE, nperseg=4096, noverlap=4096-sheet.length//wide, boundary=None)
+            pen.rectangle([at(start), y, max(at(start)+2, at(end)), y+5], fill=shade)
+    f, t, s = signal.stft(x.mean(1), RATE, nperseg=4096, noverlap=max(0, 4096-sheet.length//wide), boundary=None)
     rows = np.geomspace(16000, 30, 400)
     level = 20*np.log10(np.abs(s)+1e-7)
     v = np.clip((np.stack([np.interp(rows, f, column) for column in level.T], 1)+88)/68, 0, 1)
