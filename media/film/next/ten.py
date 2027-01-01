@@ -196,6 +196,10 @@ PARTS = [
     moment('3m', 'Rain down the window, evening', RIDES['saloon-rain'], 11, hour=21.2),
     moment('3n', 'Rain down the window, later in the evening', RIDES['saloon-rain'], 14, hour=21.2),
     moment('3f', 'The cloud over the sea', glide('12-0', 3500, 10, 18.7, 'clear', 'summer', 10, [(0, (3560, 30, 12), (3680, -10, 14), 60), (10, (3560, 30, 12), (3700, -10, 14), 60)], storm=190), 6),
+    # The curtain of rain under this cloud ends in a sharp edge at the left. Here it lies outside the picture or behind more cloud.
+    moment('3o', 'The cloud over the sea, nearer', glide('12-0', 3500, 10, 18.7, 'clear', 'summer', 10, [(0, (3560, 30, 12), (3680, -10, 14), 60), (10, (3560, 30, 12), (3700, -10, 14), 60)], storm=215), 7),
+    moment('3p', 'The cloud over the sea, above the bridge', glide('12-0', 3500, 10, 18.7, 'clear', 'summer', 10, [(0, (3560, 30, 12), (3680, -10, 14), 60), (10, (3560, 30, 12), (3700, -10, 14), 60)], storm=240), 7),
+    moment('3q', 'The cloud over the sea, turned to the pylon', glide('12-0', 3500, 10, 18.7, 'clear', 'summer', 10, [(0, (3560, 30, 12), (3690, 8, 16), 60), (10, (3560, 30, 12), (3710, 8, 16), 60)], storm=190), 7),
     moment('3g', 'Rainbow from the bridge', RIDES['storm-bow'], 4),
     moment('3h', 'Rainbow over the bridge', glide('12-0', 3680, 10, 18.7, 'clear', 'summer', 10, [(0, (3640, 36, 2), (3760, 0, 12), 62), (10, (3640, 36, 2), (3780, 0, 12), 62)], storm=412, wet=1), 5),
     below('3i-metro', 'The Metro in the rain, bridge', 'Kalasatama', 0, 300, 'cab', 17.2, 'rain', 'autumn'),
