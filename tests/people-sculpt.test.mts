@@ -336,14 +336,24 @@ test('a bald crown leaves hair at the back and the receding cut exposes both tem
   }
 })
 
-test('a receding cut leaves the temple clear below the hairline',()=>{
-  const look=lookOf(64760,'summer',{proportions:true})
-  const first=firstMaterial(sculpt(model,look,true)!)
-  for(const angle of [1.01,1.05,1.09])for(let h=125;h<=160;h+=2){
-    const from=new Vector3(-Math.sin(angle),0,-Math.cos(angle))
-    const origin=new Vector3(...headPivot).addScaledVector(from,.2)
-    origin.y+=h*.001*look.head
-    assert.equal(first(new Ray(origin,from.negate())),stuffs.skin,`temple at ${h} mm, ${angle} rad`)
+test('receding hair clears the temple and tied roots meet the forehead',()=>{
+  const temple=(id:number)=>{
+    const look=lookOf(id,'summer',{proportions:true})
+    const first=firstMaterial(sculpt(model,look,true)!)
+    return (angle:number,h:number)=>{
+      const from=new Vector3(-Math.sin(angle),0,-Math.cos(angle))
+      const origin=new Vector3(...headPivot).addScaledVector(from,.2)
+      origin.y+=h*.001*look.head
+      return first(new Ray(origin,from.negate()))
+    }
+  }
+  const receding=temple(64760),tied=temple(64812)
+  for(const angle of [.97,1.01,1.05])for(let h=125;h<=160;h+=2){
+    assert.equal(receding(angle,h),stuffs.skin,`temple at ${h} mm, ${angle} rad`)
+  }
+  for(const angle of [-.9,.9]){
+    assert.equal(tied(angle,165),stuffs.skin)
+    assert.equal(tied(angle,184),stuffs.hair)
   }
 })
 
