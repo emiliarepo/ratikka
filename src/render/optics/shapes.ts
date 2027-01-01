@@ -10,8 +10,9 @@ function rowsOf(a:BufferAttribute|InterleavedBufferAttribute):Rows|undefined{
 }
 
 const own=new Matrix4(),tint=new Color(),base=new Color()
-/** A solid mesh, ready to be sent. Nothing for one that lets light through or that only the card knows the place of. */
-export function pieceOf(o:Object3D):Piece|undefined{
+/** A solid mesh, ready to be sent. Nothing for one that lets light through or that only the card knows the place of. What is `housed` in a lit room
+ * has no colour in the picture from above. */
+export function pieceOf(o:Object3D,housed=false):Piece|undefined{
   // The card gives people their shape and place. In the buffer, the crowd at a station lies as one sheet over the streets around it.
   if(!(o instanceof Mesh)||o instanceof BatchedMesh||o instanceof SkinnedMesh||o.geometry.attributes.skin)return
   const {geometry:{index,drawRange:{start,count},attributes:{position,color}},material:m}=o,at=position&&rowsOf(position)
@@ -21,6 +22,8 @@ export function pieceOf(o:Object3D):Piece|undefined{
   // What glows by itself is dark for the light of others.
   if(m instanceof MeshBasicMaterial)base.setRGB(.2,.2,.2)
   else if('color' in m&&m.color instanceof Color)base.copy(m.color)
+  // Ground, kerbs and window frames get their colour in the shader, and as white as the material says they lit every wall from below.
+  const bare=!housed&&'colorNode' in m&&!!m.colorNode&&!color&&!(o instanceof InstancedMesh&&o.instanceColor)&&Math.min(base.r,base.g,base.b)>.99
   for(let n=0;n<copies;n++){
     own.copy(o.matrixWorld)
     tint.copy(base)
@@ -31,15 +34,15 @@ export function pieceOf(o:Object3D):Piece|undefined{
     own.toArray(places,n*16)
     tint.toArray(tints,n*3)
   }
-  return {at,index:index?.array.slice(),colour:color&&!(m instanceof MeshBasicMaterial)?rowsOf(color):undefined,first:start,end:Math.min(start+count,index?.count??position.count),both:m.side===DoubleSide,places,tints}
+  return {at,index:index?.array.slice(),colour:color&&!(m instanceof MeshBasicMaterial)?rowsOf(color):undefined,first:start,end:Math.min(start+count,index?.count??position.count),both:m.side===DoubleSide,places,tints,bare}
 }
 
 /** All solid meshes below `root`, ready to be sent, without what stands on its own in `apart`. */
-export function piecesOf(root:Object3D,apart?:ReadonlySet<Object3D>){
+export function piecesOf(root:Object3D,apart?:ReadonlySet<Object3D>,housed=false){
   const out:Piece[]=[]
   function visit(o:Object3D){
     if(!o.visible)return
-    const piece=pieceOf(o)
+    const piece=pieceOf(o,housed)
     if(piece)out.push(piece)
     for(const child of o.children)if(!apart?.has(child))visit(child)
   }

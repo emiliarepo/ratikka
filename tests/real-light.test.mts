@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Vector3} from 'three'
-import {growLump} from '../web/render/optics/lumps.js'
+import {vec3} from 'three/tsl'
+import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {GROUND,growLump} from '../web/render/optics/lumps.js'
+import {pieceOf} from '../web/render/optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
 import {allAround,bodiesOf,hidden,joinTrees} from '../web/render/real/near.js'
+import {cityGlass} from '../web/town/buildings/glass.js'
 import {opened} from '../web/render/real/meter.js'
 import {Still} from '../web/scene/still.js'
 import {parcels,type RealLight} from '../web/render/real/index.js'
@@ -162,4 +166,23 @@ test('a shape that no camera sees darkens nothing',()=>{
   assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,length+1)
   off.layers.mask=0
   assert.equal(allAround(scene,[],new Vector3(0,2,0)).length,length)
+})
+
+test('what only its shader paints does not count as white',()=>{
+  const inks=(material:Mesh['material'],housed=false)=>{
+    const piece=pieceOf(new Mesh(new BoxGeometry(9,.1,9),material),housed)
+    assert.ok(piece)
+    const {shapes,count}=growLump({name:'paving',pieces:[piece]})
+    return Array.from({length:count},(_,i)=>shapes[i*SHAPE*4+3])
+  }
+  const paving=new MeshStandardNodeMaterial()
+  paving.colorNode=vec3(.1)
+  assert.ok(inks(paving).every(ink=>ink===GROUND))
+  assert.ok(inks(paving,true).every(ink=>ink>=0),'a room is not in the picture from above')
+  assert.ok(inks(stone).every(ink=>ink>=0))
+})
+
+test('a pane of a building tells the rays that it is a mirror',()=>{
+  const pane=cityGlass(new MeshLambertMaterial()) as MeshLambertMaterial&{glazed?:unknown}
+  assert.ok(pane.glazed)
 })

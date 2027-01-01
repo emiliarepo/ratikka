@@ -36,6 +36,8 @@ const ACROSS=320,DOWN=184,GROUP=8
 const HEARSAY=24,GUESS=4,SHY=96,WISER=8,SURE=160
 /** A ray first looks for places that know less than `YOUNG` rays, and takes the last of so many it looked at. */
 const LOOKS=4,YOUNG=256
+/** Rays after which a ray that meets a cell in the street believes it, and how much of the grid's light there is between houses. */
+const KNOWS=24,WALLED=.45
 /** Metres before a lamp or a pane at which a ray to it ends. */
 const CLEAR=.35
 /** Rays that a cell remembers, how many while houses arrive, once the sun has moved on and after a jump of the clock, and pictures after
@@ -52,8 +54,10 @@ const WHOLE=.98
 const FINE=1024
 /** Metres that a ray goes among the triangles. */
 const REACH=150
-/** How far, in metres, what the picture shows may stand from the triangles, on walls and on the ground. People, cars and posts are further off. */
-const WALL=.35,FLOOR=.7
+/** How far, in metres, what the picture shows may stand before the triangles, on walls and on the ground, and how far behind or below them. The ground
+ * of the rays is coarser than the pavement: beside a house it lay above it, and a strip without cells kept the warm light of the sunny street. People,
+ * cars and posts are further off. */
+const WALL=.3,FLOOR=.65,SUNK=.2,BELOW=.65
 
 /** What moves through a room has no triangles, and what lies behind the eye has no cells. Both have cells of their own with sides of `SIZE` times
  * 2^`COARSE`, under levels that no surface in sight has. */
@@ -154,6 +158,53 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
     return housed
   }
 
+  /** A cell in the street that the eye does not see, larger the further away it is. */
+  const unseen=(q:V3,n:V3,chance:()=>F)=>{
+    const level=max(0,log2(length(q.sub(eye)).div(NEAR))).sub(1).clamp(0,3).floor().add(COARSE+UNSEEN).toVar()
+    return lookUp(ivec3(floor(q.div(metres(level)).add(vec3(chance(),chance(),chance()).sub(.5)))),level,faceOf(n))
+  }
+  const guessed=(q:V3,n:V3)=>bounce.light(q.add(n.mul(.6)),n,mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5))).mul(WALLED)
+  /** What comes from the sky and the houses to a place `q` of the street that a ray has met. The coarse grid had two and a half times too much of it
+   * between houses, and shaded roads shone. What the eye sees has cells. What it does not sends one more ray and remembers, so all bounces add up. */
+  const outdoors=(q:V3,n:V3,chance:()=>F)=>{
+    const lod=max(0,log2(length(q.sub(eye)).div(NEAR))).toVar(),face=faceOf(n).toVar(),light=vec3(0).toVar(),found=float(0).toVar(),beside=vec3(chance(),chance(),chance()).sub(.5).toVar()
+    Loop(3,({i}:{i:I})=>{
+      If(found.lessThan(.5),()=>{
+        const level=floor(lod).add(float(i)).toVar(),{at}=lookUp(ivec3(floor(q.div(metres(level)).add(beside))),level,face)
+        If(at.greaterThanEqual(0),()=>{
+          const own=known.element(at).toVar()
+          If(own.w.greaterThan(KNOWS),()=>{light.assign(own.rgb);found.assign(1)})
+        })
+      })
+    })
+    If(found.lessThan(.5),()=>{
+      const {at,free,name}=unseen(q,n,chance),own=vec4(0).toVar()
+      If(at.greaterThanEqual(0),()=>{own.assign(known.element(at))})
+      If(own.w.greaterThan(KNOWS).and(chance().greaterThan(.15)),()=>{light.assign(own.rgb)}).Else(()=>{
+        const spread=chance().mul(6.2831853).toVar(),rise=chance().mul(2).sub(1).toVar(),flat=sqrt(rise.mul(rise).oneMinus().max(0))
+        const way=normalize(n.mul(1.001).add(vec3(cos(spread).mul(flat),rise,sin(spread).mul(flat)))).toVar()
+        light.assign(min(bounce.arriving(q.add(n.mul(.03)).toVar(),way,chance(),rays,REACH,undefined,undefined,{n,beside:(there,m)=>{
+          const {at:cell}=unseen(there,m,chance),back=guessed(there,m).toVar()
+          If(cell.greaterThanEqual(0),()=>{
+            const lit=known.element(cell).toVar()
+            If(lit.w.greaterThan(8),()=>{back.assign(lit.rgb)})
+          })
+          return back
+        }}),vec3(16)))
+        If(at.greaterThanEqual(0),()=>{
+          const o=at.mul(4).toVar()
+          ;(['r','g','b'] as const).forEach((c,k)=>{atomicAdd(inbox.element(o.add(k)),uint(light[c].mul(FINE)))})
+          atomicAdd(inbox.element(o.add(3)),uint(1))
+        }).ElseIf(free.greaterThanEqual(0),()=>{
+          take(free,name)
+        })
+        // One ray alone is a wild guess, and what the cell has so far steadies it.
+        If(own.w.greaterThan(0),()=>{light.assign(light.add(own.rgb.mul(own.w)).div(own.w.add(1)))})
+      })
+    })
+    return light
+  }
+
   const trace=Fn(()=>{
     const id=vec2(globalId.xy).toVar(),seed=mixed(uint(id.x).add(uint(id.y).mul(uint(ACROSS))).add(uint(turn).mul(uint(ACROSS*DOWN)))).toVar()
     const chance=()=>{seed.assign(mixed(seed));return unit(seed).toVar()}
@@ -180,7 +231,8 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
         // Two cells can take the same place in one picture, and the last one keeps it. So no light goes in before the next picture.
         If(at.lessThan(0).and(found.free.greaterThanEqual(0)),()=>{
           // The triangles hold nothing that moves. On a person or a car the cells would stay behind and show as patches.
-          const lies=rays.strike(p.add(n.mul(.05)),n.negate(),mix(float(WALL),float(FLOOR),step(.7,n.y)),float(0)).found
+          const lying=step(.7,n.y).toVar(),out=mix(float(SUNK),float(BELOW),lying).toVar()
+          const lies=rays.strike(p.add(n.mul(out)),n.negate(),out.add(mix(float(WALL),float(FLOOR),lying)),float(0)).found
           If(lies.greaterThanEqual(0),()=>{
             take(found.free,found.name)
           }).ElseIf(rooms.of(p).greaterThanEqual(int(0)),()=>{
@@ -202,7 +254,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       const own=mixed(uint(at)).toVar(),count=select(rayed.lessThan(memory),rayed,mod(turn,2048).mul(5)).add(float(before)).toVar()
       const a=fract(count.mul(.7548777).add(unit(own))).mul(6.2831853).toVar(),h=fract(count.mul(.5698403).add(unit(mixed(own)))).toVar(),r=sqrt(h),side=normalize(cross(select(abs(n.y).lessThan(.9),vec3(0,1,0),vec3(1,0,0)),n)).toVar()
       const d=side.mul(cos(a).mul(r)).add(cross(n,side).mul(sin(a).mul(r))).add(n.mul(sqrt(h.oneMinus().max(0)))).normalize().toVar()
-      const room=rooms.of(p.add(n.mul(.1))).toVar(),from=p.add(n.mul(away.mul(.0015).add(.012))).toVar(),light=bounce.arriving(from,d,chance(),rays,REACH,(q,n,light)=>indoors(q,n,light,chance),{inside:room.greaterThanEqual(int(0)),light:select(room.greaterThanEqual(int(0)),rooms.mean(select(room.greaterThanEqual(int(0)),room,int(0)),bounce.dome(vec3(0,1,0))),vec3(0))}).toVar()
+      const room=rooms.of(p.add(n.mul(.1))).toVar(),from=p.add(n.mul(away.mul(.0015).add(.012))).toVar(),light=bounce.arriving(from,d,chance(),rays,REACH,(q,n,light)=>indoors(q,n,light,chance),{inside:room.greaterThanEqual(int(0)),light:select(room.greaterThanEqual(int(0)),rooms.mean(select(room.greaterThanEqual(int(0)),room,int(0)),bounce.dome(vec3(0,1,0))),vec3(0))},{n,beside:(q,n)=>outdoors(q,n,chance)}).toVar()
       If(room.greaterThanEqual(int(0)),()=>{light.addAssign(lamplight(from,n,room,chance))})
       light.assign(min(light,vec3(16)))
       const put=(o:I,light:V3)=>{(['r','g','b'] as const).forEach((c,k)=>{atomicAdd(inbox.element(o.add(k)),uint(light[c].mul(FINE)))})}

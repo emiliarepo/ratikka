@@ -238,7 +238,7 @@ export function createRays(city:CasterCity){
     for(const room of litRoots())if(room.visible&&room.parent){
       const box=boxOf(room),name=room.uuid,far=box.isEmpty()?Infinity:box.distanceToPoint(eye)
       // The room around the eye comes before the houses.
-      halls.push({name,from:room,box,far:far||-1,lump:()=>({name,pieces:piecesOf(room,litRoots())})})
+      halls.push({name,from:room,box,far:far||-1,lump:()=>({name,pieces:piecesOf(room,litRoots(),true)})})
     }
     wanted.push(...halls)
     for(const [key,{tile}] of city.active)if(heights(tile)){

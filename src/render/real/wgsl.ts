@@ -2,6 +2,7 @@
  * of the city, from wall to street to sky. */
 import {LAMP,MOST,NEXT,ROOM} from '../optics/rooms.js'
 import {MOST as CROWD,PACK} from '../gpu/lamplight.js'
+import {SHOWN} from '../overcast.js'
 import {ACROSS,ALONG,LEVEL,NEAR,POWER,THROWN,TURNS,WIDEST} from '../gpu/street-pool.js'
 
 /** What all steps know. The numbers stand in this order in `Uniforms` of index.ts. */
@@ -19,7 +20,7 @@ struct Now {
   snow:f32, rain:f32, count:f32, reversed:f32,
   gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it, w: how far the game opens it
   ground:vec4f,      // where the picture of the ground begins, metres of one of its squares, w: 1 if there is one
-  rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are
+  rooms:vec4f,       // x: the row of the lamps where those of rooms begin, y: how many rooms there are, z: how far a closed sky covers the blue, w: how pale it is around the sun
 }
 @group(0) @binding(0) var<uniform> now:Now;
 const PI=3.14159265;
@@ -223,6 +224,10 @@ fn skyAt(d:vec3f)->vec3f{
   let u=atan2(d.z,d.x)/(2.*PI)+.5;let v=asin(clamp(d.y,-1.,1.))/PI+.5;
   return textureSampleLevel(sky,soft,vec2f(u,1.-v),0.).rgb;
 }
+/** The share of a closed sky that a mirror shows, as shownAt in overcast.ts has it for the dome. The light in the street is that of the whole sky. */
+fn lidAt(d:vec3f)->f32{
+  return mix(1.,mix(${SHOWN[0]},${SHOWN[1]},smoothstep(.03,.85,d.y))*(1.-now.rooms.w*.8*exp(max(0.,1.-dot(d,now.sun.xyz))*-4.)),now.rooms.z);
+}
 fn sides(n:vec3f)->mat3x3f{
   let s=select(-1.,1.,n.z>=0.);let a=-1./(s+n.z);let b=n.x*n.y*a;
   return mat3x3f(vec3f(1.+s*n.x*n.x*a,s*b,-s*n.x),vec3f(b,s+n.y*n.y*a,-n.y),n);
@@ -297,7 +302,7 @@ fn follow(start:vec3f,first:vec3f,mirrored:bool)->vec3f{
   var p=start;var way=first;var left=vec3f(1);var sum=vec3f(0);
   for(var i=0;i<i32(now.bounces);i++){
     let hit=strike(p,way,1500.,false);
-    if(hit.at<0){sum+=left*skyAt(way);break;}
+    if(hit.at<0){sum+=left*skyAt(way)*select(1.,lidAt(way),mirrored&&i==0);break;}
     let there=placeAt(hit.at,way,p+way*hit.far);p+=way*hit.far+there.n*.004;
     // Scattered light has already asked the windows themselves.
     if(mirrored&&i==0){sum+=paneAt(p);}
@@ -336,6 +341,8 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
   let q=p+v*far*.0004+n*(.004+far*.0006);
   let front=select(q,now.eye.xyz-v*min(ahead,far)+n*.05,sheet);
   let glass=rough<.0205;
+  // The curved windscreen of a tram is no sheet, and burnt as brightly as the wet road.
+  let upright=glass||(rough<.3&&n.y<.5);
   let base=albedo*(1.-metal);let f0=mix(vec3f(select(.04,.1,glass)),albedo,metal);let alpha=max(rough*rough,.0009);
   paint[i]+=vec4f(base,far);faces[i]+=vec4f(n,rough);
   // Sun and lamps straight from here.
@@ -349,7 +356,7 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
     if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){
       e+=lamp.light*c/PI;
       // The mirrored ray below meets the windows by itself. Asked here as well, they turned wet stone white.
-      if(lamp.size<SHEET){s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),select(12.,3.,glass));}
+      if(lamp.size<SHEET){s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),select(12.,1.2,upright));}
     }
   }
   // Then one ray for all that comes from around, either scattered or mirrored.
@@ -361,7 +368,7 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
     let m=sides(n);let face=m*facet(normalize(transpose(m)*v),alpha);let r=reflect(-v,face);let c=dot(n,r);
     if(c>0.){
       let a=alpha*alpha;let g=2.*c/(c+sqrt(a+(1.-a)*c*c));
-      s+=held(follow(front,r,true),select(16.,4.,glass))*fresnel(f0,max(dot(v,face),0.))*g/share;
+      s+=held(follow(front,r,true),select(16.,4.,upright))*fresnel(f0,max(dot(v,face),0.))*g/share;
     }
   }
   if(!mirrors||glossy){

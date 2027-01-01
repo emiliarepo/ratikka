@@ -28,7 +28,7 @@ import {mastsOf,type Mast} from '../../streets/flags/places.js'
 import {streetRows} from '../shopfronts/model.js'
 import {initialLevel} from '../../../render/levels.js'
 import {SOAKS} from '../../../render/soak.js'
-import {createFitter,standing,unitsFor,type Unit,type createUnits} from './units.js'
+import {createFitter,panesOf,standing,unitsFor,type Unit,type createUnits} from './units.js'
 import {ageOf} from './sashes.js'
 import {yields} from './joinery.js'
 import {drained,rainPipes,type Tubes} from './pipes.js'
@@ -331,6 +331,8 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     const digits=plates.length?numbers?.mesh(plates):undefined
     if(digits)group.add(digits)
     if(fitter&&(fitter.units.length||fitter.crowds.length))units?.offer(tile.key,fitter.units,fitter.crowds)
+    const glazed=fitter&&panesOf(fitter.units)
+    if(glazed)group.add(glazed)
     if(refresh){
       if(winter!==builtForWinter||dark!==builtForDark||festive!==builtForFeast)refresh()
       seasonal.add(refresh)
@@ -339,6 +341,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     group.userData.dispose=()=>{
       if(refresh)seasonal.delete(refresh)
       if(fitter)units?.drop(tile.key,fitter.units)
+      glazed?.dispose()
       meshes.forEach(m=>m.dispose())
       for(const stand of stands){stand.geometry.dispose();stand.dispose()}
       digits?.geometry.dispose()
