@@ -1,5 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
-import {streetLight} from '../../render/street-sky.js'
+import {streetLight,ungilt} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {outputMode} from '../../render/gpu/marks.js'
@@ -1551,7 +1551,7 @@ export function createGround(u:GroundUniforms){
         // Grains lean aside too. With one look the strip of sky between two rows of houses lay on the road as a band with sharp edges.
         for(const {aside,up,tall,part} of STREET_LOOKS)
           seen.addAssign(groundStreak(normalize(vec3(view.x.add(view.z.mul(aside)).negate(),max(abs(view.y),up),view.z.sub(view.x.mul(aside)).negate())),float(tall)).mul(part))
-        seen.mulAssign(luminance(u.horizon).div(max(luminance(seen),1e-4)).min(1))
+        seen.assign(ungilt(seen).mul(luminance(u.horizon).div(max(luminance(seen),1e-4)).min(1)))
         // That picture is the one from the eye, which may see over a wall at whose foot these stones lie: a church in the low sun lay there on 25 m of setts in
         // deep orange. The grid knows how much light comes to this place at all, and in the traced picture a dry stone mirrors about as much. Asked sideways, it
         // still had the church that looks over the edge of the wall. What is far too bright is not what the stone sees, so then its colour goes as well.
