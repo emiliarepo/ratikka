@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {NodeMaterial,StorageInstancedBufferAttribute,type Node} from 'three/webgpu'
-import {Fn,Loop,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalize,positionGeometry,screenSize,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
+import {Fn,If,Loop,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,cos,cross,dot,exp,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalize,positionGeometry,screenSize,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
 import {random} from '../../core/random.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
+import {lampPool} from '../../render/gpu/lamplight.js'
 import {sunAt,shadeOf} from '../../render/sun-at.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 import type {Display} from '../../render/gpu/display.js'
@@ -193,12 +194,21 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   mesh.visible=false
   const high=over&&flying(over),shadows=over&&loose&&shadowed(over)
   function flying(over:Over){
-    const material=new NodeMaterial(),sunny=varyingProperty('float','leafSunny'),{u:day}=sky
+    const material=new NodeMaterial(),sunny=varyingProperty('float','leafSunny'),{u:day}=sky,lamps=stirred?.display.lamps
+    const front=varyingProperty('vec3','leafLampsBefore'),back=varyingProperty('vec3','leafLampsBehind')
     Object.assign(material,{name:'Flying leaves',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
     material.vertexNode=Fn(()=>{
       const p=leaf('flying').toVar(),view=cameraViewMatrix.mul(vec4(p,1)).toVar()
       ahead.assign(view.z.negate())
       sunny.assign(sunAt(p.add(vec3(0,.1,0))))
+      front.assign(vec3(0))
+      back.assign(vec3(0))
+      // Without the lamps a tram left a wake of black leaves in every lit street.
+      if(lamps)If(day.night.greaterThan(.02).and(share.greaterThan(0)),()=>{
+        const from=lamps.onBothSides(p,normalize(cameraWorldMatrix.mul(vec4(facing,0)).xyz).toVar())
+        front.assign(from.front)
+        back.assign(from.back)
+      })
       return cameraProjectionMatrix.mul(view)
     })()
     material.fragmentNode=Fn(()=>{
@@ -213,7 +223,9 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       // Paper is seen against the street below it, so it gets the very light that the street has. By eye it came out darker than the asphalt in the sun.
       const beamed=max(day.open.sub(day.shaded),0).div(max(day.sunDir.y,.08)).mul(sunny),through=max(beam,0).add(max(beam.negate(),0).mul(.6)).max(.55)
       const sheet=day.shaded.mul(dot(n,up).mul(.2).add(.8)).add(mix(day.shaded,day.open,sunny).mul(.15)).add(beamed.mul(through))
-      return vec4(colour.mul(select(kind.lessThan(PETAL+.5),usual,sheet)),seen.mul(share))
+      // What lands on the far side shines through, as the sun does.
+      const own=(faceDirection as unknown as F).greaterThan(0),lit=select(own,front,back).add(select(own,back,front).mul(.6)).div(Math.PI)
+      return vec4(colour.mul(select(kind.lessThan(PETAL+.5),usual,sheet)).add(lampPool(colour.mul(lit),true)),seen.mul(share))
     })()
     const mesh=new T.Mesh(g,material)
     Object.assign(mesh,{name:'Flying leaves',frustumCulled:false,matrixAutoUpdate:false,visible:false})

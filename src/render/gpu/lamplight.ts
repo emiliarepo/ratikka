@@ -493,6 +493,29 @@ export class Lamplight implements ShopList {
   }
   /** Look up the lamps that may reach a place in the world. */
   around(p:V3,use:(place:V4,light:V4,size:()=>V4)=>void){this.where(p,first=>this.each(first,MOST,(place,light,size)=>use(place,light(),size)))}
+  /** What all lamps send to the two sides of a leaf or a paper in the air at `p`. The `front` faces `n`. On Ultra. */
+  onBothSides(p:V3,n:V3){
+    const front=vec3(0).toVar(),back=vec3(0).toVar(),{air}=this,share=air?.share(p).toVar(),behind=n.negate().toVar()
+    this.around(p,(place,light,size)=>{
+      If(light.w.greaterThan(WINDOW),()=>{
+        const turn=light.w.sub(4+WINDOW).toVar(),pane=size()
+        front.addAssign(light.rgb.mul(Lamplight.fromPane(place,turn,pane,p,n,share)))
+        back.addAssign(light.rgb.mul(Lamplight.fromPane(place,turn,pane,p,behind,share)))
+      }).Else(()=>{
+        const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=max(0,float(1).sub(d.div(reach.mul(reach)))).toVar(),l=delta.mul(inverseSqrt(max(d,.0001))).toVar()
+        const sent=left.mul(left).mul(smoothstep(-.2,.52,l.y).mul(.9).add(.1)).mul(EVEN*POWER).div(d.add(HEAD)).toVar(),facing=dot(n,l).toVar()
+        If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,left,light.w))})
+        If(light.w.greaterThan(0),()=>{sent.assign(beamOf(l,light.w,reach,delta.y).mul(left.mul(left)).mul(POWER).div(d.add(8)))})
+        front.addAssign(light.rgb.mul(sent.mul(max(facing,0))))
+        back.addAssign(light.rgb.mul(sent.mul(max(facing.negate(),0))))
+      })
+    })
+    if(air&&share)If(share.greaterThan(0),()=>{
+      front.addAssign(air.at(p,n).mul(share))
+      back.addAssign(air.at(p,behind).mul(share))
+    })
+    return {front,back}
+  }
   /** The light of a window on a place `p` that faces `n`, before its colour, as `shine` works it out but without what stands in it. `share` says how far the points in
    * the air stand in for shops some way off. */
   static fromPane(place:V4,turn:F,size:V4,p:V3,n:V3,share?:F):F{
