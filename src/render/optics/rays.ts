@@ -76,7 +76,7 @@ function plantTree(){
     Loop(220,()=>{
       const back=int(0).toVar()
       If(at.lessThan(0),()=>{
-        const name=at.negate().toVar(),first=floor(name.div(NAMES)).toVar(),many=name.sub(first.mul(NAMES)).toVar()
+        const name=at.negate().toVar(),first=floor(name.sub(1).div(NAMES)).toVar(),many=name.sub(first.mul(NAMES)).toVar()
         Loop({start:int(0),end:int(many),type:'int'},({i}:{i:Node<'int'>})=>{
           const row=int(first).add(i).mul(SHAPE).toVar(),a=sides.element(row).toVar(),u=sides.element(row.add(1)).xyz.toVar(),v=sides.element(row.add(2)).xyz.toVar()
           const h=cross(way,v).toVar(),det=dot(u,h).toVar(),s=from.sub(a.xyz).toVar(),q=cross(s,u).toVar(),f=float(1).div(det).toVar()

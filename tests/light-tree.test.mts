@@ -4,7 +4,7 @@ import {BoxGeometry,BufferAttribute,Color,DoubleSide,Group,InstancedMesh,Matrix4
 import {createRays,createRoom,type Rays} from '../web/render/optics/rays.js'
 import {lightRooms} from '../web/render/optics/rooms.js'
 import {growLump,type Grown,type Lump} from '../web/render/optics/lumps.js'
-import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
+import {BRANCH,SHAPE,leafOf} from '../web/render/optics/tree.js'
 
 /** The walk of the shader, step by step. */
 function strike(rows:Float32Array,shapes:Float32Array,from:Vector3,way:Vector3){
@@ -15,7 +15,7 @@ function strike(rows:Float32Array,shapes:Float32Array,from:Vector3,way:Vector3){
     const at=stack.pop()!
     steps++
     if(at<0){
-      const first=Math.floor(-at/NAMES),many=-at-first*NAMES
+      const {first,many}=leafOf(at)
       for(let i=first;i<first+many;i++){
         const s=i*SHAPE*4
         a.fromArray(shapes,s);u.fromArray(shapes,s+4);v.fromArray(shapes,s+8)

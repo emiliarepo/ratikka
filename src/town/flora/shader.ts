@@ -8,6 +8,7 @@ import type {SkyUniforms} from '../../render/weather.js'
 import {bareReach,grows,initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
+import {inWorld,type LampSum} from '../../render/gpu/lamp-sum.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
@@ -104,6 +105,8 @@ const CLOSE=12
  * glow to its middle and a dense linden only at its edge. */
 const LAMPLIT=vec3(4.6,4,1.8)
 
+/** How many times as much of it that is as the light that comes through a golden leaf, which has nearly the same colour. */
+const LAMPLIT_TO_GLOW=3.2
 /** The share of the sky behind a thin edge of a crown that comes through its leaves in autumn, and how much more of it right around a low sun. */
 const SKYLIT=.55,HALO=.9
 
@@ -164,6 +167,34 @@ export class LeafLight extends PhysicalLightingModel {
     }
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
+  }
+  /** What `direct` makes of a lamp, for a leaf or twig that is drawn as one. All that the lamps have in common stands before the first of them: a crown by night has
+   * many layers of leaves, each with twenty lamps around it. */
+  lamps():LampSum|undefined{
+    const {blade,u,cell}=this
+    if(!blade||this.projected)return
+    const {crown,is,seen}=blade,v=inWorld(positionViewDirection).toVar(),upper=inWorld(blade.upper).toVar(),upright=dot(upper,v).toVar(),away=blade.far.toVar()
+    const needles=crown?.needles??float(0),glow=crown?mix(mix(GLOW,GOLDEN,u.autumn).mul(crown.sheer),vec3(.3,.34,.12),needles):blade.bloom?mix(THROUGH,vec3(1.45),blade.bloom):THROUGH
+    const from=crown&&inWorld(crown.from).toVar(),clear=blade.vein.mul(-.55).add(1).toVar(),held=crown?needled.oneMinus().mul(is).mul(.7).toVar():float(0),glossy=step(0,seen).mul(away.oneMinus()).mul(is).mul(.075).toVar()
+    const glows=crown?step(cell,1.5).mul(u.broadleaf).mul(wood.oneMinus()).mul(u.autumn).toVar():undefined
+    return {colour:diffuseColor.rgb.div(Math.PI),own:diffuseColor.rgb.mul(glow).div(Math.PI).toVar(),take(l,met,light){
+      const facing=saturate(met).toVar(),along=dot(l,v).toVar(),through=saturate(along.negate()).toVar(),slant=dot(upper,l).toVar(),edge=slant.abs().toVar(),front=step(0,slant.mul(seen)).toVar()
+      const open=crown?float(.5):(blade.weed?saturate(l.y):facing).mul(.36).add(.3)
+      const body=mix(front.mul(edge),open,away).toVar(),own=mix(front.oneMinus().mul(edge).mul(clear),through.mul(through).mul(.42),away).toVar()
+      if(crown&&from){
+        const shade=mix(1,reaches(from,crown.mean,l),.6).mul(held.mul(through).oneMinus()).toVar()
+        body.mulAssign(shade)
+        own.mulAssign(shade)
+        if(glows)If(glows.greaterThan(0),()=>{
+          const strong=dot(light(),vec3(.2126,.7152,.0722)).toVar(),close=strong.mul(strong).div(strong.mul(strong).add(CLOSE)).toVar(),way=reaches(from,crown.mean,l).toVar()
+          const more=mix(1,close.mul(1.7).add(.55).mul(way),glows).toVar()
+          body.mulAssign(more)
+          own.assign(own.mul(more).add(close.mul(way).mul(way).mul(glows).mul(LAMPLIT_TO_GLOW).div(crown.sheer.max(.1))))
+        })
+      }
+      const shines=saturate(slant.add(upright).mul(inverseSqrt(max(along.add(1).mul(2),1e-6)))).pow(26).mul(front).mul(edge).mul(glossy)
+      return {body:mix(facing,body,is),own:own.mul(is),gloss:vec3(shines)}
+    }}
   }
   override start(builder:NodeBuilder){
     super.start(builder)
