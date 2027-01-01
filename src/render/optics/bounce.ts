@@ -455,17 +455,18 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     fill(k,low,WIDE,HIGH,WIDE/turns,turns,false)
   }
   /** How wide the eye opens for what it sees. */
-  function meter(camera:T.Camera,fine:boolean,steady:boolean){
+  function meter(camera:T.Camera,fine:boolean,steady:boolean,passed?:number){
     const now=performance.now()
-    pace.value=since<40&&!steady?1:1-Math.exp(-Math.min(now-then,250)/1000/ADAPT)
+    pace.value=since<40&&!steady?1:1-Math.exp(-Math.min(passed??now-then,250)/1000/ADAPT)
     then=now
     eyeAt.value.copy(camera.position)
     camera.getWorldDirection(eyeWay.value)
     if(fine)display.compute(adapt)
   }
   /** `share` is how far the eye is under the open sky, and `fine` asks for the near grid too. An eye that flies up or down is `lifted` so far, from 0 to 1.
-   * It outruns the grid, which would come and go at once, and the whole picture would be a sixth darker from one moment to the next. */
-  function update(camera:T.Camera,share:number,fine:boolean,traced=false,lifted?:number){
+   * It outruns the grid, which would come and go at once, and the whole picture would be a sixth darker from one moment to the next. `passed` are the milliseconds
+   * of the game since the last picture, while it runs. A film draws slower than it plays, and by the clock on the wall its eye got used to the light seven times too fast. */
+  function update(camera:T.Camera,share:number,fine:boolean,traced=false,lifted?:number,passed?:number){
     const goal=fine?share:share*.5,flies=lifted!==undefined
     if(flies)share*=1-lifted
     painted.value=traced?1:0
@@ -475,7 +476,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       opened.value=flies?opened.value+Math.max(-.025,Math.min(.025,goal-opened.value)):near
     }
     if(!fine)filled[0]=false
-    if(!share){filled=[false,false];grown=0;waiting=false;show();if(flies)meter(camera,fine,true);return}
+    if(!share){filled=[false,false];grown=0;waiting=false;show();if(flies)meter(camera,fine,true,passed);return}
     const {position}=camera,{unseen}=display,ahead=above.next()??middle.value,far=Math.hypot(position.x-ahead.x,position.z-ahead.z)
     const {sun,fill:even}=sky,built=city!.changed!==changed&&++drawn>30
     // The maps end 384 m away. Beyond half of that they are of no use at the new place.
@@ -489,7 +490,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       hasty=Math.max(hasty,TURNS[1]*4)
     }
     // After a jump the plain light from above stands in until there are maps and a first look.
-    if(!placed){filled=[false,false];grown=0;waiting=true;show();if(flies)meter(camera,fine,true);return}
+    if(!placed){filled=[false,false];grown=0;waiting=true;show();if(flies)meter(camera,fine,true,passed);return}
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
@@ -527,13 +528,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // Right after a jump the light still settles, and the eye with it.
     since=grown<1?0:since+1
     waiting=since<SEEN
-    meter(camera,fine,flies)
+    meter(camera,fine,flies,passed)
   }
   /** Look at the city from above anew, as after a jump. */
   function again(){placed=false;above.stop()}
   /** The light that a window with this sky before it sends in from the way `d`. */
   const dome=(d:V3)=>domeAt(vec3(d.x,max(d.y,.02),d.z)).mul(mix(.35,1,smoothstep(-.12,.06,d.y)))
-  return {update,again,dome,waiting:()=>waiting,ground:above.ground,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
+  return {update,again,dome,/** How much of the way to new light the eye went in the last picture. */pace:()=>pace.value,waiting:()=>waiting,ground:above.ground,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye,...kept?[kept]:[]])(store.value as unknown as {dispose?():void}).dispose?.()
