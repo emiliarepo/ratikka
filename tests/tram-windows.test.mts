@@ -253,7 +253,7 @@ test('the yellow cap at the window and both eyes facing the cab have detail on U
 
 test('the two nearest passing Artics share one saloon per type on Ultra and close their windows again',async()=>{
   const {startGraphics,initialLevel,levels}=await import('../web/render/levels.js')
-  const {PassingRooms}=await import('../web/vehicles/saloon/passing.js')
+  const {PassingRooms}=await import('../web/scene/passing.js')
   const previous=levels.indexOf(initialLevel),root=new Group(),eye=new Vector3()
   const nearby=new PassingRooms(root)
   const cars=(['x54','x54','x34'] as const).map((stock,i)=>{

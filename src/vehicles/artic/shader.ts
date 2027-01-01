@@ -331,7 +331,7 @@ const saloon=seen((sum,light)=>{
       sum.assign(street.mul(vec3(.65,.77,.84)).mul(openSky))
     }).Else(()=>outer(sum,false,ray,()=>street))
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
-    const reflection=select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78)).toVar()
+    const reflection=select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))
     // On the nearest light cars only the side panes have their own
     // transparent draw. Replace the painted room, keeping the reflection.
     if(initialLevel.deep){
