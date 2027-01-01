@@ -27,6 +27,10 @@ HZ = 30
 # A ride of qa/ride.py knows neither the type of the tram nor another seat.
 RIDE = START.replace('s:v.at,view:v.view}', 's:v.at,view:v.view,stock:v.stock,seat:v.seat}', 1)
 assert RIDE != START
+# A path in metres of the city instead of a line, for a view from above the roofs.
+LINE = 'const p=g.route.pose(smooth(t,k),smooth(t,k+1))'
+assert LINE in RIDE
+RIDE = RIDE.replace(LINE, 'if(v.world)return {x:smooth(t,k),z:smooth(t,k+1),y:smooth(t,k+2)}\n    '+LINE)
 # The joke that a player gets by typing a word. Its first letter also changes the camera of a game.
 WORD = """async word=>{
  const a=player,{game:g}=a,{view}=g,{createAntics}=await import('/scene/antics/index.js')
@@ -74,6 +78,16 @@ def rides(stage, out, web, shots, began):
                 if used > 1 and page.evaluate('()=>!!player.subway?.world') and 'below' not in shot:
                     page.evaluate('()=>player.subway.end()')
                 errors.clear()
+                if 'beats' in shot:
+                    page.evaluate(RIDE, [shot['ride'], 5])
+                    first, count = round(shot['take']*shot['hz']), round(shot['beats']*28*shot['hz']/60)
+                    for i in range(first):
+                        page.evaluate('([i,hz])=>{rideStep(i,hz,false)}', [i, shot['hz']])
+                    write(out, shot, (page.evaluate('([i,hz])=>rideStep(i,hz,true)', [i, shot['hz']]) for i in range(first, first+count)))
+                    if errors:
+                        raise RuntimeError(errors[:2])
+                    print(shot['name'], round(monotonic()-began), flush=True)
+                    continue
                 if shot.get('film'):
                     # Of a ride's sound every page keeps one copy.
                     page.close()
@@ -115,13 +129,12 @@ def rides(stage, out, web, shots, began):
     return bad
 
 
-def reel(page, out, shot):
-    """Film a shot of the recorder without sound. A draft at 15 pictures a second moves the game in steps of four."""
-    step = 60//shot['hz']
+def write(out, shot, pictures):
+    """A silent film of one shot: the sound of this trailer is its music."""
     encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', str(shot['hz']), '-i', '-',
                                 '-c:v', 'h264_nvenc' if sys.platform == 'win32' else 'h264_videotoolbox', '-b:v', '12M', '-pix_fmt', 'yuv420p', out/f"{shot['name']}.mp4"], stdin=subprocess.PIPE)
-    for i in range(0, shot['shot']['frames'], step):
-        encoder.stdin.write(base64.b64decode(page.evaluate(shoot.GRAB['stage'], [i, step])))
+    for picture in pictures:
+        encoder.stdin.write(base64.b64decode(picture))
     encoder.stdin.close()
     if encoder.wait():
         raise RuntimeError('ffmpeg failed')
@@ -140,7 +153,9 @@ def recorded(stage, out, web, shots, began):
                     meet['s'] = page.evaluate(ALONG, [meet['direction'], *meet.pop('beyond')])
                 shoot.start(page, shot['shot'])
                 if shot.get('film'):
-                    reel(page, out, shot)
+                    # A draft at 15 pictures a second moves the game in steps of four.
+                    step = 60//shot['hz']
+                    write(out, shot, (page.evaluate(shoot.GRAB['stage'], [i, step]) for i in range(0, shot['shot']['frames'], step)))
                     print(shot['name'], round(monotonic()-began), flush=True)
                     continue
                 last = round(shot['take']*28)

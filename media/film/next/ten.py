@@ -162,6 +162,8 @@ PARTS = [
     moment('2c-train', 'Outside: the front at speed', front('R-0', 9000, 30, 17, half=38, reach=14, off=4, side=-1), 3.4, TRAIN),
     moment('2e-train', 'Outside: the front at speed, Pukinmäki', front('R-0', 8300, 30, 17, half=38, reach=14, off=4), 3.4, TRAIN),
     moment('2f-train', 'Outside: the front at speed, Tapanila', front('R-0', 11400, 30, 17, half=38, reach=14, off=4), 3.4, TRAIN),
+    moment('2g-train', 'Outside: the violet K train at speed, Tapanila', front('K-0', 11392, 30, 17, half=38, reach=14, off=4), 3.4, TRAIN),
+    moment('2h-train', 'Outside: the violet K train, from the other side', front('K-0', 11392, 30, 17, half=38, reach=14, off=4, side=-1), 3.4, TRAIN),
     still('2d-train', 'Outside: two trains by the bay, June', fly([-520, 2.6, -1029], [-385, 7, -1080], 28, 15.625, key='6-0', at=120), TRAIN),
     cycled('2a-bike', 'Handlebar: the shore at Hietaniemi', [-1880, 2, -89, -1.417], None, 20.3),
     cycled('2b-bike', 'Handlebar: the shore at Kaivopuisto', [780, 2, 1682.6, 1.079], None, 10),
@@ -227,7 +229,7 @@ PARTS = [
     moment('6e', 'January noon, Helsinginkatu', walk([700, -1962], [640, -1950], 12.2, season='winter'), 4),
     moment('6f', 'Frost on the window', drive('12-0', 3300, 10.2, 'clear', 'winter', 'saloon', speed=8, frost=True), 5),
     moment('6g', 'Breath at dawn', glide('12-0', 240, 7, 9.1, 'clear', 'winter', 12, [(0, (291, 6.4, 1.65), (300, 2.6, 1.5), 40), (12, (291, 6.4, 1.65), (300, 2.6, 1.5), 40)], frost=True), 6),
-    moment('6h-train', 'A train through the blizzard', front('R-0', 9000, 24, 14, 'overcast', 'winter', half=38, reach=22, off=6.5, blizzard=220), 3, TRAIN),
+    moment('6h-train', 'A train through the blizzard', front('K-0', 8992, 24, 14, 'overcast', 'winter', half=38, reach=22, off=6.5, blizzard=220), 3, TRAIN),
     recorded('6i-metro', 'The Metro over the ice', metro('p-ice', 1, ('Kulosaari', 1061), [104, 30, -5.5], [30, 0, 1], 11.5, sky=dict(season='winter', weather='clear')), 1, METRO),
     # 7 Hush
     moment('7a-hush', 'Northern lights over the bridge', LIGHTS, 9),
@@ -332,6 +334,28 @@ FILMS += [
     comes('hit-airport', 'Lentoasema', 'I-0', 24003, ((27, 5, 2.4), (23, 5, 2.4)), (-10, 1, 3.6)),
     # The music stands still from picture 42 to 98 of this shot. The cut holds one picture there, and the train goes on after it.
     comes('hit-puistola', 'Puistola, with the dead stop', 'I-0', 13673, ((38, 4.6, 2.2), (36, 4.6, 2.2)), (0, 0, 3), 6, 55, RAIN),
+]
+
+
+def reel(name, label, ride, start, beats, mode='tram', hz=60, **more):
+    """A ride filmed from the second `start` on, for so many oom-pahs of the music, without its sound."""
+    return dict(name=name, label=label, mode=mode, film=True, hz=hz, take=start, beats=beats, ride={**ride, **more})
+
+
+def above(scene, hour, seconds=8, **more):
+    """A fixed view of qa/immersion.py as a ride, so that it can be filmed: places are those of the city."""
+    (x, y, z), (u, w, v), fov = scene['eye'], scene['aim'], scene['fov']
+    path = [(t, (x, z, y), (u, v, w), fov) for t in (0, seconds)]
+    return dict(glide(scene['key'], scene['at'], 0, hour, 'clear', 'winter', seconds, path, **more), world=True)
+
+
+# Midnight on the version whose ice takes on the light of the rockets, each at its length in the film.
+GOLD = next(f for f in FILMS if f['name'] == 'gold-water')['ride']
+FILMS += [
+    reel('film-9a', 'Bridge, the first wall', RIDES['midnight-bridge'], 12.5, 8),
+    reel('film-9c', 'Two people from behind, the rockets over them', towards(RIDES['midnight-people'], -22), 3.5, 8, up=.17),
+    reel('film-9d', 'Above the roofs', above(SCENES['roofs'], SOON(24), midnight=True), 0, 4),
+    reel('film-9e', 'The gold in the water', GOLD, 4.2, 8),
 ]
 SHOTS = COUNT+PARTS+FILMS
 CITY = None
