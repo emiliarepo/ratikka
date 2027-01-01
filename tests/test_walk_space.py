@@ -74,3 +74,14 @@ def test_both_tiles_read_the_same_hedge_height_at_a_sloping_boundary():
         ground = np.full((3*T+2, 3*T+2), GRASS, 'u1')
         ground[70, col] = SHRUB
         assert mask.beds(t, ground) == 0
+
+
+def test_last_shoot_above_tunnel_can_hang_over_its_sloping_lip():
+    t = tile()
+    ground = np.full((3*T+2, 3*T+2), GRASS, 'u1')
+    ground[70, 121] = SHRUB
+    h = heights(t).copy()
+    h[:, 40:] = 900
+    t['h'] = b64encode(h).decode()
+    assert entrance().beds(t, ground) == 1
+    assert ground[70, 121] == GROUND

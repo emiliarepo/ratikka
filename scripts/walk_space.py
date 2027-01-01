@@ -51,8 +51,9 @@ class Openings:
         # only knows the slope on its side of that line.
         def corners(axis):
             at = axis[rows]
-            index = np.floor(at).astype(int)
-            return [np.where(at < .5, 0, np.where(at > T-.5, T, index+d)) for d in (0, 1)]
+            # The hedge skirt samples the slope one grid step beyond its last shoot.
+            indices = np.floor(at-1/3), np.floor(at), np.floor(at)+1, np.ceil(at+1/3)
+            return [np.where(at < .5, 0, np.where(at > T-.5, T, i)).astype(int) for i in indices]
 
         # The skirt follows the low corner even when its centre stands above the ceiling.
         samples = [h[b, a] for b in corners(v) for a in corners(u)]
@@ -60,6 +61,9 @@ class Openings:
         high = np.maximum.reduce(samples)*.01
         take = np.unique(rows[(low <= self.top[hits]) & (high+1.3 >= self.bottom[hits])])
         ground[z[take], x[take]] = GRASS
+        # A tuft of grass on the lip can hang through the ceiling too.
+        lip = rows[(low <= self.top[hits]) & (high > self.top[hits]) & (high+1.3 >= self.bottom[hits])]
+        ground[z[lip], x[lip]] = GROUND
         return len(take)
 
     def clear(self, tile):
