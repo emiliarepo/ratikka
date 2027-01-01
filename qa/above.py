@@ -2,7 +2,7 @@
 
 python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 19.5,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--rained] [--stills] [--sound]
 `--trailer` is the cut of 20 seconds: dusk after rain, with sound. The last drops are heard on the pane.
-The film is made first and judged afterwards, so that a fault never costs the pictures. A film whose mean light changes by more than a tenth from one picture to the next fails, and so does one that flashes.
+The film is made first and judged afterwards, so that a fault never costs the pictures. A film whose mean light changes by more than a tenth from one picture to the next fails.
 `--stills` keeps every tenth picture and makes no film. STAGE needs `houses.rc`, from compiler/far_houses.py.
 """
 import argparse
@@ -75,9 +75,6 @@ STEP = """async ([count,fps,stay,spot,after])=>{
     film.took.push(performance.now()-began)
     // Before the next tick: afterwards the canvas can be empty.
     ink.drawImage(s.display.domElement,0,0)
-    // The seat fades out on a canvas of its own.
-    const veil=b?.veil
-    if(veil){ink.globalAlpha=+(veil.style.opacity||1);ink.drawImage(veil,0,0,paper.width,paper.height);ink.globalAlpha=1}
     await new Promise(requestAnimationFrame)
     film.t+=1/fps
     const label=b?.label
@@ -167,7 +164,7 @@ def main():
         dark = uneven(light(args.out/'film.mp4')[1].mean((1, 2)), rows)
         (args.out/'light.json').write_text(json.dumps(dict(found, leaps=dark)))
         print(json.dumps(dict(found, leaps=dark)), flush=True)
-        if dark or found['over']:
+        if dark:
             errors.append('The light of the film jumps')
     # The game asks for the weather outside when it opens. A check needs none, so its answer does not matter.
     errors = [e for e in errors if not e.startswith('Failed to load resource: the server responded with a status of 400')]

@@ -9,15 +9,13 @@ export function shining(r:Pick<Rocket,'burst'|'burn'|'kind'|'calibre'>,t:number)
   return smooth(age/.14)*(1-age/burn)**(kind==='willow'?1.6:1.1)
 }
 
-/** Seconds from the beginning of one quick rise to that of the next, and for which one lasts. More than three flashes a second over much of the
- * picture can harm people with photosensitive epilepsy, so there are never more than two, however many shells open.
- * A rise may begin late in its own moment, so two times the first less the second has to be more than a second. */
-const APART=.58,QUICK=.15
+/** Seconds from the beginning of one quick rise to that of the next, and for which one lasts. Every burst lights what is below it as it opens, and only
+ * those in the same moment share a rise. Somebody who has asked for less motion sees them swell slowly. */
+const APART=.16,QUICK=.12
 /** What each light may gain in a second at any other time, and lose at most, as a share of its full strength. */
 const CREEP=.12,FALL=1.1
-/** The share of a rise that is done after `dt` seconds. It takes six tenths of a second, as a shell opens over that long, and near things that pass a
- * window in that time never flare up at once. */
-const eased=(dt:number)=>1-Math.exp(-dt/.22)
+/** The share of a rise that is done after `dt` seconds. A shell opens within a fifth of a second. */
+const eased=(dt:number)=>1-Math.exp(-dt/.07)
 
 /** Several lights that rise only together. They follow what they are asked for: quickly in the moments when all of them may, slowly at all others. */
 export class Swell {
@@ -47,7 +45,7 @@ interface Lit {r:Rocket;y:number;/** Its own strength now, as the smoke and the 
 const strengthOf=(r:Rocket,away:number)=>golden(r)?1.15*Math.min(1,1600/away):Math.min(1.6,((r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1))**.6)
 const LIGHTS=8
 /** Seconds without any before the next burst lights the street. */
-const DARK=.35
+const DARK=.08
 
 /** All that the rockets of a moment throw on large parts of the picture: on the street, the sky, the smoke and the water. */
 export class Firelight {

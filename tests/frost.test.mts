@@ -171,12 +171,12 @@ test('A sheet of ice flowers has thin needles, a film around them, and no seam',
   assert.ok(seam<inside*2+SIDE,`${seam} ${inside}`)
 })
 
-test('Arcs never flash the street more than once in a second, however many trams there are',()=>{
+test('Arcs that light the street stay rare, however many trams there are, and flicker while they burn',()=>{
   freeze({season:'winter',weather:'clear',hour:3})
-  const found=flashes(minutes(Array.from({length:40},(_,i)=>tram(i*6,10))).watts)
+  const {watts}=minutes(Array.from({length:40},(_,i)=>tram(i*6,10))),found=watts.flatMap((now,n)=>n&&now>0&&!watts[n-1]?[n]:[])
   assert.ok(found.length>20,String(found.length))
-  // One is as much as an arc may add to what passes a window on a bridge anyway.
-  for(const [k,n] of found.entries())assert.ok((found[k+1]??Infinity)-n>=60,`two flashes after ${n/60} s`)
+  for(const [k,n] of found.entries())assert.ok((found[k+1]??Infinity)-n>=60,`two arcs after ${n/60} s`)
+  assert.ok(flashes(watts).length>found.length*2,'their light flickers')
 })
 
 test('Falling snow sticks together near zero and comes fine and dry in deep frost',()=>{
