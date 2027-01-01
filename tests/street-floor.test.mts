@@ -5,6 +5,8 @@ import {float,vec3} from 'three/tsl'
 import {paintedWalls} from '../web/town/buildings/index.js'
 import {carved} from '../web/town/buildings/residential/carving.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
+import {decorateWalls} from '../web/town/buildings/residential/trim.js'
+import {resolveFacadeSpec} from '../web/town/buildings/residential/districts.js'
 import {streetFloor} from '../web/town/buildings/residential/street-floor.js'
 import {createFitter,type Crowd,type Unit} from '../web/town/buildings/residential/units.js'
 import {localSurface,type Tile} from '../web/town/ground/spatial.js'
@@ -70,6 +72,32 @@ test('no sliver of a stone stays beside the phone of a door or a box',()=>{
     const {units,span,wall}=front(seed%2?'classic':'functional',seed),all=units.filter(stone).map(span),door=wall.openings.find(o=>o.door)
     if(door)for(const [l,r,y] of all)if(y<door.bottom+1.56&&y>door.bottom+.9&&l>door.right&&l<door.right+.7)assert.ok(r-l>.3,`${seed}: a stone of ${r-l} m`)
   }
+})
+
+test('the stone foot fills a pier from the frame of the window to that of the door, and lies behind neither',()=>{
+  let piers=0
+  for(const kind of ['functional','classic'])for(let seed=1;seed<14;seed++){
+    // Fronts of many lengths, so that the stones fall differently beside the door. The street lies just under the windows, and the foot is as high as it gets.
+    const half=X-37*seed,b={id:'f',kind,seed,floors:5,year:kind==='functional'?1936:1906,base:0,top:19,mesh:true,facade:'plaster',tri:tri.map((v,n)=>n%3?v:Math.sign(v)*half),rings:[[[[-half/100,-Z/100],[half/100,-Z/100],[half/100,Z/100],[-half/100,Z/100]]]]},tile={key:'0_0',x:-96,z:-96,i:0,k:0,factor:1,dim:194,buildings:[b],ground:new Uint8Array(194**2),h:new Int16Array(193**2).fill(15),blocked:new Uint8Array(4657)} as unknown as Tile
+    const painted=paintedWalls(b,0,0)!,fitter=createFitter(),spec=resolveFacadeSpec({x:0,z:0,kind,facade:'plaster',year:b.year,floors:5,seed})
+    decorateWalls(b as unknown as Parameters<typeof decorateWalls>[0],b,tile,true,[],spec,undefined,fitter)
+    const all=fitter.crowds.flatMap(c=>c.make()).filter(u=>/^(rock|slab)/.test(u.part)),wall=painted.walls.find(w=>w.at((w.lo+w.hi)/2,2).z>5.5)!,at=wall.at(wall.lo,0)
+    const on=all.filter(u=>Math.abs((u.matrix.elements[12]-at.x)*wall.dz-(u.matrix.elements[14]-at.z)*wall.dx)<.4).map(u=>{
+      const m=wall.lo+(u.matrix.elements[12]-at.x)*wall.dx+(u.matrix.elements[14]-at.z)*wall.dz
+      return [m-u.size[0]/2,m+u.size[0]/2,u.matrix.elements[13]+u.size[1]] as const
+    })
+    for(const door of wall.openings.filter(o=>o.door)){
+      const next=wall.openings.filter(o=>!o.cellar&&o.left>door.right).sort((a,c)=>a.left-c.left)[0]
+      if(!next||next.left-door.right<.8||wall.openings.some(o=>o.cellar))continue
+      const own=on.filter(([l,,top])=>l>door.right-.01&&l<next.left&&top>next.bottom+.05)
+      if(!own.length)continue
+      piers++
+      const from=Math.min(...own.map(o=>o[0]))-door.right,rest=next.left-Math.max(...own.map(o=>o[1]))
+      assert.ok(from<.27,`${kind} ${seed}: the foot starts ${from} m from the door`)
+      assert.ok(rest>.14,`${kind} ${seed}: the foot ends ${rest} m from the glass, behind the frame`)
+    }
+  }
+  assert.ok(piers>3,`${piers} piers`)
 })
 
 test('a front on the next tile lies on the ground of that tile, and waits until it is there',()=>{
