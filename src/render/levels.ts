@@ -59,19 +59,19 @@ const presets=[
     shore:true,reflections:false,rainlight:0,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',grassReach:8,sprung:45,deep:false,sky:phoneSky,models:0},
   {description:'Busier streets and more detail in reflections.',
     detail:1,compact:false,pixels:2.1e6,ratio:1.15,resolution:1,sharpen:true,
-    shadows:true,shadowSize:2048,shadowStride:4,stillStride:6,shadowReach:5,
+    shadows:true,shadowSize:2048,shadowStride:6,stillStride:10,shadowReach:5,
     tiles:{radius:380,coarse:1350,high:64,mid:175},tileLimit:Infinity,scans:'small',lighting:'balanced',passes:1,
     shore:true,reflections:true,rainlight:1,mirrorStride:7,stillMirror:18,crowd:1,stations:'high',grassReach:11,sprung:70,deep:false,sky:{across:1024,frames:96,cells:96},models:0},
   {description:'Sunbeams and reflections on wet streets.',
-    detail:2,compact:false,pixels:4.4e6,ratio:1.7,resolution:1,sharpen:false,
-    shadows:true,shadowSize:2048,shadowStride:4,stillStride:6,shadowReach:5,
+    detail:2,compact:false,pixels:2.4e6,ratio:1.6,resolution:1,sharpen:false,
+    shadows:true,shadowSize:2048,shadowStride:5,stillStride:8,shadowReach:5,
     tiles:{radius:490,coarse:1850,high:92,mid:225},tileLimit:Infinity,scans:'full',lighting:'film',passes:2,
     shore:true,reflections:true,rainlight:2,mirrorStride:6,stillMirror:18,crowd:2,stations:'high',grassReach:15,sprung:110,deep:false,sky:{across:1536,frames:96,cells:96},models:1},
   {description:'Long views, fine shadows and grass blades.',
     detail:2,compact:false,pixels:8.3e6,ratio:2,resolution:1,sharpen:false,
     shadows:true,shadowSize:4096,shadowStride:4,stillStride:6,shadowReach:5,
     tiles:{radius:640,coarse:2600,high:195,mid:360},tileLimit:Infinity,scans:'full',lighting:'film',passes:3,
-    shore:true,reflections:true,rainlight:3,mirrorStride:1,stillMirror:6,crowd:2,stations:'high',grassReach:46,sprung:150,deep:true,sky:{across:2048,frames:128,cells:96},models:2},
+    shore:true,reflections:true,rainlight:3,mirrorStride:2,stillMirror:12,crowd:2,stations:'high',grassReach:46,sprung:150,deep:true,sky:{across:2048,frames:128,cells:96},models:2},
 ] as const satisfies readonly Level[]
 
 /** Ultra draws the city with this share of the points of the screen along each side, and finds the rest in the pictures

@@ -19,7 +19,7 @@ import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {finelySeen} from '../../render/rainlight/around.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
-import {withPane} from '../../render/gpu/marks.js'
+import {askedWays,withPane} from '../../render/gpu/marks.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {SOAKS,deepened,housed,rainedOn,streetWet,wetSheen} from '../../render/soak.js'
@@ -1242,7 +1242,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const away=thrown(v,n,by).toVar(),height=max(0,wp.y).mul(size.y)
             const reflected=opposite(u,away,n,height).toVar()
             If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
-              reflected.assign(trueMirror(bool(true),surface.add(n.mul(.2)),away,()=>{
+              reflected.assign(trueMirror(dist.lessThan(115),surface.add(n.mul(.2)),away,()=>{
                 If(dist.lessThan(rooms?106:68),()=>{
                   const near=one.sub(smoothstep(rooms?64:40,rooms?106:68,dist))
                   reflected.assign(mix(reflected,houseView(surface,away,skySeen(u,away),sunDir),near))
@@ -1252,11 +1252,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             })
             if(aged)reflected.assign(throughGlass(reflected))
             reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
+            const result=wall.toVar(),aperture=float(0).toVar(),gloss=float(0).toVar(),lamplit=float(0).toVar(),painted=vec3(0).toVar()
+            const finish=()=>{
             // In a snowstorm glass mirrors the grey that drives past it, and farther off that is all it shows.
             if(!initialLevel.compact)If(blizzard.on.greaterThan(0),()=>{reflected.assign(mix(reflected,drivenColour(u.hazeTint).mul(.8),blizzard.on.mul(smoothstep(4,60,dist).mul(.45).add(.5))))})
-            const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
+            gloss.assign(twoPanes(facing(v,n)))
+            const clear=one.sub(gloss).mul(.88).toVar()
             // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
-            const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).toVar()
+            const roomFade=smoothstep(42,65,dist).toVar()
+            lamplit.assign(lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter))
             const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
             const shopBack=float(1).toVar()
             if(deep)If(shop.and(mains.on.greaterThan(0)),()=>{shopBack.assign(comesBack(hash(inShop.add(vec2(0,13))),positionWorld.xz))})
@@ -1415,10 +1419,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const barEdge=select(simple,max(sideBar,crossBar),0).toVar()
             if(joined&&wooden)If(joined,()=>{bars.assign(wooden);barEdge.assign(0)})
             const muntins=deep?mix(clamp(max(bars,barEdge),0,1),.13,far):clamp(max(bars,barEdge),0,1).mul(one.sub(fade))
-            const aperture=inner.mul(pane).mul(one.sub(muntins)).toVar()
+            aperture.assign(inner.mul(pane).mul(one.sub(muntins)))
             // Each house has one colour for all its frames: pale paint, green or brown, and dark metal in newer ones.
             const coat=mod(seed,11).toVar()
-            const cream=vec3(.62,.54,.42),painted=select(coat.lessThan(5),select(wood.or(historic).or(civic),cream,vec3(.60,.585,.54)),select(coat.lessThan(7),vec3(.205,.105,.052),select(coat.lessThan(9),vec3(.085,.135,.105),vec3(.40,.385,.35))))
+            const cream=vec3(.62,.54,.42)
+            painted.assign(select(coat.lessThan(5),select(wood.or(historic).or(civic),cream,vec3(.60,.585,.54)),select(coat.lessThan(7),vec3(.205,.105,.052),select(coat.lessThan(9),vec3(.085,.135,.105),vec3(.40,.385,.35)))))
             const frame=select(joined?joined.not().and(entry.or(shop).or(tower).or(works)):entry.or(shop).or(tower).or(works),vec3(.064,.062,.06),painted).mul(one.sub(max(0,barEdge.sub(bars)).mul(.56)))
             const lining=wall.mul(.36).toVar(),shaded=float(1).toVar(),shine=float(1).toVar()
             If(dist.lessThan(extended?260:182),()=>{
@@ -1463,7 +1468,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               const face=wall.mul(cheek.mul(.25).add(.11).add(light.mul(.64))).mul(one.sub(head.mul(.75)))
               lining.assign(mix(lining,face,opening))
             }
-            const result=mix(mix(wall,mix(lining,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture).toVar()
+            result.assign(mix(mix(wall,mix(lining,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture))
             if(!deep){
               If(upperBay,()=>{
                 // A recessed opening sees little sky at the head and jambs.
@@ -1501,6 +1506,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               })
               glow.addAssign(beside)
             }
+            }
+            if(deep)If(askedWays.not(),finish)
+            else finish()
             return {result,aperture,reflected,gloss,lamplit,painted}
           }
           /** Most of a bay is plain wall, where all of that comes to nothing. Only its lamps shine out a hand's width. */

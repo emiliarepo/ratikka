@@ -1545,7 +1545,7 @@ export function createGround(u:GroundUniforms){
       // Its lower half would be the road itself, which the stones hide from each other. That is all, so there it has no polish of its own.
       // No lamp in that picture may outshine the sky. The share holds for level ground: a boulder by the sea was as white as the sky.
       const level=smoothstep(.95,.99,abs(flat.y)).mul(one.sub(rockLook.cover)).toVar()
-      If(viewsShown.greaterThan(0).and(facing.mul(level).greaterThan(.01)).and(u.night.lessThan(1)),()=>{
+      If(viewsShown.greaterThan(0).and(facing.mul(level).greaterThan(.01)).and(u.night.lessThan(1)).and(look.loose.lessThan(.99)).and(lies.lessThan(.99)).and(look.soaked.lessThan(.99)),()=>{
         const by=facing.mul(level).mul(one.sub(u.night)).toVar(),seen=vec3(0).toVar()
         const share=vec2(DFGLUT({roughness,dotNV:abs(view.y)}) as unknown as Node<'vec2'>).toVar()
         // Grains lean aside too. With one look the strip of sky between two rows of houses lay on the road as a band with sharp edges.

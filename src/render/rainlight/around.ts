@@ -192,11 +192,17 @@ export const glassAround=(map:TextureNode,met?:(p:V3,r:V3,wide:F)=>Node<'vec4'>)
   const looked=lookAround(map),past=pastAround(map),near=nearAround(map)
   return (p:V3,r:V3,close:F,wide:F=float(0)):V3=>{
     const image=vec3(0).toVar(),search=()=>{
-      const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
-      const outline=smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4)))
-      const doubt=shared(max(max(smoothstep(.004,.05,found.y),outline),besideGap(map,q,p))).toVar()
-      image.assign(curvedAt(map,q,spread(q,p,wide).max(1.4)))
-      If(doubt.greaterThan(0),()=>{image.assign(mix(image,past(p,r,wide),doubt))})
+      const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar()
+      // Beyond 45 m a window texel is already smaller than a screen pixel; skip bicubic filtering, besideGap and pastAround.
+      If(length(p.sub(aroundEye)).lessThan(45),()=>{
+        const at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
+        const outline=smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4)))
+        const doubt=shared(max(max(smoothstep(.004,.05,found.y),outline),besideGap(map,q,p))).toVar()
+        image.assign(curvedAt(map,q,spread(q,p,wide).max(1.4)))
+        If(doubt.greaterThan(0),()=>{image.assign(mix(image,past(p,r,wide),doubt))})
+      }).Else(()=>{
+        image.assign(lightAround(map,q,p,found.y,wide))
+      })
     }
     if(met){
       const street=met(p,r,wide).toVar()

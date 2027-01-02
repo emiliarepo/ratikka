@@ -367,7 +367,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const close=vec4(0).toVar(),mirror=env.toVar(),calm=still.mul(tossed.oneMinus()).toVar()
   // A lamp or a lit window is many times as bright as white. It runs out long and softly, is white only near its lamp, and breaks up on the
   // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
-  If(underLamps.wet.greaterThan(.01),()=>{
+  If(underLamps.wet.greaterThan(.01).and(calm.lessThan(.99)),()=>{
     const bright=(light:V3)=>max(light.r,max(light.g,light.b))
     env.assign(env.mul(.75).add(groundStreak(normalize(way),float(.55)).mul(.6)))
     const at=(k:F)=>grains.sample(p.mul(2.3).add(k.mul(vec2(.37,.71))).div(256)).level(float(0)).r.mul(.55).add(grains.sample(p.mul(5.7).add(k.mul(vec2(.53,.19))).div(256)).level(float(0)).g.mul(.45))
@@ -375,7 +375,10 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(LAMPS).add(1)).add(min(peak,.25)).div(max(peak,.001))
     env.mulAssign(mix(1,less.mul(mix(1,smoothstep(.3,.7,wave).mul(.7).add(.42),smoothstep(.2,.8,peak))),night))
     env.assign(mix(env,mirror,calm))
-    close.assign(nearMirror(world.add(vec3(0,.02,0)),normalize(way),float(.02)))
+    // Skip the 16-tap screen-space vehicle raymarch where its blend weight on line below is zero or beyond visible range.
+    If(night.greaterThan(.01).and(film.greaterThan(.01)).and(view.y.lessThan(.45)).and(distance(world,cameraPosition).lessThan(90)),()=>{
+      close.assign(nearMirror(world.add(vec3(0,.02,0)),normalize(way),float(.02)))
+    })
   })
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. From the upright side of a kerb it runs off,
   // so there it never lies thick enough to be a mirror.
