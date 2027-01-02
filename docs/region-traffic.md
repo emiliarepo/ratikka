@@ -101,10 +101,10 @@ device. Ship this client together with the city containing the access rules and 
   tracks asks for a car every 40 m on High, or every 45 m where the map calls it residential, such as Hämeentie. The
   turns into it ask for the same number on the lanes clear of the rails, or the cars would leave at the first corner.
   Counting the lanes on the rails too made a queue on Kaisaniemenkatu that held a tram for 81 s. At night a twelfth is left.
-- When such a street is short of cars, side streets up to two junctions away give it some, up to 900 an hour each. These
+- When such a street is short of cars, side streets up to two junctions away give it some, up to 450 an hour each. With 900 a block beside line 9 filled up and locked. These
   cars start at least 110 m away, where houses hide them from the tram and from 35 m to every side of it. A side street
-  with four cars waiting gives no more, nor does one within about 250 m of a driver who has waited for 25 s, or the cars
-  lock around a block. Cars from 330 m away alone did not fill the street: most had turned off before
+  with four cars waiting gives no more, nor does one within about 250 m of a driver who has waited for 60 s, or the cars
+  lock around a block. A limit of 25 s counted ordinary red lights, and kept Hämeentie at 300 cars an hour instead of 790. Cars from 330 m away alone did not fill the street: most had turned off before
   the tram came, and asking for more only made queues.
 - Room beyond a track ends at the next track on that lane while somebody ahead still turns in, as they may have to stop before
   it. Measured to the end of the lane, a second car stopped on the first track, and the tram, that car and the one before it
@@ -451,11 +451,21 @@ in a 1440 × 900 picture, equivalent to a 12 × 12 square. This is a working
 threshold for spotting a car at a glance. Keep the areas so a different
 threshold can be tried without another ride.
 
-Count what the driver sees and not only how many cars are awake. On 1 January 2027 Hämeentie, Mannerheimintie and
-Bulevardi had no car at 144 pixels in 13, 13 and 21 of 21 seconds. With the rule for tram streets it was 0, 1 and 1. One
-ride says little: over 13 departures from 15:30 to 17:40, vehicles in view within 95 m went from 0.8 to 2.2 on Hämeentie,
-from 2.1 to 2.5 on Mannerheimintie, from 3.2 to 6.1 on Kaisaniemenkatu and from 0.2 to 1.0 on Bulevardi. The
-first eight seconds of the Kaisaniemenkatu ride are in a street without car lanes.
+Count what the driver sees and not only how many cars are awake, and count at the strength the page uses (1.25). At
+strength 1, which phones use, the gain looked larger than it is. On 2 January 2027 these were the vehicles in view within
+95 m of the cab, over 13 departures from 15:30 to 17:40 and 21 seconds each, before and after the rule for tram streets:
+
+| Street | Before | After | Seconds without any |
+| --- | --- | --- | --- |
+| Hämeentie | 1.1 | 2.5 | 24% → 1% |
+| Mannerheimintie | 1.8 | 2.6 | 15% → 3% |
+| Kaisaniemenkatu | 4.0 | 7.1 | 28% → 11% |
+| Bulevardi | 0.3 | 1.1 | 73% → 16% |
+| Kampintori | 3.1 | 8.0 | 8% → 2% |
+| Telakkakatu | 2.3 | 4.4 | 21% → 6% |
+
+Mannerheimintie has one lane for cars each way on most blocks, and its lights let through no more. Asking for a car every
+30 m there brought 2.7 in view. The Kaisaniemenkatu ride begins in a street without car lanes, behind a bend.
 
 The earlier Kaisaniemenkatu comparison sampled once a second from 250 m before the
 stop to 150 m past it. It took motor vehicles within 150 m and 53° either side of
