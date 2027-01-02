@@ -8,6 +8,7 @@ import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple,unevenness} from './nodes.js'
 import {lightOf} from './lit.js'
+import {askedWays} from './marks.js'
 import {BLOCKS,LONG,NEAR_SHOP,SHADES,away as gapTo,behind,fades,frontOf,gleam,nearby,past,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
 import {FACE,SURE,framed,shaded,type ShopAir,type ShopList} from './shop-air.js'
 import {EVEN,HEAD,POWER,glossOf,lanternLight,over,road,softPool,streetPool} from './street-pool.js'
@@ -460,9 +461,9 @@ export class Lamplight implements ShopList {
         })
         const id=int(eight[0].bitAnd(uint(0xffff))).toVar()
         If(id.greaterThanEqual(NONE),()=>{Break()})
-        const o=id.mul(2).add(FIRST*WIDE).toVar(),place=this.at(o).toVar(),light=this.at(o.add(1)).toVar()
+        const o=id.mul(2).add(FIRST*WIDE).toVar(),place=this.at(o).toVar()
         for(const [k,part] of eight.entries())part.assign(k<3?part.shiftRight(uint(16)).bitOr(eight[k+1].shiftLeft(uint(16))):part.shiftRight(uint(16)))
-        use(place,()=>light,()=>this.at(id.add(SIZES*WIDE)).toVar())
+        use(place,()=>this.at(o.add(1)).toVar(),()=>this.at(id.add(SIZES*WIDE)).toVar())
       })
       return
     }
@@ -530,8 +531,9 @@ export class Lamplight implements ShopList {
     const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean;lampEdge?:F}},seesThrough=!!lightingModel?.seesThrough
     const loose=!!(builder.material as {loose?:boolean}|null)?.loose,gleams=initialLevel.passes===3&&!!(builder.material as {gleams?:boolean}|null)?.gleams
     Fn(()=>{
-      const inside=this.inside(p)
-      this.where(p,first=>{
+      const run=()=>{
+        const inside=this.inside(p)
+        this.where(p,first=>{
         const before=sum.toVar(),share=this.air?.share(p).toVar(),shows=gleams?share?smoothstep(...FILM,this.film).oneMinus().toVar():float(1):undefined
         // A lamp has a luminous face, not a single point. Widen its reflection
         // on polished metal without changing the sun or the reflected sky.
@@ -668,12 +670,15 @@ export class Lamplight implements ShopList {
         const more=underLamp(diffuseColor.rgb.mul(light).div(Math.PI).toVar(),light).toVar()
         sum.addAssign(lampPool(more,true))
       })
+      }
+      if(initialLevel.passes===3)If(askedWays.not(),run)
+      else run()
     },'void' as never)()
   }
   /** The lamps that lie `ahead` of the eye. */
-  private readonly ahead=(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>{
+  private readonly ahead=(ahead:Node<'vec2'>,use:(place:V4,light:()=>V4)=>void)=>{
     const way=int(floor(atan(ahead.x,ahead.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
-    this.each(way.mul(LINED/PACK).add(CELLS*WIDE).toVar(),LINED,(place,light)=>use(place,light()))
+    this.each(way.mul(LINED/PACK).add(CELLS*WIDE).toVar(),LINED,(place,light)=>use(place,light))
   }
   /** The lines of the lamps in wet ground by night, as a value that the light of the material asks for. Three leaves out of a shader what nobody has
    * read yet. As a sum on the side, read only later, this was an empty loop for a day, and no lamp drew a line. */
@@ -683,7 +688,8 @@ export class Lamplight implements ShopList {
       const flat=smoothstep(.9,.985,dot(normalView,up)).mul(underLamps.wet).toVar(),metre=fwidth(positionWorld.xz).toVar()
       const face=normalWorld,slope=face.xz.div(max(face.y,.3)).toVar(),long=length(slope),lean=slope.mul(min(1,float(.3).div(max(long,.01)))).mul(.35).toVar()
       const turned=initialLevel.passes<3?float(0):unevenness(lean).toVar()
-      If(flat.greaterThan(.01).and(this.lit).and(distance(this.eye,cameraPosition).lessThan(.01)).and(this.inside(positionWorld).not()),()=>{
+      const runLines=flat.greaterThan(.01).and(this.lit).and(distance(positionWorld.xz,cameraPosition.xz).lessThan(SHINE+5)).and(distance(this.eye,cameraPosition).lessThan(.01)).and(this.inside(positionWorld).not())
+      If(initialLevel.passes===3?askedWays.not().and(runLines):runLines,()=>{
         if(initialLevel.passes<3){sum.assign(streaksOn(positionWorld,flat,metre,this.ahead));return}
         sum.assign(streaksOn(positionWorld,flat,metre,this.ahead,{lean,turned,most:CALM,behind:this.passes()}))
       })
@@ -697,16 +703,20 @@ export class Lamplight implements ShopList {
     Loop(BODIES,({i}:{i:Node<'int'>})=>{
       const at=this.at(i.mul(2).add(SOLID*WIDE)).toVar()
       If(at.w.lessThanEqual(0),()=>{Break()})
-      const body=this.at(i.mul(2).add(SOLID*WIDE+1)).toVar(),off=p.xz.sub(at.xz).toVar()
-      const own=(v:Node<'vec2'>)=>vec2(v.x.mul(body.y).sub(v.y.mul(body.x)),v.x.mul(body.x).add(v.y.mul(body.y))),half=vec2(body.z,at.w).toVar()
-      const way=own(view).toVar(),across=vec2(way.y,way.x.negate()).toVar(),here=own(off).toVar(),reach=dot(abs(across),half).toVar(),aside=dot(here,across).toVar()
-      If(dot(here,way).lessThan(dot(abs(way),half)),()=>{
-        // Beside its outline a body shades a little too, as a slanting stone sees round the corner. So ask at the nearest place that lies before it.
-        const past=abs(aside).sub(reach).toVar(),on=here.add(across.mul(aside.clamp(reach.mul(-.95),reach.mul(.95)).sub(aside))).toVar()
-        const turn=vec2(1).div(way.add(.00001)).toVar(),middle=on.mul(turn).negate().toVar(),deep=half.mul(abs(turn)).toVar()
-        const from=max(max(middle.x.sub(deep.x),middle.y.sub(deep.y)),.25).toVar(),soft=from.mul(.12).add(.35).toVar()
-        const high=at.y.add(body.w).sub(p.y).mul(smoothstep(soft.negate(),soft.mul(1.5),past.negate())).div(from).toVar()
-        If(high.greaterThan(steep),()=>{steep.assign(high);wall.assign(from)})
+      const off=p.xz.sub(at.xz).toVar()
+      // Skip vehicles behind this road point toward the eye, off to the side of the ray, or too far away to shade its reflection.
+      If(dot(off,view).lessThan(at.w.add(2.5)).and(abs(off.x.mul(view.y).sub(off.y.mul(view.x))).lessThan(at.w.add(3.0))).and(dot(off,off).lessThan(85*85)),()=>{
+        const body=this.at(i.mul(2).add(SOLID*WIDE+1)).toVar()
+        const own=(v:Node<'vec2'>)=>vec2(v.x.mul(body.y).sub(v.y.mul(body.x)),v.x.mul(body.x).add(v.y.mul(body.y))),half=vec2(body.z,at.w).toVar()
+        const way=own(view).toVar(),across=vec2(way.y,way.x.negate()).toVar(),here=own(off).toVar(),reach=dot(abs(across),half).toVar(),aside=dot(here,across).toVar()
+        If(dot(here,way).lessThan(dot(abs(way),half)),()=>{
+          // Beside its outline a body shades a little too, as a slanting stone sees round the corner. So ask at the nearest place that lies before it.
+          const past=abs(aside).sub(reach).toVar(),on=here.add(across.mul(aside.clamp(reach.mul(-.95),reach.mul(.95)).sub(aside))).toVar()
+          const turn=vec2(1).div(way.add(.00001)).toVar(),middle=on.mul(turn).negate().toVar(),deep=half.mul(abs(turn)).toVar()
+          const from=max(max(middle.x.sub(deep.x),middle.y.sub(deep.y)),.25).toVar(),soft=from.mul(.12).add(.35).toVar()
+          const high=at.y.add(body.w).sub(p.y).mul(smoothstep(soft.negate(),soft.mul(1.5),past.negate())).div(from).toVar()
+          If(high.greaterThan(steep),()=>{steep.assign(high);wall.assign(from)})
+        })
       })
     })
     // Where the water is smooth it shows the body itself, and fewer lamps on top.
@@ -729,7 +739,7 @@ const BODY=1.1
  * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. `metre` is the size of a pixel on the ground. Where the
  * ripples of the ground are known, `lean` says which way they tilt it and `turned` how unevenly inside a pixel, `most` keeps the streaks so faint that the ripples show in them, and `behind`
  * tells how steep the way to a lamp must be to pass over the vehicles in between, how far off those are, and what their own mirror leaves of the light. */
-export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;turned:F;most:number;behind:V3}):V3{
+export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4|(()=>V4))=>void)=>void,calm?:{lean:Node<'vec2'>;turned:F;most:number;behind:V3}):V3{
   const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
   // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
   // Along the axes of the map they had straight edges, and a street that runs that way shone in blocks. So they lie aslant, and small ripples bend their rims.
@@ -740,12 +750,13 @@ export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2
   const rough=(calm?mix(.2,.085,smoothstep(.42,.66,patch)):mix(.2,.145,smoothstep(.34,.74,patch))).toVar(),square=(calm?rough.mul(rough).add(calm.turned.mul(2)):rough.mul(rough)).toVar()
   // The grain is as fine as gravel. Where a pixel holds several, each would take the light of one, and white specks would crawl over the street.
   const grit=mix(grain(p.xz.mul(38)),.5,smoothstep(.012,.045,max(metre.x,metre.y))).mul(.9).add(.45),sum=vec3(0).toVar()
-  lamps(flatWay,(place,light)=>{
+  lamps(flatWay,(place,read)=>{
     const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(d)).toVar(),half=normalize3(l.add(view)).toVar()
     const tilt=half.xz.div(max(half.y,.05)),slope=(calm?tilt.sub(calm.lean):tilt).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()
     // In photographs each lamp stands alone in a wet road, with dark stone on both sides. Even all around, those of a crossing ran into one golden sheet.
     const across=slope.x.mul(flatWay.y).sub(slope.y.mul(flatWay.x)),spread=calm?dot(slope,slope).add(across.mul(across).mul(NARROW)):dot(slope,slope)
     const away=spread.div(square).toVar(),draw=()=>{
+      const light=typeof read==='function'?read():read
       const share=exp(away.negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
       const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
       // The road lies below the edge of a dipped beam, so its light reaches the eye by way of the stone even where the lamp itself does not dazzle. Beside the beam it

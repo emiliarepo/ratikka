@@ -700,7 +700,9 @@ export class Display extends WebGPURenderer {
       if(data.version!==map.version)_textures.updateTexture(map)
       return data.generation
     }
+    let ownChanged=false
     _nodes.needsRefresh=drawn=>{
+      ownChanged=false
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
       const edition=editionOf(own,textureEdition)
       // Three takes any node for one that changes with every object and frame.
@@ -712,6 +714,7 @@ export class Display extends WebGPURenderer {
         monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
       }
       const need=needsRefresh.call(_nodes,drawn),now=also(also(edition??0,matEpoch.get(own)??0),this.epoch)
+      if(need===all)ownChanged=true
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
       return all
@@ -751,7 +754,7 @@ export class Display extends WebGPURenderer {
       const look=_nodes.needsRefresh
       _nodes.needsRefresh=drawn=>{
         const need=look(drawn)
-        if(need===all)this.recorder?.changed(drawn as unknown as Draw,(drawn as unknown as {scene:Scene}).scene)
+        if(need===all&&ownChanged)this.recorder?.changed(drawn as unknown as Draw,(drawn as unknown as {scene:Scene}).scene)
         return need
       }
     }

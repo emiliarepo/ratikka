@@ -93,8 +93,9 @@ export function softShade(sun:SunMap,at:Node<'vec3'>,{metre,deep,slope}:ReturnTy
   const ring=max(spread.mul(metre),vec2(1).div(sun.pixels).mul(.7)).toVar()
   return Fn(()=>{
     const some=lit(ring,0,5,9).div(5).toVar()
-    // Only a wide edge or a long piece of ground needs more looks.
-    If(spread.greaterThan(.05).or(length(under).greaterThan(.05)),()=>{some.assign(mix(lit(ring,5,9,9).div(4),some,5/9))})
+    // Only a wide edge or a long piece of ground needs more looks, and never where all five already agree in open sun or deep shadow.
+    const edge=some.greaterThan(.001).and(some.lessThan(.999))
+    If(edge.and(spread.greaterThan(.05).or(length(under).greaterThan(.05))).or(spread.greaterThan(.12).and(some.lessThan(.999))),()=>{some.assign(mix(lit(ring,5,9,9).div(4),some,5/9))})
     return some
   })()
 }

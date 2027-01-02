@@ -447,7 +447,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows?
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey,gone}
       const clear=lighting?look.open*smooth((h-.14)/.26)*(1-white):0
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
-      u.sheer.value=initialLevel.passes>=2?sheer(degrees)*(1-grey)*(1-mist)*(1-.6*(own?.pale??0)*(1-closed)):0
+      u.sheer.value=sheer(degrees)*(1-grey)*(1-mist)*(1-.6*(own?.pale??0)*(1-closed))
       const daylit=u.daylit.value=clearDay*(u.outdoors.value=1-Math.max(below,roof))
       const milk=u.milk.value=own?own.veil*(1-closed):0
       u.ice.value=own?own.ice*1.15*(1-closed):1

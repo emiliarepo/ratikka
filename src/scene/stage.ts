@@ -1006,7 +1006,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const farSea=watchSea(sky.water,display,camera)
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group,...city.beds?[city.beds.group]:[]]
-  const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain,...litter?[litter.mesh]:[]]
+  const aroundHide:T.Object3D[]=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,track.railLayer,city.horizon.trees,glass.group,weatherFX.rain,...litter?[litter.mesh]:[]]
   const forward=new T.Vector3(),ownTram=()=>({entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player})
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
@@ -2056,7 +2056,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const drawBegan=performance.now()
     draw(()=>{
       if(sealed&&!onBoard)warmWalk(p,passes)
-      if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide,dt,life.yourself),metroEye,onTram,sealed||atStation,true)
+      if(passes===3&&reflective){
+        const base=aroundHide.length
+        for(const tile of objects.children){
+          if(!tile.userData.quay)aroundHide.push(tile)
+          else for(const child of tile.children)if(child!==tile.userData.quay)aroundHide.push(child)
+        }
+        try{stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide,dt,life.yourself),metroEye,onTram,sealed||atStation,true)}
+        finally{aroundHide.length=base}
+      }
       else surroundings.update(camera,false,aboard?3.2:0,aroundHide,dt)
       if(rain){
         rain.spray.update(game.clock,ctx.night,passes===3&&!sealed&&!inMetro)
