@@ -70,7 +70,7 @@ const walkingPace=2 // m/s
 const apartOnMainStreet=40,apartOnSideStreet=45
 const corner=110    // metres to the nearest houses behind which a car can set out
 const fromCorners=450/3600   // cars a second that such a street gives at most
-const longWait=25   // seconds at a junction after which side streets nearby give no more cars
+const longWait=60   // seconds at a junction, more than a red light takes, after which side streets nearby give no more cars
 const onRails=2.6   // metres from the middle of a lane to a track that it shares
 const behindTram=35   // metres from the tram to the eye of a player who looks at it from outside
 const spare=standing+setback      // the driver leaves the standing gap before that line
