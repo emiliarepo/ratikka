@@ -46,7 +46,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms,sun:
   const keep=new Pass('Surroundings',vec4(pick(pictureNode(view.texture),place,side).rgb,nearness))
   // The first strips wait here for the last one. Only a whole view may replace the old one, as each has one place that it was seen from.
   const left=passPicture(),join=new Pass('Surroundings, first strips',pick(pictureNode(left.texture),place,side)),from=new T.Vector3()
-  let begun:View|undefined,strip=0,holes=0
+  let begun:View|undefined,strip=0,holes=0,lastWall=0
   const you=createYou(scene),streaks=createStreaks(skyIn,windowSun),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
   sheet.texture.mipmapsAutoUpdate=false
   let open=false
@@ -169,8 +169,11 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms,sun:
       for(const o of hide)o.visible=false
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate=false
+      const now=typeof performance!=='undefined'?performance.now():0
+      const slow=seconds>SLOW||(lastWall>0&&now-lastWall>SLOW*1000)
+      lastWall=now
       if(all)for(const one of views)for(let n=0;n<STRIPS;n++)draw(one,true)
-      else for(let n=seconds>SLOW?1:2;n>0;n--)draw(best(),false)
+      else for(let n=slow?1:2;n>0;n--)draw(best(),false)
       you.draw(display,yourself?.group,yourself?.feet,camera)
       // The smaller copies are made once a frame, here. Made later, a new view had the blur of the old one for a frame, and panes flashed.
       ;(display.backend as unknown as {generateMipmaps(map:T.Texture):void}).generateMipmaps(sheet.texture)

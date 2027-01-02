@@ -137,11 +137,16 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
     If(planted.greaterThan(.5).and(z.greaterThan(.6)).and(z.lessThan(HALF)).and(inOwnCar(eye,z,cinema).not()),()=>{
       const n=u.world.mul(vec4(space.normalAt(eye,place),0)).xyz.normalize().toVar(),p=u.world.mul(vec4(eye,1)).xyz.toVar(),best=vec4(0).toVar(),reach=float(0).toVar()
       for(const [i,way] of ways.entries())If(way.share.greaterThan(.001).and(dot(n,way.d).greaterThan(.02)),()=>{
-        const off=p.sub(way.origin).toVar(),flat=vec2(dot(off,way.a),dot(off,way.b)).toVar(),deep=dot(off,way.d).toVar(),q=flat.toVar(),pane=vec4(0).toVar(),far=float(0).toVar(),sure=float(0).toVar(),open=float(1).toVar()
+        const off=p.sub(way.origin).toVar(),flat=vec2(dot(off,way.a),dot(off,way.b)).toVar(),deep=dot(off,way.d).toVar()
+        // Coarse mipmap precheck: if no lit panes exist within 4 m around `flat`, skip the 5-step search and blur taps.
+        const coarseAt=texels(flat).clamp(float(12),float(TEXELS-12)).add(vec2(float(i).mul(TEXELS),0)).div(vec2(WAYS*TEXELS,TEXELS))
+        const coarse=(blended.sample(coarseAt).level(float(4)) as unknown as V4).xy.toVar()
+        If(coarse.x.greaterThan(.0005),()=>{
+        const q=flat.toVar(),pane=vec4(0).toVar(),far=float(0).toVar(),sure=float(0).toVar(),open=float(1).toVar()
         // Where a pane hangs whose light lands here. Each look asks the pane it finds how far aside it throws, and solves where on that very pane the
         // light would come from. It counts once the next look finds the same pane there.
-        const middleOf=(t:V2)=>vec2(t.x.add(.5).sub(TEXELS/2),t.y.add(.5).sub(TEXELS/2).negate()).mul(TEXEL),turned=(q:V2,m:V4)=>vec2(dot(m.xy,q),dot(m.zw,q)),last=vec2(0).toVar()
-        for(let k=0;k<5;k++)If(sure.lessThan(.5),()=>{
+        const middleOf=(t:V2)=>vec2(t.x.add(.5).sub(TEXELS/2),t.y.add(.5).sub(TEXELS/2).negate()).mul(TEXEL),turned=(q:V2,m:V4)=>vec2(dot(m.xy,q),dot(m.zw,q)),last=vec2(0).toVar(),hit=float(1).toVar()
+        for(let k=0;k<5;k++)If(sure.lessThan(.5).and(hit.greaterThan(.5)),()=>{
           const t=floor(texels(q)).toVar(),found=load(t,float(i)).toVar(),middle=middleOf(t).toVar()
           if(k){
             const off=length(found.xy.sub(pane.xy).sub(turned(middle.sub(last),way.bends).mul(pane.w)))
@@ -155,7 +160,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
             const x=m.x.oneMinus(),y=m.w.oneMinus(),all=x.mul(y).sub(m.y.mul(m.z)).toVar()
             open.assign(all)
             q.assign(vec2(y.mul(to.x).add(m.y.mul(to.y)),x.mul(to.y).add(m.z.mul(to.x))).div(select(all.abs().lessThan(.08),.08,all)))
-          })
+          }).Else(()=>{hit.assign(0)})
         })
         // Far from the wall a place has light from many panes, and those stand about as far away as the panes around it on the map.
         const about=spreadAt(flat,float(4),float(i)).toVar(),mean=about.y.div(about.x.max(1e-4)).sub(LIFTED).sub(deep).toVar(),much=float(0).toVar(),from=mean.toVar(),to=way.d.toVar()
@@ -178,6 +183,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
         })
         much.mulAssign(way.share.mul(by('clean')).mul(max(0,dot(n,to))))
         If(much.greaterThan(best.w),()=>{best.assign(vec4(to,much.min(MOST_LIGHT)));reach.assign(from)})
+        })
       })
       If(best.w.greaterThan(.002),()=>{
         If(cityTree().strike(p.add(n.mul(z.mul(.002).add(.06))),best.xyz,reach.mul(.93).sub(.5).max(.1),float(.5)).found.lessThan(0),()=>{

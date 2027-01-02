@@ -9,6 +9,8 @@ import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
 import {complete,type Work} from '../core/works.js'
 import {isNoShadowSubtree} from './gpu/still.js'
+import {askedWays} from './gpu/marks.js'
+import {viewing} from './rainlight/around.js'
 
 /** Shapes on this layer are never in the picture and only throw the sun's shadow. */
 export const SHADE=1
@@ -275,9 +277,13 @@ class LayeredShadow extends ShadowNode {
       const edge=min(at,at.oneMinus()).toVar(),within=fade(min(min(edge.x,edge.y),edge.z))
       if(this.inside){
         const share=float(1).toVar(),soft=()=>{
-          const wide=float(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
-          const under=underPixel((shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),normalWorldGeometry,normalWorldGeometry.y,wide).toVar()
-          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy,turnBlended()))
+          If(viewing.greaterThan(.5),()=>{
+            share.assign(sun.compare(at.xy,at.z))
+          }).Else(()=>{
+            const wide=float(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
+            const under=underPixel((shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),normalWorldGeometry,normalWorldGeometry.y,wide).toVar()
+            share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy,turnBlended()))
+          })
         }
         // Nobody sees how soft a shadow is on a single leaf, and a crown has more of them behind each other than any other thing has sides.
         if(bark)If(bark.greaterThan(.5),soft).Else(()=>{
@@ -304,7 +310,8 @@ class LayeredShadow extends ShadowNode {
       // The normal that takes the light. A back, a blade, a wire and a crown have another one than their shape.
       const facing=dot(normalView,lightTargetDirection(this.sun)).toVar()
       // Nobody needs to ask without a sun, beyond the map, or where the sun adds nothing. Leaves and thin skin glow from behind.
-      If(on.greaterThan(0).and(within.greaterThan(0)).and(bool(!!(lightingModel?.seesThrough||lightingModel?.glows)).or(facing.greaterThan(0))),()=>{share.assign(look(depthTexture,at,lightingModel?.bark))})
+      const needed=on.greaterThan(0).and(within.greaterThan(0)).and(bool(!!(lightingModel?.seesThrough||lightingModel?.glows)).or(facing.greaterThan(0)))
+      If(initialLevel.passes===3?askedWays.not().and(needed):needed,()=>{share.assign(look(depthTexture,at,lightingModel?.bark))})
       return share
     })()
   }

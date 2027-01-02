@@ -573,32 +573,35 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const z=(part==='lens'?abs(look(image,place).a):rangeAt(place)).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const drawn=part==='light'?look(image,place).toVar():undefined
     const p=ray(place).mul(z).toVar(),c=vec3(0).toVar(),fx=vec3(0).toVar()
-    if(part!=='light')If(film.greaterThan(0).and(aboard),()=>{
-      const on=paneAt(p).toVar()
-      glass.assign(on.z)
-      If(cinema.wetGlass.greaterThan(0),()=>{
-        drop.assign(raindrops(on.xy,on.xy.fwidth(),on.w))
-        drop.zw.mulAssign(glass)
-        if(!initialLevel.compact)flake.mulAssign(glass)
-        // No water lies between the glass and a wiper. Drops bent the bright street into a fast blade, and the film made its arm grey.
-        if(initialLevel.passes>1){
-          const dry=select(wiperAt(p,cinema),0,1).toVar()
-          drop.zw.mulAssign(dry)
-          flake.mulAssign(dry)
-        }
-        // Ease the refraction away at a bead's edge. A partly covered
-        // pixel used to jump straight to a lamp many pixels away.
-        const bend=drop.xy.mul(smoothstep(.03,.85,drop.z)).mul(vec2(.085,.17)).toVar()
-        // The film behind a blade pulls the street into fine lines.
-        bend.y.addAssign(drop.w.sub(.4).mul(drop.w).mul(.012))
-        uv.assign(clamp(place.sub(bend),pixel,one.sub(pixel)))
-        // A bead beside the frame still looks out at the street.
-        If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{
-          uv.assign(clamp(place.sub(bend.mul(.3)),pixel,one.sub(pixel)))
-          If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
+    if(part!=='light'){
+      if(!initialLevel.compact)flake.assign(0)
+      If(film.greaterThan(0).and(aboard),()=>{
+        const on=paneAt(p).toVar(),width=on.xy.fwidth().toVar()
+        glass.assign(on.z)
+        If(cinema.wetGlass.greaterThan(0).and(glass.greaterThan(0)),()=>{
+          drop.assign(raindrops(on.xy,width,on.w))
+          drop.zw.mulAssign(glass)
+          if(!initialLevel.compact)flake.mulAssign(glass)
+          // No water lies between the glass and a wiper. Drops bent the bright street into a fast blade, and the film made its arm grey.
+          if(initialLevel.passes>1){
+            const dry=select(wiperAt(p,cinema),0,1).toVar()
+            drop.zw.mulAssign(dry)
+            flake.mulAssign(dry)
+          }
+          // Ease the refraction away at a bead's edge. A partly covered
+          // pixel used to jump straight to a lamp many pixels away.
+          const bend=drop.xy.mul(smoothstep(.03,.85,drop.z)).mul(vec2(.085,.17)).toVar()
+          // The film behind a blade pulls the street into fine lines.
+          bend.y.addAssign(drop.w.sub(.4).mul(drop.w).mul(.012))
+          uv.assign(clamp(place.sub(bend),pixel,one.sub(pixel)))
+          // A bead beside the frame still looks out at the street.
+          If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{
+            uv.assign(clamp(place.sub(bend.mul(.3)),pixel,one.sub(pixel)))
+            If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
+          })
         })
       })
-    })
+    }
     if(part==='lens'){
       c.assign(exposed(smear,moving,true)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))))
       rained(c,uv)
@@ -752,7 +755,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(film.greaterThan(0),()=>{
       // Wide scatter through damp air. Lamps and windows glow into the night.
       c.addAssign(look(picture('halo'),uv).rgb.mul(dusk.mul(.24).add(.05).add(cinema.wetGlass.mul(.10))))
-      If(cinema.wetGlass.greaterThan(0),()=>{
+      If(cinema.wetGlass.greaterThan(0).and(glass.greaterThan(0)),()=>{
         // Lamps break up in the drops and shine through the film.
         const lamps=look(picture('glow'),uv).rgb.mul(dusk).toVar()
         c.addAssign(lamps.add(airTint.mul(.10)).mul(drop.w).mul(.55))

@@ -58,7 +58,7 @@ export const hazeTowards=(u:SkyUniforms)=>{
   // A line of sight to a high roof crosses less of the dense surface
   // layer. Match the first 27 metres of the height fog in the light pass.
   const rise=max(0,positionWorld.y.sub(cameraPosition.y))
-  const column=initialLevel.detail===2?path.mul(inverseSqrt(rise.mul(.029).add(1))):path
+  const column=path.mul(inverseSqrt(rise.mul(.029).add(1)))
   const depth=mix(densityFogFactor(u.haze),clearAir(column),clear).toVar()
   const distant=smoothstep(.35,1,depth)
   // Blue light scatters first. The bright, neutral horizon lies behind
@@ -172,13 +172,13 @@ export function createDome(u:SkyUniforms,grains:Texture){
     const d=normalize(varying(positionGeometry)).toVar()
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
-    const deep=initialLevel.passes>=2&&!initialLevel.compact?mix(vec3(1),JUNE,u.noon.mul(u.daylit).mul(smoothstep(.015,.42,h))).toVar():undefined
-    if(deep)col.mulAssign(deep)
+    const deep=mix(vec3(1),JUNE,u.noon.mul(u.daylit).mul(smoothstep(.015,.42,h))).toVar()
+    col.mulAssign(deep)
     if(flat)col.assign(flat.streaks(d,h,col))
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
       // The lamps of the city light the air above it, so that every roof has an edge.
-      if(initialLevel.passes===3)col.addAssign(vec3(...OVER_TOWN).mul(dark).mul(u.shutter).mul(h.mul(-3).exp()))
+      col.addAssign(vec3(...OVER_TOWN).mul(dark).mul(u.shutter).mul(h.mul(-3).exp()))
       const unlit=milky?mains.gone.mul(dark).toVar():undefined
       if(unlit)col.mulAssign(mix(1,UNLIT,unlit))
       // From above they come into view with their arcs.
@@ -222,9 +222,8 @@ export function createDome(u:SkyUniforms,grains:Texture){
         col.addAssign(vec3(.69,.85,1).mul(smoothstep(.997,1,star).mul(.57).mul(exp(dot(point,point).mul(-18)))
           .mul(dark).mul(turning.oneMinus()).mul(smoothstep(.04,.4,h))))
       })
-      const l=max(0,float(1).sub(dot(d,u.moon)))
-      col.addAssign(vec3(.86,.95,1).mul(dark).mul(exp(l.mul(-136)).mul(.06)
-        .add(float(1).sub(smoothstep(.00009,.000134,l)).mul(1.2))))
+      const face=moonFace(d,u.moon,sunDir,POLE,u.moonlight.mul(.75).add(.25)).toVar(),shown=smoothstep(.02,-.1,sunDir.y).mul(smoothstep(-.015,.01,d.y)).toVar()
+      col.assign(mix(col,gradient(d),face.a.mul(shown)).add(face.rgb.mul(shown)))
     })
     const over=(flat?flat.over(d,h,distSun,col):cloudsOver(u,d,col,.0007)).toVar(),veil=over.a
     col.assign(over.rgb)

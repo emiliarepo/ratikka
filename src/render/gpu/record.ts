@@ -36,7 +36,7 @@ const few=(spare:unknown)=>spare?2:4
 /** Pictures that a shape has to stay as it is before it is recorded. */
 const CALM=8
 /** What a recorded shape that is out of view costs, as a share of a draw that Three prepares. */
-const UNSEEN=.25
+const UNSEEN=.5
 
 interface Rest {
   /** Pictures since Three last had to prepare the shape again. Negative after a change. */
@@ -59,6 +59,8 @@ interface Cell {
   bundle:object|undefined
   /** The picture that last asked for shapes from here. */
   asked:number;next:Item[]
+  /** Nearest clip depth among this frame's items in `next`, for front-to-back bundle order. */
+  z:number
   /** What the recording has cost since it was made because the view has moved on, in draws. */
   owed:number
 }
@@ -85,6 +87,7 @@ const holed=({object}:Item)=>{
 }
 const byShape=(a:Item,b:Item)=>a.object.id-b.object.id
 const byZ=(a:Item,b:Item)=>a.z-b.z
+const cellByZ=(a:Cell,b:Cell)=>a.z-b.z
 const sameShape=(a:Copy,b:Item)=>a.object===b.object&&a.material===b.material&&a.group===b.group
   &&a.clippingContext===b.clippingContext&&a.count===b.object.count&&a.instances===b.geometry.instanceCount
 /** Whether a recorded shape that Three did not list is only out of view or behind a house, where nobody can tell that it is drawn. */
@@ -202,8 +205,11 @@ export class Recorder {
         if(++rest.calm<=0){rest.cell='';first.push(item);continue}
         const key=rest.cell||=cellOf(item)
         let cell=view.cells.get(key)
-        if(!cell)view.cells.set(key,cell={key,items:[],drawn:[],groups:[],counts:[],bundle:undefined,asked:0,next:[],owed:0})
-        if(!cell.next.length)near.push(cell)
+        if(!cell)view.cells.set(key,cell={key,items:[],drawn:[],groups:[],counts:[],bundle:undefined,asked:0,next:[],z:0,owed:0})
+        if(!cell.next.length){
+          near.push(cell)
+          cell.z=item.z
+        }else if(item.z<cell.z)cell.z=item.z
         cell.next.push(item)
       }
       const own=first.length
@@ -250,16 +256,27 @@ export class Recorder {
         else for(let i=0;i<nLen;i++)first.push(next[i])
       }
       sorted.length=0
-      // Near ones first, so that they hide what is behind them.
+      // Near ones first, so that they hide what is behind them. Interleave direct draws and
+      // recorded squares by depth so far dynamic shapes never draw ahead of nearer bundles.
       if(first.length>own)first.sort(byZ)
-      if(first.length)direct(first)
-      for(let di=0;di<due.length;di++){
-        const cell=due[di]
-        if(cell.bundle)this.count(cell)
-        const {bundleGPU}=host.backend.get(cell.bundle??this.record(cell,context,direct)) as Recording
-        if(bundleGPU)ready.push(bundleGPU)
+      if(due.length>1)due.sort(cellByZ)
+      let fi=0,di=0
+      while(fi<first.length||di<due.length){
+        if(di>=due.length||(fi<first.length&&first[fi].z<=due[di].z)){
+          const start=fi++
+          while(fi<first.length&&(di>=due.length||first[fi].z<=due[di].z))fi++
+          direct(start===0&&fi===first.length?first:first.slice(start,fi))
+        }else{
+          ready.length=0
+          while(di<due.length&&(fi>=first.length||due[di].z<first[fi].z)){
+            const cell=due[di++]
+            if(cell.bundle)this.count(cell)
+            const {bundleGPU}=host.backend.get(cell.bundle??this.record(cell,context,direct)) as Recording
+            if(bundleGPU)ready.push(bundleGPU)
+          }
+          if(ready.length)this.repeat(context,ready)
+        }
       }
-      if(ready.length)this.repeat(context,ready)
     }finally{
       for(let ni=0;ni<near.length;ni++)near[ni].next.length=0
       if(!nested){
@@ -319,6 +336,8 @@ export class Recorder {
   /** Record a square and return it for this picture. It is kept only if it holds every shape. */
   private record(cell:Cell,context:object,direct:(items:readonly Item[])=>void){
     const {host}=this,{backend}=host,before=host._currentRenderBundle
+    // Record nearest shapes first so Early-Z rejects distant heavy shaders inside the cell.
+    if(cell.next.length>1)cell.next.sort(byZ)
     // Three asks the group whether it may skip its look at each shape. It may not.
     const bundle={bundleGroup:{static:false,version:0}},made=backend.get(bundle) as Recording
     made.renderObjects=[]
