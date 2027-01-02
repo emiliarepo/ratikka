@@ -1,5 +1,11 @@
 # RATIKKA changelog
 
+## 3.18.1 · 2027-01-02
+
+- High and Ultra graphics run faster, with fewer stutters during rides.
+- High is slightly softer than before.
+- Some tram streets, such as Kamppi and Telakkakatu, have more cars by day. Many streets are still quiet.
+
 ## 3.18.0 · 2027-01-01
 
 - Press G to rise out of your seat until all of Helsinki lies below you, out to the islands and the far towers. Point at any tram or commuter train to fall into it.

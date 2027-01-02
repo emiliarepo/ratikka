@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.18.1',
+    date:'2027-01-02',
+    notes:[
+      'High and Ultra graphics run faster, with fewer stutters during rides.',
+      'High is slightly softer than before.',
+      'Some tram streets, such as Kamppi and Telakkakatu, have more cars by day. Many streets are still quiet.'
+    ]
+  },
+  {
     version:'3.18.0',
     date:'2027-01-01',
     notes:[
