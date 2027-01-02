@@ -63,7 +63,7 @@ const presets=[
     tiles:{radius:380,coarse:1350,high:64,mid:175},tileLimit:Infinity,scans:'small',lighting:'balanced',passes:1,
     shore:true,reflections:true,rainlight:1,mirrorStride:7,stillMirror:18,crowd:1,stations:'high',grassReach:11,sprung:70,deep:false,sky:{across:1024,frames:96,cells:96},models:0},
   {description:'Sunbeams and reflections on wet streets.',
-    detail:2,compact:false,pixels:3.2e6,ratio:1.35,resolution:1,sharpen:false,
+    detail:2,compact:false,pixels:2.4e6,ratio:1.6,resolution:1,sharpen:false,
     shadows:true,shadowSize:2048,shadowStride:5,stillStride:8,shadowReach:5,
     tiles:{radius:490,coarse:1850,high:92,mid:225},tileLimit:Infinity,scans:'full',lighting:'film',passes:2,
     shore:true,reflections:true,rainlight:2,mirrorStride:6,stillMirror:18,crowd:2,stations:'high',grassReach:15,sprung:110,deep:false,sky:{across:1536,frames:96,cells:96},models:1},

@@ -1,5 +1,4 @@
 import {CustomBlending,Object3D,Sphere,type ArrayCamera,type BufferGeometry,type Camera,type Material,type Scene} from 'three'
-import {isStaticDrawable} from './still.js'
 
 /** One draw that Three has found in view and sorted. The same few are filled anew for every picture. */
 export interface Item {
@@ -36,8 +35,6 @@ const WIDE=600
 const few=(spare:unknown)=>spare?2:4
 /** Pictures that a shape has to stay as it is before it is recorded. */
 const CALM=8
-/** Frozen static meshes never move, so they can be recorded as soon as they appear twice. */
-const STATIC_CALM=0
 /** What a recorded shape that is out of view costs, as a share of a draw that Three prepares. */
 const UNSEEN=.5
 
@@ -203,10 +200,7 @@ export class Recorder {
         const item=list[i]
         if(!recordable(item)){first.push(item);continue}
         let rest=view.rests.get(item.object)
-        if(!rest){
-          const wait=isStaticDrawable(item.object)?STATIC_CALM:CALM
-          view.rests.set(item.object,rest={calm:-wait,wait,cell:'',groupOrder,renderOrder})
-        }
+        if(!rest)view.rests.set(item.object,rest={calm:-CALM,wait:CALM,cell:'',groupOrder,renderOrder})
         if(rest.groupOrder!==groupOrder||rest.renderOrder!==renderOrder){rest.groupOrder=groupOrder;rest.renderOrder=renderOrder;rest.cell=''}
         if(++rest.calm<=0){rest.cell='';first.push(item);continue}
         const key=rest.cell||=cellOf(item)

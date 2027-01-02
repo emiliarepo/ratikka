@@ -4,7 +4,6 @@ const staticSubtrees=new WeakSet<Object3D>()
 const staticBounds=new WeakMap<Object3D,Sphere>()
 const noShadowSubtrees=new WeakSet<Object3D>()
 const staticEntries=new WeakMap<Object3D,readonly StaticEntry[]>()
-const staticDrawables=new WeakSet<Object3D>()
 const staticLayers=new WeakMap<Object3D,StaticLayer>()
 const frozenOwners=new WeakMap<Object3D,Set<Object3D>>()
 const watchedNodes=new WeakSet<Object3D>()
@@ -80,8 +79,6 @@ export const staticBoundsOf=(o:Object3D)=>staticBounds.get(o)
 export const staticLayerOf=(o:Object3D)=>staticLayers.get(o)
 /** True when no descendant of this static container can cast a shadow. */
 export const isNoShadowSubtree=(o:Object3D)=>noShadowSubtrees.has(o)
-/** True when this drawable belongs to a frozen static subtree that never moves. */
-export const isStaticDrawable=(o:Object3D)=>staticDrawables.has(o)
 /** Mark a container whose descendants never cast shadows (such as terrain or surface rails). */
 export function markNoShadowSubtree(root:Object3D){noShadowSubtrees.add(root)}
 
@@ -115,8 +112,6 @@ function watchFrozenNode(o:Object3D,root:Object3D){
     const list=frozenOwners.get(o)
     if(!list)return
     for(const r of list){
-      const prev=staticEntries.get(r)
-      if(prev)for(let i=0;i<prev.length;i++)staticDrawables.delete(prev[i].object)
       staticSubtrees.delete(r)
       staticBounds.delete(r)
       staticEntries.delete(r)
@@ -209,10 +204,8 @@ export function freezeStaticSubtree(root:Object3D,options?:{dynamicShadow?:boole
     union.radius+=1e-3
     staticBounds.set(root,union)
   }else staticBounds.delete(root)
-  if(flattenable){
-    staticEntries.set(root,entries)
-    for(let i=0;i<entries.length;i++)staticDrawables.add(entries[i].object)
-  }else staticEntries.delete(root)
+  if(flattenable)staticEntries.set(root,entries)
+  else staticEntries.delete(root)
   if(!options?.dynamicShadow&&root.children.length>0&&!hasShadow)noShadowSubtrees.add(root)
   else noShadowSubtrees.delete(root)
   const parentLayer=root.parent&&staticLayers.get(root.parent)
@@ -286,8 +279,6 @@ function update(o:Object3D,force:boolean){
     }
     o.matrixWorldNeedsUpdate=false
     if(staticSubtrees.has(o)){
-      const prev=staticEntries.get(o)
-      if(prev)for(let i=0;i<prev.length;i++)staticDrawables.delete(prev[i].object)
       staticBounds.delete(o)
       staticEntries.delete(o)
     }
