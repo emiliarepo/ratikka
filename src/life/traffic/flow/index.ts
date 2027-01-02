@@ -69,7 +69,7 @@ const walkingPace=2 // m/s
 // Metres from car to car on a lane that a tram drives along by day, on High.
 const apartOnMainStreet=40,apartOnSideStreet=45
 const corner=110    // metres to the nearest houses behind which a car can set out
-const fromCorners=900/3600   // cars a second that such a street gives at most
+const fromCorners=450/3600   // cars a second that such a street gives at most
 const longWait=25   // seconds at a junction after which side streets nearby give no more cars
 const onRails=2.6   // metres from the middle of a lane to a track that it shares
 const behindTram=35   // metres from the tram to the eye of a player who looks at it from outside
