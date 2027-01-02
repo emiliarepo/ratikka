@@ -59,7 +59,8 @@ interface Ground {
 }
 interface Profile {points:Float64Array;start:number;end:number;length:number;v:number}
 interface Ring {length:number}
-interface Road extends Profile {ring?:Ring;w:number;demand:number;exits:Turn[];capacity:number;dest?:undefined}
+interface Road extends Profile {ring?:Ring;w:number;demand:number;exits:Turn[];capacity:number;dest?:undefined
+  along?:Turn[]}    // ways on that lead along the rails, which cyclists only take when they cannot turn off
 interface Turn extends Profile {dest:Road;weight:number;veer?:-1|0|1}
 interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
@@ -230,6 +231,28 @@ function plan(a:RouteState,distance=40){
     a.remaining+=choice.length+next.length
   }
 }
+// A cyclist who wants to turn off through a queue of cars that cannot move rides on another way instead,
+// if that one is free.
+function rideOn(a:Actor,others:readonly Foreign[]){
+  const [road,turn]=a.path
+  if(a.kind!=='cycle'||road.dest||road.length-a.s>8)return
+  for(const other of [...road.exits,...road.along??[]]){
+    if(other===turn)continue
+    const way:RouteState={...a,path:[road,other,other.dest],recent:[...a.recent,other.dest],
+      remaining:road.length-a.s+other.length+other.dest.length}
+    plan(way,furthest+4)
+    let free=true
+    for(let d=1;d<=12&&free;d++){
+      const q=sample(way,d)
+      free=!others.some(b=>!b.speed&&b.id!==undefined&&overlaps(q,b,.35))
+    }
+    if(!free)continue
+    a.path=way.path;a.recent=way.recent;a.remaining=way.remaining;a.seed=way.seed
+    a.stop=a.view=a.course=a.forecast=a.exits=a.outside=undefined
+    a.lease=0
+    return
+  }
+}
 function point(a:Pick<RouteState,'path'|'h'|'w'|'s'>,offset:number):RoadSample{
   let s=a.s+offset,j=0
   while(s>a.path[j].length)s-=a.path[j++].length
@@ -347,7 +370,10 @@ function* cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
     const clear=road.exits.filter(exit=>!leadsToTrack(exit))
     if(clear.length)forks.set(road,clear)
   }
-  for(const [road,clear] of forks)road.exits=clear
+  for(const [road,clear] of forks){
+    road.along=road.exits.filter(exit=>!clear.includes(exit))
+    road.exits=clear
+  }
 }
 type Roads=Record<Kind,Road[]>
 // Build the street graph while setup can still yield. The first frame supplies
@@ -1957,7 +1983,10 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       // the first pedal stroke would stop it again on the next tick.
       if(outside!==undefined){
         const id=others.find(b=>b.id===outside)?.rider?.(outside),front=id===undefined?undefined:actors.find(a=>a.id===id)
-        if(!front)break
+        if(!front){
+          if(rider.wait>=5)rideOn(rider,others)
+          break
+        }
         rider=front;cars=true
       }else if(next&&'id' in next&&next.kind==='cycle')rider=next
       else break
