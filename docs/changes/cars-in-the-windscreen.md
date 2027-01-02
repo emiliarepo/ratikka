@@ -1,0 +1,1 @@
+By day you now see more cars from the cab on streets with trams. Hämeentie is seldom empty and has about twice as many cars in view, and so do Kaisaniemenkatu, Telakkakatu and Kamppi. Mannerheimintie gains only a few. Bulevardi, where cars share the rails with trams, still has few.

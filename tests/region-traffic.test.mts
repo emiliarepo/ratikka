@@ -534,6 +534,47 @@ test('more drivers turn into a main street that is short of cars, and fewer into
   assert.ok(jammed<many*.6,`${jammed} and ${many}`)
 })
 
+// A tram so many metres beside a small street with a side street every 150 m. Houses stand along all of it.
+function tramStreet(away:number,houses:boolean,clock=at){
+  const roads:Way[]=[]
+  for(let x=-900;x<900;x+=150)roads.push(way([x,0,x+150,0],1,{daily:1400,speed:11}),way([x,0,x,200],1,{daily:1400,speed:11}),way([x,200,x+150,200],1,{daily:1400,speed:11}))
+  const site:Site={...flat,hidden:(_x,_y,z)=>houses&&z>60}
+  const flow=new Flow(build(roads,[-900,-900,900,900],true),site)
+  const x=Array.from({length:361},(_,i)=>-900+5*i)
+  flow.tracks=new Tracks([{key:'6-0',x,y:x.map(()=>10),z:x.map(()=>-away),s:x.map(v=>v+900)}])
+  let cars=0
+  const near:number[]=[],known=new Set<number>()
+  for(let i=0;i<=1800;i++){
+    flow.advance(clock+i/10,0,-7)
+    for(const a of flow.visible(clock+i/10,0,-7)){
+      if(i>0&&!known.has(a.id)&&Math.hypot(a.x,a.z+7)<325)near.push(Math.hypot(a.x,a.z+7),a.z)
+      known.add(a.id)
+      if(i>600&&Math.abs(a.z)<5&&Math.abs(a.x)<150)cars++
+    }
+  }
+  return {cars:cars/1200,near}
+}
+test('a street that trams drive along is never bare by day, whatever its class',()=>{
+  const plain=tramStreet(60,true).cars,day=tramStreet(7,true).cars,night=tramStreet(7,true,3*3600).cars
+  assert.ok(day>3&&day>plain*1.5,`${day.toFixed(1)} cars within 150 m, ${plain.toFixed(1)} with the tram a block away`)
+  assert.ok(night<day/3,`${night.toFixed(1)} at night`)
+})
+test('only the lanes clear of the rails ask for more cars on a tram street',()=>{
+  const wanted=(z:number)=>{
+    const flow=new Flow(build([way([-900,0,900,0],4,{oneway:true,forward:2,back:0})],[-900,-900,900,900],true),flat)
+    const x=Array.from({length:361},(_,i)=>-900+5*i)
+    flow.tracks=new Tracks([{key:'9-0',x,y:x.map(()=>10),z:x.map(()=>z),s:x.map(v=>v+900)}])
+    return flow['demand'][0]
+  }
+  assert.ok(Math.abs(wanted(-1.7)/wanted(-7)-.5)<.01,`${wanted(-1.7)} and ${wanted(-7)}`)
+})
+test('cars set out near the player only behind houses, for a tram street that is short of them',()=>{
+  const open=tramStreet(7,false).near,hidden=tramStreet(7,true).near
+  assert.deepEqual(open,[])
+  assert.ok(hidden.length>10)
+  for(let i=0;i<hidden.length;i+=2)assert.ok(hidden[i]>110&&hidden[i+1]>60,`${hidden[i].toFixed(0)} m away`)
+})
+
 test('a main street with short blocks starts with the cars its count asks for',()=>{
   let room=0,cars=0
   for(const daily of [9000,16000,24000]){

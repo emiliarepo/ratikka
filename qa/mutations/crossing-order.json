@@ -414,5 +414,21 @@
     "to": "t.run",
     "check": "tests/one-network.test.mjs",
     "fails": "drivers know how long a tram that is early for its next stop takes"
+  },
+  {
+    "name": "a driver past the stop line drives on without another look",
+    "file": "life/traffic/flow/index.js",
+    "from": "(rest > 0 || v < 1) && this.owns(i, cur)",
+    "to": "rest > 0 && this.owns(i, cur)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "hands the junction back to a rider right in front"
+  },
+  {
+    "name": "a queue counts the room past the next tracks",
+    "file": "life/traffic/flow/index.js",
+    "from": "next.from < need - 3.5 + spare",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "counts only the room before the next track"
   }
 ]

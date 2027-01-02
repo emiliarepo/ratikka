@@ -269,6 +269,34 @@ test('at a fork a cyclist can leave a long shared track for a side street',()=>{
   assert.equal(ride(0),3)
 })
 
+test('a cyclist in front of a tram rides on when a standing queue closes the way off the rails',()=>{
+  function ride(held:boolean,full=false){
+    const points=Array.from({length:161},(_,i):Point=>[i-40,0,0])
+    const rail=new Route('1-0',{length:160,first:0,last:160,points,speed:points.map(()=>40),stops:[]})
+    const cycle:Edge[]=[
+      {w:1,p:[[-30,0,0],[0,0,0]],v:4,next:[[1,[[0,0,0],[2,0,0]]],[2,[[0,0,0],[0,0,2]]]]},
+      lane(2,[[2,0,0],[100,0,0]],1,4),
+      lane(3,[[0,0,2],[0,0,100]],2,4),
+    ]
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{'1-0':rail},
+      [{id:1,kind:'cycle',edge:0,s:20,speed:4}])
+    const focus={x:0,z:0},tram={uid:'t',key:'1-0',stock:'x54' as const,s:20,speed:0}
+    const queue=[{id:444,x:0,y:0,z:4,tx:1,tz:0,h:2.25,w:.95,speed:0}]
+    if(full)queue.push({...queue[0],id:446,x:8,z:0})
+    sim.advance(0,[],focus)
+    sim.around(queue)
+    for(let i=0;i<150;i++){
+      sim.advance(.1,held&&i>=40?[tram]:[],focus)
+      const [{x,z,tx,tz}]=sim.inspect(focus,80)
+      for(const b of queue)assert.ok(!overlaps({x,y:0,z,tx,tz,h:.9,w:.3},b),'contact with the queue')
+    }
+    return sim.inspect(focus,80)[0]
+  }
+  assert.ok(ride(true).x>10,'the tram gets its track back')
+  assert.equal(ride(false).speed,0,'nobody waits for this cyclist')
+  assert.equal(ride(true,true).speed,0,'the other way is not free either')
+})
+
 test('cyclists take the last fork before a chain of streets leads onto rails',()=>{
   const points=Array.from({length:101},(_,i):Point=>[80+i,0,0])
   const rail=new Route('1-0',{length:100,first:0,last:100,points,speed:points.map(()=>40),stops:[]})

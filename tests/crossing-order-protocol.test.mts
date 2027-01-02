@@ -348,6 +348,48 @@ test('a driver still turning counts the queue in the lane beyond the tracks',()=
   }
 })
 
+// Two tracks cross the road beyond a turn, with room for one car between them, and a tram stands on the
+// second. Another follows the first car through the turn. It must not stop on the first track, or the
+// tram there waits for it, it waits for the first car, and that one waits for the tram.
+test('a driver behind one who still turns in counts only the room before the next track',()=>{
+  for(const first of [16,18,20])for(const apart of [12,14,16])for(const ahead of [5,8,12])for(const speed of [3,6]){
+    const net=block(80),flow=new Flow(net,flat,undefined,0),case_=JSON.stringify({first,apart,ahead,speed})
+    const rail=(key:string,x:number)=>({key,x:[x,x],z:[-100,100],y:[10,10],s:[0,200]})
+    flow.tracks=new Tracks([rail('1-0',first),rail('2-0',first+apart)])
+    flow.advance(at,0,0)
+    const source=flow['lanes'].get(0)!,length=flow.links.length[source]
+    assert.ok(flow.accept(0,2,'car',length-3,speed)&&flow.accept(0,7,'car',length-3-ahead,speed))
+    const tram={key:'2-0',s:100,half:14,speed:0,top:12}
+    for(let i=1;i<=400;i++){
+      flow.advance(at+i/10,0,0,[],i<200?[tram]:[])
+      const cars=flow.visible(at+i/10,0,0),[a,b]=[2,7].map(id=>cars.find(c=>c.id===id))
+      if(i<200)for(const c of [a!,b!])assert.ok(c.speed>.05||Math.abs(c.x-first)>2.25+1.35,case_+' stands on the first track at '+i)
+      if(i===200)assert.ok(a!.x>first&&b!.x<first,case_)
+      if(!b||b.x>first+apart+5)break
+      assert.ok(i<400,case_+' never leaves')
+    }
+  }
+})
+
+// A street can fill before its riders appear. One then stands right in front of a driver who has won
+// the junction with the nose past the stop line, and waits for that driver. The others must not wait too.
+test('a driver past the stop line hands the junction back to a rider right in front',()=>{
+  for(const over of [.1,.4,.8])for(const way of [-1,1]){
+    const flow=new Flow(net,flat,undefined,0)
+    flow.advance(at,0,0)
+    const lane=flow['lanes'].get(0)!,length=flow.links.length[lane]
+    assert.ok(flow.accept(0,2,'car',length-2.25-.6+over,0))
+    const i=flow['id'].indexOf(2),turn=flow['goalOf'](i)
+    flow['held'][i]=turn;flow['users'][turn]++
+    const car=flow.visible(at,0,0)[0],rider={id:89,x:car.x+2.25+1.2,z:car.z,y:10,h:1,w:.38,speed:0,tx:0,tz:way,cycle:true,waitingFor:2}
+    flow.advance(at+.1,0,0,[rider]);flow.advance(at+.2,0,0,[rider])
+    assert.equal(flow['held'][i],-1,JSON.stringify({over,way}))
+    assert.ok(flow.accept(32,7,'car',860,4))
+    for(let t=3;t<=200;t++)flow.advance(at+t/10,0,0,[rider])
+    assert.ok(flow.visible(at+20,0,0).find(c=>c.id===7)!.z>5,'cross traffic passes meanwhile')
+  }
+})
+
 // A bus starts with its nose inside a merge. The other lane has a grant,
 // but must let the bus clear. Cross traffic cannot use the junction yet.
 test('a stopped car without a clear crossing cannot take priority at a merge',()=>{
@@ -1034,17 +1076,23 @@ test('a driver in front of a tram leaves as soon as the tram can no longer reach
     }
     // Somebody on foot stands in the junction until the other car is on the tracks further on.
     const person={id:90,x:0,z,y:10,h:.3,w:.3,speed:0,tx:0,tz:1}
-    let crossing=false,left=0,clear=0
+    let crossing=false,left=0,clear=0,other=1000
     for(let i=1;i<=400&&!clear;i++){
       if(i===30){
         const key=[...flow['lanes']].find(([key,k])=>{const l=flow.links,p=l.first[k],q=p+l.count[k];return key>=0&&Math.abs(l.x[p]-60)<4&&l.z[p]>100&&l.z[q]<30&&l.z[q]>0})!
-        assert.ok(flow.accept(key[0]*2,2,'car',flow.links.length[key[1]]-from,speed))
+        // The first number whose driver goes straight on, across the tracks.
+        for(;;other++){
+          assert.ok(flow.accept(key[0]*2,other,'car',flow.links.length[key[1]]-from,speed))
+          const j=flow['id'].indexOf(other),l=flow.links,turn=flow['goalOf'](j),on=turn<0?-1:flow['goal'][turn]
+          if(on>=0&&l.z[l.first[on]+l.count[on]]<l.z[l.first[on]]-20)break
+          flow['remove'](j)
+        }
       }
-      const cars=flow.visible(at+(i-1)/10,0,0),other=cars.find(a=>a.id===2),first=cars.find(a=>a.id===id)
-      crossing||=!!other&&other.z<z+14
+      const cars=flow.visible(at+(i-1)/10,0,0),crosser=cars.find(a=>a.id===other),first=cars.find(a=>a.id===id)
+      crossing||=!!crosser&&crosser.z<z+14
       streets.others=crossing?[]:[person]
       // The other driver counts on the first one to stay in front of the tram.
-      if(!crossing)flow['plans'].get(flow['id'].indexOf(2))?.behind.add(flow['id'].indexOf(id))
+      if(!crossing)flow['plans'].get(flow['id'].indexOf(other))?.behind.add(flow['id'].indexOf(id))
       // The tram follows as fast as it can.
       tram.speed=Math.min(14,tram.speed+.13,Math.sqrt(2*Math.max(0,streets.room(tram)-.5)))
       tram.s+=tram.speed/10
@@ -1052,7 +1100,7 @@ test('a driver in front of a tram leaves as soon as the tram can no longer reach
       for(const car of flow.visible(at+i/10,0,0))
         assert.ok(!overlaps(covers(car)[0],{x:tram.s-400,y:10,z,tx:1,tz:0,h:half,w:spec.width/2}),JSON.stringify({from,speed,i,id:car.id}))
       if(!left&&first&&first.speed>1)left=i
-      if(other&&other.z<z-5)clear=i
+      if(crosser&&crosser.z<z-5)clear=i
     }
     assert.ok(clear,JSON.stringify({from,speed}))
     if(left)early++
