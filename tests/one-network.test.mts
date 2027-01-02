@@ -1340,6 +1340,22 @@ test('a crossing inside braking distance still needs a permit before the car ent
   }
 })
 
+test('a lorry at the end of the track it shares drives on when the tram beside it waits for it',()=>{
+  function leave(queuedBehind?:number){
+    const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','primary',CARS,[[0,-900],[0,0],[0,900]])]
+    const flow=new Flow(net(roads),flat,undefined,0)
+    flow.tracks=new Tracks([{key:'7-0',x:[-900,0,900],z:[2,2,2],y:[10,10,10],s:[0,900,1800]}])
+    const tram={key:'7-0',s:886,speed:0,top:14,half:13,queuedBehind}
+    flow.advance(at,0,0)
+    assert.ok(flow.accept(0,1,'lorry',880,0))
+    for(let i=1;i<=120;i++)flow.advance(at+i/10,0,0,[],[tram])
+    const {x,z}=flow.visible(at+12,0,0).find(a=>a.id===1)!
+    return x<0&&Math.abs(z)<3?0:Math.hypot(x,z)
+  }
+  assert.ok(leave(1)>20,'the tram cannot pass before the lorry has gone')
+  assert.equal(leave(),0,'a tram that is free to go goes first')
+})
+
 for(const hz of [15,60])test('a merge queue leaves room for the car holding its tram at '+hz+' Hz',()=>{
   const flags=CARS|1
   const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),

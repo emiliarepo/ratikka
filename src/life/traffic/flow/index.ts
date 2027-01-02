@@ -1549,9 +1549,11 @@ export class Flow{
     const on=c.link[i],begins=(on===a?0:-l.length[on])-at
     const covered=new Map([...mine??[]].map(key=>[key,begins+Math.max(...this.under(i,on).flatMap(z=>z.hits).filter(h=>h.key===key&&h.same).map(h=>h.out))] as const))
     const all=[...row,...joins].flatMap(({zone,to})=>zone.hits.map(hit=>{const from=to-(zone.along?zone.from:zone.to);return {zone,hit,in:from+hit.in,out:from+hit.out}})).sort((a,b)=>a.in-b.in)
+    // A stopped tram caught by this very queue cannot go first.
+    const caught=(t:TrackTram)=>t.speed===0&&t.queuedBehind!==undefined&&this.queueBehind(i,t.queuedBehind)
     // A tram in front of somebody on the track they share cannot wait for them.
-    const lead=this.trams.filter(t=>all.some(({zone,hit:h})=>zone.along&&h.same&&h.key===t.key&&t.s>h.from&&t.s-t.half<h.to)||
-      mine?.has(t.key)&&this.under(i,on).some(z=>z.hits.some(h=>h.same&&h.key===t.key&&t.s-h.from>c.s[i]-h.in&&t.s-t.half<h.to)))
+    const lead=this.trams.filter(t=>!caught(t)&&(all.some(({zone,hit:h})=>zone.along&&h.same&&h.key===t.key&&t.s>h.from&&t.s-t.half<h.to)||
+      mine?.has(t.key)&&this.under(i,on).some(z=>z.hits.some(h=>h.same&&h.key===t.key&&t.s-h.from>c.s[i]-h.in&&t.s-t.half<h.to))))
     if(lead.length&&all.some(({zone,hit})=>!(zone.along&&hit.same)&&lead.some(t=>t.key===hit.key&&t.s-t.half<=hit.to+1.5))){this.barred[i]=2;return false}
     const free=({zone,hit,in:enter,out}:typeof all[number])=>{
       const until=covered.get(hit.key)
@@ -1559,19 +1561,22 @@ export class Flow{
       const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,cruise,bends)+2*margin:this.takes(i,rest+out+2*h,cruise,bends)+margin
       const follow=zone.along&&hit.same
       if(clears(hit,this.trams,seconds,follow,stays))return true
+      const others=this.trams.filter(t=>t.key!==hit.key||!caught(t))
+      const first=c.v[i]<.05&&others.length<this.trams.length&&clears(hit,others,seconds,follow,stays)
       // The tail of a bus may have swung across a merging track even
       // though the whole bus is now ahead of the tram on that track.
       if(until===undefined){
         const merged=h>3&&hit.same&&on===a&&this.zones[on].some(z=>z.along&&z.hits.some(r=>
           r.same&&r.key===hit.key&&r.in<=c.s[i]-h&&r.out>=c.s[i]+h))
         if(!merged){
-          // A stopped tram caught by this very queue cannot go first.
           // Keep the crossing reserved until the head has cleared it.
-          if(c.v[i]>=.05)return false
-          const others=this.trams.filter(t=>t.key!==hit.key||t.speed!==0||t.queuedBehind===undefined||!this.queueBehind(i,t.queuedBehind))
-          if(others.length===this.trams.length||!clears(hit,others,seconds,follow,stays))return false
+          if(!first)return false
           firm.add(zone.id)
         }
+      }else if(first){
+        // They leave the track that they share with the tram, which stands beside them.
+        firm.add(zone.id)
+        return true
       }
       // The tram behind waits only if it can do so without braking hard.
       const at=holdBehind(hit,this.trams)
